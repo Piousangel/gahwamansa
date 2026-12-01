@@ -29,6 +29,12 @@ beforeEach(() => {
 });
 afterEach(() => {
   jest.restoreAllMocks();
+  // 대기열 75: AccessibilityInfo 의 함수는 preset 이 만든 jest.fn 이라 jest.spyOn 이 그 jest.fn 을 그대로 돌려주고,
+  // restoreAllMocks 는 그 구현을 되돌리지 않는다(clearMocks 도 호출 기록만 비움) → D-17a 의 '화면 읽기 켜짐'(true)이
+  // 다음 테스트까지 남아 U10 토스트가 화면 읽기 모드로 떴다(--randomize --seed 9876). preset 기본값으로 되돌린다.
+  jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockImplementation(() => Promise.resolve(false));
+  jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mockReset();
+  jest.mocked(AccessibilityInfo.announceForAccessibility).mockReset();
 });
 
 const P = (o: Partial<ChildParent>): ChildParent => ({parentId: 'p', title: '부모님', shared: true, connected: true, latest: null, starter: null, ...o});
