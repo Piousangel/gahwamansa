@@ -11,7 +11,8 @@ insert into public.content_questions (day_index, option_a, option_b, prompt) val
 create function pg_temp.day(p_day int, p_url text default null) returns jsonb language sql as $$
   select jsonb_build_object('day_index', p_day, 'image_url', coalesce(p_url, 'https://ref.supabase.co/storage/v1/object/public/content-photos/v2/day-' || p_day || '.jpg'), 'caption', '설명' || p_day,
                             'keyword', '낱말', 'recall_questions', jsonb_build_array('회상1', '회상2'),
-                            'prompt', '질문' || p_day, 'option_a', '가', 'option_b', '나', 'starter_a', null, 'starter_b', '이야기')
+                            'prompt', '질문' || p_day, 'option_a', '가', 'option_b', '나', 'starter_a', null, 'starter_b', '이야기',
+                            'care_a', '가 같이 먹기', 'care_b', '나 같이 먹기', 'recall_options', jsonb_build_array('아랫목', '함박눈', '문풍지')) -- 0070 필수
 $$;
 
 set local role service_role;
