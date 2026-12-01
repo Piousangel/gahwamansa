@@ -8,6 +8,8 @@ apply plugin: "com.facebook.react"
 def googleServicesFlavors = ["staging", "production"].findAll { file("src/${it}/google-services.json").exists() }
 if (googleServicesFlavors) {
     apply plugin: "com.google.gms.google-services"
+    // Crashlytics(O-13·D-04): google-services 와 같은 조건으로만. 수집은 app/firebase.json 에서 기본 끔(켜는 조건은 PR 결정·data-safety-form #16)
+    apply plugin: "com.google.firebase.crashlytics"
     if (file("google-services.json").exists()) {
         throw new GradleException("app/android/app/google-services.json 은 쓰지 않아요. app/src/<flavor>/google-services.json 에만 두세요(staging·production 섞임 방지).")
     }
@@ -302,6 +304,18 @@ android {
             signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+// Crashlytics 심볼 업로드(R8 매핑·NDK 심볼): 기본 끔 — 비밀값·네트워크 없는 CI·로컬 release 빌드가 업로드 때문에 실패하지 않게.
+// 올려야 할 때만 -PcrashlyticsUpload=true(Firebase 로그인된 맥에서). 지금은 minify 꺼짐이라 매핑 파일 자체가 없다.
+if (googleServicesFlavors) {
+    def crashlyticsUpload = (findProperty("crashlyticsUpload") ?: "false").toString() == "true"
+    android.buildTypes.configureEach { bt ->
+        bt.firebaseCrashlytics {
+            mappingFileUploadEnabled = crashlyticsUpload
+            nativeSymbolUploadEnabled = crashlyticsUpload
         }
     }
 }

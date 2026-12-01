@@ -1411,6 +1411,36 @@
             ]
         },
         {
+            "name": "com.google.firebase:firebase-config-interop",
+            "version": "17.0.0",
+            "licenses": [
+                {
+                    "name": "The Apache Software License, Version 2.0",
+                    "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+                }
+            ]
+        },
+        {
+            "name": "com.google.firebase:firebase-crashlytics",
+            "version": "21.0.0",
+            "licenses": [
+                {
+                    "name": "The Apache Software License, Version 2.0",
+                    "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+                }
+            ]
+        },
+        {
+            "name": "com.google.firebase:firebase-crashlytics-ndk",
+            "version": "21.0.0",
+            "licenses": [
+                {
+                    "name": "The Apache Software License, Version 2.0",
+                    "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+                }
+            ]
+        },
+        {
             "name": "com.google.firebase:firebase-datatransport",
             "version": "21.0.0",
             "licenses": [
@@ -1482,7 +1512,7 @@
         },
         {
             "name": "com.google.firebase:firebase-measurement-connector",
-            "version": "19.0.0",
+            "version": "20.0.1",
             "licenses": [
                 {
                     "name": "Android Software Development Kit License",
@@ -1493,6 +1523,16 @@
         {
             "name": "com.google.firebase:firebase-messaging",
             "version": "26.0.0",
+            "licenses": [
+                {
+                    "name": "The Apache Software License, Version 2.0",
+                    "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+                }
+            ]
+        },
+        {
+            "name": "com.google.firebase:firebase-sessions",
+            "version": "4.0.0",
             "licenses": [
                 {
                     "name": "The Apache Software License, Version 2.0",
@@ -1782,50 +1822,50 @@
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-serialization-bom",
-            "version": "1.6.3",
+            "version": "1.8.1",
             "licenses": [
                 {
-                    "name": "The Apache Software License, Version 2.0",
+                    "name": "Apache-2.0",
                     "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
                 }
             ]
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-serialization-core",
-            "version": "1.6.3",
+            "version": "1.8.1",
             "licenses": [
                 {
-                    "name": "The Apache Software License, Version 2.0",
+                    "name": "Apache-2.0",
                     "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
                 }
             ]
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm",
-            "version": "1.6.3",
+            "version": "1.8.1",
             "licenses": [
                 {
-                    "name": "The Apache Software License, Version 2.0",
+                    "name": "Apache-2.0",
                     "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
                 }
             ]
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-serialization-json",
-            "version": "1.6.3",
+            "version": "1.8.1",
             "licenses": [
                 {
-                    "name": "The Apache Software License, Version 2.0",
+                    "name": "Apache-2.0",
                     "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
                 }
             ]
         },
         {
             "name": "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm",
-            "version": "1.6.3",
+            "version": "1.8.1",
             "licenses": [
                 {
-                    "name": "The Apache Software License, Version 2.0",
+                    "name": "Apache-2.0",
                     "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
                 }
             ]

@@ -79,6 +79,17 @@ jest.mock('@react-native-firebase/messaging', () => ({
   },
 }));
 
+// Firebase Crashlytics(O-13): 테스트에는 네이티브 모듈이 없다 → 아무것도 보내지 않는 목. 수집은 firebase.json 에서 기본 끔.
+// setUserId·setAttribute(s)·log 는 개인정보 금지 규칙(crashlyticsPrivacy 테스트)이 지킨다 — 목에도 두지 않는다(쓰면 테스트가 바로 깨지게)
+jest.mock('@react-native-firebase/crashlytics', () => ({
+  getCrashlytics: jest.fn(() => ({})),
+  setCrashlyticsCollectionEnabled: jest.fn(() => Promise.resolve()),
+  recordError: jest.fn(),
+  checkForUnsentReports: jest.fn(() => Promise.resolve(false)),
+  sendUnsentReports: jest.fn(),
+  deleteUnsentReports: jest.fn(() => Promise.resolve()),
+}));
+
 // 네이티브 소셜 로그인 모듈 모킹(실기기 로그인은 리드가 확인)
 jest.mock('@react-native-kakao/core', () => ({initializeKakaoSDK: jest.fn(() => Promise.resolve())}));
 jest.mock('@react-native-kakao/user', () => ({
