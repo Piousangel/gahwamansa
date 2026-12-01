@@ -9,7 +9,7 @@ import {createFakeApi} from '../src/features/fakeApi';
 import {isFeatureOn, resetFeaturesForTest} from '../src/lib/features';
 import {createPrefs, setPrefsForTest} from '../src/lib/prefs';
 import {memoryStore} from '../src/lib/kvStore';
-import {DEV_FEATURE_KEY} from '../src/lib/features';
+import {DEV_FEATURE_KEY, LEGACY_DEV_FEATURE_KEY} from '../src/lib/features';
 
 // 기기 저장소: 메뉴가 쓰고 다음 시작 때 읽는 같은 저장소(jest 에는 AsyncStorage 네이티브가 없어 공유 메모리로 바꾼다)
 const mockShared = (() => {
@@ -127,4 +127,13 @@ test('QA-1 L3: 메뉴가 남긴 "켜짐"은 앱을 그리기 전에 읽는다 �
   await waitFor(() => screen.getByTestId('step-wait-recall'));
   expect(mounts.length).toBeGreaterThan(0);
   expect(mounts.every(Boolean)).toBe(true); // 꺼진 채 그린 적이 없다
+});
+
+test('#312 리뷰 L1: 옛 키에 남은 "off"(예전 fake 모드에서 켰다 끈 기기)는 무시 — 처음 그린 코스 홈부터 4행', async () => {
+  await mockShared.setItem(LEGACY_DEV_FEATURE_KEY, 'off');
+  const api = createFakeApi({linked: true, consented: true});
+  render(<DevMenuHost api={api}>{({appKey}) => <AppRoot key={appKey} api={api} role="parent" restore />}</DevMenuHost>);
+  await waitFor(() => screen.getByTestId('step-wait-recall'));
+  expect(isFeatureOn('fiveSteps')).toBe(true);
+  expect(await mockShared.getItem(DEV_FEATURE_KEY)).toBeNull();
 });

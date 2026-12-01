@@ -161,6 +161,8 @@ adb install -r app/android/app/build/outputs/apk/staging/release/app-staging-rel
 
 ## 8. production 빌드·Play 업로드
 
+- [ ] **4단계 코스 서버 먼저(#312 리뷰 L2)**: 운영 DB에 0061·0067 반영(9절 `scripts/db-push.sh production`)을 **앱 출시(업로드·공개)보다 먼저**, 사용자가 적은 시간에 끝낸다. 반영되는 순간 이미 깔린 앱은 다음 동기화에서 4단계가 되어 그날 3단계로 끝낸 코스가 다시 열린다(② 떠올려 보기가 다음 차례). **제출 전** 운영 `get_today_content` 응답에 `five_steps_supported`·`four_steps_supported` 두 표지가 다 있는지 확인 — 없으면 앱은 3단계로 돌고 스토어 문장('먼저 떠오르는 것 고르기')이 틀린다.
+
 1. (처음 한 번) `cp app/env/production.env.example app/env/production.env` → 새 Pro 프로젝트의 ref·URL·publishable 키(대시보드 Project Settings > API), 카카오·구글 production 값 채우기
 2. main 브랜치, 커밋된 상태 확인
 3. 빌드:
