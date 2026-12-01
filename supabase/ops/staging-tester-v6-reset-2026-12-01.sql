@@ -17,6 +17,7 @@
 --   ② Vault project_url이 https://<그 ref>.supabase.co 여야 한다 — 다른 프로젝트(production) 탭에서 돌리면 멈춤, Vault가 없으면(로컬) 멈춤
 --   ③ 개발 스위치 dev_reset_enabled가 켜져 있어야 한다 — production은 꺼 둔다(remote-checks가 확인), staging은 11-19부터 켜짐
 --   (#311 QA-3 H1) **가드와 모든 쓰기가 do 블록 하나**다 — 선택 영역 실행·오류 뒤 아랫부분만 다시 돌려도 가드를 건너뛰고 쓰는 길이 없다.
+--   (재확인 M) 블록 **본문만** 골라 돌려도 못 쓴다: 모든 insert·update·delete가 plpgsql 변수 v_ids를 참조하고 DDL은 execute 문자열이라 블록 밖에서는 실패한다.
 --   do 블록 밖은 begin·set_config·결과 select·commit뿐(읽기). 멈추면 아무것도 바뀌지 않는다. 멱등: 다시 돌리면 대상 0명 → 0행.
 -- 시험: supabase/ops/tester-reset-check.sh(임시 스택 실제 실행, 부분 실행 포함), supabase/ops/staging-tester-reset.test.mjs(글자 검사)
 
@@ -42,8 +43,9 @@ do $$
 declare
   v_ref text := current_setting('bumo.reset_ref', true);
   v_url text;
+  v_ids uuid[]; -- 대상 어르신. (#311 QA-3 재확인 M) 모든 쓰기가 이 plpgsql 변수를 참조한다 — 본문만 골라 블록 밖에서 돌리면 v_ids가 없어 실패(통째로 되돌림)
 begin
-  -- 가드 3겹 — 이 블록의 쓰기보다 먼저, 같은 블록 안
+  -- 가드 3겹 — 이 블록의 쓰기보다 먼저, 같은 블록 안. 가드 줄을 고치면 supabase/ops/tester-reset-check.sh를 꼭 돌린다(글자 검사는 조건 무력화를 못 잡음, CI에 없음)
   if v_ref is null or v_ref !~ '^[a-z]{20}$' then
     raise exception '중단: [B] set_config 줄의 자리표시를 staging ref(소문자 20자)로 바꾸고 begin~commit을 통째로 실행하세요(지금 %)', coalesce(v_ref, 'null');
   end if;
@@ -62,31 +64,32 @@ begin
   perform 1 from public.profiles p join public.families f on f.id = p.family_id
    where p.role = 'parent' and p.consented_at is not null and not f.is_review and not public.parent_month_scope(p.id)
    order by p.id for update of p;
-  create temp table _reset_targets on commit drop as
-  select p.id, p.family_id, f.is_test, p.consented_at, p.consent_version
-    from public.profiles p join public.families f on f.id = p.family_id
-   where p.role = 'parent' and p.consented_at is not null and not f.is_review and not public.parent_month_scope(p.id);
+  v_ids := array(select p.id from public.profiles p join public.families f on f.id = p.family_id
+                  where p.role = 'parent' and p.consented_at is not null and not f.is_review and not public.parent_month_scope(p.id)
+                  order by p.id);
 
-  create table if not exists public._backup_tester_v6_20261201
+  -- 기록 표(개수만). DDL은 plpgsql execute 문자열로만 — 블록 밖에서는 구문 오류
+  execute 'create table if not exists public._backup_tester_v6_20261201
     (profile_id uuid, family_id uuid, is_test boolean, old_consented_at timestamptz, old_consent_version text,
-     answers_deleted int, recall_deleted int, pass_on_deleted int, reset_at timestamptz);
-  revoke all on public._backup_tester_v6_20261201 from public, anon, authenticated, service_role;
-  alter table public._backup_tester_v6_20261201 enable row level security;
+     answers_deleted int, recall_deleted int, pass_on_deleted int, reset_at timestamptz)';
+  execute 'revoke all on public._backup_tester_v6_20261201 from public, anon, authenticated, service_role';
+  execute 'alter table public._backup_tester_v6_20261201 enable row level security';
   insert into public._backup_tester_v6_20261201
-  select t.id, t.family_id, t.is_test, t.consented_at, t.consent_version,
-         (select count(*) from public.answers a where a.parent_id = t.id),
-         (select count(*) from public.recall_picks r where r.parent_id = t.id),
-         (select count(*) from public.pass_on_picks o where o.parent_id = t.id),
+  select p.id, p.family_id, f.is_test, p.consented_at, p.consent_version,
+         (select count(*) from public.answers a where a.parent_id = p.id),
+         (select count(*) from public.recall_picks r where r.parent_id = p.id),
+         (select count(*) from public.pass_on_picks o where o.parent_id = p.id),
          now()
-    from _reset_targets t;
+    from public.profiles p join public.families f on f.id = p.family_id
+   where p.id = any (v_ids);
 
   update public.notification_queue set sent_at = now()
-   where kind = 'parent_first_answer' and sent_at is null and payload ->> 'parent_id' in (select id::text from _reset_targets);
-  delete from public.answers where parent_id in (select id from _reset_targets);
+   where kind = 'parent_first_answer' and sent_at is null and payload ->> 'parent_id' = any (v_ids::text[]);
+  delete from public.answers where parent_id = any (v_ids);
   insert into public.consent_events (parent_id, family_id, action, version)
-  select id, family_id, 'withdrawn', consent_version from _reset_targets;
-  update public.profiles p set consented_at = null, consent_version = null   -- 0061 트리거가 recall_picks·pass_on_picks 삭제
-    from _reset_targets t where p.id = t.id;
+  select p.id, p.family_id, 'withdrawn', p.consent_version from public.profiles p where p.id = any (v_ids);
+  update public.profiles set consented_at = null, consent_version = null   -- 0061 트리거가 recall_picks·pass_on_picks 삭제
+   where id = any (v_ids);
 end $$;
 select (select count(*) from public._backup_tester_v6_20261201 where reset_at = now()) as reset_parents,
        (select coalesce(sum(answers_deleted), 0) from public._backup_tester_v6_20261201 where reset_at = now()) as answers_deleted,

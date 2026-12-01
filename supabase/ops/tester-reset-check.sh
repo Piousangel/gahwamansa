@@ -4,7 +4,9 @@
 #   가드: ① ref 자리표시 그대로 ② Vault project_url 없음(로컬) ③ project_url이 다른 프로젝트(production 흉내)
 #         ④ production에서 production ref를 잘못 넣음(스위치 꺼짐) ⑤ staging인데 dev_reset_enabled 꺼짐
 #         → 모두 ERROR, 아무것도 바뀌지 않음(동의·답·백업 표 그대로).
-#   부분 실행(#311 QA-3 H1): production 흉내에서 do 블록(가드)을 뺀 나머지만·do 블록만 선택 실행 → 아무것도 안 바뀜.
+#   부분 실행(#311 QA-3 H1·재확인 M): production 흉내에서 do 블록(가드)을 뺀 나머지만·do 블록만 선택 실행·**do 본문만(여섯 시작 줄) psql -1**
+#   → 모두 아무것도 안 바뀜(본문은 v_ids·execute 때문에 블록 밖에서 ERROR).
+#   가드·쓰기 줄을 고치는 PR에서는 이 스크립트를 꼭 돌린다(글자 검사 staging-tester-reset.test.mjs는 조건 무력화를 못 잡고, 이 스크립트는 CI에 없음).
 #   본 실행: v4·v5·v999만 초기화(동의 null·버전 null·답 0·② 고른 것 0·첫 답 큐 처리 표시·이력 withdrawn·개수 기록), v6·철회·심사 가족은 그대로.
 #   멱등: 한 번 더 돌리면 대상 0명, 백업 수 그대로.
 #   사용: supabase/ops/tester-reset-check.sh   (PORT_BASE=561 로 대역 지정 가능 — temp-stack-lib.sh, KEEP=1 이면 끝나도 스택을 남김 — 직접 지울 것)
@@ -115,9 +117,11 @@ run_b() { # $1 = 넣을 ref(빈 값이면 자리표시 그대로)
 # 부분 실행(#311 QA-3 H1): SQL Editor 선택 실행·오류 뒤 아랫부분 재실행 흉내
 b_without_do() { section B | awk '/^do \$\$/{skip = 1} !skip {print} /^end \$\$;/{skip = 0}' | sed "s/<staging-ref>/$1/"; }
 b_only_do() { section B | awk '/^do \$\$/{on = 1} on {print} /^end \$\$;/{on = 0}'; }
-partial() { # 이름, 기대 오류 정규식(- = 오류 없어도 됨), SQL(표준 입력)
+# (재확인 M) do 블록 본문 중 '시작 줄'부터 end $$; 앞까지 — SQL Editor에서 본문만 드래그해 한 요청(한 트랜잭션)으로 돌린 흉내
+b_body_from() { section B | awk -v s="$1" 'index($0, s) == 1 {on = 1} /^end \$\$;/ {on = 0} on {print}'; }
+partial() { # 이름, 기대 오류 정규식(- = 오류 없어도 됨), SQL(표준 입력). psql -1 = 표준 입력 전체를 한 트랜잭션으로
   local out
-  out=$(P 2>&1 || true)
+  out=$(P -1 2>&1 || true)
   if [ "$2" = "-" ] || printf '%s' "$out" | grep -qE "$2"; then echo "PASS 부분 실행 $1"; else echo "FAIL 부분 실행 $1 — 출력: $(printf '%s' "$out" | tail -3)"; FAILS=$((FAILS + 1)); fi
   check "부분 실행 $1 뒤 아무것도 안 바뀜" "$BEFORE" "$(P -c "$STATE")"
 }
@@ -141,6 +145,10 @@ b_without_do "$PRD" | partial "do 블록(가드)만 빼고 나머지 전부, pro
 b_without_do "$STG" | partial "do 블록(가드)만 빼고 나머지 전부, staging ref" -
 b_only_do | partial "do 블록만 선택 실행(set_config 없음)" "staging ref\(소문자 20자\)로 바꾸고"
 { echo "select set_config('bumo.reset_ref', '$PRD', false);"; b_only_do; } | partial "set_config + do 블록, production ref" "dev_reset_enabled가 꺼져"
+for start in "  -- 대상 프로필" "  v_ids := array(" "  -- 기록 표(개수만)" "  execute 'alter table" "  insert into public._backup_tester_v6_20261201" "  delete from public.answers"; do
+  b_body_from "$start" | grep -q . || { echo "FAIL 본문 시작 줄 못 찾음: $start"; FAILS=$((FAILS + 1)); continue; }
+  b_body_from "$start" | partial "do 본문만 psql -1('$start'부터 end 앞까지)" "ERROR"
+done
 P -c "select vault.update_secret((select id from vault.secrets where name = 'project_url'), 'https://$STG.supabase.co')" >/dev/null
 check "Vault project_url = 가짜 staging" "https://$STG.supabase.co" "$(P -c "select decrypted_secret from vault.decrypted_secrets where name = 'project_url'")"
 guard "⑤ staging인데 dev_reset_enabled 꺼짐" "dev_reset_enabled가 꺼져" "$STG"
