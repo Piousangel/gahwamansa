@@ -18,6 +18,17 @@ jest.mock('../src/lib/appInfo', () => {
 afterEach(() => {
   mockMail = null;
 });
+// 대기열 74: '끝나지 않는 지우기'를 진짜 시계로 돌리면 화면의 안전망 타이머(DELETE_TIMEOUT_MS 50초, lib/timeout withTimeout)가
+// 테스트가 끝난 뒤에도 남아 jest 가 결과를 낸 뒤 수십 초 더 떠 있었다(--detectOpenHandles·전후 측정은 PR 본문).
+// 끝나지 않는 요청은 이 도우미로 만들고, 테스트가 끝나면 거절해 withTimeout 의 finally 가 타이머를 지우게 한다.
+const hanging: ((e: Error) => void)[] = [];
+const hangingDelete = () =>
+  new Promise<never>((_, reject) => {
+    hanging.push(reject);
+  });
+afterEach(() => {
+  hanging.splice(0).forEach(reject => reject(new OfflineError('test_end')));
+});
 const MAILTO = `mailto:help@example.test?subject=${encodeURIComponent('[가화만사성] 내 정보 보기·지우기 요청')}`;
 
 // 첫 테스트만 콜드 스타트를 떠안지 않게 파일 시작 때 한 번 그렸다 내린다(PR #101 리뷰, testUtils/warm)
@@ -63,7 +74,7 @@ test('#198 리뷰 M: 지우는 중에는 뒤로 링크·안 지울래요·하드
     return add.call(BackHandler, type, h);
   }) as never);
   const api = createFakeApi({deleteScope: 'child'});
-  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(() => new Promise(() => {})); // 끝나지 않는 지우기
+  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete); // 끝나지 않는 지우기
   await openChildDelete(api, '내 계정만 지워져요. 부모님의 답과 기록은 남아요');
   await press('계정 지우기');
   await press('계정 지우기');
@@ -89,7 +100,7 @@ test('#198 리뷰 M: 지우는 중에는 뒤로 링크·안 지울래요·하드
 
 test('#206 후속: 어르신도 지우는 중에는 뒤로 링크가 사용 안 함, 안 지울래요 비활성, 진행 글자 \'지우고 있어요\'', async () => {
   const api = createFakeApi({consented: true});
-  jest.spyOn(api, 'deleteMyAccount').mockImplementation(() => new Promise(() => {}));
+  jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete);
   await openParentDelete(api);
   expect(screen.getByTestId('back-link').props.accessibilityState).toMatchObject({disabled: false}); // 지우기 전에는 누를 수 있다
   await confirmDeleteAll();
@@ -116,7 +127,7 @@ describe('#208 리뷰 H1: 지우기 화면 안전망 시간 제한(50초, 요청
   };
   test('자녀: 응답이 오지 않으면 안전망 시간 뒤 끊김으로 보고 다시 하기', async () => {
     const api = createFakeApi({deleteScope: 'child'});
-    jest.spyOn(api, 'deleteMyAccount').mockImplementation(() => new Promise(() => {}));
+    jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete);
     await openChildDelete(api, '내 계정만 지워져요. 부모님의 답과 기록은 남아요');
     const say = jest.spyOn(require('react-native').AccessibilityInfo, 'announceForAccessibility');
     say.mockClear();
@@ -139,7 +150,7 @@ describe('#208 리뷰 H1: 지우기 화면 안전망 시간 제한(50초, 요청
     const api = createFakeApi({consented: true});
     jest
       .spyOn(api, 'deleteMyAccount')
-      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockImplementationOnce(hangingDelete)
       .mockRejectedValueOnce(new ServerError('delete_my_account', 'no_profile', 'P0001'));
     await openParentDelete(api);
     jest.useFakeTimers();
@@ -200,7 +211,7 @@ describe('#208 리뷰 H1: 지우기 화면 안전망 시간 제한(50초, 요청
     const api = createFakeApi({deleteScope: 'child'});
     jest
       .spyOn(api, 'deleteMyAccount')
-      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockImplementationOnce(hangingDelete)
       .mockRejectedValueOnce(new ServerError('delete_my_account', 'no_profile', 'P0001'));
     await openChildDelete(api, '내 계정만 지워져요. 부모님의 답과 기록은 남아요');
     jest.useFakeTimers();
@@ -216,7 +227,7 @@ describe('#208 리뷰 H1: 지우기 화면 안전망 시간 제한(50초, 요청
   });
   test('어르신: 응답이 오지 않으면 안전망 시간 뒤 끊김으로 보고 다시 하기 → 다시 하기 결과 none 은 #156 분기(조회 parent + 끊김 = 모두 지웠어요)', async () => {
     const api = createFakeApi({consented: true});
-    jest.spyOn(api, 'deleteMyAccount').mockImplementationOnce(() => new Promise(() => {})).mockResolvedValueOnce({scope: 'none'});
+    jest.spyOn(api, 'deleteMyAccount').mockImplementationOnce(hangingDelete).mockResolvedValueOnce({scope: 'none'});
     await openParentDelete(api);
     jest.useFakeTimers();
     await confirmDeleteAll();

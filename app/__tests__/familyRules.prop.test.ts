@@ -2,7 +2,7 @@
 // 작은 모델(상태 전이 표)과 같은지, 서버 규칙(불변식)이 지켜지는지 본다. 서버 자체는 pgTAP(supabase/tests) 몫이고, 여기서는 fake 가 서버 규칙과
 // 어긋나지 않게 지킨다(어긋나면 화면 테스트가 서버에서는 일어나지 않는 흐름을 통과시킨다).
 //
-// 답 공유 동의 전이 표(서버 0012 give_consent·0035 29행 버전 형식, save_answer 는 동의 없으면 consent_required):
+// 답 공유 동의 전이 표(서버 0012 give_consent·0069 버전 허용 목록, save_answer 는 동의 없으면 consent_required):
 // | 상태\액션        | give      | withdraw            | save(A/B)            |
 // | 동의 안 함        | 동의함    | 그대로(답 없음)       | 실패(consent_required) |
 // | 동의함·답 없음    | 그대로    | 동의 안 함            | 동의함·답 있음          |
@@ -18,7 +18,7 @@
 import fc from 'fast-check';
 import '../testUtils/fcSeed';
 import {createFakeApi} from '../src/features/fakeApi';
-import {CONSENT_VERSION} from '../src/copy/copy';
+import {CONSENT_VERSION, CONSENT_VERSIONS} from '../src/copy/copy';
 
 type ConsentAct = {k: 'give'} | {k: 'withdraw'} | {k: 'save'; choice: 'A' | 'B'};
 const consentAct: fc.Arbitrary<ConsentAct> = fc.oneof(
@@ -146,17 +146,26 @@ test('#216 리뷰 L: 자녀가 계정을 지우면 fake 의 어르신 계정·�
   expect((await api.peekInviteCode('123456')).ok).toBe(true); // 어르신 쪽 번호 상태도 그대로(쓴 사람 없음)
 });
 
-test('답 공유 동의 버전 형식: v + 숫자 1~3자리만(서버 0035 29행), 아니면 invalid_version', async () => {
+const consentError = async (api: ReturnType<typeof createFakeApi>, version: string) => {
+  try {
+    await api.giveConsent(version);
+    return null;
+  } catch (e) {
+    return String((e as {reason?: string}).reason ?? e);
+  }
+};
+
+test('답 공유 동의 버전: 서버 0069 허용 목록(CONSENT_VERSIONS) 안이면 통과, 밖이면 invalid_version(대기열 72)', async () => {
+  // 0035 형식('^v[0-9]{1,3}$')은 맞지만 목록 밖인 값 — 옛 fake 는 통과시켰다
+  for (const bad of ['v999', 'v06', 'v7', 'v0', '', 'V6', 'v6 ']) {
+    expect(await consentError(createFakeApi({linked: true}), bad)).toMatch(/invalid_version/);
+  }
+  expect(await consentError(createFakeApi({linked: true}), 'v6')).toBeNull();
+  expect(await consentError(createFakeApi({linked: true}), CONSENT_VERSION)).toBeNull();
   await fc.assert(
-    fc.asyncProperty(fc.oneof(fc.stringMatching(/^v[0-9]{1,3}$/), fc.string({maxLength: 6})), async version => {
-      const api = createFakeApi({linked: true});
-      let threw = false;
-      try {
-        await api.giveConsent(version);
-      } catch (e) {
-        threw = /invalid_version/.test(String((e as {reason?: string}).reason ?? e));
-      }
-      return threw === !/^v[0-9]{1,3}$/.test(version);
+    fc.asyncProperty(fc.oneof(fc.constantFrom(...CONSENT_VERSIONS), fc.stringMatching(/^v[0-9]{1,3}$/), fc.string({maxLength: 6})), async version => {
+      const err = await consentError(createFakeApi({linked: true}), version);
+      return CONSENT_VERSIONS.includes(version) ? err === null : /invalid_version/.test(err ?? '');
     }),
     {numRuns: 300},
   );
