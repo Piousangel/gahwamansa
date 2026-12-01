@@ -6,7 +6,7 @@ import {createFakeApi, type FakeOptions} from '../src/features/fakeApi';
 import {createPrefs, setPrefsForTest, type Prefs} from '../src/lib/prefs';
 import {memoryStore, type KeyValueStore} from '../src/lib/kvStore';
 import {accountKey, clearAccountKeys, MONTH_PREVIEW_KEY} from '../src/lib/accountStore';
-import {claimMonthPreview, kstYm} from '../src/features/course/monthPreview';
+import {claimMonthPreview, kstYm, monthPreviewDue} from '../src/features/course/monthPreview';
 import {copy} from '../src/copy/copy';
 import {AccessibilityInfo} from 'react-native';
 
@@ -67,6 +67,14 @@ describe('그달 첫 판정(claimMonthPreview)', () => {
     const broken: KeyValueStore = {getItem: async () => Promise.reject(new Error('x')), setItem: async () => {}, removeItem: async () => {}};
     expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-03T03:00:00Z'), prefs: createPrefs(broken)})).toBe(false);
   });
+  test('기록(쓰기) 실패면 띄우지 않는다(매 P7 마다 뜨지 않게, 리뷰)', async () => {
+    const noWrite: KeyValueStore = {getItem: async () => null, setItem: async () => Promise.reject(new Error('x')), removeItem: async () => {}};
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-03T03:00:00Z'), prefs: createPrefs(noWrite)})).toBe(false);
+  });
+  test('판정(monthPreviewDue)은 기록하지 않는다 — 줄을 그릴 때 기록', async () => {
+    expect(await monthPreviewDue({shared: true, tag: 'a', now: at('2026-12-03T03:00:00Z'), prefs: p})).toBe('2026-12');
+    expect(await store.getItem(accountKey(MONTH_PREVIEW_KEY, 'a'))).toBeNull();
+  });
 });
 
 async function openDone(opts: FakeOptions = {}) {
@@ -105,6 +113,19 @@ describe('P7 한 줄', () => {
     await settle();
     expect(lineShown()).toBeNull();
     expect(await store.getItem(accountKey(MONTH_PREVIEW_KEY, 'fake-account'))).toBeNull();
+  });
+  test('연출 중에 [알겠어요]로 나가면 그달 기록을 남기지 않는다(다음 P7 에 뜸, 리뷰)', async () => {
+    (AccessibilityInfo.isReduceMotionEnabled as unknown as jest.Mock).mockImplementation(() => new Promise(() => {})); // 연출 판정 전에 머문다
+    await renderParentScreen({route: 'CourseDone', api: createFakeApi({linked: true, consented: true}), ready: 'p7-title'});
+    await settle();
+    expect(lineShown()).toBeNull();
+    expect(await store.getItem(accountKey(MONTH_PREVIEW_KEY, 'fake-account'))).toBeNull();
+  });
+  test('기기 저장(쓰기)이 안 되면 줄을 그리지 않는다', async () => {
+    setPrefsForTest(createPrefs({getItem: async () => null, setItem: async () => Promise.reject(new Error('x')), removeItem: async () => {}}));
+    await openDone();
+    await settle();
+    expect(lineShown()).toBeNull();
   });
   test('큰 글자 200%(본문 먼저 배치): 줄은 마운트 아래 맨 끝, 숨기지 않음, 읽기 이름 = 보이는 글', async () => {
     mockFontScale = 2;
@@ -195,6 +216,18 @@ describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
     await waitFor(() => screen.getByTestId('p7-title'));
     expect(lineShown()).toBeNull();
   });
+  test('미리보기를 불러오지 못하면 두 버튼 대신 [알겠어요] — 보기 전에 정하게 하지 않는다(리뷰)', async () => {
+    const api = await openDone();
+    await waitFor(() => expect(lineShown()).toBeTruthy());
+    jest.spyOn(api, 'parentPreviewChildView').mockRejectedValue(new Error('x'));
+    await act(async () => {
+      fireEvent.press(lineShown()!);
+    });
+    await waitFor(() => screen.getByTestId('preview-failed'));
+    expect(screen.queryByRole('button', {name: copy.settings.preview.keep_as_is})).toBeNull();
+    expect(screen.queryByRole('button', {name: copy.settings.stop})).toBeNull();
+    expect(screen.getByRole('button', {name: copy.settings.preview.ok})).toBeTruthy();
+  });
   test('설정에서 연 미리보기는 그대로 [알겠어요] 하나', async () => {
     await renderParentScreen({route: 'FamilyPreview', ready: 'preview-device'});
     await waitFor(() => expect(screen.queryByTestId('preview-loading')).toBeNull());
@@ -207,3 +240,21 @@ function StyleSheetFlat(el: {props: {style?: unknown}}) {
   const {StyleSheet} = require('react-native');
   return StyleSheet.flatten(typeof el.props.style === 'function' ? el.props.style({pressed: false}) : el.props.style);
 }
+
+describe('useFoldGap: 요소 수가 늦게 늘면 따라간다(P7 Q13 한 줄, 리뷰)', () => {
+  test('3 → 4개가 되면 넷째 요소도 접힘 판정에 든다', () => {
+    const {renderHook} = require('@testing-library/react-native');
+    const {useFoldGap} = require('../src/ui/ds/useFoldGap');
+    const lay = (y: number, height: number) => ({nativeEvent: {layout: {x: 0, y, width: 300, height}}});
+    const {result, rerender} = renderHook(({n}: {n: number}) => useFoldGap(n, 16, 1), {initialProps: {n: 3}});
+    act(() => {
+      result.current.onViewport(400);
+      result.current.onBlock(lay(0, 0));
+      [100, 100, 100].forEach((h, i) => result.current.onItem(i)(lay(0, h)));
+    });
+    expect([0, 1, 2, 3].map(i => result.current.gapStyle(i))).toEqual([undefined, undefined, undefined, undefined]);
+    rerender({n: 4});
+    act(() => result.current.onItem(3)(lay(0, 80))); // 3*100 + 3*16 = 348 에서 시작, 428 에서 끝 → 400 접힘에 걸림
+    expect(result.current.gapStyle(3)).toEqual({marginTop: expect.any(Number)});
+  });
+});

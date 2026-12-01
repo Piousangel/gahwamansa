@@ -14,8 +14,7 @@ import {isOffline} from '../types';
 import type {ChildParent, HistoryItem, LatestAnswer} from '../types';
 import {MonthList} from '../../shared/MonthList';
 import {useBusyLatch} from '../../ui/useBusyLatch';
-import {errorMessage} from '../course/useFinishStep';
-import {StopShareConfirm, StopShareError, stopSharing} from './StopShareConfirm';
+import {StopShareConfirm, StopShareError, stopErrorMessage, stopSharing} from './ParentSettings';
 
 const pv = copy.settings.preview;
 const ch = copy.child;
@@ -52,10 +51,15 @@ export function FamilyPreviewScreen() {
     scroll.current?.showRange(y, y + height);
   };
   const [load, setLoad] = useState<Load>({kind: 'loading'});
+  const seq = useRef(0); // 마지막 요청의 응답만 쓴다(그만 보여 주기 뒤 다시 불러올 때 앞 응답이 늦게 와 덮지 않게, Q13 리뷰)
   const fetchAll = useCallback(async () => {
+    const my = ++seq.current;
     setLoad({kind: 'loading'});
     try {
       const {summary, history} = await api.parentPreviewChildView();
+      if (my !== seq.current) {
+        return;
+      }
       const me = summary.parents[0];
       setLoad({
         kind: 'ok',
@@ -68,6 +72,9 @@ export function FamilyPreviewScreen() {
         },
       });
     } catch (e) {
+      if (my !== seq.current) {
+        return;
+      }
       const offline = isOffline(e);
       setLoad({kind: 'failed', message: offline ? offlineMessage : copy.errors.server, offline});
     }
@@ -85,21 +92,23 @@ export function FamilyPreviewScreen() {
       setConsented(false);
       setConfirm(false);
       setNotice(copy.settings.stopped);
+      scroll.current?.showRange(0, 0); // 결과 한 줄(맨 위)이 보이게 — 확인 칸까지 내려가 있었을 수 있다
       fetchAll(); // 가족에게 이제 어떻게 보이는지(보여 주지 않는 중)를 다시 불러와 보인다
     } catch (e) {
-      setStopError(errorMessage(e));
+      setStopError(stopErrorMessage(e));
     } finally {
       endBusy();
     }
   };
-  // Q13 두 버튼: P7 한 줄에서 왔고 지금 보여 주는 중일 때만(멈춘 뒤에는 [알겠어요] 하나)
-  const monthChoice = fromMonth && consented;
 
   const data = load.kind === 'ok' ? load.data : null;
   const head = data ? `${data.title}${ch.title_suffix}` : '';
   // 보여 주는 중인지는 서버 값(자녀와 같은 shared). 불러오기 전·실패 때는 이 기기의 동의 상태로 소개문만 고른다
   const shared = data ? data.shared : consented;
   const latest = data?.shared ? data.latest : null;
+  // Q13 두 버튼: P7 한 줄에서 왔고, 미리보기를 불러와 서버도 보여 주는 중이라고 할 때만(보기 전에 정하게 하지 않는다).
+  // 불러오는 중·실패·보여 주지 않는 중·멈춘 뒤에는 [알겠어요] 하나
+  const monthChoice = fromMonth && consented && !!data?.shared;
   // Q13(기획 v2.1): 서버 0068 month 가 있으면(v6 동의) 자녀 C4 와 같은 '최근 한 달 고르신 것' 목록을 지난 답 두 줄 대신 보인다
   // (키가 있으면 빈 배열이어도 목록 — 빈 상태 문구. 지난 답 줄도 같은 30일이라 함께 비어 있다)
   const monthOn = !!data?.shared && Array.isArray(data.me?.month);
@@ -127,7 +136,7 @@ export function FamilyPreviewScreen() {
           </View>
         )
       }>
-      {notice ? <Text20 testID="preview-stopped" size={22} weight="bold" accessibilityLiveRegion="polite">{notice}</Text20> : null}
+      {notice ? <Text20 testID="preview-stopped" weight="bold" accessibilityLiveRegion="polite">{notice}</Text20> : null}
       {/* 거부·철회 상태: 라이터 확정 sub_off(11-19). 보여 주는 중이면 기존 sub */}
       <Text20 testID="preview-sub" size={22} weight="bold" style={styles.ink}>{shared ? pv.sub : pv.sub_off}</Text20>
       {/* 리뷰 L3: 불러오기가 끝나 내용이 바뀌면 화면 읽기에 한 번 알린다(polite) */}

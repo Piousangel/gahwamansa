@@ -95,11 +95,13 @@ export function createPrefs(store: KeyValueStore) {
      * 없으면 null. 읽기 실패는 던진다(호출부가 '안 띄움'으로 처리 — 같은 달에 거듭 뜨지 않게)
      */
     monthPreviewShown: (tag: string): Promise<string | null> => store.getItem(accountKey(MONTH_PREVIEW_KEY, tag)),
-    markMonthPreviewShown: async (tag: string, ym: string) => {
+    /** 기록 성공 여부를 돌려준다(실패면 호출부가 줄을 띄우지 않는다 — 매 P7 마다 뜨지 않게) */
+    markMonthPreviewShown: async (tag: string, ym: string): Promise<boolean> => {
       try {
         await store.setItem(accountKey(MONTH_PREVIEW_KEY, tag), ym);
+        return true;
       } catch {
-        // 무시(저장 못 하면 다음 P7 에 한 번 더 뜰 수 있다)
+        return false;
       }
     },
     zoomOpened: () => getBool(ZOOM_OPENED, false),

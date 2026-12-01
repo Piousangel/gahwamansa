@@ -19,7 +19,7 @@ import {useCourseBgm} from './useCourseBgm';
 import {AlbumMount, type MountMotion} from './AlbumMount';
 import {WeekStampStrip, showWeekStrip} from './WeekStampStrip';
 import {BIG_TEXT_SCALE, isBigText} from '../../ui/bigText';
-import {claimMonthPreview} from './monthPreview';
+import {markMonthPreview, monthPreviewDueFor} from './monthPreview';
 
 const d = copy.done;
 const WEEK_WAIT_MS = 1500;
@@ -51,23 +51,20 @@ const tween = (val: Animated.Value, toValue: number, duration: number, delay = 0
 export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'CourseDone'>) {
   const {api, content, consented} = useSession();
   const linked = !!content?.linked;
-  // 기획 v2.1 Q13: 그달(KST) 첫 P7 이면 맨 아래 '가족에게 이렇게 보여요' 한 줄(푸시 아님). 보여 주는 중(연결 + 동의)일 때만 판정·기록하고,
-  // 판정은 들어올 때 한 번(계정별 기기 기억값). 줄은 연출이 끝난 뒤(phase done) 보인다 — 도장·모션·첫 포커스(제목)는 그대로.
-  // 미리보기에서 그만 보여 주기를 하고 돌아오면 consented 가 false 라 줄을 거둔다
-  const [monthDue, setMonthDue] = useState(false);
+  // 기획 v2.1 Q13: 그달(KST) 첫 P7 이면 맨 아래 '가족에게 이렇게 보여요' 한 줄(푸시 아님). 보여 주는 중(연결 + 동의)일 때만.
+  // 판정(읽기)은 들어올 때 한 번, 그달 기록은 연출이 끝나 줄을 실제로 그릴 때(phase done) — 연출 중에 나가면 그달 몫이 쓰이지 않는다.
+  // 도장·모션·첫 포커스(제목)는 그대로. 미리보기에서 그만 보여 주기를 하고 돌아오면 consented 가 false 라 줄을 거둔다
+  const [monthDue, setMonthDue] = useState<{tag: string; ym: string} | null>(null);
+  const [monthShown, setMonthShown] = useState(false);
   const sharing = linked && consented;
-  const claimed = useRef(false);
+  const asked = useRef(false);
   useEffect(() => {
-    if (!sharing || claimed.current) {
+    if (!sharing || asked.current) {
       return undefined;
     }
-    claimed.current = true;
+    asked.current = true;
     let on = true;
-    api
-      .accountTag()
-      .catch(() => null)
-      .then(tag => claimMonthPreview({shared: true, tag}))
-      .then(due => on && due && setMonthDue(true));
+    monthPreviewDueFor(api, true).then(due => on && due && setMonthDue(due));
     return () => {
       on = false;
     };
@@ -237,6 +234,18 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
     };
   }, [phase, musicAvailable, musicOn, firstDoneDay]);
 
+  // Q13 한 줄: 연출이 끝나면 그달을 기록하고, 기록이 되면 그린다(기록 실패면 그리지 않음 — 매 P7 마다 뜨지 않게)
+  useEffect(() => {
+    if (phase !== 'done' || !monthDue || monthShown) {
+      return undefined;
+    }
+    let on = true;
+    markMonthPreview(monthDue.tag, monthDue.ym).then(ok => on && ok && setMonthShown(true));
+    return () => {
+      on = false;
+    };
+  }, [phase, monthDue, monthShown]);
+
   const todayIdx = kstWeekdayIndex();
   const days = week ? stampsFromDates(week.weekStart, week.doneDates) : null;
   const firstStamp = !!days && days[todayIdx] && days.filter(Boolean).length === 1;
@@ -277,7 +286,7 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
     </Animated.View>,
     ...(bodyFirst ? [mount] : []),
     // Q13 한 줄: 맨 아래(본문 먼저 배치면 마운트 아래). 누르면 실제 자녀 화면 미리보기(P13 재사용) + 같은 무게 두 버튼
-    ...(monthDue && sharing && phase === 'done'
+    ...(monthShown && sharing
       ? [<Button key="month" kind="text" size="inline" testID="p7-month-preview" label={d.month_preview} onPress={() => navigation.navigate('FamilyPreview', {from: 'month'})} />]
       : []),
   ];
