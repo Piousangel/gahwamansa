@@ -21,6 +21,7 @@ import {NotifyRows} from './NotifyRows';
 import {AppInfoRows} from './AppInfoRows';
 import {bgmAsset} from '../../lib/bgmAsset';
 import {track} from '../track';
+import {focusLater} from '../../ui/screenTitle';
 import type {Api} from '../types';
 
 const t = copy.settings;
@@ -35,11 +36,16 @@ export async function stopSharing(api: Api): Promise<void> {
 /**
  * '그만 보여 주기' 확인 한 단계(설정 P13 칸 그대로): 제목 · 지난 답이 지워진다는 사실 · [닫기] · [그만 보여 주기].
  * 기획 v2.1 Q13 미리보기도 이 칸을 그대로 쓴다(확인 단계가 설정과 달라지지 않게).
+ * 칸이 열리면 화면 읽기 초점을 칸 제목(머리글)으로 옮긴다(#309 QA-2 M2 — 누른 버튼이 사라지거나 칸이 아래에 열려 초점을 잃지 않게).
  */
 export function StopShareConfirm({busy, onKeep, onStop, onLayout}: {busy: boolean; onKeep: () => void; onStop: () => void; onLayout?: (e: LayoutChangeEvent) => void}) {
+  const titleRef = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => focusLater(() => titleRef.current), []);
   return (
     <View testID="settings-confirm" style={styles.confirm} onLayout={onLayout}>
-      <Text20 size={26} weight="bold">{t.stop_title}</Text20>
+      <View ref={titleRef} testID="settings-confirm-title" accessible accessibilityRole="header" accessibilityLabel={t.stop_title}>
+        <Text20 size={26} weight="bold">{t.stop_title}</Text20>
+      </View>
       <Text20>{t.stop_body}</Text20>
       <BigButton label={t.keep} onPress={onKeep} />
       <BigButton variant="secondary" label={t.stop} loading={busy} onPress={onStop} />

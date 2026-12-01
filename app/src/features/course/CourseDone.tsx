@@ -287,7 +287,7 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
     ...(bodyFirst ? [mount] : []),
     // Q13 한 줄: 맨 아래(본문 먼저 배치면 마운트 아래). 누르면 실제 자녀 화면 미리보기(P13 재사용) + 같은 무게 두 버튼
     ...(monthShown && sharing
-      ? [<Button key="month" kind="text" size="inline" testID="p7-month-preview" label={d.month_preview} onPress={() => navigation.navigate('FamilyPreview', {from: 'month'})} />]
+      ? [<Button key="month" kind="text" size="inline" style={styles.monthLine} testID="p7-month-preview" label={d.month_preview} onPress={() => navigation.navigate('FamilyPreview', {from: 'month'})} />]
       : []),
   ];
   const fold = useFoldGap(items.length, BODY_GAP, 1);
@@ -358,4 +358,5 @@ const styles = StyleSheet.create({
   // 위 여백은 margin 으로(묶음 안 padding 은 useFoldGap 의 위치 계산에 들어가지 않아 접힘 판정이 어긋난다 — 에뮬레이터 실측 11-20)
   body: {gap: BODY_GAP, marginTop: ds.space.group},
   center: {textAlign: 'center'},
+  monthLine: {alignSelf: 'center'}, // Q13 한 줄도 나머지 P7 내용처럼 가운데(#309 QA-2 L2)
 });

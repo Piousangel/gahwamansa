@@ -135,6 +135,12 @@ describe('P7 한 줄', () => {
     expect(ids.slice(-2)).toEqual(['p7-item-mount', 'p7-item-month']);
     expect(screen.getByTestId('p7-month-preview')).toBeTruthy();
   });
+  test('한 줄은 P7 나머지처럼 가운데 정렬(#309 QA-2 L2)', async () => {
+    await openDone();
+    await waitFor(() => expect(lineShown()).toBeTruthy());
+    const {StyleSheet} = require('react-native');
+    expect(StyleSheet.flatten(screen.getByTestId('p7-month-preview-wrap').props.style).alignSelf).toBe('center');
+  });
   test('동작 줄이기(화면 읽기 포함)에서도 연출 끝 상태 뒤 한 줄이 뜬다', async () => {
     (AccessibilityInfo.isReduceMotionEnabled as unknown as jest.Mock).mockImplementation(() => Promise.resolve(true));
     await openDone();
@@ -172,15 +178,48 @@ describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
     expect(screen.queryByRole('button', {name: copy.settings.preview.ok})).toBeNull();
     expect(screen.queryByText(copy.consent.title)).toBeNull(); // 동의 화면 글을 다시 보이지 않는다
     expect(screen.queryByRole('button', {name: copy.settings.resume_yes})).toBeNull();
+    // #309 QA-2 M1 리드 결정: 두 버튼은 하단 고정이 아니라 미리보기 본문 끝(가족 화면 아래), 하단 고정 영역 없음
+    expect(screen.queryByTestId('screen-dock')).toBeNull();
+    const choice = screen.getByTestId('preview-month-choice');
+    expect(within(choice).getAllByRole('button').map(b => b.props.accessibilityLabel ?? '')).toHaveLength(2);
+    const body = screen.getByTestId('screen-body');
+    const order = body.findAll(n => ['preview-device', 'preview-notes', 'preview-month-choice'].includes(n.props?.testID)).map(n => n.props.testID);
+    expect([...new Set(order)]).toEqual(['preview-device', 'preview-notes', 'preview-month-choice']);
+  });
+  test('확인 칸이 열리면 화면 읽기 초점이 칸 제목(머리글)으로 간다(#309 QA-2 M2), 닫으면 [그만 보여 주기]로', async () => {
+    await openFromLine();
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: copy.settings.stop}));
+    });
+    const title = screen.getByTestId('settings-confirm-title');
+    expect(title.props.accessibilityRole).toBe('header');
+    expect(title.props.accessibilityLabel).toBe(copy.settings.stop_title);
+    // 초점을 받은 요소(테스트 렌더러의 호스트 컴포넌트)를 testID·읽기 이름으로 본다
+    const focusedIds = () => send.mock.calls.filter(([, ev]) => ev === 'focus').map(([n]) => {
+      const props = (n as {props?: {testID?: string; accessibilityLabel?: string}}).props ?? {};
+      return props.testID ?? props.accessibilityLabel;
+    });
+    await waitFor(() => expect(focusedIds()).toContain('settings-confirm-title'));
+    send.mockClear();
+    await act(async () => {
+      fireEvent.press(within(screen.getByTestId('settings-confirm')).getByRole('button', {name: copy.settings.keep}));
+    });
+    await waitFor(() => expect(focusedIds()).toContain(copy.settings.stop));
+    send.mockRestore();
   });
   test('[이대로 둘게요] → P7 로 돌아가고 동의는 그대로', async () => {
     const api = await openFromLine();
     const withdraw = jest.spyOn(api, 'withdrawConsent');
+    const give = jest.spyOn(api, 'giveConsent');
+    const log = jest.spyOn(api, 'logEvent');
     await act(async () => {
       fireEvent.press(screen.getByRole('button', {name: copy.settings.preview.keep_as_is}));
     });
     await waitFor(() => screen.getByTestId('p7-title'));
     expect(withdraw).not.toHaveBeenCalled();
+    expect(give).not.toHaveBeenCalled(); // 다시 동의를 받지 않는다(#309 QA-3 L1)
+    expect(log.mock.calls.map(c => c[0]).filter(n => /consent/.test(String(n)))).toEqual([]); // 동의 이벤트 없음
   });
   test('[그만 보여 주기] → 설정과 같은 확인 한 단계 → 철회(consent_revoked) → 보여 주지 않는 중 미리보기', async () => {
     const api = await openFromLine();
@@ -228,6 +267,18 @@ describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
     expect(screen.queryByRole('button', {name: copy.settings.stop})).toBeNull();
     expect(screen.getByRole('button', {name: copy.settings.preview.ok})).toBeTruthy();
   });
+  test('설정의 같은 확인 칸도 열리면 초점이 칸 제목으로(공용 StopShareConfirm, #309 QA-2 M2)', async () => {
+    await renderParentScreen();
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    await act(async () => {
+      fireEvent.press(screen.getAllByRole('button', {name: new RegExp(copy.settings.stop)})[0]);
+    });
+    expect(screen.getByTestId('settings-confirm-title').props.accessibilityRole).toBe('header');
+    await waitFor(() =>
+      expect(send.mock.calls.filter(([, ev]) => ev === 'focus').map(([n]) => (n as {props?: {testID?: string}}).props?.testID)).toContain('settings-confirm-title'),
+    );
+    send.mockRestore();
+  });
   test('설정에서 연 미리보기는 그대로 [알겠어요] 하나', async () => {
     await renderParentScreen({route: 'FamilyPreview', ready: 'preview-device'});
     await waitFor(() => expect(screen.queryByTestId('preview-loading')).toBeNull());
@@ -256,5 +307,19 @@ describe('useFoldGap: 요소 수가 늦게 늘면 따라간다(P7 Q13 한 줄, �
     rerender({n: 4});
     act(() => result.current.onItem(3)(lay(0, 80))); // 3*100 + 3*16 = 348 에서 시작, 428 에서 끝 → 400 접힘에 걸림
     expect(result.current.gapStyle(3)).toEqual({marginTop: expect.any(Number)});
+  });
+  test('4 → 3개로 줄면(철회 뒤 한 줄이 사라짐) 넷째 간격이 풀리고 남은 요소로 다시 판정한다(#309 QA-2 L5)', () => {
+    const {renderHook} = require('@testing-library/react-native');
+    const {useFoldGap} = require('../src/ui/ds/useFoldGap');
+    const lay = (y: number, height: number) => ({nativeEvent: {layout: {x: 0, y, width: 300, height}}});
+    const {result, rerender} = renderHook(({n}: {n: number}) => useFoldGap(n, 16, 1), {initialProps: {n: 4}});
+    act(() => {
+      result.current.onViewport(400);
+      result.current.onBlock(lay(0, 0));
+      [100, 100, 100, 80].forEach((h, i) => result.current.onItem(i)(lay(0, h)));
+    });
+    expect(result.current.gapStyle(3)).toEqual({marginTop: expect.any(Number)});
+    rerender({n: 3});
+    expect([0, 1, 2, 3].map(i => result.current.gapStyle(i))).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
