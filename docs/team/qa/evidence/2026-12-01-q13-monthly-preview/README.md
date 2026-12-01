@@ -50,3 +50,26 @@ TalkBack 앱이 없는 이미지라서 소리 대신 계층으로 확인했다.
 - L2 100% 한 줄이 왼쪽 정렬이다(`size="inline"` = `alignSelf: flex-start`). 나머지 P7은 가운데 정렬이다.
 - L3 copy 주석은 '200% 한 줄(추정)'이지만 실측은 두 줄이다.
 - L4 200% 확인 칸의 아래 버튼이 처음엔 잘려 보인다. 스크롤하면 닿는다.
+
+## 재확인 r2 — `e6d1d55e` (2026-12-01 23:24~23:30)
+
+- 조건은 위와 같다. 같은 APK·fake·Metro 8092를 쓰고 임시 변경도 같다(되돌렸다). 끝난 뒤 size·density·font_scale 원상복구를 확인했고 에뮬레이터·Metro를 껐다.
+- 부하 15 이하를 기다려 23:22에 시작했다. 22:22~23:22에는 30~76이었다.
+  - 찍는 동안은 6.7~14.7이었다. 200% 장면을 띄울 때만 잠깐 25.8이었고, 14.1로 내려간 뒤 찍었다.
+  - 첫 실행 때 부하의 여파로 System UI ANR 창이 한 번 떴다. [Wait]로 닫았고 앱과는 무관하다.
+- 확인: `tsc` 0, `eslint` 0. monthPreview·familyPreview·consentFlow·courseDone·p7*·auditFixes·settingsLink는 91/91 통과했다.
+
+| 파일 | 내용 | 결과 |
+|---|---|---|
+| r2-p100-12-p7-line | P7 한 줄 | 가운데 정렬(L2 반영) ✅ |
+| r2-p100-13-preview-first | 미리보기 첫 화면 | 하단 고정이 비었다. 첫 화면에 기기 틀과 '부모님의 최근 답' 카드가 보인다(M1 반영) ✅ |
+| r2-p100-14-preview-end-buttons | 본문 끝 | [그만 보여 주기]/[이대로 둘게요] 둘 다 176px로 같은 모양이고 같은 순서다 ✅ |
+| r2-p100-15-stop-confirm | 확인 칸 | 제목이 header 노드(`settings-confirm-title`)가 됐다(M2 반영) ✅ |
+| r2-p100-17-settings-confirm | 설정 P13 확인 칸 | 공용 칸이고 모양은 그대로다. 제목 header ✅ |
+| r2-b200-11-p7-line | 200% 한 줄 | 두 줄, 가운데 ✅ |
+| r2-b200-12-preview-first | 200% 미리보기 첫 화면 | 소개문이 길어 기기 틀은 화면 끝에 머리만 보인다. 하단은 비었다. '더 있음' 띠(MoreBand)는 없고 흐림만 있다(아래 L) |
+| r2-b200-13-preview-end-buttons | 200% 본문 끝 | 두 버튼 같은 무게 ✅ |
+| r2-b200-14/15-stop-confirm | 200% 확인 칸 | 처음엔 [그만 보여 주기]가 아래 끝에 걸린다(y 1688~1760). 스크롤하면 1276~1551로 완전히 닿는다 ✅. MoreBand는 없고 흐림만 있다 |
+
+- 초점 이동(M2)은 TalkBack이 없는 이미지라 소리로 확인하지 못했다. 코드(`focusLater` → 제목 header)와 계층(header 노드)으로만 확인했다.
+- 남은 L: FamilyPreview는 예전 `Screen`이라 MoreBand가 없다. 이제 결정 버튼이 스크롤 끝에만 있어서, 아래에 더 있다는 표시가 흐림 하나뿐이다.
