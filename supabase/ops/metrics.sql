@@ -193,3 +193,18 @@ cohort as (
 select count(*) as cohort, count(*) filter (where back) as returned_d7,
        round(100.0 * count(*) filter (where back) / nullif(count(*), 0), 1) as pct
   from cohort;
+
+-- ⑭ 가드: 동의 철회 주간 수(성장 리뷰 3.3 'consent_revoked 주간 수'). 같은 KST 주(월요일 시작)에 consent_revoked 를 남긴 어르신 수·건수.
+--    d_from·d_to 는 월요일로 둔다(⑫와 같음). 이번 주는 아직 끝나지 않은 값.
+--    ⚠ 계측 변화 주의(대기열 86): #315(12-02 기준 열림)가 병합되면 P16 '연결된 가족' 화면의 '그만 보여 주기'도 consent_revoked 를 남긴다.
+--      그 전에는 설정 P13·Q13 미리보기 두 경로만 잡혔다(P16 철회는 서버에서는 철회됐지만 이벤트 누락) → 그 전 기간 값은 하한값이다.
+--      #315 병합일(그리고 그 판 앱의 출시·보급) 전후로 철회 수를 나란히 비교하지 않는다 — 늘어난 몫의 일부는 계측이 넓어진 것이다.
+--      consent_revoked 에는 앱 판(app_version)이 실리지 않아 옛 앱·새 앱 철회를 쿼리로 가를 수 없다. 비교는 새 판 보급 뒤 주끼리만.
+with p as (select date '2026-11-30' as d_from, date '2026-12-14' as d_to)
+select date_trunc('week', (e.ts at time zone 'Asia/Seoul')::date)::date as week,
+       count(distinct e.profile_id) as revoked_parents, count(*) as revoked_events
+  from public.events e join public.families f on f.id = e.family_id, p
+ where e.name = 'consent_revoked' and not f.is_review and not f.is_test
+   and (e.ts at time zone 'Asia/Seoul')::date >= p.d_from and (e.ts at time zone 'Asia/Seoul')::date < p.d_to
+ group by 1
+ order by 1;
