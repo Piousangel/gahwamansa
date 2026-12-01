@@ -73,3 +73,57 @@
   - ① P16을 `api.withdrawConsent()` 직접 호출로 되돌림 → parentFamily 1건 실패.
   - ② `moreBand` prop 제거 → monthPreview 200% 시험 1건 실패.
   - ③ `stopSharing`이 `consent_revoked`를 두 번 보냄 → 설정·Q13·P16 3건 실패.
+
+## 재확인 r2 — `c377e6cb` (M1·L1 반영, 공용 Screen·DsScreen 변경) (2026-12-02 01:09~01:20)
+
+- 조건은 위와 같다. 같은 APK·fake·Metro 8092를 썼다.
+- 맥 부하 1분 평균은 시작 때 5.4~17.7, 찍는 동안 12~17이었다.
+- 임시 변경은 모두 되돌렸다.
+  - Q13용: App.tsx·CourseHome은 위와 같다.
+  - 자녀 화면용: App.tsx `role="child" restore={false}`.
+  - 비교 한 장: DsScreen `onViewport`에서 `bandInset`만 잠깐 뺐다.
+- 끝난 뒤
+  - size·density를 reset했고 font_scale 1.0, 내비게이션 gestural을 확인했다.
+  - reverse를 지우고 에뮬레이터·Metro를 껐다.
+
+| 파일 | 내용 | 결과 |
+|---|---|---|
+| r2-p100-21-preview-gesture | Q13 미리보기, 제스처 | 띠가 제스처 막대 **위**에 놓인다. 아래에 inset 여백이 있다 ✅ (M1 해결) |
+| r2-p100-24-preview-3button | Q13 미리보기, 3버튼 | 띠가 ◀●■ 막대 **위**에 놓인다 ✅ (M1 해결) |
+| r2-p100-22-stop-confirm-gesture | 끝까지 내린 뒤 [그만 보여 주기] → 확인 칸 | **칸의 [그만 보여 주기] 아래쪽 약 12dp가 띠 밑에 가린다**(버튼 1485~1628px 중 아래가 잘림). r1보다 더 가린다(아래 M2) |
+| r2-p100-23-stop-confirm-gesture-end | 손으로 내림 | 약 110px(40dp) 더 내려가야 칸 끝이 보인다 |
+| r2-p100-25-stop-confirm-3button | 같은 동작, 3버튼 | **[그만 보여 주기] 버튼 글자가 반쯤 잘린다**(버튼 1485~1562px만 보임). 띠 + 3버튼 inset(48dp)만큼 가린다(M2) |
+| r2-b200-26-p1-first | P1 첫 화면 200% | 넘치지 않아 띠가 없다. 접힘·배치가 그대로다 ✅ |
+| r2-b200-27-c0b-nokb | C0-b 이메일 200% | Dock에 [인증번호 받기]가 있다. 띠는 Dock 위에 있다 ✅ |
+| r2-b200-28-c0b-kb | C0-b 자판 열림 200% | 320×640 200%에서는 Dock이 풀리지 않는다(40% 안). 띠는 Dock 위, 여백 0 ✅. 자판 위 빈 띠 여백은 이 크기에서 재현되지 않았다(아래 L3) |
+| r2-b200-30-child-album-tabs | 자녀 앨범(하단 탭 안) | 탭 막대 위에 덧붙는 여백이 없다 ✅ |
+| r2-b200-31-child-settings-first | ChildSettings(Dock 없는 DsScreen) 200% | 띠가 제스처 막대 위에 놓인다 ✅. 접힘: '계정' 카드는 접힘 아래로 내려간다 |
+| r2-b200-33-child-settings-first-old-fold | 비교: 접힘 창에서 `bandInset`을 빼지 않은 것 | 31과 **같다**. 접힘 회귀가 없다. 카드 윗부분 흰 줄(약 7dp)은 원래 있던 것이다 |
+| r2-b200-32-child-settings-end | ChildSettings 끝 | 띠가 사라진다 ✅ |
+
+### r2 판정 메모
+
+- **M1 해결**: 제스처·3버튼 모두에서 띠가 내비게이션 위에 놓인다.
+  - 하단 탭 안 화면·Dock 있는 화면에는 여백이 붙지 않는다(코드·캡처 모두).
+  - `moreBand`를 쓰는 곳은 DsScreen 전체와 FamilyPreview뿐이다. 다른 옛 Screen 화면(흐림)은 `bandInset`·showRange 새 경로를 타지 않는다.
+- **M2 (L1 미해결 → 악화) 확인 칸 showRange가 띠 자리를 빼지 못한다**
+  - 기기에서는 칸의 onLayout(showRange)보다 ScrollView `onContentSizeChange`가 먼저 와서 `box.content`가 이미 커져 있다.
+  - 그러면 `content - rawView - y > 4`라 `bandHidden=false`로 판정한다. 그런데 띠는 아직 그려지지 않았다(`more` state가 다음 렌더). 그래서 창을 줄이지 않고 맞춘다.
+  - 그 뒤 띠가 나오면서 창이 '띠 24 + inset'만큼 줄어든다. 제스처에서는 약 40dp, 3버튼에서는 약 64dp가 가린다.
+  - 3버튼에서는 결정 버튼 글자가 반쯤 잘린다(R-19 '잘림 없음'). r1의 L1(약 12dp, 테두리만)보다 커져서 M으로 올린다.
+  - jest 시험(L1)은 content를 바꾸지 않은 채 showRange를 불러 이 순서를 재현하지 못한다.
+  - 제안: 띠가 **실제로 그려졌는지**를 ref로 들고(`more` state를 ref에 반영) 그 값으로 판정한다. 또는 띠 래퍼 onLayout에서 마지막 showRange 범위를 한 번 다시 맞춘다. 시험은 `contentSizeChange`(칸만큼 증가) → 칸 `layout` 순서로 쏜다.
+- **L3 자판 열림 + Dock 풀림(`dockReleaseOnKeyboard`)에서 `bandInset`이 남는다(코드)**
+  - `useMoreBandInset(!!dock && !undock)`은 자판이 열려 Dock이 풀린 C0-b에서 `insets.bottom`을 띠 아래에 붙인다. 이때 내비게이션은 자판 밑이다.
+  - DsScreen의 Dock 여백은 이미 `kb > 0 ? 0 : insets.bottom`으로 처리한다.
+  - 320×640 200%에서는 Dock이 풀리지 않아 기기 재현은 못 했다(r2-b200-28).
+  - 제안: `useMoreBandInset(hasBottom || kb > 0)`처럼 자판 높이를 함께 본다.
+
+### r2 확인
+
+- `tsc --noEmit` 0
+- `eslint .` 오류 0 / 경고 217
+- `npm test`(통합 제외, `caffeinate -i -s`) 183 묶음 / 2114건 통과
+- 일부러 깨기 2건 모두 잡혔고 되돌렸다.
+  - 탭 안 판정 제거 → 탭 시험 실패.
+  - showRange 띠 자리 빼기 제거 → L1 시험 실패.
