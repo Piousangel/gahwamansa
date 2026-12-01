@@ -17,12 +17,14 @@ import {createFakeTokenSource, setTokenSourceForTest} from '../src/push/tokenSou
 import {__resetInviteSourcesForTests} from '../src/lib/linkSources/native';
 import {subscribeInvite, type InviteBanner} from '../src/lib/linkSources';
 import {confirmDeleteAll, press, toHomeConsented} from '../testUtils/flow';
+import {setupHangingRequests} from '../testUtils/hangingRequest';
 import {setupWarmAppRoot} from '../testUtils/warm';
 
 // 첫 테스트만 콜드 스타트(첫 로드·첫 렌더)를 떠안지 않게 파일 시작 때 한 번 예열(#245 M2, testUtils/warm)
 setupWarmAppRoot();
 
-const never = () => new Promise<never>(() => {});
+// 끝나지 않는 지우기 — 테스트 끝에 거절해 화면의 50초 안전망 타이머를 정리한다(대기열 74·#308 QA M1, testUtils/hangingRequest)
+const hangingDelete = setupHangingRequests();
 const HOST = 'example.test';
 const LINK = `https://${HOST}/c#123456`; // 파서가 받는 형식(codeFromInviteLink: https://{APP_LINK_HOST}/c#번호)
 
@@ -64,7 +66,7 @@ test('어르신: 모두 지우는 중 일일 알림을 눌러도 지우기 화�
   const src = createFakeTokenSource();
   setTokenSourceForTest(src);
   const api = createFakeApi({consented: true});
-  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(never);
+  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete);
   const log = jest.spyOn(api, 'logEvent');
   await toHomeConsented(api);
   await press('설정');
@@ -85,7 +87,7 @@ test('자녀: 계정 지우는 중 연결 알림을 눌러도 지우기 화면�
   const src = createFakeTokenSource();
   setTokenSourceForTest(src);
   const api = createFakeApi({consented: true, parentTitle: '엄마', deleteScope: 'child'});
-  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(never);
+  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete);
   render(<AppRoot api={api} role="child" />);
   await waitFor(() => screen.getByRole('button', {name: '설정'}));
   await press('설정');
@@ -104,7 +106,7 @@ test('자녀: 계정 지우는 중 연결 알림을 눌러도 지우기 화면�
 
 test('어르신: 지우는 중 초대 링크(App Link)를 받아도(번호는 저장소에 들어감) 화면을 옮기지 않는다', async () => {
   const api = createFakeApi({consented: true});
-  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(never);
+  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete);
   await toHomeConsented(api);
   await press('설정');
   await press('모두 지우기');
@@ -120,7 +122,7 @@ test('어르신: 지우는 중 초대 링크(App Link)를 받아도(번호는 �
 
 test('자녀: 지우는 중 초대 링크(App Link)를 받아도 화면을 옮기지 않는다(#205 리뷰 L)', async () => {
   const api = createFakeApi({consented: true, parentTitle: '엄마', deleteScope: 'child'});
-  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(never);
+  const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete);
   render(<AppRoot api={api} role="child" />);
   await waitFor(() => screen.getByRole('button', {name: '설정'}));
   await press('설정');

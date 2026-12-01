@@ -6,7 +6,7 @@ import type {
 } from './types';
 import {isCheerKey, type MyCheers} from '../api/contract/cheers';
 import type {HistoryDay} from '../api/contract/history';
-import type {FailReason} from '../copy/copy';
+import {CONSENT_VERSIONS, type FailReason} from '../copy/copy';
 import {pairShort} from '../lib/childFormat';
 import {isFeatureOn} from '../lib/features';
 import type {PassOnKey, SavePassOnResult, SaveRecallResult} from '../api/contract/fiveSteps';
@@ -427,8 +427,8 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       return {scope: opts.deleteScope ?? 'parent'};
     },
     async giveConsent(version: string) {
-      // 서버 supabase/migrations/20261116000035_security_followups.sql 29행: 버전 형식 '^v[0-9]{1,3}$' 아니면 invalid_version(#181 리뷰 M1)
-      if (!/^v[0-9]{1,3}$/.test(version)) {
+      // 서버 0069(consent_versions() 허용 목록): 목록에 없으면 invalid_version. 0035의 형식 검사('^v[0-9]{1,3}$')는 0069가 대신했다(대기열 72)
+      if (!CONSENT_VERSIONS.includes(version)) {
         throw new ServerError('give_consent', 'invalid_version', 'P0001');
       }
       consented = true;

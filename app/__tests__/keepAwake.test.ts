@@ -1,4 +1,5 @@
 // 대기열 65: 맥 유지보수 잠자기(~900초) 동안 jest 스위트가 한꺼번에 멈췄다 시간 초과로 실패 → 실행 동안 잠자기 방지 + 잠들었으면 경고
+declare const process: {pid: number; ppid: number; platform: string; env: Record<string, string | undefined>};
 const {keepAwakeCommand, createGapTracker, sleepWarning, SLEEP_GAP_MS} = require('../testUtils/keepAwake');
 const jestConfig = require('../jest.config');
 const integrationConfig = require('../jest.integration.config');
@@ -48,5 +49,65 @@ describe('잠자기 감지(1초 tick 사이 틈)', () => {
   it('부하로 tick 이 몇 초 밀린 정도(30초 미만)는 잠자기로 치지 않는다', () => {
     expect(ticks(0, [1_000, 8_000, 8_000 + SLEEP_GAP_MS - 1])).toBe(0);
     expect(sleepWarning(0)).toBeNull();
+  });
+});
+
+// 대기열 73(#306 리뷰 L1): caffeinate 에 넘기는 pid 를 고정한다. keepAwakeCommand 단위 시험만으로는
+// jestGlobalSetup 이 process.pid 대신 process.ppid 등을 넘겨도 통과했다 → spawn 을 목으로 바꿔 실제 인자와 teardown 의 kill 을 본다.
+describe('globalSetup·globalTeardown 이 실제로 띄우고 거두는 caffeinate', () => {
+  const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const realAllow = process.env.JEST_ALLOW_SLEEP;
+  const g = globalThis as unknown as {__jestKeepAwake?: unknown; __jestSleepWatch?: {timer: ReturnType<typeof setInterval>}};
+
+  const load = () => {
+    jest.resetModules();
+    const child = {on: jest.fn(), unref: jest.fn(), kill: jest.fn()};
+    const spawn = jest.fn(() => child);
+    jest.doMock('child_process', () => ({spawn}));
+    return {
+      child,
+      spawn,
+      setup: require('../testUtils/jestGlobalSetup') as () => Promise<void>,
+      teardown: require('../testUtils/jestGlobalTeardown') as () => Promise<void>,
+    };
+  };
+
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', {...realPlatform, value: 'darwin'}); // CI 리눅스에서도 맥 경로를 시험
+    delete process.env.JEST_ALLOW_SLEEP;
+  });
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', realPlatform);
+    if (realAllow === undefined) {
+      delete process.env.JEST_ALLOW_SLEEP;
+    } else {
+      process.env.JEST_ALLOW_SLEEP = realAllow;
+    }
+    if (g.__jestSleepWatch) {
+      clearInterval(g.__jestSleepWatch.timer);
+    }
+    delete g.__jestKeepAwake;
+    delete g.__jestSleepWatch;
+    jest.dontMock('child_process');
+  });
+
+  it('jest 주 프로세스(globalSetup 을 부른 프로세스) 자신의 pid 를 -w 로 넘기고, teardown 이 그 caffeinate 를 끈다', async () => {
+    const {child, spawn, setup, teardown} = load();
+    await setup();
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledWith('/usr/bin/caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
+    expect(String(process.ppid)).not.toBe(String(process.pid)); // ppid 로 바꾸면 위 기대가 깨진다
+    expect(child.unref).toHaveBeenCalled();
+    expect(child.kill).not.toHaveBeenCalled();
+    await teardown();
+    expect(child.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('JEST_ALLOW_SLEEP=1 이면 띄우지 않고 teardown 도 끌 것이 없다', async () => {
+    process.env.JEST_ALLOW_SLEEP = '1';
+    const {spawn, setup, teardown} = load();
+    await setup();
+    expect(spawn).not.toHaveBeenCalled();
+    await expect(teardown()).resolves.toBeUndefined();
   });
 });
