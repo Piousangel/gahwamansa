@@ -4,7 +4,8 @@
 #   가드: ① ref 자리표시 그대로 ② Vault project_url 없음(로컬) ③ project_url이 다른 프로젝트(production 흉내)
 #         ④ production에서 production ref를 잘못 넣음(스위치 꺼짐) ⑤ staging인데 dev_reset_enabled 꺼짐
 #         → 모두 ERROR, 아무것도 바뀌지 않음(동의·답·백업 표 그대로).
-#   본 실행: v4·v5·v999만 초기화(동의 null·버전 null·답 0·② 고른 것 0·첫 답 큐 처리 표시·이력 withdrawn·백업), v6·철회·심사 가족은 그대로.
+#   부분 실행(#311 QA-3 H1): production 흉내에서 do 블록(가드)을 뺀 나머지만·do 블록만 선택 실행 → 아무것도 안 바뀜.
+#   본 실행: v4·v5·v999만 초기화(동의 null·버전 null·답 0·② 고른 것 0·첫 답 큐 처리 표시·이력 withdrawn·개수 기록), v6·철회·심사 가족은 그대로.
 #   멱등: 한 번 더 돌리면 대상 0명, 백업 수 그대로.
 #   사용: supabase/ops/tester-reset-check.sh   (PORT_BASE=561 로 대역 지정 가능 — temp-stack-lib.sh, KEEP=1 이면 끝나도 스택을 남김 — 직접 지울 것)
 # 전제: Docker. 공유 로컬 DB(54322)·staging·원격에는 쓰지 않는다(임시 스택 전용). CI 에는 넣지 않음(약 1~2분).
@@ -106,10 +107,19 @@ echo "== 처음 상태: $BEFORE"
 
 echo "== [A] 사전 확인"
 section A | P
-check "[A] 대상 합계(v4·v5·v999 = 3명, 답 6·② 3·첫 답 큐 3)" "3 | 6 | 3 | 0 | 3" "$(section A | P | grep -E '^ \|  \| ' | sed -E 's/^ \|  \| //')"
+check "[A] 대상 합계(v4·v5·v999 = 3명, 답 6·② 3·첫 답 큐 3·형식 밖 0)" "3 | 6 | 3 | 0 | 3 | 0" "$(section A | P | grep -E '^ \|  \| ' | sed -E 's/^ \|  \| //')"
 
 run_b() { # $1 = 넣을 ref(빈 값이면 자리표시 그대로)
   if [ -n "$1" ]; then section B | sed "s/<staging-ref>/$1/"; else section B; fi | P 2>&1 || true
+}
+# 부분 실행(#311 QA-3 H1): SQL Editor 선택 실행·오류 뒤 아랫부분 재실행 흉내
+b_without_do() { section B | awk '/^do \$\$/{skip = 1} !skip {print} /^end \$\$;/{skip = 0}' | sed "s/<staging-ref>/$1/"; }
+b_only_do() { section B | awk '/^do \$\$/{on = 1} on {print} /^end \$\$;/{on = 0}'; }
+partial() { # 이름, 기대 오류 정규식(- = 오류 없어도 됨), SQL(표준 입력)
+  local out
+  out=$(P 2>&1 || true)
+  if [ "$2" = "-" ] || printf '%s' "$out" | grep -qE "$2"; then echo "PASS 부분 실행 $1"; else echo "FAIL 부분 실행 $1 — 출력: $(printf '%s' "$out" | tail -3)"; FAILS=$((FAILS + 1)); fi
+  check "부분 실행 $1 뒤 아무것도 안 바뀜" "$BEFORE" "$(P -c "$STATE")"
 }
 guard() { # 이름, 기대 오류 정규식, ref
   local out
@@ -120,12 +130,17 @@ guard() { # 이름, 기대 오류 정규식, ref
 
 echo "== 가드"
 P -c "insert into public.server_flags (name, enabled) values ('dev_reset_enabled', true) on conflict (name) do update set enabled = true"
-guard "① ref 자리표시 그대로" "staging ref\(소문자 20자\)로 바꾸세요" ""
+guard "① ref 자리표시 그대로" "staging ref\(소문자 20자\)로 바꾸고" ""
 guard "② Vault project_url 없음(로컬)" "Vault project_url이 없어요" "$STG"
 P -c "select vault.create_secret('https://$PRD.supabase.co', 'project_url')" >/dev/null
 guard "③ production DB에서 staging ref 입력" "입력한 staging ref와 달라요" "$STG"
-P -c "update public.server_flags set enabled = false where name = 'dev_reset_enabled'" # production은 늘 꺼짐
+P -c "update public.server_flags set enabled = false where name = 'dev_reset_enabled'" # production은 꺼 둔다
 guard "④ production DB에서 production ref를 잘못 입력(스위치 꺼짐)" "dev_reset_enabled가 꺼져" "$PRD"
+echo "== 부분 실행(production 흉내: Vault = 다른 ref, 스위치 꺼짐)"
+b_without_do "$PRD" | partial "do 블록(가드)만 빼고 나머지 전부, production ref" -
+b_without_do "$STG" | partial "do 블록(가드)만 빼고 나머지 전부, staging ref" -
+b_only_do | partial "do 블록만 선택 실행(set_config 없음)" "staging ref\(소문자 20자\)로 바꾸고"
+{ echo "select set_config('bumo.reset_ref', '$PRD', false);"; b_only_do; } | partial "set_config + do 블록, production ref" "dev_reset_enabled가 꺼져"
 P -c "select vault.update_secret((select id from vault.secrets where name = 'project_url'), 'https://$STG.supabase.co')" >/dev/null
 check "Vault project_url = 가짜 staging" "https://$STG.supabase.co" "$(P -c "select decrypted_secret from vault.decrypted_secrets where name = 'project_url'")"
 guard "⑤ staging인데 dev_reset_enabled 꺼짐" "dev_reset_enabled가 꺼져" "$STG"
@@ -134,7 +149,7 @@ P -c "update public.server_flags set enabled = true where name = 'dev_reset_enab
 echo "== [B] 본 실행"
 OUT=$(run_b "$STG")
 echo "$OUT" | tail -1
-check "[B] 결과 줄(초기화 3명·백업 답 6·② 3·남은 대상 0)" "3 | 6 | 3 | 0" "$(echo "$OUT" | tail -1)"
+check "[B] 결과 줄(초기화 3명·지운 답 6·② 3·남은 대상 0)" "3 | 6 | 3 | 0" "$(echo "$OUT" | tail -1)"
 check "어르신 상태(v4·v5·v999 → null, v6·철회·심사 v5 그대로)" \
   "null:false,null:false,v6:true,v5:false,null:false,v5:true" \
   "$(P -c "select string_agg(coalesce(consent_version, 'null') || ':' || (consented_at is not null)::text, ',' order by id) from profiles where role = 'parent'")"
@@ -144,8 +159,14 @@ check "② 고른 것(트리거) — 대상 0, 나머지 3" "3" "$(P -c 'select 
 check "첫 답 큐 — 대상 3개 처리 표시, 3개 미발송" "3" "$(P -c "select count(*) from notification_queue where sent_at is null")"
 check "이력 withdrawn(직전 버전) 3줄" "v4,v5,v999" "$(P -c "select string_agg(version, ',' order by version) from consent_events where action = 'withdrawn'")"
 check "도장(세션) 그대로 6" "6" "$(P -c 'select count(*) from daily_sessions')"
-check "백업 표 권한: 앱·anon·서비스 역할 0" "f" "$(P -c "select bool_or(has_table_privilege(r, 'public._backup_tester_v6_20261201_answers', 'select')) from unnest(array['anon','authenticated','service_role']) r")"
-check "백업 표 RLS 켬" "t" "$(P -c "select bool_and(relrowsecurity) from pg_class where relname like '\_backup\_tester\_v6\_%'")"
+check "기록 표 권한: 앱·anon·서비스 역할 0" "f" "$(P -c "select bool_or(has_table_privilege(r, 'public._backup_tester_v6_20261201', 'select')) from unnest(array['anon','authenticated','service_role']) r")"
+check "기록 표는 개수·옛 버전·시각만(답·② 원문 열 없음, #311 M1)" \
+  "profile_id,family_id,is_test,old_consented_at,old_consent_version,answers_deleted,recall_deleted,pass_on_deleted,reset_at" \
+  "$(P -c "select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_name = '_backup_tester_v6_20261201'")"
+check "기록 표 내용(v4·v5·v999, 답 2·② 1씩)" "v4:2:1,v5:2:1,v999:2:1" \
+  "$(P -c "select string_agg(old_consent_version || ':' || answers_deleted || ':' || recall_deleted, ',' order by old_consent_version) from _backup_tester_v6_20261201")"
+check "원문 백업 표 없음" "1" "$(P -c "select count(*) from pg_class where relname like '\_backup\_tester\_v6\_%' and relkind = 'r'")"
+check "기록 표 RLS 켬" "t" "$(P -c "select bool_and(relrowsecurity) from pg_class where relname like '\_backup\_tester\_v6\_%'")"
 
 echo "== [C] 사후 확인"
 check "[C] (v6 이상 1·v6 미만 동의 0·대상 답 0·대상 ② 0)" "1 | 0 | 0 | 0" "$(section C | P)"
@@ -153,11 +174,11 @@ check "[C] (v6 이상 1·v6 미만 동의 0·대상 답 0·대상 ② 0)" "1 | 0
 echo "== 멱등: [B] 한 번 더"
 AFTER=$(P -c "$STATE")
 OUT2=$(run_b "$STG")
-check "[B] 두 번째 결과 줄(대상 0·백업 그대로)" "0 | 6 | 3 | 0" "$(echo "$OUT2" | tail -1)"
+check "[B] 두 번째 결과 줄(대상 0)" "0 | 0 | 0 | 0" "$(echo "$OUT2" | tail -1)"
 check "두 번째 실행 뒤 상태 그대로" "$AFTER" "$(P -c "$STATE")"
 
-echo "== [D] 백업 파기(주석 풀어 실행)"
-section D | sed 's/^-- drop/drop/; s/^--            public/           public/' | P
-check "백업 표 0개" "0" "$(P -c "select count(*) from pg_class where relname like '\_backup\_tester\_v6\_%'")"
+echo "== [D] 기록 표 파기(주석 풀어 실행)"
+section D | sed 's/^-- drop/drop/' | P
+check "기록 표 0개" "0" "$(P -c "select count(*) from pg_class where relname like '\_backup\_tester\_v6\_%'")"
 
 if [ "$FAILS" -eq 0 ]; then echo "Result: PASS"; else echo "Result: FAIL ($FAILS)"; exit 1; fi

@@ -10,11 +10,12 @@
 |---|---|---|---|---|---|
 | 1 | **O-8** 마이그레이션 0057~0069 반영 | 터미널 + SQL Editor | 20분 | down 파일 있음(`supabase/down/0057~0069`). 단 0062 토큰 일회 정리는 못 되살림 | ⚠ 0062: 받기 동의 없는 계정의 푸시 토큰 삭제(발송에 쓰인 적 없는 행) |
 | 2 | **O-9** 콘텐츠 재시드 [1]~[6] + ② 보기 적재 | SQL Editor | 30분 | [4] 삭제는 못 되돌림(백업은 기록용) · ② 보기는 게시 뒤 수정 금지 | ⚠ [4] 8·9·13·14일 ③ 행과 그 답 삭제 |
-| 3 | **O-9** 테스터 v5 동의·답 초기화 | SQL Editor | 10분 | 백업 표(2027-01-01까지)로 기록만 남음, 자동 복원 없음 | ⚠ v6 미만 동의 어르신의 동의 표시·버전·답 삭제 |
-| 4 | **O-10** 푸시 staging 9단계 | 대시보드 + 터미널 + 실기기 2대 | 40분 + 다음 날 09:00 확인 | `PUSH_DRY_RUN=1` 다시 넣으면 바로 멈춤 | 아님(실발송은 테스터 기기만) |
-| 5 | 앱 빌드 · **O-11** 4단계 스위치 | 리드 PR 머지 → 빌드 | 리드 일정 | 스위치 기본값을 되돌린 빌드 | 아님 |
+| 3 | ⛔ **테스터 폰 v6 동의 빌드 설치 확인** | 테스터 기기(설정 화면 버전 줄) | 10분 | — | 아님 |
+| 4 | **O-9** 테스터 v5 동의·답 초기화 | SQL Editor | 10분 | 못 되돌림(답·② 원문은 남기지 않음 — 개수 기록만, 2027-01-01 파기) | ⚠ v6 미만 동의 어르신의 동의 표시·버전·답 삭제 |
+| 5 | **O-10** 푸시 staging 9단계 | 대시보드 + 터미널 + 실기기 2대 | 40분 + 다음 날 09:00 확인 | `PUSH_DRY_RUN=1` 다시 넣으면 바로 멈춤 | 아님(실발송은 테스터 기기만) |
+| 6 | 앱 빌드 · **O-11** 4단계 스위치 | 리드 PR 머지 → 빌드 | 리드 일정 | 스위치 기본값을 되돌린 빌드 | 아님 |
 
-순서를 바꾸지 않는다: O-9 [1]은 0061 표(② 보기)를 읽으므로 O-8 뒤, O-11 빌드는 0067(`four_steps_supported`)이 있는 서버에서만 4단계로 돈다.
+순서를 바꾸지 않는다: O-9 [1]은 0061 표(② 보기)를 읽으므로 O-8 뒤, 테스터 초기화는 **v6 빌드 설치 확인 뒤**(v5 빌드면 다시 v5로 동의되어 답만 잃음), O-11 빌드는 0067(`four_steps_supported`)이 있는 서버에서만 4단계로 돈다.
 
 ---
 
@@ -31,7 +32,7 @@ select (select max(version) from supabase_migrations.schema_migrations) as lates
            and consent_version not in ('v1','v2','v3','v4','v5','v6')) as consent_version_outside_list, -- 0069 notice와 같은 수, 0이 정상
        (select coalesce(string_agg(consent_version || '×' || n, ', '), '없음') from (
           select coalesce(consent_version, '없음') consent_version, count(*) n from public.profiles
-           where role = 'parent' and consented_at is not null group by 1 order by 1) v) as consented_by_version; -- O-9 ⑦ 대상 미리 보기
+           where role = 'parent' and consented_at is not null group by 1 order by 1) v) as consented_by_version; -- 2-2 테스터 초기화 대상 미리 보기
 ```
 - ⛔ `latest`가 `20261116000056`이 아니면 멈춤(DECISIONS 11-19: staging 0001~0056 일치가 마지막 기록).
 
@@ -81,7 +82,7 @@ select (select max(version) from supabase_migrations.schema_migrations) = '20261
        pg_get_functiondef('public.get_today_content()'::regprocedure) like '%four_steps_supported%' as four_steps_marker,   -- O-11 전제
        (select count(*) from public.device_tokens dt where not exists (select 1 from public.profiles p
           where p.user_id = dt.user_id and p.push_enabled and p.push_consented_at is not null)) = 0 as token_cleanup_done,
-       public.server_flag('dev_reset_enabled') as dev_reset_on,              -- O-9 ⑦ 가드 전제(staging은 11-19부터 켜짐)
+       public.server_flag('dev_reset_enabled') as dev_reset_on,              -- 2-2 가드 전제(staging은 11-19부터 켜짐)
        public.server_flag('pass_on_store_enabled') = false as pass_on_off,   -- L-11 전에는 꺼짐
        public.server_flag('care_lines_enabled') = false as care_off;          -- 켜는 것은 이번 범위 밖
 ```
@@ -92,6 +93,8 @@ select (select max(version) from supabase_migrations.schema_migrations) = '20261
 
 ## 2. O-9 · 콘텐츠 재시드 + ② 보기 + 테스터 초기화 (SQL Editor, postgres)
 
+### 2-1. 재시드 + ② 보기
+
 `supabase/ops/staging-reseed-2026-11-26.sql`을 **절마다 따로** 붙여 실행한다(파일 전체를 한 번에 돌리지 않음).
 
 | 절 | 실행 | 확인하고 다음으로 |
@@ -100,16 +103,25 @@ select (select max(version) from supabase_migrations.schema_migrations) = '20261
 | ② [2] 백업 | 파일 [2] | `answers_on_q` 합이 0이면 건너뜀. 아니면 실행 뒤 `select count(*) from public._backup_answers_20261126;` = 그 합 |
 | ③ [3] 첫 답 큐 | 파일 [3] select | 행이 나오면 그 id로 주석의 `update … set sent_at = now()`를 실행, 다시 select해 0행 |
 | ④ [4] 길 A 삭제 | 파일 [4] begin~commit **한 번만** | `commit` 성공. 사진 행 줄(주석)은 **풀지 않는 것이 기본** — 풀면 14d 시드가 사진 주소를 `pending://`로 다시 넣으므로 이어서 `node scripts/photos/upload-photos.mjs`(대상 staging)로 주소를 다시 올려야 한다. 풀지 여부는 리드와 정한다 |
-| ⑤ 14d 시드 | `supabase/seed_content_14d.sql` 전체 | 오류 없이 끝남. `WARNING`은 [4]에서 지운 날 밖이면 정상(게시 행 보호) — 8·9·13·14일 WARNING이면 ⛔ |
+| ⑤ 14d 시드 | `supabase/seed_content_14d.sql` 전체 | 오류 없이 끝남. ⛔ `seed: content_questions day N 문구가 DB와 다릅니다` WARNING에서 N이 8·9·13·14(방금 지운 날이 다시 안 들어감). `seed: content_photos day N …` WARNING은 사진 행을 남겼으니 **예상됨** → 날 번호만 리드에게. 그 밖 `content_questions` WARNING도 날 번호만 리드에게 |
 | ⑥ [5] 첫마디 | 파일 [5] update | `UPDATE 4`(이미 채워졌으면 0) |
 | ⑦ ② 보기 | `supabase/seed_recall_options.sql` 전체 | 마지막 결과 칸 `loaded_days` = 14, `skipped_days` = `15,16,…,30`. `ERROR`(recall seed: …)면 아무것도 안 들어감 → ⛔ |
 | ⑧ [6] 사후 확인 | 파일 [6] select | `14 \| 14`. `care_lines_enabled`는 켜지 않는다 |
-| ⑨ 테스터 초기화 [A] | `supabase/ops/staging-tester-v6-reset-2026-12-01.sql` [A] | 맨 아래 합계 줄(빈칸·빈칸)의 parents·answers·recall_picks를 메모. parents 0이면 [B] 건너뜀 |
-| ⑩ 테스터 초기화 [B] | 같은 파일 [B] — `set_config` 줄의 `<staging-ref>`를 `app/env/staging.env`의 ref로 바꿔 begin~commit 통째로 | 결과 한 줄 `reset_parents` = [A] parents, `remaining_targets` = 0. `중단: …` 오류면 아무것도 바뀌지 않음 → 문구대로 확인(다른 프로젝트 탭·스위치 꺼짐) |
-| ⑪ 테스터 초기화 [C] | 같은 파일 [C] | `below_v6_consented` 0, `answers_of_reset` 0, `picks_of_reset` 0 |
 
-- ⑩ 뒤 테스터 앱은 다음 실행 때 P2 동의(v6)를 다시 묻는다(v6 앱 빌드여야 함 — v5 빌드면 다시 v5로 동의되어 0068 게이트를 못 넘는다).
-- 백업 표 파기 날짜: 재시드 `_backup_answers_20261126`은 **2026-12-27**까지(파일 [2] 주석), 테스터 백업 4개는 **2027-01-01**에 같은 파일 [D](주석 풀어 실행). 날짜는 실행 날 + 31일 — 실행 날이 다르면 바꿔 적는다.
+- 재시드 백업 `_backup_answers_20261126`은 **2026-12-27**까지 지운다(파일 [2] 주석, 실행 날 + 31일 — 날이 다르면 바꿔 적는다).
+
+### 2-2. 테스터 v5 동의·답 초기화 (`supabase/ops/staging-tester-v6-reset-2026-12-01.sql`)
+
+⛔ **먼저 확인: 테스터 어르신 폰마다 설정 화면 버전 줄이 v6 동의 빌드인지**(리드가 알려 준 빌드 번호 이상). 하나라도 아니면 v6 빌드를 먼저 깔고 온다 — v5 빌드면 초기화 뒤 다시 v5로 동의되어 **답만 잃고** 0068 게이트를 못 넘는다. 같은 날 다시 돌리면 그사이 쌓인 답까지 또 지운다.
+
+| 절 | 실행 | 확인하고 다음으로 |
+|---|---|---|
+| ⑨ [A] 사전 확인 | 파일 [A] | 맨 아래 합계 줄(빈칸·빈칸)의 parents·answers·recall_picks를 메모. parents 0이면 [B] 건너뜀. ⛔ `bad_format`이 0이 아니면 리드(형식 밖 버전은 이력 검사에 걸려 [B]가 통째로 되돌려진다) |
+| ⑩ [B] 초기화 | 파일 [B] — `set_config` 줄의 `<staging-ref>`를 `app/env/staging.env`의 ref로 바꿔 **begin~commit을 통째로**(일부만 선택해 돌리지 않는다. 가드와 쓰기가 한 덩어리라 일부만 돌려도 쓰기는 일어나지 않지만, 결과 줄을 못 본다) | 결과 한 줄 `reset_parents` = [A] parents, `answers_deleted` = [A] answers, `remaining_targets` = 0. `중단: …` 오류면 아무것도 바뀌지 않음 → 문구대로 확인(다른 프로젝트 탭·스위치 꺼짐). `consent_events_version_check` 오류 = 형식 밖 버전 → 리드 |
+| ⑪ [C] 사후 확인 | 파일 [C] | `below_v6_consented` 0, `answers_of_reset` 0, `picks_of_reset` 0 |
+
+- ⑩ 뒤 테스터 앱은 다음 실행 때 P2 동의(v6)를 다시 묻는다.
+- 답·② **원문은 남기지 않는다**(리드 결정 — 동의 문구 '그만 보여 주면 바로 지워져요'·31일 원칙). 남는 것은 `_backup_tester_v6_20261201`의 어르신 id·옛 버전·지운 개수·실행 시각뿐이고, **2027-01-01**에 파일 [D](주석 풀어 실행)로 지운다.
 
 ---
 
