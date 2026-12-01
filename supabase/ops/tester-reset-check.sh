@@ -5,7 +5,7 @@
 #         ④ production에서 production ref를 잘못 넣음(스위치 꺼짐) ⑤ staging인데 dev_reset_enabled 꺼짐
 #         → 모두 ERROR, 아무것도 바뀌지 않음(동의·답·백업 표 그대로).
 #   부분 실행(#311 QA-3 H1·재확인 M): production 흉내에서 do 블록(가드)을 뺀 나머지만·do 블록만 선택 실행·**do 본문만(여섯 시작 줄) psql -1**
-#   → 모두 아무것도 안 바뀜(본문은 v_ids·execute 때문에 블록 밖에서 ERROR).
+#   → 모두 아무것도 안 바뀜(본문은 v_ids·execute 때문에 블록 밖에서 ERROR). **블록 안 각 줄 단독 실행(그대로·세미콜론)**도 쓰기 0·새 표 0(2차 재확인 M).
 #   가드·쓰기 줄을 고치는 PR에서는 이 스크립트를 꼭 돌린다(글자 검사 staging-tester-reset.test.mjs는 조건 무력화를 못 잡고, 이 스크립트는 CI에 없음).
 #   본 실행: v4·v5·v999만 초기화(동의 null·버전 null·답 0·② 고른 것 0·첫 답 큐 처리 표시·이력 withdrawn·개수 기록), v6·철회·심사 가족은 그대로.
 #   멱등: 한 번 더 돌리면 대상 0명, 백업 수 그대로.
@@ -145,6 +145,24 @@ b_without_do "$PRD" | partial "do 블록(가드)만 빼고 나머지 전부, pro
 b_without_do "$STG" | partial "do 블록(가드)만 빼고 나머지 전부, staging ref" -
 b_only_do | partial "do 블록만 선택 실행(set_config 없음)" "staging ref\(소문자 20자\)로 바꾸고"
 { echo "select set_config('bumo.reset_ref', '$PRD', false);"; b_only_do; } | partial "set_config + do 블록, production ref" "dev_reset_enabled가 꺼져"
+# (2차 재확인 M) 블록 안 각 줄을 한 줄씩 단독 실행 — 그대로·세미콜론 붙여서 두 번씩. 어느 줄도 쓰기를 만들면 안 된다(표 생성 포함)
+TABLES="select count(*) from pg_class where relnamespace = 'public'::regnamespace"
+T_BEFORE=$(P -c "$TABLES")
+n=0; bad=0
+while IFS= read -r line <&3; do # fd 3 — 안쪽 docker exec -i 가 표준 입력을 먹지 않게
+  [[ "$line" =~ ^[[:space:]]*$ ]] && continue
+  [[ "$line" =~ ^[[:space:]]*-- ]] && continue
+  for v in "$line" "${line%;};"; do
+    printf '%s\n' "$v" | P -1 >/dev/null 2>&1 || true
+    n=$((n + 1))
+    if [ "$(P -c "$STATE")" != "$BEFORE" ] || [ "$(P -c "$TABLES")" != "$T_BEFORE" ]; then
+      echo "FAIL 한 줄 단독 실행으로 상태가 바뀜: $v"; bad=$((bad + 1)); FAILS=$((FAILS + 1)); break 2
+    fi
+  done
+done 3< <(b_only_do | sed '1d;$d')
+if [ "$bad" -eq 0 ]; then
+  if [ "$n" -ge 60 ]; then echo "PASS 블록 안 한 줄씩 단독 실행 ${n}회(그대로·세미콜론) — 쓰기 0, 새 표 0"; else echo "FAIL 한 줄 실행 횟수가 너무 적음(${n}) — 줄 읽기 확인"; FAILS=$((FAILS + 1)); fi
+fi
 for start in "  -- 대상 프로필" "  v_ids := array(" "  -- 기록 표(개수만)" "  execute 'alter table" "  insert into public._backup_tester_v6_20261201" "  delete from public.answers"; do
   b_body_from "$start" | grep -q . || { echo "FAIL 본문 시작 줄 못 찾음: $start"; FAILS=$((FAILS + 1)); continue; }
   b_body_from "$start" | partial "do 본문만 psql -1('$start'부터 end 앞까지)" "ERROR"

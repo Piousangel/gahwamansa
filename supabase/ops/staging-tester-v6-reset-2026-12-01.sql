@@ -49,7 +49,7 @@ begin
   if v_ref is null or v_ref !~ '^[a-z]{20}$' then
     raise exception '중단: [B] set_config 줄의 자리표시를 staging ref(소문자 20자)로 바꾸고 begin~commit을 통째로 실행하세요(지금 %)', coalesce(v_ref, 'null');
   end if;
-  select rtrim(decrypted_secret, '/') into v_url from vault.decrypted_secrets where name = 'project_url';
+  v_url := (select rtrim(decrypted_secret, '/') from vault.decrypted_secrets where name = 'project_url'); -- 대입(:=) — 이 줄만 돌려도 블록 밖에서는 구문 오류(select … into는 블록 밖에서 표를 만든다)
   if v_url is null then
     raise exception '중단: Vault project_url이 없어요 — 원격 staging DB가 아닙니다';
   end if;
@@ -68,28 +68,17 @@ begin
                   where p.role = 'parent' and p.consented_at is not null and not f.is_review and not public.parent_month_scope(p.id)
                   order by p.id);
 
-  -- 기록 표(개수만). DDL은 plpgsql execute 문자열로만 — 블록 밖에서는 구문 오류
-  execute 'create table if not exists public._backup_tester_v6_20261201
-    (profile_id uuid, family_id uuid, is_test boolean, old_consented_at timestamptz, old_consent_version text,
-     answers_deleted int, recall_deleted int, pass_on_deleted int, reset_at timestamptz)';
+  -- 기록 표(개수만). DDL은 plpgsql execute 문자열로만 — 블록 밖에서는 구문 오류.
+  -- (#311 QA-3 2차 재확인 M) 쓰기는 **한 문장 = 한 줄**이고 그 줄에 v_ids가 있다 — 어느 한 줄만 골라 돌려도 v_ids가 없어 실패(조건 없이 전체에 적용되는 줄 없음).
+  execute 'create table if not exists public._backup_tester_v6_20261201 (profile_id uuid, family_id uuid, is_test boolean, old_consented_at timestamptz, old_consent_version text, answers_deleted int, recall_deleted int, pass_on_deleted int, reset_at timestamptz)';
   execute 'revoke all on public._backup_tester_v6_20261201 from public, anon, authenticated, service_role';
   execute 'alter table public._backup_tester_v6_20261201 enable row level security';
-  insert into public._backup_tester_v6_20261201
-  select p.id, p.family_id, f.is_test, p.consented_at, p.consent_version,
-         (select count(*) from public.answers a where a.parent_id = p.id),
-         (select count(*) from public.recall_picks r where r.parent_id = p.id),
-         (select count(*) from public.pass_on_picks o where o.parent_id = p.id),
-         now()
-    from public.profiles p join public.families f on f.id = p.family_id
-   where p.id = any (v_ids);
+  insert into public._backup_tester_v6_20261201 select p.id, p.family_id, f.is_test, p.consented_at, p.consent_version, (select count(*) from public.answers a where a.parent_id = p.id), (select count(*) from public.recall_picks r where r.parent_id = p.id), (select count(*) from public.pass_on_picks o where o.parent_id = p.id), now() from public.profiles p join public.families f on f.id = p.family_id where p.id = any (v_ids);
 
-  update public.notification_queue set sent_at = now()
-   where kind = 'parent_first_answer' and sent_at is null and payload ->> 'parent_id' = any (v_ids::text[]);
+  update public.notification_queue set sent_at = now() where kind = 'parent_first_answer' and sent_at is null and payload ->> 'parent_id' = any (v_ids::text[]);
   delete from public.answers where parent_id = any (v_ids);
-  insert into public.consent_events (parent_id, family_id, action, version)
-  select p.id, p.family_id, 'withdrawn', p.consent_version from public.profiles p where p.id = any (v_ids);
-  update public.profiles set consented_at = null, consent_version = null   -- 0061 트리거가 recall_picks·pass_on_picks 삭제
-   where id = any (v_ids);
+  insert into public.consent_events (parent_id, family_id, action, version) select p.id, p.family_id, 'withdrawn', p.consent_version from public.profiles p where p.id = any (v_ids);
+  update public.profiles set consented_at = null, consent_version = null where id = any (v_ids); -- 0061 트리거가 recall_picks·pass_on_picks 삭제
 end $$;
 select (select count(*) from public._backup_tester_v6_20261201 where reset_at = now()) as reset_parents,
        (select coalesce(sum(answers_deleted), 0) from public._backup_tester_v6_20261201 where reset_at = now()) as answers_deleted,

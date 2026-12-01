@@ -117,7 +117,7 @@ select (select max(version) from supabase_migrations.schema_migrations) = '20261
 | 절 | 실행 | 확인하고 다음으로 |
 |---|---|---|
 | ⑨ [A] 사전 확인 | 파일 [A] | 맨 아래 합계 줄(빈칸·빈칸)의 parents·answers·recall_picks를 메모. parents 0이면 [B] 건너뜀. ⛔ `bad_format`이 0이 아니면 리드(형식 밖 버전은 이력 검사에 걸려 [B]가 통째로 되돌려진다) |
-| ⑩ [B] 초기화 | 파일 [B] — `set_config` 줄의 `<staging-ref>`를 `app/env/staging.env`의 ref로 바꿔 **begin~commit을 통째로**(일부만 선택해 돌리지 않는다. 가드와 쓰기가 한 `do` 블록이고 쓰기는 블록 안 변수(`v_ids`)에 묶여 있어, 일부만 돌리면 오류로 끝나고 아무것도 바뀌지 않는다 — 임시 스택 시험으로 확인. 다만 그러면 초기화도 결과 줄도 없다) | 결과 한 줄 `reset_parents` = [A] parents, `answers_deleted` = [A] answers, `remaining_targets` = 0. `중단: …` 오류면 아무것도 바뀌지 않음 → 문구대로 확인(다른 프로젝트 탭·스위치 꺼짐). `consent_events_version_check` 오류 = 형식 밖 버전 → 리드 |
+| ⑩ [B] 초기화 | 파일 [B] — `set_config` 줄의 `<staging-ref>`를 `app/env/staging.env`의 ref로 바꿔 **begin~commit을 통째로**(일부만 선택해 돌리지 않는다. 가드와 쓰기가 한 `do` 블록이고 쓰기는 한 문장이 한 줄이며 그 줄에 블록 안 변수(`v_ids`)가 있어, 여러 줄이든 한 줄이든 일부만 돌리면 오류로 끝나고 아무것도 바뀌지 않는다 — 임시 스택 시험(구간·줄 단위)으로 확인. 다만 그러면 초기화도 결과 줄도 없다) | 결과 한 줄 `reset_parents` = [A] parents, `answers_deleted` = [A] answers, `remaining_targets` = 0. `중단: …` 오류면 아무것도 바뀌지 않음 → 문구대로 확인(다른 프로젝트 탭·스위치 꺼짐). `consent_events_version_check` 오류 = 형식 밖 버전 → 리드 |
 | ⑪ [C] 사후 확인 | 파일 [C] | `below_v6_consented` 0, `answers_of_reset` 0, `picks_of_reset` 0 |
 
 - ⑩ 뒤 테스터 앱은 다음 실행 때 P2 동의(v6)를 다시 묻는다.
