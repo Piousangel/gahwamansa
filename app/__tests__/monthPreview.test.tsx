@@ -1,0 +1,209 @@
+// 기획 v2.1 Q13: 그달 첫 P7 마침 화면 아래 한 줄 '가족에게 이렇게 보여요' → 실제 자녀 화면 미리보기 + [그만 보여 주기]/[이대로 둘게요].
+// 푸시 아님 · 다시 동의를 받지 않음 · 그만 보여 주기는 설정과 같은 확인 한 단계(같은 철회 경로).
+import {act, fireEvent, screen, waitFor, within} from '@testing-library/react-native';
+import {renderParentScreen} from '../testUtils/parentScreen';
+import {createFakeApi, type FakeOptions} from '../src/features/fakeApi';
+import {createPrefs, setPrefsForTest, type Prefs} from '../src/lib/prefs';
+import {memoryStore, type KeyValueStore} from '../src/lib/kvStore';
+import {accountKey, clearAccountKeys, MONTH_PREVIEW_KEY} from '../src/lib/accountStore';
+import {claimMonthPreview, kstYm} from '../src/features/course/monthPreview';
+import {copy} from '../src/copy/copy';
+import {AccessibilityInfo} from 'react-native';
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({width: 320, height: 640, scale: 2.75, fontScale: mockFontScale}),
+}));
+
+let store: KeyValueStore;
+let p: Prefs;
+beforeEach(() => {
+  store = memoryStore();
+  p = createPrefs(store);
+  setPrefsForTest(p);
+});
+afterEach(() => {
+  setPrefsForTest(null);
+  mockFontScale = 1;
+  (AccessibilityInfo.isReduceMotionEnabled as unknown as jest.Mock).mockImplementation(() => Promise.resolve(false));
+});
+
+const LINE = copy.done.month_preview;
+
+describe('그달 첫 판정(claimMonthPreview)', () => {
+  const at = (iso: string) => new Date(iso);
+  test('그달 첫 1회만, 같은 달 두 번째는 안 뜸', async () => {
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-03T03:00:00Z'), prefs: p})).toBe(true);
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-03T05:00:00Z'), prefs: p})).toBe(false);
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-28T05:00:00Z'), prefs: p})).toBe(false);
+  });
+  test('KST 달 경계: UTC 11-30 15:00 = KST 12-01 00:00 이면 새 달', async () => {
+    expect(kstYm(at('2026-11-30T14:59:59Z'))).toBe('2026-11');
+    expect(kstYm(at('2026-11-30T15:00:00Z'))).toBe('2026-12');
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-11-30T14:00:00Z'), prefs: p})).toBe(true); // KST 11-30 23시
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-11-30T15:30:00Z'), prefs: p})).toBe(true); // KST 12-01 00:30
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-31T14:59:00Z'), prefs: p})).toBe(false); // KST 12-31 23:59
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-31T15:00:00Z'), prefs: p})).toBe(true); // KST 1월
+  });
+  test('답을 보여 주지 않는 중이면 안 뜨고, 그달 기록도 남기지 않는다(그 뒤 보여 주기를 켜면 그달에 뜰 수 있음)', async () => {
+    const now = at('2026-12-03T03:00:00Z');
+    expect(await claimMonthPreview({shared: false, tag: 'a', now, prefs: p})).toBe(false);
+    expect(await store.getItem(accountKey(MONTH_PREVIEW_KEY, 'a'))).toBeNull();
+    expect(await claimMonthPreview({shared: true, tag: 'a', now, prefs: p})).toBe(true);
+  });
+  test('계정별: 같은 기기 다른 계정은 따로, 계정 가명값이 없으면 안 뜸', async () => {
+    const now = at('2026-12-03T03:00:00Z');
+    expect(await claimMonthPreview({shared: true, tag: 'a', now, prefs: p})).toBe(true);
+    expect(await claimMonthPreview({shared: true, tag: 'b', now, prefs: p})).toBe(true);
+    expect(await claimMonthPreview({shared: true, tag: null, now, prefs: p})).toBe(false);
+  });
+  test('로그아웃·계정 삭제(clearAccountKeys) 때 그 계정 기록을 지운다', async () => {
+    await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-03T03:00:00Z'), prefs: p});
+    await clearAccountKeys(store, 'a');
+    expect(await store.getItem(accountKey(MONTH_PREVIEW_KEY, 'a'))).toBeNull();
+  });
+  test('저장소 읽기 실패면 띄우지 않는다(같은 달에 거듭 뜨지 않게, 안전한 쪽)', async () => {
+    const broken: KeyValueStore = {getItem: async () => Promise.reject(new Error('x')), setItem: async () => {}, removeItem: async () => {}};
+    expect(await claimMonthPreview({shared: true, tag: 'a', now: at('2026-12-03T03:00:00Z'), prefs: createPrefs(broken)})).toBe(false);
+  });
+});
+
+async function openDone(opts: FakeOptions = {}) {
+  const api = createFakeApi({linked: true, consented: true, completedSteps: ['photo', 'question', 'hangul'], ...opts});
+  await renderParentScreen({route: 'CourseDone', api, ready: 'p7-title'});
+  await waitFor(() => screen.getByText(/도장을 찍었어요/));
+  return api;
+}
+const settle = () =>
+  act(async () => {
+    await new Promise<void>(r => setTimeout(r, 1500)); // P7 연출(1초 안)이 끝난 뒤에도 안 뜨는지
+  });
+const lineShown = () => screen.queryByRole('link', {name: LINE}) ?? screen.queryByRole('button', {name: LINE});
+
+describe('P7 한 줄', () => {
+  test('그달 첫 P7: 본문 아래 한 줄이 뜬다(마지막 항목, 동작 그대로)', async () => {
+    await openDone();
+    await waitFor(() => expect(lineShown()).toBeTruthy());
+    const ids = screen.UNSAFE_root.findAll(n => typeof n.props?.testID === 'string' && n.props.testID.startsWith('p7-item-')).map(n => n.props.testID);
+    expect([...new Set(ids)].pop()).toBe('p7-item-month');
+    expect(await store.getItem(accountKey(MONTH_PREVIEW_KEY, 'fake-account'))).toBe(kstYm());
+  });
+  test('같은 달 두 번째 P7 에는 안 뜬다', async () => {
+    await store.setItem(accountKey(MONTH_PREVIEW_KEY, 'fake-account'), kstYm());
+    await openDone();
+    await settle();
+    expect(lineShown()).toBeNull();
+  });
+  test('다른 계정이 이 달에 봤어도 이 계정 첫 P7 이면 뜬다', async () => {
+    await store.setItem(accountKey(MONTH_PREVIEW_KEY, 'other'), kstYm());
+    await openDone();
+    await waitFor(() => expect(lineShown()).toBeTruthy());
+  });
+  test('동의 없음(거부·철회)이면 안 뜨고 기록도 없다', async () => {
+    await openDone({consented: false});
+    await settle();
+    expect(lineShown()).toBeNull();
+    expect(await store.getItem(accountKey(MONTH_PREVIEW_KEY, 'fake-account'))).toBeNull();
+  });
+  test('큰 글자 200%(본문 먼저 배치): 줄은 마운트 아래 맨 끝, 숨기지 않음, 읽기 이름 = 보이는 글', async () => {
+    mockFontScale = 2;
+    await openDone();
+    await waitFor(() => expect(lineShown()).toBeTruthy());
+    const ids = [...new Set(screen.UNSAFE_root.findAll(n => typeof n.props?.testID === 'string' && n.props.testID.startsWith('p7-item-')).map(n => n.props.testID))];
+    expect(ids.slice(-2)).toEqual(['p7-item-mount', 'p7-item-month']);
+    expect(screen.getByTestId('p7-month-preview')).toBeTruthy();
+  });
+  test('동작 줄이기(화면 읽기 포함)에서도 연출 끝 상태 뒤 한 줄이 뜬다', async () => {
+    (AccessibilityInfo.isReduceMotionEnabled as unknown as jest.Mock).mockImplementation(() => Promise.resolve(true));
+    await openDone();
+    await waitFor(() => expect(lineShown()).toBeTruthy());
+  });
+  test('미연결이면 안 뜬다', async () => {
+    await openDone({linked: false});
+    await settle();
+    expect(lineShown()).toBeNull();
+  });
+});
+
+async function openFromLine(opts: FakeOptions = {}) {
+  const api = await openDone(opts);
+  const line = await waitFor(() => {
+    const l = lineShown();
+    expect(l).toBeTruthy();
+    return l!;
+  });
+  await act(async () => {
+    fireEvent.press(line);
+  });
+  await waitFor(() => expect(screen.queryByTestId('preview-loading')).toBeNull());
+  return api;
+}
+
+describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
+  test('실제 자녀 화면 미리보기와 [그만 보여 주기]/[이대로 둘게요] — 같은 모양, 다시 동의 묻는 글 없음', async () => {
+    await openFromLine({latest: {prompt: null, choiceLabel: '가을', answeredDate: '2025-11-16'}, history: []});
+    expect(screen.getByTestId('preview-device')).toBeTruthy();
+    expect(screen.getByTestId('preview-latest')).toBeTruthy();
+    const stop = screen.getByRole('button', {name: copy.settings.stop});
+    const keep = screen.getByRole('button', {name: copy.settings.preview.keep_as_is});
+    expect(StyleSheetFlat(stop)).toEqual(StyleSheetFlat(keep)); // 같은 무게(같은 모양)
+    expect(screen.queryByRole('button', {name: copy.settings.preview.ok})).toBeNull();
+    expect(screen.queryByText(copy.consent.title)).toBeNull(); // 동의 화면 글을 다시 보이지 않는다
+    expect(screen.queryByRole('button', {name: copy.settings.resume_yes})).toBeNull();
+  });
+  test('[이대로 둘게요] → P7 로 돌아가고 동의는 그대로', async () => {
+    const api = await openFromLine();
+    const withdraw = jest.spyOn(api, 'withdrawConsent');
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: copy.settings.preview.keep_as_is}));
+    });
+    await waitFor(() => screen.getByTestId('p7-title'));
+    expect(withdraw).not.toHaveBeenCalled();
+  });
+  test('[그만 보여 주기] → 설정과 같은 확인 한 단계 → 철회(consent_revoked) → 보여 주지 않는 중 미리보기', async () => {
+    const api = await openFromLine();
+    const withdraw = jest.spyOn(api, 'withdrawConsent');
+    const log = jest.spyOn(api, 'logEvent');
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: copy.settings.stop}));
+    });
+    const panel = screen.getByTestId('settings-confirm');
+    expect(within(panel).getByText(copy.settings.stop_title)).toBeTruthy();
+    expect(within(panel).getByText(copy.settings.stop_body)).toBeTruthy();
+    expect(withdraw).not.toHaveBeenCalled(); // 한 번 더 확인 전에는 철회하지 않는다
+    // 닫기 → 그대로
+    await act(async () => {
+      fireEvent.press(within(panel).getByRole('button', {name: copy.settings.keep}));
+    });
+    expect(screen.queryByTestId('settings-confirm')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: copy.settings.stop}));
+    });
+    await act(async () => {
+      fireEvent.press(within(screen.getByTestId('settings-confirm')).getByRole('button', {name: copy.settings.stop}));
+    });
+    await waitFor(() => screen.getByText(copy.settings.stopped));
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls.map(c => c[0])).toContain('consent_revoked');
+    await waitFor(() => screen.getByTestId('preview-not-shared'));
+    expect(screen.queryByRole('button', {name: copy.settings.preview.keep_as_is})).toBeNull();
+    // 돌아가면 P7 의 한 줄은 사라진다(보여 주지 않는 중)
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: copy.settings.preview.ok}));
+    });
+    await waitFor(() => screen.getByTestId('p7-title'));
+    expect(lineShown()).toBeNull();
+  });
+  test('설정에서 연 미리보기는 그대로 [알겠어요] 하나', async () => {
+    await renderParentScreen({route: 'FamilyPreview', ready: 'preview-device'});
+    await waitFor(() => expect(screen.queryByTestId('preview-loading')).toBeNull());
+    expect(screen.getByRole('button', {name: copy.settings.preview.ok})).toBeTruthy();
+    expect(screen.queryByRole('button', {name: copy.settings.preview.keep_as_is})).toBeNull();
+  });
+});
+
+function StyleSheetFlat(el: {props: {style?: unknown}}) {
+  const {StyleSheet} = require('react-native');
+  return StyleSheet.flatten(typeof el.props.style === 'function' ? el.props.style({pressed: false}) : el.props.style);
+}

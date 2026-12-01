@@ -1,8 +1,8 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {useSession} from '../../app/session';
-import {Screen} from '../../ui/Screen';
+import {Screen, type ScreenScroll} from '../../ui/Screen';
 import {BackBar} from '../../app/BackBar';
 import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
@@ -13,6 +13,9 @@ import {appCopy, copy, offlineMessage, Message} from '../../copy/copy';
 import {isOffline} from '../types';
 import type {ChildParent, HistoryItem, LatestAnswer} from '../types';
 import {MonthList} from '../../shared/MonthList';
+import {useBusyLatch} from '../../ui/useBusyLatch';
+import {errorMessage} from '../course/useFinishStep';
+import {StopShareConfirm, StopShareError, stopSharing} from './StopShareConfirm';
 
 const pv = copy.settings.preview;
 const ch = copy.child;
@@ -30,9 +33,24 @@ type Load = {kind: 'loading'} | {kind: 'ok'; data: Data} | {kind: 'failed'; mess
 // - 아직 고른 답 없음: '고른 답이 생기면 여기에 보여요', 소개문·아래 두 줄 그대로.
 // - 불러오기 실패·오프라인(PR #11 리뷰 M2): 빈 상태나 기본 호칭을 보이지 않는다(사실이 아닌 미리보기 금지). 기기 틀 안에는 카드 없이
 //   오류 Banner(다음 할 일 = 다시 불러오기)만.
+// - 기획 v2.1 Q13(from 'month', P7 그달 첫 한 줄에서): 보여 주는 중이면 아래 [그만 보여 주기] / [이대로 둘게요] 같은 무게 두 버튼.
+//   다시 동의를 받는 화면이 아니다(동의 글·'좋아요' 없음). 그만 보여 주기는 설정과 같은 확인 한 단계(StopShareConfirm) → 같은 철회 경로.
+//   이대로 둘게요는 아무것도 바꾸지 않고 돌아간다. 멈춘 뒤에는 결과 한 줄 + 다시 불러온 '보여 주지 않는 중' 미리보기 + [알겠어요].
 export function FamilyPreviewScreen() {
   const navigation = useNavigation();
-  const {api, consented} = useSession();
+  // 경로 값 모양은 ParentStack FamilyPreview 와 같다(features 는 app/ 을 import 하지 않는다)
+  const route = useRoute<RouteProp<{FamilyPreview: {from?: 'month'} | undefined}, 'FamilyPreview'>>();
+  const fromMonth = route.params?.from === 'month';
+  const {api, consented, setConsented} = useSession();
+  const [confirm, setConfirm] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [stopError, setStopError] = useState<Message | null>(null);
+  const {busy, begin: beginBusy, end: endBusy} = useBusyLatch();
+  const scroll = useRef<ScreenScroll>(null);
+  const showPanel = (e: {nativeEvent: {layout: {y: number; height: number}}}) => {
+    const {y, height} = e.nativeEvent.layout;
+    scroll.current?.showRange(y, y + height);
+  };
   const [load, setLoad] = useState<Load>({kind: 'loading'});
   const fetchAll = useCallback(async () => {
     setLoad({kind: 'loading'});
@@ -57,6 +75,25 @@ export function FamilyPreviewScreen() {
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
+  const stop = async () => {
+    if (!beginBusy()) {
+      return;
+    }
+    setStopError(null);
+    try {
+      await stopSharing(api);
+      setConsented(false);
+      setConfirm(false);
+      setNotice(copy.settings.stopped);
+      fetchAll(); // 가족에게 이제 어떻게 보이는지(보여 주지 않는 중)를 다시 불러와 보인다
+    } catch (e) {
+      setStopError(errorMessage(e));
+    } finally {
+      endBusy();
+    }
+  };
+  // Q13 두 버튼: P7 한 줄에서 왔고 지금 보여 주는 중일 때만(멈춘 뒤에는 [알겠어요] 하나)
+  const monthChoice = fromMonth && consented;
 
   const data = load.kind === 'ok' ? load.data : null;
   const head = data ? `${data.title}${ch.title_suffix}` : '';
@@ -72,13 +109,25 @@ export function FamilyPreviewScreen() {
     : [];
   return (
     <Screen
+      scrollRef={scroll}
       top={
         <>
           <BackBar />
           <Text20 size={30} weight="bold" accessibilityRole="header" style={styles.title}>{pv.title}</Text20>
         </>
       }
-      bottom={<BigButton label={pv.ok} onPress={() => navigation.goBack()} />}>
+      bottom={
+        !monthChoice ? (
+          <BigButton label={pv.ok} onPress={() => navigation.goBack()} />
+        ) : confirm ? undefined : (
+          // 같은 무게(같은 모양·크기), 순서는 기획 v2.1 Q13 그대로
+          <View style={styles.pair}>
+            <BigButton variant="secondary" label={copy.settings.stop} onPress={() => setConfirm(true)} />
+            <BigButton variant="secondary" label={pv.keep_as_is} onPress={() => navigation.goBack()} />
+          </View>
+        )
+      }>
+      {notice ? <Text20 testID="preview-stopped" size={22} weight="bold" accessibilityLiveRegion="polite">{notice}</Text20> : null}
       {/* 거부·철회 상태: 라이터 확정 sub_off(11-19). 보여 주는 중이면 기존 sub */}
       <Text20 testID="preview-sub" size={22} weight="bold" style={styles.ink}>{shared ? pv.sub : pv.sub_off}</Text20>
       {/* 리뷰 L3: 불러오기가 끝나 내용이 바뀌면 화면 읽기에 한 번 알린다(polite) */}
@@ -134,6 +183,8 @@ export function FamilyPreviewScreen() {
           <Text20>{`• ${pv.not_days}`}</Text20>
         </View>
       ) : null}
+      {monthChoice && confirm ? <StopShareConfirm busy={busy} onLayout={showPanel} onKeep={() => setConfirm(false)} onStop={stop} /> : null}
+      {stopError ? <StopShareError error={stopError} /> : null}
     </Screen>
   );
 }
@@ -147,4 +198,5 @@ const styles = StyleSheet.create({
   cardState: {minHeight: 150, justifyContent: 'center'}, // 답 있음 카드와 비슷하게(디자인 확인 11-19)
   olderRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline'},
   notes: {gap: 4, paddingLeft: 4},
+  pair: {gap: 12},
 });

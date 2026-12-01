@@ -4,7 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useBackAction} from '../../app/BackBar';
 import {useSession} from '../../app/session';
-import {DsScreen, Text} from '../../ui/ds';
+import {Button, DsScreen, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {copy} from '../../copy/copy';
@@ -19,6 +19,7 @@ import {useCourseBgm} from './useCourseBgm';
 import {AlbumMount, type MountMotion} from './AlbumMount';
 import {WeekStampStrip, showWeekStrip} from './WeekStampStrip';
 import {BIG_TEXT_SCALE, isBigText} from '../../ui/bigText';
+import {claimMonthPreview} from './monthPreview';
 
 const d = copy.done;
 const WEEK_WAIT_MS = 1500;
@@ -48,8 +49,29 @@ const tween = (val: Animated.Value, toValue: number, duration: number, delay = 0
 // - 건너뛰기 안내·화면 누르기 건너뛰기 없음(UX 깊이 V20 — 연출이 1초 안에 끝난다).
 // - 미연결도 같은 연출(도장은 기기에 찍힘, 11-7 #19). 칭찬·연속·하트·숫자 없음.
 export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'CourseDone'>) {
-  const {api, content} = useSession();
+  const {api, content, consented} = useSession();
   const linked = !!content?.linked;
+  // 기획 v2.1 Q13: 그달(KST) 첫 P7 이면 맨 아래 '가족에게 이렇게 보여요' 한 줄(푸시 아님). 보여 주는 중(연결 + 동의)일 때만 판정·기록하고,
+  // 판정은 들어올 때 한 번(계정별 기기 기억값). 줄은 연출이 끝난 뒤(phase done) 보인다 — 도장·모션·첫 포커스(제목)는 그대로.
+  // 미리보기에서 그만 보여 주기를 하고 돌아오면 consented 가 false 라 줄을 거둔다
+  const [monthDue, setMonthDue] = useState(false);
+  const sharing = linked && consented;
+  const claimed = useRef(false);
+  useEffect(() => {
+    if (!sharing || claimed.current) {
+      return undefined;
+    }
+    claimed.current = true;
+    let on = true;
+    api
+      .accountTag()
+      .catch(() => null)
+      .then(tag => claimMonthPreview({shared: true, tag}))
+      .then(due => on && due && setMonthDue(true));
+    return () => {
+      on = false;
+    };
+  }, [sharing, api]);
   const fetched = useWeekStamps(api, content ? content.linked : undefined, 'done');
   // 이번 주 도장 응답이 1.5초 안에 오지 않으면 도장 줄 없이 진행(둘째 줄이 투명으로 고착되지 않게, 리뷰 후속)
   const [gaveUp, setGaveUp] = useState(false);
@@ -254,6 +276,10 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       {body ? <Text role="bodyLg" style={styles.center}>{body}</Text> : null}
     </Animated.View>,
     ...(bodyFirst ? [mount] : []),
+    // Q13 한 줄: 맨 아래(본문 먼저 배치면 마운트 아래). 누르면 실제 자녀 화면 미리보기(P13 재사용) + 같은 무게 두 버튼
+    ...(monthDue && sharing && phase === 'done'
+      ? [<Button key="month" kind="text" size="inline" testID="p7-month-preview" label={d.month_preview} onPress={() => navigation.navigate('FamilyPreview', {from: 'month'})} />]
+      : []),
   ];
   const fold = useFoldGap(items.length, BODY_GAP, 1);
 
