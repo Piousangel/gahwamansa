@@ -129,7 +129,7 @@ test('QA-1 L3: 메뉴가 남긴 "켜짐"은 앱을 그리기 전에 읽는다 �
   expect(mounts.every(Boolean)).toBe(true); // 꺼진 채 그린 적이 없다
 });
 
-test('#312 리뷰 L1: 옛 키에 남은 "off"(예전 fake 모드에서 켰다 끈 기기)는 무시 — 처음 그린 코스 홈부터 4행', async () => {
+test('#312 리뷰 L1: 옛 키에 남은 "off"(예전 fake 모드에서 켰다 끈 기기)는 무시 — 코스 홈 4행(첫 렌더부터 켬은 실서버 쪽 mounts 시험이 본다, #313 QA-1 L2)', async () => {
   await mockShared.setItem(LEGACY_DEV_FEATURE_KEY, 'off');
   const api = createFakeApi({linked: true, consented: true});
   render(<DevMenuHost api={api}>{({appKey}) => <AppRoot key={appKey} api={api} role="parent" restore />}</DevMenuHost>);

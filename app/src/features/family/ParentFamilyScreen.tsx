@@ -17,6 +17,7 @@ import type {ParentFamily} from '../../api/contract/family';
 import {childErrorMessage} from '../../shared/childError';
 import {familyDateText} from './familyLogic';
 import {useBusyLatch} from '../../ui/useBusyLatch';
+import {stopSharing} from '../stopSharing';
 
 const f = copy.family;
 const s = f.stop_sheet;
@@ -54,13 +55,14 @@ export function ParentFamilyScreen() {
     load();
   }, [load]);
 
-  const stopSharing = async () => {
+  // 철회는 설정 P13·Q13 미리보기와 같은 공용 함수(서버가 인정한 뒤에만 consent_revoked, #309 QA-3 L2)
+  const stopShare = async () => {
     if (!beginBusy()) {
       return;
     }
     setSheetError(null);
     try {
-      await api.withdrawConsent();
+      await stopSharing(api);
       setConsented(false);
       setSheet(false);
       setNotice(copy.settings.stopped); // 바로 실행 + 되돌리는 길 한 줄(11-8)
@@ -158,7 +160,7 @@ export function ParentFamilyScreen() {
         error={sheetError}
         secondary={{label: s.cancel, onPress: () => setSheet(false)}}>
         <View style={styles.options}>
-          {consented ? <Option label={s.share} sub={s.share_sub} onPress={stopSharing} disabled={busy} /> : null}
+          {consented ? <Option label={s.share} sub={s.share_sub} onPress={stopShare} disabled={busy} /> : null}
           <Option label={s.delete} sub={s.delete_sub} onPress={toDelete} disabled={busy} danger />
         </View>
       </BottomSheet>
