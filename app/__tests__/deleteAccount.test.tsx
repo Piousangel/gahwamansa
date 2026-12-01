@@ -7,6 +7,7 @@ import {createFakeApi} from '../src/features/fakeApi';
 import {createRealApi} from '../src/features/realApi';
 import {OfflineError} from '../src/features/types';
 import {confirmDeleteAll, press, pressLast, toHomeConsented} from '../testUtils/flow';
+import {setupHangingRequests} from '../testUtils/hangingRequest';
 import {setupWarmAppRoot} from '../testUtils/warm';
 
 // 문의 메일 주소(앱 정보 CONTACT_EMAIL): 기본은 없음, 어르신 문의 안내 테스트만 넣는다(contactRow.test 와 같은 방식)
@@ -18,17 +19,8 @@ jest.mock('../src/lib/appInfo', () => {
 afterEach(() => {
   mockMail = null;
 });
-// 대기열 74: '끝나지 않는 지우기'를 진짜 시계로 돌리면 화면의 안전망 타이머(DELETE_TIMEOUT_MS 50초, lib/timeout withTimeout)가
-// 테스트가 끝난 뒤에도 남아 jest 가 결과를 낸 뒤 수십 초 더 떠 있었다(--detectOpenHandles·전후 측정은 PR 본문).
-// 끝나지 않는 요청은 이 도우미로 만들고, 테스트가 끝나면 거절해 withTimeout 의 finally 가 타이머를 지우게 한다.
-const hanging: ((e: Error) => void)[] = [];
-const hangingDelete = () =>
-  new Promise<never>((_, reject) => {
-    hanging.push(reject);
-  });
-afterEach(() => {
-  hanging.splice(0).forEach(reject => reject(new OfflineError('test_end')));
-});
+// 대기열 74: 끝나지 않는 지우기는 테스트 끝에 거절해 화면의 50초 안전망 타이머를 정리한다(testUtils/hangingRequest)
+const hangingDelete = setupHangingRequests();
 const MAILTO = `mailto:help@example.test?subject=${encodeURIComponent('[가화만사성] 내 정보 보기·지우기 요청')}`;
 
 // 첫 테스트만 콜드 스타트를 떠안지 않게 파일 시작 때 한 번 그렸다 내린다(PR #101 리뷰, testUtils/warm)
