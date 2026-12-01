@@ -37,5 +37,12 @@ export function resetFeaturesForTest() {
   listeners.forEach(l => l());
 }
 
-/** 개발자 메뉴가 기기에 남기는 키(staging·개발 빌드만 쓰고 읽는다) */
-export const DEV_FEATURE_KEY = 'dev_feature_five_steps';
+/**
+ * 개발자 메뉴가 기기에 남기는 키(staging·개발 빌드만 쓰고 읽는다).
+ * 이름을 바꿨다(#312 리뷰 L1): 옛 키(LEGACY_DEV_FEATURE_KEY)는 기본 끔 시절 메뉴가 끌 때도 'off'를 남겼다. 기본 켬(O-11) 뒤 그 값을
+ * '명시적 끔'으로 읽으면 예전에 fake 모드에서 켰다 끈 staging 기기가 실서버에서도 조용히 3단계로 굳는다. 옛 키는 읽지 않는다 — 새 키에는
+ * 기본 켬 뒤 메뉴를 직접 누른 값만 있다.
+ */
+export const DEV_FEATURE_KEY = 'dev_feature_four_steps';
+/** 읽지 않는 옛 키(기록용 — 시험이 '무시'를 고정한다) */
+export const LEGACY_DEV_FEATURE_KEY = 'dev_feature_five_steps';

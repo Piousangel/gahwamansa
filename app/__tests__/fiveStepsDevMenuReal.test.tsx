@@ -6,7 +6,7 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-na
 import {DevMenuHost} from '../src/dev/DevMenuHost';
 import {DevMenuContext} from '../src/dev/devGate';
 import {createFakeApi} from '../src/features/fakeApi';
-import {DEV_FEATURE_KEY, isFeatureOn, resetFeaturesForTest} from '../src/lib/features';
+import {DEV_FEATURE_KEY, LEGACY_DEV_FEATURE_KEY, isFeatureOn, resetFeaturesForTest} from '../src/lib/features';
 
 jest.mock('../src/lib/env', () => {
   const actual = jest.requireActual('../src/lib/env');
@@ -81,4 +81,22 @@ test('실서버 모드: 메뉴가 남긴 "off"는 앱을 그리기 전에 읽는
   await waitFor(() => screen.getByText('앱'));
   expect(mounts.length).toBeGreaterThan(0);
   expect(mounts.every(v => v === false)).toBe(true); // 켜진 채 그린 적이 없다
+});
+
+test('#312 리뷰 L1: 옛 키(기본 끔 시절 메뉴가 남긴 "off")는 읽지 않는다 — 실서버 모드에서 기본 켬 그대로, 메뉴도 "4단계 끄기"', async () => {
+  expect(DEV_FEATURE_KEY).not.toBe(LEGACY_DEV_FEATURE_KEY);
+  await mockShared.setItem(LEGACY_DEV_FEATURE_KEY, 'off');
+  const mounts: boolean[] = [];
+  function Probe() {
+    mounts.push(isFeatureOn('fiveSteps'));
+    return <OpenMenu />;
+  }
+  render(<DevMenuHost api={createFakeApi()}>{() => <Probe />}</DevMenuHost>);
+  await waitFor(() => screen.getByRole('button', {name: '메뉴 열기'}));
+  expect(mounts.every(v => v === true)).toBe(true);
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', {name: '메뉴 열기'}));
+  });
+  expect(screen.getByRole('button', {name: '오늘 코스 4단계 끄기(3단계로)'})).toBeTruthy();
+  expect(isFeatureOn('fiveSteps')).toBe(true);
 });
