@@ -2,6 +2,7 @@ import React, {useEffect, useImperativeHandle, useRef, useState} from 'react';
 import {AccessibilityInfo, KeyboardAvoidingView, NativeScrollEvent, NativeSyntheticEvent, ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
 import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {BottomTabBarHeightContext} from '@react-navigation/bottom-tabs';
 import {color, layout, space} from './tokens';
 import {registerScreenTitleGetter, ScreenTitleContext} from './screenTitle';
 import {useReportDock} from './toastPlacement';
@@ -10,6 +11,17 @@ const FADE_H = 28; // §15: 본문이 넘치면 아래 28 높이 페이드로 "�
 /** 아래 '더 있음' 흐림 높이(첫 화면에 꼭 보여야 할 묶음이 이 밑에 깔리지 않게 빼는 데 쓴다, P1) */
 export const SCREEN_FADE_H = FADE_H;
 const TITLE_FOCUS_MS = 300; // talkback-spec R2: 화면 진입 300ms 뒤 제목에 접근성 포커스
+
+/**
+ * '더 있음' 띠(moreBand) 아래 여백(#315 QA-2 M1): Dock 이 없으면 띠가 화면 맨 아래라 시스템 내비게이션(제스처 막대·3버튼) 밑에 깔린다 → insets.bottom.
+ * Dock 이 있으면 Dock 이, 하단 탭 안(자녀 앨범 등)이면 탭 막대가 inset 을 이미 갖고 띠는 그 위라 0(기존 위치 그대로).
+ * 옛 Screen 과 DsScreen(접힘 창 계산)이 같은 값을 쓴다
+ */
+export function useMoreBandInset(hasBottom: boolean): number {
+  const insets = useSafeAreaInsets();
+  const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;
+  return hasBottom || inTabs ? 0 : insets.bottom;
+}
 
 type Props = {
   children: React.ReactNode;
@@ -73,14 +85,23 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
     setDockMore(prev => (prev === m ? prev : m));
   };
   const bodyScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // '더 있음' 띠(moreBand) 자리 높이(띠 + 아래 여백). 마지막으로 잰 값 — 띠가 숨은 동안 showRange 가 띠가 다시 나올 자리를 뺀다(#315 QA-2 L1)
+  const bandH = useRef(0);
+  const bandInset = useMoreBandInset(!!bottom);
+  const hasBand = useRef(false);
+  hasBand.current = !!moreBand; // showRange 는 한 번 만든 손잡이라 ref 로 지금 값을 읽는다
   useImperativeHandle(
     scrollRef,
     () => ({
       showRange(from: number, to: number) {
-        const {view, y} = box.current;
-        if (view <= 0) {
+        const {view: rawView, y, content} = box.current;
+        if (rawView <= 0) {
           return;
         }
+        // #315 QA-2 L1: 끝까지 내려 띠가 숨은 상태에서 끝에 칸이 생기면, 맞춘 뒤 아래가 남아 띠가 다시 나오고 창이 띠만큼 줄어 칸 끝이 가린다
+        //   → 띠가 숨어 있으면 띠 자리만큼 줄인 창으로 맞춘다(띠가 보이는 중이면 이미 줄어든 창이라 그대로)
+        const bandHidden = hasBand.current && !(content - rawView - y > 4);
+        const view = Math.max(1, rawView - (bandHidden ? bandH.current : 0));
         if (from >= y && to <= y + view) {
           return; // 이미 다 보이면 움직이지 않는다
         }
@@ -179,7 +200,15 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
           </ScrollView>
           {/* 재확인 5 L22: fill 이어도 안전망(fillScrollable)으로 넘치면 '더 있음'을 보인다. moreBand(v4 DsScreen)면 스크롤 밖 띠(R-19), 아니면 예전 흐림 */}
           {more && (!fill || fillScrollable) && moreBand ? (
-            <View testID="screen-more-band">{moreBand}</View>
+            // #315 QA-2 M1: 띠가 시스템 내비게이션 밑에 깔리지 않게(useMoreBandInset — Dock·탭 막대가 있으면 0)
+            <View
+              testID="screen-more-band"
+              style={bandInset ? {paddingBottom: bandInset} : undefined}
+              onLayout={e => {
+                bandH.current = Math.round(e.nativeEvent.layout.height);
+              }}>
+              {moreBand}
+            </View>
           ) : more && (!fill || fillScrollable) ? (
             <MoreFade testID="screen-more" />
           ) : null}

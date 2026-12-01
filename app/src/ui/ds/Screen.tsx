@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Keyboard, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Screen as BaseScreen, type ScreenScroll} from '../Screen';
+import {Screen as BaseScreen, useMoreBandInset, type ScreenScroll} from '../Screen';
 import {BackLink, type BackLinkProps} from './BackLink';
 import {Dock, DockSpill, isSocialGroup, type DockProps, type DockSpillLevel} from './Dock';
 import {DOCK_PAD_TOP, dockBottomPad, dockCap, nextSpill} from './dockLayout';
@@ -151,6 +151,7 @@ export function DsScreen({variant, back, backAside, header, stepInfo, dock, chil
     }
   };
   const primary = dock && !isSocialGroup(dock.primary) ? dock.primary : null;
+  const bandInset = useMoreBandInset(!!dock && !undock);
 
   const top =
     back || (header && !bigBody) ? (
@@ -178,7 +179,8 @@ export function DsScreen({variant, back, backAside, header, stepInfo, dock, chil
       // 옛 Screen 은 창 높이 × 비율로 자른다 → 보이는 창 기준 상한과 같아지게 비율을 환산
       dockMaxRatio={height > 0 ? cap / height : ratio}
       scrollRef={scrollRef}
-      onBodyArea={onViewport ? h => onViewport(h - MORE_BAND_H) : undefined}
+      // #315 QA-2 M1: Dock 이 없으면 띠 아래에 내비게이션 여백(useMoreBandInset)이 붙는다 → 접힘 창에서도 함께 뺀다
+      onBodyArea={onViewport ? h => onViewport(h - MORE_BAND_H - bandInset) : undefined}
       moreBand={<MoreBand />}
       bottom={dock && !undock ? <Dock {...dock} spill={spill} onContentHeight={onDockHeight} /> : undefined}>
       {bigBody && header && !collapsed ? <View testID="ds-header-in-body" style={styles.headerInBody}>{header}</View> : null}
