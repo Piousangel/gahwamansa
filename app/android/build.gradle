@@ -19,6 +19,8 @@ buildscript {
         // Google 서비스 플러그인을 받는다. 없으면 지금과 똑같이 빌드된다. 4.5.0 = @react-native-firebase 27.1.0 권장값(2026-06 배포)
         if (["staging", "production"].any { file("app/src/${it}/google-services.json").exists() }) {
             classpath("com.google.gms:google-services:4.5.0")
+            // Crashlytics(O-13·D-04): 3.0.8 = @react-native-firebase 27.1.0 sdkVersions.android.firebaseCrashlyticsGradle(BoM 35.0.2와 짝). 같은 조건으로만 받는다
+            classpath("com.google.firebase:firebase-crashlytics-gradle:3.0.8")
         }
     }
 }
