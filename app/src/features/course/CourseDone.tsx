@@ -4,7 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useBackAction} from '../../app/BackBar';
 import {useSession} from '../../app/session';
-import {DsScreen, Text} from '../../ui/ds';
+import {Button, DsScreen, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {copy} from '../../copy/copy';
@@ -19,6 +19,7 @@ import {useCourseBgm} from './useCourseBgm';
 import {AlbumMount, type MountMotion} from './AlbumMount';
 import {WeekStampStrip, showWeekStrip} from './WeekStampStrip';
 import {BIG_TEXT_SCALE, isBigText} from '../../ui/bigText';
+import {markMonthPreview, monthPreviewDueFor} from './monthPreview';
 
 const d = copy.done;
 const WEEK_WAIT_MS = 1500;
@@ -48,8 +49,26 @@ const tween = (val: Animated.Value, toValue: number, duration: number, delay = 0
 // - 건너뛰기 안내·화면 누르기 건너뛰기 없음(UX 깊이 V20 — 연출이 1초 안에 끝난다).
 // - 미연결도 같은 연출(도장은 기기에 찍힘, 11-7 #19). 칭찬·연속·하트·숫자 없음.
 export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'CourseDone'>) {
-  const {api, content} = useSession();
+  const {api, content, consented} = useSession();
   const linked = !!content?.linked;
+  // 기획 v2.1 Q13: 그달(KST) 첫 P7 이면 맨 아래 '가족에게 이렇게 보여요' 한 줄(푸시 아님). 보여 주는 중(연결 + 동의)일 때만.
+  // 판정(읽기)은 들어올 때 한 번, 그달 기록은 연출이 끝나 줄을 실제로 그릴 때(phase done) — 연출 중에 나가면 그달 몫이 쓰이지 않는다.
+  // 도장·모션·첫 포커스(제목)는 그대로. 미리보기에서 그만 보여 주기를 하고 돌아오면 consented 가 false 라 줄을 거둔다
+  const [monthDue, setMonthDue] = useState<{tag: string; ym: string} | null>(null);
+  const [monthShown, setMonthShown] = useState(false);
+  const sharing = linked && consented;
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!sharing || asked.current) {
+      return undefined;
+    }
+    asked.current = true;
+    let on = true;
+    monthPreviewDueFor(api, true).then(due => on && due && setMonthDue(due));
+    return () => {
+      on = false;
+    };
+  }, [sharing, api]);
   const fetched = useWeekStamps(api, content ? content.linked : undefined, 'done');
   // 이번 주 도장 응답이 1.5초 안에 오지 않으면 도장 줄 없이 진행(둘째 줄이 투명으로 고착되지 않게, 리뷰 후속)
   const [gaveUp, setGaveUp] = useState(false);
@@ -215,6 +234,18 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
     };
   }, [phase, musicAvailable, musicOn, firstDoneDay]);
 
+  // Q13 한 줄: 연출이 끝나면 그달을 기록하고, 기록이 되면 그린다(기록 실패면 그리지 않음 — 매 P7 마다 뜨지 않게)
+  useEffect(() => {
+    if (phase !== 'done' || !monthDue || monthShown) {
+      return undefined;
+    }
+    let on = true;
+    markMonthPreview(monthDue.tag, monthDue.ym).then(ok => on && ok && setMonthShown(true));
+    return () => {
+      on = false;
+    };
+  }, [phase, monthDue, monthShown]);
+
   const todayIdx = kstWeekdayIndex();
   const days = week ? stampsFromDates(week.weekStart, week.doneDates) : null;
   const firstStamp = !!days && days[todayIdx] && days.filter(Boolean).length === 1;
@@ -254,6 +285,10 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       {body ? <Text role="bodyLg" style={styles.center}>{body}</Text> : null}
     </Animated.View>,
     ...(bodyFirst ? [mount] : []),
+    // Q13 한 줄: 맨 아래(본문 먼저 배치면 마운트 아래). 누르면 실제 자녀 화면 미리보기(P13 재사용) + 같은 무게 두 버튼
+    ...(monthShown && sharing
+      ? [<Button key="month" kind="text" size="inline" style={styles.monthLine} testID="p7-month-preview" label={d.month_preview} onPress={() => navigation.navigate('FamilyPreview', {from: 'month'})} />]
+      : []),
   ];
   const fold = useFoldGap(items.length, BODY_GAP, 1);
 
@@ -323,4 +358,5 @@ const styles = StyleSheet.create({
   // 위 여백은 margin 으로(묶음 안 padding 은 useFoldGap 의 위치 계산에 들어가지 않아 접힘 판정이 어긋난다 — 에뮬레이터 실측 11-20)
   body: {gap: BODY_GAP, marginTop: ds.space.group},
   center: {textAlign: 'center'},
+  monthLine: {alignSelf: 'center'}, // Q13 한 줄도 나머지 P7 내용처럼 가운데(#309 QA-2 L2)
 });

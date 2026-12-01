@@ -2,6 +2,7 @@
 // - 효과음(도장 소리) 켜기: 기본 켜짐(시안 P7_motion, DECISIONS 11-17). 설정 P13 토글.
 // - P7 '화면을 누르면 바로 넘어가요' 안내를 이미 봤는지(첫 1회만, copy 11-7 #16).
 import {defaultStore, type KeyValueStore} from './kvStore';
+import {accountKey, MONTH_PREVIEW_KEY} from './accountStore';
 
 const SFX = 'pref_sfx_enabled';
 const SKIP_HINT = 'pref_p7_skip_hint_seen';
@@ -87,6 +88,20 @@ export function createPrefs(store: KeyValueStore) {
         await store.setItem(`${DAY_PREFIX}${name}:${scope}`, day);
       } catch {
         // 무시(서버가 같은 날 두 번째를 저장하지 않는다)
+      }
+    },
+    /**
+     * 기획 v2.1 Q13: 이 계정(tag = accountTag)에 P7 '가족에게 이렇게 보여요' 한 줄을 마지막으로 보인 KST 달(YYYY-MM).
+     * 없으면 null. 읽기 실패는 던진다(호출부가 '안 띄움'으로 처리 — 같은 달에 거듭 뜨지 않게)
+     */
+    monthPreviewShown: (tag: string): Promise<string | null> => store.getItem(accountKey(MONTH_PREVIEW_KEY, tag)),
+    /** 기록 성공 여부를 돌려준다(실패면 호출부가 줄을 띄우지 않는다 — 매 P7 마다 뜨지 않게) */
+    markMonthPreviewShown: async (tag: string, ym: string): Promise<boolean> => {
+      try {
+        await store.setItem(accountKey(MONTH_PREVIEW_KEY, tag), ym);
+        return true;
+      } catch {
+        return false;
       }
     },
     zoomOpened: () => getBool(ZOOM_OPENED, false),

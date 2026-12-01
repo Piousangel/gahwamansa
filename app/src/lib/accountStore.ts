@@ -10,7 +10,9 @@ export const PUSH_SKIP_DAY_KEY = 'push_prompt_skip_day_v1'; // 어르신 N1 을 
 export const TERMS_PENDING_KEY = 'terms_pending_v1'; // 자녀 약관·방침 동의 기록이 실패해 다음 시작 때 한 번 다시 보낼 것('1'), PR1 리뷰 M1
 // 계정 단위 1회 이벤트 표시(prefs ONCE_PREFIX + 이름, track.ts PER_ACCOUNT) — 계정을 지우면 가명값 흔적도 지운다(PR #67 리뷰 L1)
 export const ONCE_FIRST_ANSWER_VIEWED_KEY = 'pref_evt_once_child_first_answer_viewed';
-const ACCOUNT_KEYS = [SEEN_PARENTS_KEY, PAID_INTEREST_KEY, PUSH_PROMPT_KEY, PUSH_SKIP_DAY_KEY, TERMS_PENDING_KEY, ONCE_FIRST_ANSWER_VIEWED_KEY];
+// 기획 v2.1 Q13: 어르신 P7 '가족에게 이렇게 보여요' 한 줄을 마지막으로 보인 KST 달(YYYY-MM). 그달 첫 P7 에 한 번
+export const MONTH_PREVIEW_KEY = 'p7_month_preview_v1';
+const ACCOUNT_KEYS = [SEEN_PARENTS_KEY, PAID_INTEREST_KEY, PUSH_PROMPT_KEY, PUSH_SKIP_DAY_KEY, TERMS_PENDING_KEY, ONCE_FIRST_ANSWER_VIEWED_KEY, MONTH_PREVIEW_KEY];
 
 export const accountKey = (base: string, tag: string) => `${base}:${tag}`;
 

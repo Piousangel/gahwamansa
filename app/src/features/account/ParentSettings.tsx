@@ -1,6 +1,6 @@
 import {SWITCH_COLORS} from '../../ui/ds/switchColors';
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Switch, useWindowDimensions, View} from 'react-native';
+import {Pressable, StyleSheet, Switch, useWindowDimensions, View, type LayoutChangeEvent} from 'react-native';
 import {prefs} from '../../lib/prefs';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -21,9 +21,49 @@ import {NotifyRows} from './NotifyRows';
 import {AppInfoRows} from './AppInfoRows';
 import {bgmAsset} from '../../lib/bgmAsset';
 import {track} from '../track';
+import {focusLater} from '../../ui/screenTitle';
+import type {Api} from '../types';
 
 const t = copy.settings;
 type Confirm = 'none' | 'stop' | 'resume';
+
+/** 답 나누기 멈추기(철회): 서버가 철회를 인정한 뒤에만 consent_revoked(AC-05). 설정 P13 과 P7 그달 한 줄 미리보기(Q13)가 같은 길을 쓴다 */
+export async function stopSharing(api: Api): Promise<void> {
+  await api.withdrawConsent();
+  track(api, 'consent_revoked');
+}
+
+/**
+ * '그만 보여 주기' 확인 한 단계(설정 P13 칸 그대로): 제목 · 지난 답이 지워진다는 사실 · [닫기] · [그만 보여 주기].
+ * 기획 v2.1 Q13 미리보기도 이 칸을 그대로 쓴다(확인 단계가 설정과 달라지지 않게).
+ * 칸이 열리면 화면 읽기 초점을 칸 제목(머리글)으로 옮긴다(#309 QA-2 M2 — 누른 버튼이 사라지거나 칸이 아래에 열려 초점을 잃지 않게).
+ */
+export function StopShareConfirm({busy, onKeep, onStop, onLayout}: {busy: boolean; onKeep: () => void; onStop: () => void; onLayout?: (e: LayoutChangeEvent) => void}) {
+  const titleRef = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => focusLater(() => titleRef.current), []);
+  return (
+    <View testID="settings-confirm" style={styles.confirm} onLayout={onLayout}>
+      <View ref={titleRef} testID="settings-confirm-title" accessible accessibilityRole="header" accessibilityLabel={t.stop_title}>
+        <Text20 size={26} weight="bold">{t.stop_title}</Text20>
+      </View>
+      <Text20>{t.stop_body}</Text20>
+      <BigButton label={t.keep} onPress={onKeep} />
+      <BigButton variant="secondary" label={t.stop} loading={busy} onPress={onStop} />
+    </View>
+  );
+}
+
+/** 철회 실패 줄(설정 P13 과 같은 모양) */
+export function StopShareError({error}: {error: Message}) {
+  return (
+    <View style={styles.error} accessibilityLiveRegion="polite">
+      <Text20 size={24} weight="bold" style={styles.errorTitle}>{error.title}</Text20>
+      <Text20>{error.body}</Text20>
+    </View>
+  );
+}
+/** 철회 실패 문구(설정 P13 과 같은 변환). Q13 미리보기가 같은 글을 보이도록 함께 쓴다 */
+export const stopErrorMessage = errorMessage;
 
 // 어르신 설정(P13): 가족에게 답 보여 주기(그만 보여 주기 / 다시 보여 주기, 각각 확인 1단계), 모두 지우기.
 export function ParentSettings() {
@@ -62,11 +102,6 @@ export function ParentSettings() {
       endBusy();
     }
   };
-  // 답 나누기 멈추기: 서버가 철회를 인정한 뒤에만 consent_revoked(AC-05)
-  const stopSharing = async () => {
-    await api.withdrawConsent();
-    track(api, 'consent_revoked');
-  };
 
   // 표준 화면 틀: 설정 내용은 본문(스크롤), "돌아가기"만 하단 고정.
   return (
@@ -95,12 +130,8 @@ export function ParentSettings() {
           />
           {notice ? <Text20 accessibilityLiveRegion="polite">{notice}</Text20> : null}
           {confirm === 'stop' ? (
-            <View testID="settings-confirm" style={styles.confirm} onLayout={showPanel}>
-              <Text20 size={26} weight="bold">{t.stop_title}</Text20>
-              <Text20>{t.stop_body}</Text20>
-              <BigButton label={t.keep} onPress={() => setConfirm('none')} />
-              <BigButton variant="secondary" label={t.stop} loading={busy} onPress={() => run(stopSharing, false, t.stopped)} />
-            </View>
+            // 확인 한 단계는 P7 그달 한 줄 미리보기(Q13)와 같은 칸(StopShareConfirm)
+            <StopShareConfirm busy={busy} onLayout={showPanel} onKeep={() => setConfirm('none')} onStop={() => run(() => stopSharing(api), false, t.stopped)} />
           ) : confirm === 'resume' ? (
             <View testID="settings-confirm" style={styles.confirm} onLayout={showPanel}>
               <View ref={resumeTitleRef} accessible accessibilityRole="header" accessibilityLabel={t.resume_confirm}>
@@ -124,12 +155,7 @@ export function ParentSettings() {
               <BigButton variant="secondary" label={t.keep} onPress={() => setConfirm('none')} />
             </View>
           ) : null}
-          {error ? (
-            <View style={styles.error} accessibilityLiveRegion="polite">
-              <Text20 size={24} weight="bold" style={styles.errorTitle}>{error.title}</Text20>
-              <Text20>{error.body}</Text20>
-            </View>
-          ) : null}
+          {error ? <StopShareError error={error} /> : null}
           {/* P16 연결된 가족(copy 11-3 settings.family_row): 누구와 연결됐는지 확인·그만두기 */}
           {/* AP-06 시안 P13_more: '답 보여 주기' 바로 아래 '가족에게 이렇게 보여요' › (펼친 확인·오류 줄이 있으면 그 아래) */}
           <SettingsRow testID="settings-row-preview" title={copy.settings.preview.title} onPress={() => navigation.navigate('FamilyPreview')} />
@@ -301,9 +327,9 @@ const styles = StyleSheet.create({
   section: {backgroundColor: color.card, borderRadius: radius.card, paddingVertical: 16, paddingHorizontal: 16, gap: 12},
   resumePoint: {flexDirection: 'row', gap: 8},
   resumePointText: {flex: 1},
-  confirm: {backgroundColor: color.noticeSoft, borderRadius: radius.card, borderWidth: 4, borderColor: color.action, padding: 14, gap: 12},
   error: {backgroundColor: color.dangerSoft, borderRadius: radius.card, borderWidth: 3, borderColor: color.dangerInk, paddingVertical: 10, paddingHorizontal: 16, gap: 4},
   errorTitle: {color: color.dangerInk},
+  confirm: {backgroundColor: color.noticeSoft, borderRadius: radius.card, borderWidth: 4, borderColor: color.action, padding: 14, gap: 12},
   sub: {color: color.inkSub},
 });
 

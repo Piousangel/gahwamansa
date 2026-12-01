@@ -24,6 +24,12 @@ export function useFoldGap(count: number, between: number, from = 0, glue: reado
   const [hs, setHs] = useState<Record<number, number>>({});
   const [n, setN] = useState(count); // onHeights 로 받으면 받은 줄 수(Choice 2열은 줄 수가 열 수에 따라 바뀜)
   const [gap, setGap] = useState<{before: number; h: number} | null>(null);
+  // 요소 수가 바뀌면 따라간다(P7 은 도장 줄·Q13 한 줄이 늦게 붙는다, #Q13 리뷰). onHeights 로 받는 쪽은 count 가 그대로라 영향 없음
+  const [lastCount, setLastCount] = useState(count);
+  if (count !== lastCount) {
+    setLastCount(count);
+    setN(count);
+  }
   useEffect(() => {
     if (!viewH || blockY === null) {
       return;

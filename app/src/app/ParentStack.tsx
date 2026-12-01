@@ -33,7 +33,7 @@ export type ParentParams = {
   Settings: {expand?: 'resume'} | undefined; Family: undefined; DeleteAccount: undefined; DeleteDone: undefined;
   Web: WebParams; // 앱 안 웹 화면(AU-07)
   Oss: undefined; // 오픈소스 라이선스(AU-06)
-  FamilyPreview: undefined; // P13 '가족에게 이렇게 보여요'(AP-06)
+  FamilyPreview: {from?: 'month'} | undefined; // P13 '가족에게 이렇게 보여요'(AP-06). from 'month' = P7 그달 첫 한 줄에서(기획 v2.1 Q13)
 };
 const Stack = createNativeStackNavigator<ParentParams>();
 
