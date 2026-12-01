@@ -7,6 +7,10 @@ import {kstDateLine, stampsFromDates} from '../src/features/course/stamps';
 import {press, pressCourseNext, pressWhenEnabled} from '../testUtils/flow';
 import {setupWarmAppRoot} from '../testUtils/warm';
 import {setWeekStripForTest as setWeekStripForO6} from '../src/features/course/WeekStampStrip';
+import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
+
+// 3단계 코스를 전제로 쓴 시험(스위치 기본 켬 O-11 → 3단계 경로에 고정, testUtils/threeStepCourse)
+pinThreeStepCourse();
 // 오너 결정 O-6(11-20)으로 도장 줄은 기본 꺼짐. 이 파일은 줄이 켜진 때의 동작(컴포넌트는 남김)을 검사하므로 켜고 시작한다
 beforeEach(() => setWeekStripForO6(true));
 afterEach(() => setWeekStripForO6(null));

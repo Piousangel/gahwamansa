@@ -54,7 +54,8 @@ const realLikeApi = (who: 'parent' | 'child' | 'none' = 'parent') => {
 };
 const renderHost = (who?: 'parent' | 'child' | 'none') => render(<DevMenuHost api={realLikeApi(who)}>{({appKey}) => <Opener appKey={appKey} />}</DevMenuHost>);
 const openMenu = async () => {
-  fireEvent.press(screen.getByText(/^열기/));
+  // 메뉴가 기기에 남긴 4단계 스위치 값을 읽은 뒤에 앱을 그린다(실서버 모드도, O-11 — 끄기 시험용 스위치)
+  fireEvent.press(await screen.findByText(/^열기/));
   await waitFor(() => screen.getByText('개발자 메뉴'));
 };
 

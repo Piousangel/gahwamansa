@@ -11,6 +11,10 @@ import {createFakeApi, type FakeOptions} from '../src/features/fakeApi';
 import {press} from '../testUtils/flow';
 import {roleText} from '../src/ui/ds/roles';
 import {setupWarmAppRoot} from '../testUtils/warm';
+import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
+
+// 3단계 코스를 전제로 쓴 시험(스위치 기본 켬 O-11 → 3단계 경로에 고정, testUtils/threeStepCourse)
+pinThreeStepCourse();
 
 // 첫 테스트만 콜드 스타트(첫 로드·첫 렌더)를 떠안지 않게 파일 시작 때 한 번 예열(#245 M2, testUtils/warm)
 setupWarmAppRoot();

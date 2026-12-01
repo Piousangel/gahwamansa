@@ -1,4 +1,4 @@
-// 기능 스위치 fiveSteps 를 켜는 길: staging·개발 빌드의 개발자 메뉴만(production 대역에는 메뉴 자체가 없다 — devMenu.test).
+// 기능 스위치 fiveSteps 는 기본 켬(O-11). 끄고 켜는 길: staging·개발 빌드의 개발자 메뉴만(production 대역에는 메뉴 자체가 없다 — devMenu.test) — 3단계 폴백 시험용.
 import React, {useContext} from 'react';
 import {Pressable, Text} from 'react-native';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
@@ -47,7 +47,7 @@ function OpenMenu() {
   );
 }
 
-test('개발자 메뉴 "오늘 코스 4단계 켜기" → 스위치 켜짐 + 앱을 처음부터 → 코스 홈 4행(⑤ 없음), 다시 누르면 3행', async () => {
+test('기본 켬: 메뉴 없이 처음 그린 코스 홈부터 4행(⑤ 없음) → 메뉴 "4단계 끄기" → 앱을 처음부터 3행, 다시 "켜기" → 4행', async () => {
   const api = createFakeApi({linked: true, consented: true});
   render(
     <DevMenuHost api={api}>
@@ -59,16 +59,8 @@ test('개발자 메뉴 "오늘 코스 4단계 켜기" → 스위치 켜짐 + 앱
       )}
     </DevMenuHost>,
   );
-  await waitFor(() => screen.getByTestId('date-line'));
-  expect(screen.queryByTestId('step-wait-recall')).toBeNull();
-  await act(async () => {
-    fireEvent.press(screen.getByRole('button', {name: '메뉴 열기'}));
-  });
-  await act(async () => {
-    fireEvent.press(screen.getByRole('button', {name: '오늘 코스 4단계 켜기(기능 스위치)'}));
-  });
-  expect(isFeatureOn('fiveSteps')).toBe(true);
   await waitFor(() => screen.getByTestId('step-wait-recall'));
+  expect(isFeatureOn('fiveSteps')).toBe(true);
   expect(screen.getByTestId('step-wait-hangul')).toBeTruthy();
   expect(screen.queryByTestId('step-wait-pass_on')).toBeNull(); // 기획 v2.1 Q7: ⑤ 행 없음
   await act(async () => {
@@ -80,6 +72,38 @@ test('개발자 메뉴 "오늘 코스 4단계 켜기" → 스위치 켜짐 + 앱
   expect(isFeatureOn('fiveSteps')).toBe(false);
   await waitFor(() => screen.getByTestId('step-wait-hangul'));
   expect(screen.queryByTestId('step-wait-recall')).toBeNull();
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', {name: '메뉴 열기'}));
+  });
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', {name: '오늘 코스 4단계 켜기(기능 스위치)'}));
+  });
+  expect(isFeatureOn('fiveSteps')).toBe(true);
+  await waitFor(() => screen.getByTestId('step-wait-recall'));
+});
+
+test('QA-1 L3: 메뉴가 남긴 "꺼짐"은 앱을 그리기 전에 읽는다 — 처음 그린 코스 홈부터 3행, 4단계로 먼저 그리지 않는다', async () => {
+  await mockShared.setItem(DEV_FEATURE_KEY, 'off');
+  const api = createFakeApi({linked: true, consented: true});
+  const mounts: boolean[] = [];
+  function Probe() {
+    mounts.push(isFeatureOn('fiveSteps'));
+    return null;
+  }
+  render(
+    <DevMenuHost api={api}>
+      {({appKey}) => (
+        <>
+          <Probe />
+          <AppRoot key={appKey} api={api} role="parent" restore />
+        </>
+      )}
+    </DevMenuHost>,
+  );
+  await waitFor(() => screen.getByTestId('step-wait-hangul'));
+  expect(screen.queryByTestId('step-wait-recall')).toBeNull();
+  expect(mounts.length).toBeGreaterThan(0);
+  expect(mounts.every(v => v === false)).toBe(true); // 켜진 채 그린 적이 없다
 });
 
 test('QA-1 L3: 메뉴가 남긴 "켜짐"은 앱을 그리기 전에 읽는다 — 처음 그린 코스 홈부터 4행, 3단계로 먼저 그리지 않는다', async () => {

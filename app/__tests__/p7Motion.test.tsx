@@ -13,6 +13,10 @@ import {press, pressCourseNext, toHomeConsented} from '../testUtils/flow';
 import {setWeekStripForTest as setWeekStripForO6} from '../src/features/course/WeekStampStrip';
 import {setupWarmAppRoot} from '../testUtils/warm';
 import {renderLinkedSettings} from '../testUtils/parentScreen';
+import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
+
+// 3단계 코스를 전제로 쓴 시험(스위치 기본 켬 O-11 → 3단계 경로에 고정, testUtils/threeStepCourse)
+pinThreeStepCourse();
 
 // RN jest 기본 화면 값은 글자 2배라 P7 이 '본문 먼저'(1.6 이상, #263) 분기로 들어간다. 이 파일은 시안 타임라인(마운트 먼저)을 보므로 100%로 고정한다.
 // 본문 먼저일 때의 도장 때는 p7BodyFirst200.test

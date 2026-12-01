@@ -3,6 +3,10 @@ import {copy} from '../src/copy/copy';
 import {createFakeApi} from '../src/features/fakeApi';
 import {press, pressWhenEnabled, toHome, toHomeConsented, pressCourseNext} from '../testUtils/flow';
 import {pressLast} from '../testUtils/flow';
+import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
+
+// 3단계 코스를 전제로 쓴 시험(스위치 기본 켬 O-11 → 3단계 경로에 고정, testUtils/threeStepCourse)
+pinThreeStepCourse();
 
 async function runCourse() {
   await pressCourseNext();

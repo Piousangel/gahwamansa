@@ -1,6 +1,6 @@
 // realApi ↔ 서버 0061·0067 계약(api/contract/fiveSteps.ts): record_session_step 인자(한 곳에서 p_course_len 4)·옛 서버 3단계·save_recall/save_pass_on.
 import {createRealApi} from '../src/features/realApi';
-import {resetFeaturesForTest, setFeature} from '../src/lib/features';
+import {isFeatureOn, resetFeaturesForTest, setFeature} from '../src/lib/features';
 
 const FIVE_FIELDS = {
   five_steps_supported: true,
@@ -26,7 +26,8 @@ const recordArgs = (rpc: jest.Mock) => rpc.mock.calls.filter(c => c[0] === 'reco
 
 afterEach(() => resetFeaturesForTest());
 
-test('스위치 꺼짐: 새 서버(5단계 칸 있음)여도 record_session_step 은 옛 2인자 그대로', async () => {
+test('스위치 끔(개발자 메뉴): 새 서버(5단계 칸 있음)여도 record_session_step 은 옛 2인자 그대로', async () => {
+  setFeature('fiveSteps', false);
   const {sb, rpc} = fakeSb({...BASE, ...FIVE_FIELDS});
   const api = createRealApi(sb as never);
   await api.getTodayContent();
@@ -34,8 +35,8 @@ test('스위치 꺼짐: 새 서버(5단계 칸 있음)여도 record_session_step
   expect(recordArgs(rpc)).toEqual([{p_step: 'photo', p_duration: 3}]);
 });
 
-test('스위치 켜짐 + 서버 지원: 모든 호출에 p_skipped·p_course_len 4(realApi 한 곳, 0067), 여기까지는 p_step stop_here', async () => {
-  setFeature('fiveSteps', true);
+test('기본 켬(O-11) + 서버 지원: 모든 호출에 p_skipped·p_course_len 4(realApi 한 곳, 0067), 여기까지는 p_step stop_here', async () => {
+  expect(isFeatureOn('fiveSteps')).toBe(true); // 기본값 그대로(스위치를 건드리지 않는다)
   const {sb, rpc} = fakeSb({...BASE, ...FIVE_FIELDS});
   const api = createRealApi(sb as never);
   const c = await api.getTodayContent();
@@ -51,8 +52,8 @@ test('스위치 켜짐 + 서버 지원: 모든 호출에 p_skipped·p_course_len
   ]);
 });
 
-test('0067 전 서버(four_steps_supported 없음): 스위치가 켜져 있어도 칸을 빼고(앱은 3단계) p_course_len 4 를 보내지 않는다', async () => {
-  setFeature('fiveSteps', true);
+test('기본 켬 + 0067 전 서버(four_steps_supported 없음): 스위치가 켜져 있어도 칸을 빼고(앱은 3단계) p_course_len 4 를 보내지 않는다', async () => {
+  expect(isFeatureOn('fiveSteps')).toBe(true); // 기본값 그대로(스위치를 건드리지 않는다)
   const only0061: Record<string, unknown> = {...FIVE_FIELDS};
   delete only0061.four_steps_supported;
   const {sb, rpc} = fakeSb({...BASE, ...only0061});
@@ -63,8 +64,8 @@ test('0067 전 서버(four_steps_supported 없음): 스위치가 켜져 있어�
   expect(recordArgs(rpc)).toEqual([{p_step: 'photo', p_duration: 1}]);
 });
 
-test('옛 서버(five_steps_supported 없음): 스위치가 켜져 있어도 5단계 칸을 빼고(앱은 3단계) 새 인자를 보내지 않는다', async () => {
-  setFeature('fiveSteps', true);
+test('기본 켬 + 옛 서버(five_steps_supported 없음): 스위치가 켜져 있어도 5단계 칸을 빼고(앱은 3단계) 새 인자를 보내지 않는다', async () => {
+  expect(isFeatureOn('fiveSteps')).toBe(true); // 기본값 그대로(스위치를 건드리지 않는다)
   const {sb, rpc} = fakeSb({...BASE});
   const api = createRealApi(sb as never);
   const c = await api.getTodayContent();
@@ -74,7 +75,7 @@ test('옛 서버(five_steps_supported 없음): 스위치가 켜져 있어도 5�
 });
 
 test('save_recall·save_pass_on: day_index·slot/key 를 보내고 결과를 계약 모양으로', async () => {
-  setFeature('fiveSteps', true);
+  expect(isFeatureOn('fiveSteps')).toBe(true); // 기본값 그대로(스위치를 건드리지 않는다)
   const {sb, rpc} = fakeSb({...BASE, ...FIVE_FIELDS});
   const api = createRealApi(sb as never);
   await expect(api.saveRecall(7, 2)).resolves.toEqual({ok: true});

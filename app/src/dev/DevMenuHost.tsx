@@ -50,8 +50,7 @@ const T = {
   failed: '실패했어요',
   fiveOn: '오늘 코스 4단계 켜기(기능 스위치)',
   fiveOff: '오늘 코스 4단계 끄기(3단계로)',
-  fiveHint: '이 기기에 남아 다시 열어도 유지돼요. 지금은 fake 모드에서만 켤 수 있어요(서버에 4단계 판정 0067 표지가 없으면 켜도 3단계로 돌아요)',
-  fiveRealOff: '실서버 모드에서는 아직 켤 수 없어요(fake 모드 전용 — 서버 4단계 판정 0067 반영 뒤 열어요)',
+  fiveHint: '기본은 켜짐(출시 빌드도 켜짐). 끄기는 3단계 폴백 시험용 — 이 기기에 남아 다시 열어도 유지돼요. 서버에 4단계 표지(0061·0067)가 없으면 켜져 있어도 3단계로 돌아요',
 };
 
 type Role = 'parent' | 'child';
@@ -87,22 +86,22 @@ export function DevMenuHost({api, children}: Props) {
   const fake = env.API_MODE === 'fake';
   const dev = (api as Api & {__dev?: FakeDevHooks}).__dev;
   const [five, setFive] = useState(isFeatureOn('fiveSteps'));
-  // 기능 스위치(5단계, 리드 결정 #254 M1): 서버 계약(server/five-steps) 병합 전에는 fake 모드에서만 켤 수 있다.
-  // 메뉴가 남긴 값은 앱을 그리기 전에 읽는다(QA-1 L3 — 3단계로 먼저 그렸다가 다시 그리면 알림으로 연 이동을 잃을 수 있다).
-  // 읽는 동안은 아무것도 그리지 않아 시작 스플래시가 그대로 덮는다. 이 파일은 production 번들에 없다 — 스위치는 늘 기본 꺼짐
-  const canFive = allowed && fake;
-  const [flagsReady, setFlagsReady] = useState(!canFive);
+  // 기능 스위치(4단계, 오너 승인 O-11): 기본 켬. 메뉴 스위치는 '끄기 시험용'(3단계 폴백 확인) — fake·실서버 모두.
+  // 실서버에 0061·0067 표지가 없으면 스위치가 켜져 있어도 3단계로 돈다(fiveStepsActive). 예전 fake 전용 제한(#254 M1)은 0067 뒤 필요 없다.
+  // 메뉴가 남긴 값은 앱을 그리기 전에 읽는다(QA-1 L3 — 다른 단계 수로 먼저 그렸다가 다시 그리면 알림으로 연 이동을 잃을 수 있다).
+  // 읽는 동안은 아무것도 그리지 않아 시작 스플래시가 그대로 덮는다. 이 파일은 production 번들에 없다 — 출시 빌드는 늘 기본값(켬)
+  const [flagsReady, setFlagsReady] = useState(!allowed);
   useEffect(() => {
-    if (!canFive) {
+    if (!allowed) {
       return;
     }
     let alive = true;
     defaultStore()
       .getItem(DEV_FEATURE_KEY)
       .then(v => {
-        if (alive && v === 'on') {
-          setFeature('fiveSteps', true);
-          setFive(true);
+        if (alive && (v === 'on' || v === 'off')) {
+          setFeature('fiveSteps', v === 'on');
+          setFive(v === 'on');
         }
       })
       .catch(() => {})
@@ -114,7 +113,7 @@ export function DevMenuHost({api, children}: Props) {
     return () => {
       alive = false;
     };
-  }, [canFive]);
+  }, [allowed]);
 
   const restart = useCallback((r?: Role) => {
     setVisible(false);
@@ -283,11 +282,10 @@ export function DevMenuHost({api, children}: Props) {
                   setMsg(T.done);
                 })} />
 
-                {/* 기능 스위치: 오늘 코스 5단계(DECISIONS 2026-11-25). 켜고 끄면 앱을 처음부터 */}
+                {/* 기능 스위치: 오늘 코스 4단계(기본 켬, O-11). 끄기는 3단계 폴백 시험용. 켜고 끄면 앱을 처음부터 */}
                 <BigButton
                   variant="secondary"
                   label={five ? T.fiveOff : T.fiveOn}
-                  disabled={!canFive && !five}
                   onPress={() => {
                     const next = !five;
                     setFeature('fiveSteps', next);
@@ -296,7 +294,7 @@ export function DevMenuHost({api, children}: Props) {
                     restart(role);
                   }}
                 />
-                <Text20>{canFive ? T.fiveHint : T.fiveRealOff}</Text20>
+                <Text20>{T.fiveHint}</Text20>
 
                 {/* AP-04: 음원 공개 전 실기기 스피커 청취 확인(lib/bgmAsset RELEASED 전에는 이 실행 동안만) */}
                 <BigButton
