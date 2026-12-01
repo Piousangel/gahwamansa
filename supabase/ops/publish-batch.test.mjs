@@ -2,7 +2,7 @@
 // 보호하는 것(대기열 91, #317 QA-1 L1 — 0070 admin_publish_content가 care_a·care_b·② 보기를 같이 받음):
 //   (1) publish-content.mjs --from-seed 가 시드 SQL에서 뽑는 묶음 = 시드 글자 그대로, 날마다 사진·질문·care 2·② 보기 3이 다 있음(15~63일).
 //   (2) 한 날이라도 빠지면(② 보기 파일을 안 넘김 등) 묶음을 만들지 않는다(반쪽 게시 방지 — 업로드 전에 멈춤).
-//   (3) 뽑은 묶음은 게이트(content-gate.mjs)의 care·② 보기 모양 검사를 통과한다.
+//   (3) 뽑은 묶음은 게이트(content-gate.mjs)의 care·② 보기 모양·겹침 검사를 통과한다(15~63일 겹침 0, #320 뒤).
 //   (4) 0070 recall_label_ok 금지어 정규식 = seed_recall_options.sql 사전 확인 정규식(글자까지) — 두 목록이 어긋나지 않게.
 //   (5) 0070 down 파일의 함수 본문 = 0044 정의(되돌리면 정확히 그 전으로).
 import {test} from 'node:test';
@@ -69,18 +69,16 @@ test('반쪽 묶음 금지: ② 보기 파일을 빼거나 없는 날을 고르�
   assert.throws(() => parseSeed(S60 + S60), /두 번/, '같은 파일을 두 번 넘겨도 어느 쪽인지 모르니 멈춘다');
 });
 
-test('뽑은 묶음은 게이트를 통과한다(15~63일, 겹침은 아래 알려진 두 날만)', () => {
+test('뽑은 묶음은 게이트를 통과한다(15~63일)', () => {
   const batch = [...batchFromSeed(S30 + SR, range(15, 30)), ...batchFromSeed(S60 + SWAP, range(31, 63))];
-  assert.deepEqual(gate(batch).filter((p) => !p.includes('recall_overlap')), []);
+  assert.deepEqual(gate(batch), []);
 });
 
-// 알려진 겹침(이 PR에서 발견, 라이터·리드 판단 대기): 1~30일 적재 SQL 규칙(③ 보기 띄어 쓴 낱말 단위 포함 관계)을 31~63일에 처음 대 보니 두 날이 걸린다.
-//   46 '강바람' ↔ ③ '강 경치'의 '강' · 49 '꽃삽' ↔ ③ '꽃 화분'의 '꽃'. 게시 함수(0070)·게이트가 이 두 날을 거부한다(45일까지·47~48일은 게시 가능).
-//   ② 보기나 ③ 보기를 고치면 이 목록에서 빼고, 규칙을 바꾸기로 하면(예: 한 글자 낱말 제외) 0070 함수·게이트·적재 SQL을 같이 바꾼다.
-test('② 보기 겹침: 15~63일 중 알려진 두 날(46·49)만 걸린다', () => {
+// ② 보기 겹침 0 고정(#320에서 46 강바람→뱃머리, 49 꽃삽→선반으로 고침): 1~30일 적재 SQL 규칙(③ 보기 띄어 쓴 낱말 단위 포함 관계·사진 낱말·사진 이름)을
+//   15~63일 전체에 대 본다. 게시 함수(0070)·게이트와 같은 규칙 — 새 날을 더할 때 걸리면 게시 전에 여기서 먼저 실패한다.
+test('② 보기 겹침: 15~63일 0건', () => {
   const batch = [...batchFromSeed(S30 + SR, range(15, 30)), ...batchFromSeed(S60 + SWAP, range(31, 63))];
-  const overlaps = gate(batch).filter((p) => p.includes('recall_overlap'));
-  assert.deepEqual(overlaps.map((p) => p.match(/^day (\d+)/)[1]), ['46', '49']);
+  assert.deepEqual(gate(batch).filter((p) => p.includes('recall_overlap')), []);
 });
 
 test('recall_label_ok 금지어 = seed_recall_options.sql 사전 확인 금지어(글자까지)', () => {
