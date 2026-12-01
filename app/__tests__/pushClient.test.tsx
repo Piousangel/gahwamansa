@@ -32,6 +32,10 @@ import {copy} from '../src/copy/copy';
 import {navRef} from '../src/navigation/navRef';
 import {press} from '../testUtils/flow';
 import {coverQueue} from '../src/ui/ds/coverQueue';
+import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
+
+// 3단계 코스를 전제로 쓴 시험(스위치 기본 켬 O-11 → 3단계 경로에 고정, testUtils/threeStepCourse)
+pinThreeStepCourse();
 // V1(11-19): N1 은 오늘 코스를 다 마친 뒤 코스 홈에서. 바로 N1 을 보려면 다 마친 상태로 시작한다
 const ALL_DONE: ('photo' | 'question' | 'hangul')[] = ['photo', 'question', 'hangul'];
 

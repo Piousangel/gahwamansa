@@ -1,12 +1,12 @@
 // 기능 스위치(앱 설정 한 곳). React 를 모른다(lib 규칙) — 화면은 features.ts 의 useFeature 가 아니라 course/fiveSteps 를 거친다.
-// - fiveSteps: 오늘 코스 5단계(DECISIONS 2026-11-25 '3단계 → 5단계'·'5단계 화면 결정'·'5단계 문구 확정'). **기본 꺼짐.**
-//   꺼져 있으면 3단계 화면·흐름이 그대로다(__tests__/fiveStepsOff.test.tsx 가 고정). 켜져 있어도 서버가 지원해야(get_today_content.five_steps_supported 0061·four_steps_supported 0067) 스위치 경로로 돈다.
-//   staging 에 0061 이 반영되기 전에는 개발자 메뉴가 실서버 모드에서 켜지 못하게 막는다(fake 모드만).
-// - 켜는 길: staging·개발 빌드의 개발자 메뉴(DevMenuHost — production 번들에는 들어가지 않는다). 메뉴가 기기에 남긴 값을 앱 시작 때 다시 읽는다.
+// - fiveSteps: 오늘 코스 4단계(이름은 옛 '5단계' 그대로 — 기획 v2.1 Q7 로 ⑤를 뺐다). **기본 켬**(오너 승인 O-11, 출시 빌드도 켬).
+//   켜져 있어도 서버가 지원해야(get_today_content.five_steps_supported 0061·four_steps_supported 0067 둘 다) 4단계로 돈다 — 표지가 없으면 3단계 폴백(#290).
+//   이 폴백이 안전장치다: staging 에 0067 이 반영되기 전 빌드도 3단계로 그대로 돈다(__tests__/fiveStepsOff.test.tsx 가 기본 켬 + 표지 없음/있음 둘 다 고정).
+// - 끄는 길: staging·개발 빌드의 개발자 메뉴(DevMenuHost — production 번들에는 들어가지 않는다, 3단계 폴백 시험용). 메뉴가 기기에 남긴 값을 앱 시작 때 다시 읽는다.
 export type FeatureName = 'fiveSteps';
 type Flags = Record<FeatureName, boolean>;
 
-export const FEATURE_DEFAULTS: Readonly<Flags> = Object.freeze({fiveSteps: false});
+export const FEATURE_DEFAULTS: Readonly<Flags> = Object.freeze({fiveSteps: true});
 
 let flags: Flags = {...FEATURE_DEFAULTS};
 const listeners = new Set<() => void>();
@@ -31,7 +31,7 @@ export function subscribeFeatures(l: () => void): () => void {
   };
 }
 
-/** 테스트용: 모든 스위치를 기본값(꺼짐)으로 */
+/** 테스트용: 모든 스위치를 기본값(FEATURE_DEFAULTS — fiveSteps 켬)으로 */
 export function resetFeaturesForTest() {
   flags = {...FEATURE_DEFAULTS};
   listeners.forEach(l => l());

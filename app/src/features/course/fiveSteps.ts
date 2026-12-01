@@ -1,4 +1,4 @@
-// 오늘 코스 5단계(기능 스위치 fiveSteps, 기본 꺼짐) — 단계 순서·값 고르기·⑤ 문장 만들기 한 곳.
+// 오늘 코스 5단계(기능 스위치 fiveSteps, 기본 켬 O-11, 서버 표지 없으면 3단계) — 단계 순서·값 고르기·⑤ 문장 만들기 한 곳.
 // 근거: DECISIONS 2026-11-25 '3단계 → 5단계'·'5단계 화면 결정'·'5단계 문구 확정', docs/team/copy/2026-11-25-five-steps-copy.md.
 // 5단계로 도는 조건 = 스위치 켜짐 + 서버가 지원(get_today_content.five_steps_supported 0061 + four_steps_supported 0067). 하나라도 아니면 옛 3단계(LEGACY_STEPS)
 // — 3단계 화면은 한 줄도 바뀌지 않는다. 화면은 세션의 five(AppRoot 가 계산)를 읽는다.

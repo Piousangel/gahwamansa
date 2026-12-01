@@ -48,8 +48,9 @@ afterEach(() => {
   (AccessibilityInfo.isReduceMotionEnabled as unknown as jest.Mock).mockImplementation(() => Promise.resolve(false));
 });
 
-/** 3단계(스위치 꺼짐): ③ 쓰기를 넘겨 P7 */
+/** 3단계(스위치 끔 — 기본은 켬 O-11): ③ 쓰기를 넘겨 P7 */
 async function toDone3() {
+  setFeature('fiveSteps', false);
   render(<AppRoot api={createFakeApi({linked: true, consented: true, realImage: true, completedSteps: ['photo', 'question']})} role="parent" restore />);
   await waitFor(() => screen.getByTestId('date-line'));
   await pressCourseNext();
@@ -57,9 +58,8 @@ async function toDone3() {
   await press('오늘은 넘어갈게요');
   await waitFor(() => screen.getByTestId('p7-mount'));
 }
-/** 4단계(스위치 켜짐, 기획 v2.1 Q7): ④를 마치면 바로 P7 — ⑤ 없음 */
+/** 4단계(기본 켬 O-11 + 서버 표지, 기획 v2.1 Q7): ④를 마치면 바로 P7 — ⑤ 없음 */
 async function toDone4() {
-  setFeature('fiveSteps', true);
   render(<AppRoot api={createFakeApi({linked: true, consented: true, realImage: true, completedSteps: ['photo', 'recall', 'question']})} role="parent" restore />);
   await waitFor(() => screen.getByTestId('date-line'));
   await pressCourseNext();

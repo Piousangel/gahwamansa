@@ -2,6 +2,10 @@ import {StyleSheet} from 'react-native';
 import {fireEvent, screen, waitFor} from '@testing-library/react-native';
 import {createFakeApi} from '../src/features/fakeApi';
 import {press, toHome, pressCourseNext} from '../testUtils/flow';
+import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
+
+// 3단계 코스를 전제로 쓴 시험(스위치 기본 켬 O-11 → 3단계 경로에 고정, testUtils/threeStepCourse)
+pinThreeStepCourse();
 
 async function donePhoto() {
   await pressCourseNext();

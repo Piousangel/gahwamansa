@@ -11,6 +11,10 @@ import {pressCourseNext} from '../testUtils/flow';
 import {setupWarmAppRoot} from '../testUtils/warm';
 import {LOOK_GAP, LOOK_PAD, P6_FIT_GAP, P6_PHOTO_MIN_H, p6PhotoFit} from '../src/features/course/KeyboardStep';
 import {PHOTO_FIT_SLACK} from '../src/features/course/photoFrame';
+import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
+
+// 3단계 코스를 전제로 쓴 시험(스위치 기본 켬 O-11 → 3단계 경로에 고정, testUtils/threeStepCourse)
+pinThreeStepCourse();
 
 setupWarmAppRoot();
 
