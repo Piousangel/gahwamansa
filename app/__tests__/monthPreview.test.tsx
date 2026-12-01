@@ -245,7 +245,7 @@ describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
     });
     await waitFor(() => screen.getByText(copy.settings.stopped));
     expect(withdraw).toHaveBeenCalledTimes(1);
-    expect(log.mock.calls.map(c => c[0])).toContain('consent_revoked');
+    expect(log.mock.calls.map(c => c[0]).filter(n => n === 'consent_revoked')).toHaveLength(1); // 설정·P16 과 같은 공용 철회(#309 QA-3 L2)
     await waitFor(() => screen.getByTestId('preview-not-shared'));
     expect(screen.queryByRole('button', {name: copy.settings.preview.keep_as_is})).toBeNull();
     // 돌아가면 P7 의 한 줄은 사라진다(보여 주지 않는 중)
@@ -278,6 +278,37 @@ describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
       expect(send.mock.calls.filter(([, ev]) => ev === 'focus').map(([n]) => (n as {props?: {testID?: string}}).props?.testID)).toContain('settings-confirm-title'),
     );
     send.mockRestore();
+  });
+  test('200%: 결정 두 버튼이 본문 끝에 있으면 ds \'더 있음\' 띠(옛 흐림 아님), 끝까지 내리면 사라짐 + 확인 칸 showRange 그대로(#309 QA-2 L)', async () => {
+    mockFontScale = 2;
+    await openFromLine();
+    const {ScrollView} = require('react-native');
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    const body = screen.getByTestId('screen-body');
+    const H = {includeHiddenElements: true};
+    await act(async () => {
+      fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 300}}});
+      fireEvent(body, 'contentSizeChange', 320, 1200);
+    });
+    expect(screen.getByTestId('more-band', H)).toBeTruthy();
+    expect(screen.queryByTestId('screen-more', H)).toBeNull();
+    // 끝까지 내리면 띠가 없어진다
+    await act(async () => {
+      fireEvent(body, 'momentumScrollEnd', {nativeEvent: {contentOffset: {y: 900}, contentSize: {height: 1200}, layoutMeasurement: {height: 300}}});
+    });
+    expect(screen.queryByTestId('more-band', H)).toBeNull();
+    // 위로 돌아가 확인 칸을 열면 칸 끝까지 보이게 스크롤한다(showRange 회귀 없음)
+    await act(async () => {
+      fireEvent(body, 'momentumScrollEnd', {nativeEvent: {contentOffset: {y: 0}, contentSize: {height: 1200}, layoutMeasurement: {height: 300}}});
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: copy.settings.stop}));
+    });
+    scrollTo.mockClear();
+    await act(async () => {
+      fireEvent(screen.getByTestId('settings-confirm'), 'layout', {nativeEvent: {layout: {x: 0, y: 900, width: 300, height: 260}}});
+    });
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 900 + 260 - 300 + 12, animated: true});
   });
   test('설정에서 연 미리보기는 그대로 [알겠어요] 하나', async () => {
     await renderParentScreen({route: 'FamilyPreview', ready: 'preview-device'});

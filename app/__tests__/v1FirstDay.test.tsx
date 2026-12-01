@@ -72,6 +72,8 @@ describe.each(COURSE_PATHS)('$name', path => {
       expect(my).not.toHaveBeenCalled();
       await pressCourseNext();
       await waitFor(() => screen.getByLabelText('낱말 쓰는 칸'));
+      // 경로 고정(#313 QA-1 L1): 마지막 단계 화면이 정말 {단계 수}번째 — 4단계 경로가 몰래 3단계로 돌면 여기서 실패한다
+      expect(screen.getByRole('header', {name: `낱말 쓰기, ${path.steps}단계 중 ${path.steps}단계`})).toBeTruthy();
       await press('오늘은 넘어갈게요');
       await waitFor(() => screen.getByTestId('p7-title'));
       expect(n1()).toBeNull(); // P7 위에는 띄우지 않는다
