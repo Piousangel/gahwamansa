@@ -4,15 +4,23 @@
 --   대체 칸을 31·32·44 자리에 끼울 수 없고 끝에만 붙는다(대기열 88, 임시 스택 확인 — PR 본문). 그때 끝 번호가 60이 아니면 번호를 다시 매긴다.
 -- **원격에서 실행하지 않는다**(pending:// — seed_content_60d.sql 머리말과 같다). 교체는 사진 뒤 admin_publish_content(61~63) +
 --   admin_retire_content(31·32·44)로 한다. 이 파일은 은퇴시키지 않는다(되돌릴 수 없음).
--- **라이터 확인 전**: ① 둘째 질문 3줄.
+-- **라이터 확인(12-02)**: ① 둘째 질문 3줄(61은 #317 WR-1 코멘트로 고침).
+-- 번호를 다시 매길 때(L3): 이 파일의 day_index·'pending://day-N'과 supabase/ops/content-60d-seed.test.mjs의 SWAP_DAY를 함께 바꾼다
+--   (안 바꾸면 이미 있는 번호는 on conflict do nothing + WARNING으로 조용히 건너뛴다).
 begin;
+do $$ begin
+  -- 원격 차단(#317 QA-1 M1, 0051 server_flag_seed_local 관례): Vault에 project_url이 있으면 staging·production. 전체 롤백.
+  if exists (select 1 from vault.secrets where name = 'project_url') then
+    raise exception 'seed_content_60d_winter_swap: 원격 DB에서 실행 금지 — 사진 뒤 scripts/photos/publish-content.mjs(admin_publish_content)로 게시';
+  end if;
+end $$;
 
 create temp table seed_photos (day_index int, image_url text, caption text, keyword text, recall_questions text[]) on commit drop;
--- recall_questions = [① 첫 질문(초안 (가) 표), ① 둘째 질문(이번에 채움 — 라이터 확인 전, 첫 질문 꼴과 다르게)]. 화면에는 첫 질문만 보인다(#249).
+-- recall_questions = [① 첫 질문(초안 (가) 표), ① 둘째 질문(DV-2가 채움, 라이터 확인(12-02) — #317 WR-1 코멘트로 16줄 고침)]. 화면에는 첫 질문만 보인다(#249).
 insert into seed_photos values
-  (61, 'pending://day-61', '찐 감자 소쿠리', '소쿠리', array['찐 감자를 소쿠리에 담아 보신 적 있으세요?', '감자로 무엇을 해 드시고 싶으세요?']),  -- 31R(대체) · 계절=무관 · ①둘째 라이터 확인 전
-  (62, 'pending://day-62', '저수지 둑', '저수지', array['저수지 둑에 앉아 쉬어 보신 적 있으세요?', '둑에 앉으면 무엇을 바라보고 싶으세요?']),  -- 32R(대체) · 계절=무관 · ①둘째 라이터 확인 전
-  (63, 'pending://day-63', '처마 밑 등잔', '등잔', array['등잔불 아래 앉아 보신 적 있으세요?', '등잔불 아래선 무엇을 하고 싶으세요?'])   -- 44R(대체) · 계절=무관 · ①둘째 라이터 확인 전
+  (61, 'pending://day-61', '찐 감자 소쿠리', '소쿠리', array['찐 감자를 소쿠리에 담아 보신 적 있으세요?', '찐 감자는 어디서 드시고 싶으세요?']),  -- 31R(대체) · 계절=무관 · ①둘째 라이터 확인(12-02)
+  (62, 'pending://day-62', '저수지 둑', '저수지', array['저수지 둑에 앉아 쉬어 보신 적 있으세요?', '둑에 앉으면 무엇을 바라보고 싶으세요?']),  -- 32R(대체) · 계절=무관 · ①둘째 라이터 확인(12-02)
+  (63, 'pending://day-63', '처마 밑 등잔', '등잔', array['등잔불 아래 앉아 보신 적 있으세요?', '등잔불 아래선 무엇을 하고 싶으세요?'])   -- 44R(대체) · 계절=무관 · ①둘째 라이터 확인(12-02)
 ;
 
 create temp table seed_questions (day_index int, option_a text, option_b text, prompt text, starter_a text, starter_b text, care_a text, care_b text) on commit drop;

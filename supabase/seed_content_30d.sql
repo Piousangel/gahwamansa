@@ -1,6 +1,6 @@
 -- 콘텐츠 15~30일 초안(WR-09, 라이터 2026-11-18) + 1~14일 첫마디(starter_a/b). seed_content_14d.sql과 같은 구조.
 -- 원본: docs/team/writer.md 30일 표(행 끝 '원본' 일차). 사진 프롬프트: scripts/photos/prompts.json day 15~30(CT-01, 생성 전).
--- **아직 실행하지 않는다.** image_url이 자리표시(pending://)라 이대로 넣으면 15~30일이 사진 없이 활성이 된다.
+-- **아직 실행하지 않는다**(원격이면 begin 바로 뒤 Vault project_url 검사로 멈춤, #317). image_url이 자리표시(pending://)라 이대로 넣으면 15~30일이 사진 없이 활성이 된다.
 --   실제 게시는 사진 생성·검수(content/review.md) 뒤 scripts/photos/publish-content.mjs → admin_publish_content(0040)로 한다(pending:// 거부).
 --   이 파일은 문구 원본 + 로컬 시험용. 로컬에서 쓸 때만 실행.
 -- 규칙(copy-v3-confirmed 11-1 #4, 9절, photo-curator §4 13~15): 낱말 2~4음절, 회상 질문 2개, 둘 중 고르기는 정답·평가 없음,
@@ -12,6 +12,12 @@
 --   2026-11-26(콘텐츠 갈래, 설계서 docs/team/2026-11-26-content-axes.md): ③ 16·18·20·21·22·24일 보기·질문·첫마디 교체, 8·9·13일 첫마디 교체,
 --   15~30일 '챙겨 드릴 거리' care_a·care_b(0065). 글자는 설계서 2·3절·4.1 W2 그대로(supabase/ops/content-care-seed.test.mjs 대조).
 begin;
+do $$ begin
+  -- 원격 차단(#317 QA-1 M1, 0051 server_flag_seed_local 관례): Vault에 project_url이 있으면 staging·production. 전체 롤백.
+  if exists (select 1 from vault.secrets where name = 'project_url') then
+    raise exception 'seed_content_30d: 원격 DB에서 실행 금지 — 사진 뒤 scripts/photos/publish-content.mjs(admin_publish_content)로 게시';
+  end if;
+end $$;
 
 create temp table seed_photos (day_index int, image_url text, caption text, keyword text, recall_questions text[]) on commit drop;
 insert into seed_photos values
