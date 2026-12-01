@@ -151,7 +151,7 @@ export function DsScreen({variant, back, backAside, header, stepInfo, dock, chil
     }
   };
   const primary = dock && !isSocialGroup(dock.primary) ? dock.primary : null;
-  const bandInset = useMoreBandInset(!!dock && !undock);
+  const bandInset = useMoreBandInset(!!dock && !undock, kb > 0); // #315 QA-2 r2 L3: 자판이 열려 Dock 이 풀려도 여백 0
 
   const top =
     back || (header && !bigBody) ? (
@@ -182,6 +182,7 @@ export function DsScreen({variant, back, backAside, header, stepInfo, dock, chil
       // #315 QA-2 M1: Dock 이 없으면 띠 아래에 내비게이션 여백(useMoreBandInset)이 붙는다 → 접힘 창에서도 함께 뺀다
       onBodyArea={onViewport ? h => onViewport(h - MORE_BAND_H - bandInset) : undefined}
       moreBand={<MoreBand />}
+      moreBandInset={bandInset}
       bottom={dock && !undock ? <Dock {...dock} spill={spill} onContentHeight={onDockHeight} /> : undefined}>
       {bigBody && header && !collapsed ? <View testID="ds-header-in-body" style={styles.headerInBody}>{header}</View> : null}
       {children}

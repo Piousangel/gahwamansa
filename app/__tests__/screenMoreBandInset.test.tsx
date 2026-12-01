@@ -92,3 +92,50 @@ test('하단 탭 안(Dock 없음)이면 탭 막대가 inset 을 가져 띠 아�
   overflow();
   expect(flat(screen.getByTestId('screen-more-band', H).props.style).paddingBottom ?? 0).toBe(0);
 });
+
+// #315 QA-2 r2 M2: 기기 순서 — 칸이 생기면 ① 내용 크기 변경(onContentSizeChange) ② 칸 배치(onLayout → showRange) ③ 띠 그림·배치.
+// ①에서 '넘침'이 계산돼도 띠는 아직 그려지지 않았다 → showRange 는 '실제로 그린 띠'로 판정해 띠 자리를 빼야 한다
+test('M2: 끝까지 내린 뒤 칸이 생기는 기기 순서(내용 크기 → 칸 배치 → 띠 배치)에서도 칸 끝이 띠에 가리지 않는다', () => {
+  const ref = React.createRef<ScreenScroll>();
+  render(<Screen moreBand={<MoreBand />} scrollRef={ref}><Text>본문</Text></Screen>);
+  const body = overflow();
+  act(() => fireEvent(screen.getByTestId('screen-more-band', H), 'layout', {nativeEvent: {layout: {x: 0, y: 300, width: 320, height: MORE_BAND_H + 48}}}));
+  act(() => fireEvent(body, 'momentumScrollEnd', {nativeEvent: {contentOffset: {y: 900}, contentSize: {height: 1200}, layoutMeasurement: {height: 300}}}));
+  expect(screen.queryByTestId('screen-more-band', H)).toBeNull();
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  act(() => {
+    fireEvent(body, 'contentSizeChange', 320, 1350); // ① 칸(150)만큼 내용이 늘었다 — 띠는 다음 그리기에서야 나온다
+    ref.current?.showRange(1150, 1300); // ② 같은 그리기 안에서 칸 배치 → showRange
+  });
+  expect(scrollTo).toHaveBeenLastCalledWith({y: 1300 - (300 - MORE_BAND_H - 48) + 12, animated: true});
+  expect(screen.getByTestId('screen-more-band', H)).toBeTruthy(); // ③ 그 뒤 띠가 나온다
+});
+
+test('L3: 자판이 열려 Dock 이 풀린 DsScreen 은 띠 아래 여백 0(내비게이션은 자판 밑)', () => {
+  const {Keyboard} = require('react-native');
+  const listeners: Record<string, (e?: unknown) => void> = {};
+  const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, cb: (e?: unknown) => void) => {
+    listeners[name] = cb;
+    return {remove: () => {}};
+  }) as never);
+  try {
+    render(
+      <DsScreen variant="form" dockReleaseOnKeyboard dock={{primary: {label: '다음', onPress: () => {}}}}>
+        <Text>본문</Text>
+      </DsScreen>,
+    );
+    act(() => listeners.keyboardDidShow?.({endCoordinates: {height: 300}}));
+    // 자판이 열린 채 Dock 이 상한을 넘으면 풀린다
+    act(() => fireEvent(screen.getByTestId('ds-dock'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 400}}}));
+    const dockContent = screen.queryByTestId('ds-dock-content');
+    if (dockContent) {
+      act(() => fireEvent(dockContent, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 400}}}));
+    }
+    expect(screen.getByTestId('dock-undocked')).toBeTruthy();
+    overflow();
+    expect(flat(screen.getByTestId('screen-more-band', H).props.style).paddingBottom ?? 0).toBe(0);
+  } finally {
+    spy.mockRestore();
+  }
+});
