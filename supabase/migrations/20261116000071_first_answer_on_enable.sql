@@ -6,7 +6,11 @@
 --   skipped/not_reachable 또는 no_token이며 자녀 연결 뒤 최근 3일 안에 같은 가족의 동의 중인 어르신 답이 있으면
 --   그 기록 행을 지우고 notification_queue에 parent_first_answer 한 줄(payload {parent_id}만)을 넣는다. 이후는 기존 claim이 처리.
 --   sent·failed·claimed·reason='backfill' 행은 그대로. 반환 계약({ok:true, stored:…})·앱·Edge Function 변경 없음.
--- 동시성: 맨 앞의 profiles 행 잠금(for update)이 같은 자녀의 동시 등록을 줄 세운다. 새 잠금·새 함수 없음(잠금 순서 profiles → device_tokens 유지).
+-- 동시성(여기 한 곳): 맨 앞의 profiles 행 잠금(for update)이 같은 자녀의 동시 등록을 줄 세운다. 먼저 온 호출이 기록 행을 지우고 큐를 넣으면
+--   뒤 호출은 지울 행이 없어 아무것도 안 한다. 같은 가족 형제 둘이 동시에 켜면(서로 다른 프로필 행이라 안 막힘) 큐가 2줄 들어갈 수 있으나,
+--   claim의 distinct on(자녀당 1건)과 first_answer_notices on conflict do nothing 때문에 발송은 자녀당 1회라 무해하다(동시 2줄 방지 잠금은 두지 않음).
+-- 3일 창: 기록 행도 '최근 3일 안에 남긴 것'(created_at)일 때만 되살린다. 오래전에 소진된 자녀가 나중에 켠다고 옛 일로 알림을 받지 않게 한다.
+-- 큐 가드: 같은 어르신(근거가 된 동의 중인 어르신)의 미처리 큐가 있을 때만 삽입을 생략한다(철회한 다른 어르신의 큐 때문에 보충이 사라지지 않게).
 -- 개인정보: 큐 payload·로그에 답 글자·시각 없음. 새 로그 없음.
 -- 권한: create or replace지만 아래에 명시적으로 다시 건다(0032와 같음: public·anon 불가, authenticated 가능). 새 함수 없음.
 -- 되돌리기: supabase/down/20261116000071_first_answer_on_enable.down.sql
@@ -18,6 +22,7 @@ declare
   v_uid uuid := auth.uid();
   v_child public.profiles%rowtype;
   v_parent uuid;
+  v_has_q boolean;
 begin
   if v_uid is null then raise exception 'auth_required'; end if;
   if p_token is null or char_length(p_token) not between 20 and 4096 or p_token !~ '^[A-Za-z0-9_:-]+$' then
@@ -52,28 +57,33 @@ begin
    where user_id = v_uid
      and token not in (select token from public.device_tokens where user_id = v_uid order by updated_at desc, token limit 5);
   -- 0071: 알림을 켜기 전에 어르신이 먼저 답해 첫 답 알림이 'not_reachable'·'no_token'으로 소진됐다면, 켠 지금 한 번 되살린다.
-  --   위에서 내 프로필 행을 잠갔으므로 같은 자녀의 두 기기 동시 등록은 줄을 선다. 먼저 온 쪽이 기록 행을 지우고 큐를 넣으면
-  --   뒤에 온 쪽은 지울 행이 없어 아무것도 안 한다(큐 가드 '같은 종류 미처리 없음'은 이중 안전).
-  --   조건: 자녀·심사 가족 아님·연결 뒤 3일 안에 같은 가족의 동의 중인 어르신 답이 있음. sent·failed·claimed·backfill 행은 건드리지 않는다.
-  select * into v_child from public.profiles where user_id = v_uid and role = 'child';
-  if found
-     and not exists (select 1 from public.families f where f.id = v_child.family_id and f.is_review) then
-    select a.parent_id into v_parent
-      from public.answers a
-      join public.profiles par on par.id = a.parent_id and par.family_id = a.family_id and par.role = 'parent' and par.consented_at is not null
-     where a.family_id = v_child.family_id
-       and a.answered_at >= greatest(v_child.created_at, now() - interval '3 days')
-     order by a.answered_at desc
-     limit 1;
-    if v_parent is not null then
-      delete from public.first_answer_notices n
-       where n.child_id = v_child.id
-         and (n.status = 'no_token' or (n.status = 'skipped' and n.reason = 'not_reachable'));
-      if found
-         and not exists (select 1 from public.notification_queue q
-                          where q.family_id = v_child.family_id and q.kind = 'parent_first_answer' and q.sent_at is null) then
-        insert into public.notification_queue (family_id, kind, payload)
-        values (v_child.family_id, 'parent_first_answer', jsonb_build_object('parent_id', v_parent)); -- 답 글자·시각 없음(0052와 같음)
+  --   (동시성은 파일 머리 주석 한 곳에 설명) 앱을 켤 때마다 불리므로 맨 앞에서 이 자녀의 최근 3일 안 소진 행이 있는지로 먼저 거른다.
+  if exists (select 1 from public.first_answer_notices n join public.profiles c on c.id = n.child_id
+              where c.user_id = v_uid and c.role = 'child'
+                and (n.status = 'no_token' or (n.status = 'skipped' and n.reason = 'not_reachable'))
+                and n.created_at >= now() - interval '3 days') then
+    select * into v_child from public.profiles where user_id = v_uid and role = 'child';
+    if not exists (select 1 from public.families f where f.id = v_child.family_id and f.is_review) then
+      select a.parent_id into v_parent
+        from public.answers a
+        join public.profiles par on par.id = a.parent_id and par.family_id = a.family_id and par.role = 'parent' and par.consented_at is not null
+       where a.family_id = v_child.family_id
+         and a.answered_at >= greatest(v_child.created_at, now() - interval '3 days')
+       order by a.answered_at desc
+       limit 1;
+      if v_parent is not null then
+        -- 같은 어르신(지금 근거가 된 동의 중인 어르신)의 미처리 큐가 이미 있으면 기록 행만 지운다(claim이 처리). 다른 어르신 id의 큐는 가드가 아니다.
+        v_has_q := exists (select 1 from public.notification_queue q
+                            where q.family_id = v_child.family_id and q.kind = 'parent_first_answer' and q.sent_at is null
+                              and q.payload ->> 'parent_id' = v_parent::text);
+        delete from public.first_answer_notices n
+         where n.child_id = v_child.id
+           and (n.status = 'no_token' or (n.status = 'skipped' and n.reason = 'not_reachable'))
+           and n.created_at >= now() - interval '3 days';
+        if found and not v_has_q then
+          insert into public.notification_queue (family_id, kind, payload)
+          values (v_child.family_id, 'parent_first_answer', jsonb_build_object('parent_id', v_parent)); -- 답 글자·시각 없음(0052와 같음)
+        end if;
       end if;
     end if;
   end if;
