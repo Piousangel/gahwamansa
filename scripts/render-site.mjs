@@ -39,15 +39,19 @@ const PAGES = [
 ];
 
 const escapeHtml = (s) =>
-  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 // 주석·<style> 안의 중괄호는 자리표시가 아니므로 건드리지 않는다.
-const SKIP = /<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g;
+const SKIP = /<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g;
 const PLACEHOLDER = /\{[^{}]*\}/g;
 
 export function fillPlaceholders(html, values) {
   const used = new Set();
-  const remaining = [];
   let out = '';
   let last = 0;
   const fill = (chunk) =>
@@ -55,10 +59,7 @@ export function fillPlaceholders(html, values) {
       const inner = m.slice(1, -1).trim();
       const hit = PLACEHOLDER_KEYS.find(([prefix]) => inner.startsWith(prefix));
       const v = hit ? values[hit[1]] : undefined;
-      if (typeof v !== 'string' || v.trim() === '') {
-        remaining.push(m);
-        return m;
-      }
+      if (typeof v !== 'string' || v.trim() === '') return m;
       used.add(hit[1]);
       return escapeHtml(v.trim());
     });
@@ -67,10 +68,47 @@ export function fillPlaceholders(html, values) {
     last = m.index + m[0].length;
   }
   out += fill(html.slice(last));
+  // 채운 뒤 결과에서 다시 센다: 값 안에 `{…}`가 들어 있어도 "게시 조건 `{` 0건"에 걸리게 한다.
+  const remaining = out.replace(SKIP, '').match(PLACEHOLDER) || [];
   return { html: out, remaining, used };
 }
 
-export function render({ values, outDir, allowRemaining = false }) {
+const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i;
+const SHA256_RE = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i;
+
+export function validateValues(values) {
+  const errs = [];
+  for (const [k, v] of Object.entries(values)) {
+    if (typeof v !== 'string') errs.push(`${k}: 문자열이어야 해요`);
+  }
+  if (values.domain && !DOMAIN_RE.test(values.domain.trim())) errs.push('domain: 스킴·경로·공백 없이 도메인만(예: gahwamansa.com)');
+  if (values.playSigningSha256 && !SHA256_RE.test(values.playSigningSha256.trim()))
+    errs.push('playSigningSha256: AA:BB:… 형식 32바이트(콜론 31개)');
+  return errs;
+}
+
+// 출력 폴더는 지우고 다시 만든다. 저장소·홈·원본 폴더를 지우지 않도록 막고,
+// 이미 있는 폴더는 이 스크립트가 만든 것(.nojekyll 표시)일 때만 지운다.
+export function assertSafeOutDir(outDir) {
+  const out = path.resolve(outDir);
+  const home = process.env.HOME ? path.resolve(process.env.HOME) : null;
+  const inside = (a, b) => a === b || a.startsWith(b + path.sep);
+  if (out === path.parse(out).root || (home && out === home) || inside(ROOT, out)) {
+    throw new Error(`--out 이 너무 넓어요(저장소·홈·루트를 지울 수 있어요): ${out}`);
+  }
+  if (inside(out, SITE) || inside(out, DRAFTS) || inside(out, path.join(ROOT, 'docs'))) {
+    throw new Error(`--out 이 원본 폴더 안이에요: ${out}`);
+  }
+  if (fs.existsSync(out) && fs.readdirSync(out).length > 0 && !fs.existsSync(path.join(out, '.nojekyll'))) {
+    throw new Error(`--out 폴더가 비어 있지 않고 이 스크립트가 만든 폴더도 아니에요: ${out}`);
+  }
+  return out;
+}
+
+export function render({ values, outDir: outDirArg, allowRemaining = false }) {
+  const errs = validateValues(values);
+  if (errs.length) throw new Error(`값 파일 오류:\n  ${errs.join('\n  ')}`);
+  const outDir = assertSafeOutDir(outDirArg);
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
   const report = {};
@@ -119,7 +157,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   const values = JSON.parse(fs.readFileSync(valuesPath, 'utf8'));
-  const res = render({ values, outDir: path.resolve(outDir), allowRemaining: args.includes('--allow-remaining') });
+  let res;
+  try {
+    res = render({ values, outDir: path.resolve(outDir), allowRemaining: args.includes('--allow-remaining') });
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
   for (const [page, left] of Object.entries(res.report)) {
     console.log(`${page}: 남은 자리표시 ${left.length}건`);
     left.forEach((m) => console.log(`   ${m.slice(0, 70)}${m.length > 70 ? '…' : ''}`));
