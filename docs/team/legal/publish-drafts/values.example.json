@@ -1,0 +1,22 @@
+{
+  "domain": "",
+  "packageName": "com.bumojasik.app",
+  "playSigningSha256": "",
+  "effectiveDate": "",
+  "bizName": "",
+  "ceoName": "",
+  "bizRegNo": "",
+  "bizAddress": "",
+  "contactEmail": "",
+  "contactPhone": "",
+  "sesRetention": "",
+  "appMenuName": "",
+  "appDeleteButtonName": "",
+  "termsFeatureList": "",
+  "kakaoUnlinkPath": "",
+  "googleUnlinkPath": "",
+  "hostingProcessorRow": "",
+  "hostingVisitorLogNote": "",
+  "overseasTransferNote": "",
+  "supabaseLogCountry": ""
+}
