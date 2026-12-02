@@ -50,13 +50,13 @@ test('메일 인증번호 받기를 두 번 빨리 눌러도 한 번만 보낸�
   expect(send).toHaveBeenCalledTimes(1);
 });
 
-test('동의 좋아요를 두 번 빨리 눌러도 한 번', async () => {
+test('동의 보여 줄게요를 두 번 빨리 눌러도 한 번', async () => {
   const api = createFakeApi();
   const give = jest.spyOn(api, 'giveConsent');
   render(<AppRoot api={api} role="parent" />);
   await enterCode('123456');
   await waitFor(() => screen.getByText('고르신 답을 가족과 나눠요'));
-  await twice(screen.getByRole('button', {name: '좋아요'}));
+  await twice(screen.getByRole('button', {name: '보여 줄게요'}));
   await waitFor(() => screen.getByTestId('date-line'));
   expect(give).toHaveBeenCalledTimes(1);
 });
