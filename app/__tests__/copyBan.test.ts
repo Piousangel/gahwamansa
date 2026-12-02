@@ -126,7 +126,7 @@ test("A5: '알겠어요'는 정보만 읽고 닫는 곳에만(P7·P8·P13 미리
 // - …close  → '닫기'            - …later(시트·대화상자 버튼) → '다음에'
 // - …cancel → '닫기' 또는 '안 ○○요'   - no / offer_no / decline / …_decline → '안 ○○요'(reg_no 같은 번호 키는 아님)
 // - 값 '닫기'는 close·cancel·keep 키에만, '다음에'는 later 키에만
-// 예외(12-02 D2로 '안 ○○요' 형태가 됨): consent.decline '안 보여 줄게요'
+// consent.decline '안 보여 줄게요'는 '안 ○○요' 규칙을 만족한다(12-02 D2)
 test('W-09: 버튼 키 규칙 — 닫기·다음에·안 ○○요 가 키 이름과 맞는다', () => {
   const DECLINE = /^안 \S.*요$/;
   const LATER_KEYS_NOT_BUTTON = ['course.status.later', 'relation.later']; // 상태 이름·안내 문장(버튼 아님)

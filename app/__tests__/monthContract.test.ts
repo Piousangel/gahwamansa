@@ -102,7 +102,7 @@ describe('P2 v6 동의 문구(docs/team/copy/2026-11-26-p2-v6-draft.md 안 A)', 
       '한 달 뒤에, 또는 그만 보여 주면 지워져요',
     ]);
     expect(copy.consent.reassure).toBe('안 보여 줄게요를 눌러도 앱은 그대로 써요. 마음이 바뀌면 설정에서 바꿔요');
-    expect(copy.consent.decline_note).toBe('안 보여 줄게요를 누르면 가족은 지금은 답이 보이지 않는다는 것만 알아요');
+    expect(copy.consent.decline_note).toBe('안 보여 줄게요를 누르면 가족은 답이 보이지 않는다는 것만 알아요');
     expect([copy.consent.accept, copy.consent.decline]).toEqual(['보여 줄게요', '안 보여 줄게요']);
   });
 

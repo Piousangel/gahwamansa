@@ -57,7 +57,7 @@ test('동의 거부·철회: "가족 휴대폰 화면" 윗줄 유지 + "엄마�
   expect(within(card).getByText('엄마의 최근 답')).toBeTruthy();
   expect(within(card).getByText('지금은 답이 보이지 않아요')).toBeTruthy();
   expect(within(device).queryByText('가을')).toBeNull();
-  expect(screen.getByTestId('preview-sub').props.children).toBe('지금은 고르신 답이 가족에게 보이지 않아요. 지금은 답이 보이지 않는다는 것만 보여요'); // 라이터 sub_off
+  expect(screen.getByTestId('preview-sub').props.children).toBe('지금은 고르신 답이 가족에게 보이지 않아요. 가족 화면에는 \'지금은 답이 보이지 않아요\'만 보여요'); // 라이터 sub_off
   expect(screen.queryByTestId('preview-notes')).toBeNull(); // 거부 상태에서는 '보이지 않아요' 두 줄 없음
 });
 
