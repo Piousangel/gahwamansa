@@ -28,9 +28,9 @@ describe.each(COURSE_PATHS)('$name', path => {
     render(<AppRoot api={api} role="parent" />);
     await enterCode('123456');
     await waitFor(() => screen.getByText('고르신 답을 가족과 나눠요'));
-    await press('좋아요');
+    await press('보여 줄게요');
     await waitFor(() => screen.getByText(/인터넷이 잠깐 끊겼어요/)); // P2 v4: 오류 띠 한 줄(제목. 본문)
-    await press('좋아요');
+    await press('보여 줄게요');
     await waitFor(() => screen.getByTestId('date-line'));
   });
 
@@ -39,10 +39,10 @@ describe.each(COURSE_PATHS)('$name', path => {
     const give = jest.spyOn(api, 'giveConsent');
     await toHome(api, false);
     expect(give).not.toHaveBeenCalled();
-    // P3 v4: 거부 한 줄 띠 '다시 정하기' → 설정 '다시 보여 주기' → 좋아요
+    // P3 v4: 거부 한 줄 띠 '다시 정하기' → 설정 '다시 보여 주기' → 보여 줄게요
     await press('다시 정하기');
     // W0 ③: '다시 정하기'로 오면 '다시 보여 주기' 확인이 이미 펼쳐져 있다(한 번 누르면 끝)
-    await press('좋아요');
+    await press('보여 줄게요');
     expect(give).toHaveBeenCalledTimes(1);
   });
 

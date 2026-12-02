@@ -14,7 +14,7 @@ import {track} from '../track';
 const c = copy.consent;
 
 // P2 동의 v4 틀(시안 P6_P7_N1_P2_ds4b P2 보드 + 전문가 리뷰 N-12·7:42). 문구는 v6(11-26, copy consent.* 다섯 줄 — CONSENT_VERSION v6). 버튼 문구는 법률 확인 전이라 바꾸지 않음.
-// - 순서(법률 #175 M1): 본문 줄들 → 안심 줄 → 거절 안내 → (오류) → 좋아요 → 싫어요. 거부할 권리를 알리는 문장이 동의 버튼보다 먼저.
+// - 순서(법률 #175 M1): 본문 줄들 → 안심 줄 → 거절 안내 → (오류) → 보여 줄게요 → 안 보여 줄게요. 거부할 권리를 알리는 문장이 동의 버튼보다 먼저.
 // - 두 버튼 자리(#175 리뷰 M2): 본문이 Dock 위 창에 다 들어가면 Dock, 넘치면 본문 끝(다 읽은 뒤에 닿는다, N-12). 기준은 글자 배율이 아니라 실측.
 //   한 번 본문 끝으로 내리면 이 창 크기·배율에서는 그대로 둔다(내린 뒤 창이 넓어져 다시 올라가는 흔들림 방지).
 // - 글자 150% 이상: 점 칸을 빼 본문 줄을 전폭으로(N-12). 그 아래는 ✓ 대신 점 머리표(V4: 체크박스로 오해 방지).
@@ -40,7 +40,7 @@ export function ConsentScreen({navigation}: NativeStackScreenProps<ParentParams,
   const shownSent = useRef(false); // consent_shown 은 화면당 한 번
 
   // 동의 화면은 코스 홈으로 바뀐다(replace): 뒤로가기로 동의 화면이 다시 나오지 않게(리뷰 ③)
-  // 서버가 이미 동의한 상태면 이 화면을 건너뛴다(서버 상태와 어긋나는 '싫어요'를 막는다).
+  // 서버가 이미 동의한 상태면 이 화면을 건너뛴다(서버 상태와 어긋나는 '안 보여 줄게요'를 막는다).
   // 확인이 실패하면 세션의 syncError 로 알리되 고르기는 그대로 할 수 있다.
   useEffect(() => {
     let alive = true;
@@ -93,7 +93,7 @@ export function ConsentScreen({navigation}: NativeStackScreenProps<ParentParams,
   // 뒤로: 스택 바로 아래 화면(번호 쓰기 등)이 있을 때만, 목적지 이름으로(W-09)
   const dest = navigation.canGoBack() ? backDestination(navigation.getState() as never) : null;
   const back = dest ? {to: dest, onPress: () => navigation.goBack()} : undefined;
-  // 오류는 버튼 바로 앞(읽기 순서: 본문 → 오류 → 좋아요)
+  // 오류는 버튼 바로 앞(읽기 순서: 본문 → 오류 → 보여 줄게요)
   const errorBand = shown ? <Banner tone="danger" text={`${shown.title}. ${shown.body}`} testID="consent-error" /> : null;
   // 안내 두 줄: 기본 글자색(muted 아님 — 어르신 7:1, 법률 L)
   const notes = (

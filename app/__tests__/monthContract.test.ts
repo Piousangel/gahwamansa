@@ -12,7 +12,7 @@ const sbOf = (data: unknown) => ({rpc: jest.fn(() => Promise.resolve({data, erro
 const ROW = {session_date: '2026-11-25', prompt: '나들이를 간다면요?', prompt_short: '시장 구경과 공원 산책 중', option_a: '시장 구경', option_b: '공원 산책', choice_label: '시장 구경', care: '가까운 시장 같이 구경 가기'};
 
 describe('parseMonth', () => {
-  test('배열이면 항목마다 날짜·짧은 질문·두 보기·고르신 보기·챙겨 드릴 거리', () => {
+  test('배열이면 항목마다 날짜·짧은 질문·두 보기·고르신 보기·여쭤볼 거리', () => {
     expect(parseMonth([ROW, {...ROW, session_date: '2026-11-24', prompt_short: undefined, option_a: '봄', option_b: '가을', choice_label: '가을', care: null}])).toEqual([
       {answeredDate: '2026-11-25', promptShort: '시장 구경과 공원 산책 중', optionA: '시장 구경', optionB: '공원 산책', choiceLabel: '시장 구경', care: '가까운 시장 같이 구경 가기'},
       {answeredDate: '2026-11-24', promptShort: '봄과 가을 중', optionA: '봄', optionB: '가을', choiceLabel: '가을', care: null}, // 짧은 질문이 없으면 두 보기로 만든다
@@ -96,14 +96,14 @@ describe('P2 v6 동의 문구(docs/team/copy/2026-11-26-p2-v6-draft.md 안 A)', 
     expect(copy.consent.title).toBe('고르신 답을 가족과 나눠요');
     expect(copy.consent.body).toEqual([
       '고르신 답과 날짜가 한 달 동안 모여 가족에게 보여요',
-      '연결된 가족은 이야기를 꺼내고 챙겨 드릴 수 있어요',
+      '연결된 가족은 이야기를 꺼낼 수 있어요',
       '앱은 고르신 것으로 어떤 분인지 풀이하지 않아요',
       '안 한 날은 보이지 않아요',
       '한 달 뒤에, 또는 그만 보여 주면 지워져요',
     ]);
-    expect(copy.consent.reassure).toBe('싫어요를 눌러도 앱은 그대로 써요. 마음이 바뀌면 설정에서 바꿔요');
-    expect(copy.consent.decline_note).toBe('싫어요를 누르면 가족은 답을 보여 주지 않는 중인 것만 알아요');
-    expect([copy.consent.accept, copy.consent.decline]).toEqual(['좋아요', '싫어요']);
+    expect(copy.consent.reassure).toBe('안 보여 줄게요를 눌러도 앱은 그대로 써요. 마음이 바뀌면 설정에서 바꿔요');
+    expect(copy.consent.decline_note).toBe('안 보여 줄게요를 누르면 가족은 지금은 답이 보이지 않는다는 것만 알아요');
+    expect([copy.consent.accept, copy.consent.decline]).toEqual(['보여 줄게요', '안 보여 줄게요']);
   });
 
   test('writer 1-2: 동의 문장은 30자 이하', () => {
@@ -116,7 +116,7 @@ describe('P2 v6 동의 문구(docs/team/copy/2026-11-26-p2-v6-draft.md 안 A)', 
 describe("자녀 홈 '최근 한 달 고르신 것' 문구(콘텐츠 갈래 설계서 4절 W4 확정)", () => {
   test('제목·줄 이름·빈 상태·31일 안내', () => {
     expect(copy.child.home.month.title).toBe('최근 한 달 고르신 것');
-    expect(copy.child.home.month.care_label).toBe('챙겨 드릴 거리');
+    expect(copy.child.home.month.care_label).toBe('여쭤볼 거리');
     expect(copy.child.home.month.empty).toBe('고르신 것이 여기 모여요');
     expect(copy.child.home.month.expire_note).toBe('한 달이 지난 것은 지워져요');
   });
