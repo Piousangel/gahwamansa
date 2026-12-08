@@ -886,6 +886,9 @@ isOneToOne: true
 "push_text_clean":
 { Args: { "p": string }; Returns: boolean
                            },
+"recall_label_ok":
+{ Args: { "p_label": string }; Returns: boolean
+                           },
 "record_session_step":
 { Args: { "p_course_len"?: number,"p_duration"?: number,"p_skipped"?: boolean,"p_step": string }; Returns: Json
                            },
