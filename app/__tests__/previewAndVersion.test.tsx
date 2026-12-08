@@ -28,7 +28,7 @@ test('미연결 열람: 코스를 끝까지 보되 저장·기록 API 는 부르
   const rec = jest.spyOn(api, 'recordSessionStep');
   await previewHome(api);
   expect(screen.getByRole('button', {name: '설정'})).toBeTruthy(); // 미연결에도 설정 입구는 보인다(QA B3·시안 P3)
-  expect(screen.queryByRole('button', {name: '좋아요'})).toBeNull();
+  expect(screen.queryByRole('button', {name: '보여 줄게요'})).toBeNull();
   await pressCourseNext();
   await waitFor(() => screen.getByRole('button', {name: '다 봤어요'}));
   await press('다 봤어요');
@@ -142,7 +142,7 @@ test('동의 화면에서 서버 확인이 실패하면 알리되 고를 수는 
   jest.spyOn(api, 'getTodayContent').mockRejectedValueOnce(new OfflineError('x'));
   await enterCode('123456'); // 6자리 자동 확인 → P1c 에서 연결하기
   await waitFor(() => screen.getByText(/인터넷이 잠깐 끊겼어요/)); // P2 v4: 오류 띠 한 줄(제목. 본문)
-  expect(screen.getByRole('button', {name: '좋아요'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: '보여 줄게요'})).toBeTruthy();
 });
 
 test('코스 홈에서 나중 동의가 서버 오류면 그 오류 문구를 보여 준다', async () => {
@@ -152,7 +152,7 @@ test('코스 홈에서 나중 동의가 서버 오류면 그 오류 문구를 �
   // P3 v4: 거부 띠의 '다시 정하기' → 설정의 다시 보여 주기
   await press('다시 정하기');
   // W0 ③: '다시 정하기'로 오면 '다시 보여 주기' 확인이 이미 펼쳐져 있다(한 번 누르면 끝)
-  await press('좋아요');
+  await press('보여 줄게요');
   await waitFor(() => screen.getByText('잠깐 문제가 생겼어요'));
 });
 

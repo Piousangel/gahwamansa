@@ -548,13 +548,13 @@ describe('C5 지난 답', () => {
     await waitFor(() => screen.getByRole('header', {name: '엄마'}));
     expect(screen.getByRole('header', {name: '아빠'})).toBeTruthy();
     expect(screen.getByRole('header', {name: '지난 날'})).toBeTruthy();
-    expect(screen.getByText('답을 나누지 않는 중이에요')).toBeTruthy();
+    expect(screen.getByText('지금은 답이 보이지 않아요')).toBeTruthy();
   });
 
   test('나누지 않는 중이면 그 안내만(이야기 주제 행 없음)', async () => {
     render(<AppRoot api={createFakeApi({consented: false})} role="child" />);
     await openTab('지난 날');
-    await waitFor(() => screen.getByText('답을 나누지 않는 중이에요'));
+    await waitFor(() => screen.getByText('지금은 답이 보이지 않아요'));
     expect(screen.queryByTestId('child-past-topic')).toBeNull();
     expect(within(screen.getByTestId('child-past-empty')).getByTestId('brand-symbol', {includeHiddenElements: true})).toBeTruthy(); // C4 와 같은 심볼(장식)
   });

@@ -1,4 +1,4 @@
-// 기획 v2.1 Q2 자녀 홈 '최근 한 달 고르신 것'(서버 0068 month): 사실 목록(날짜·질문·고르신 보기) + 답마다 챙겨 드릴 거리 한 줄(있을 때만).
+// 기획 v2.1 Q2 자녀 홈 '최근 한 달 고르신 것'(서버 0068 month): 사실 목록(날짜·질문·고르신 보기) + 답마다 여쭤볼 거리 한 줄(있을 때만).
 // 숫자·횟수·순위 없음(Q3) — 보이는 숫자는 날짜뿐. 어르신 두 분이면 분마다. month 키가 없으면(v5) 지금 화면 그대로.
 // 어르신 미리보기(Q13·P13)도 같은 파서·같은 컴포넌트.
 import React from 'react';
@@ -38,15 +38,15 @@ function visibleText(node: ReturnType<typeof screen.getByTestId>): string[] {
   return out;
 }
 
-test('목록: 제목 + 날짜순 행(날짜 · 짧은 질문 / 고르신 보기) + 챙겨 드릴 거리 줄은 있는 답에만, 31일 안내', async () => {
+test('목록: 제목 + 날짜순 행(날짜 · 짧은 질문 / 고르신 보기) + 여쭤볼 거리 줄은 있는 답에만, 31일 안내', async () => {
   render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: LATEST, month: MONTH}]})} role="child" />);
   const list = await waitFor(() => screen.getByTestId('month-list'));
   expect(within(list).getByText('최근 한 달 고르신 것')).toBeTruthy();
   const rows = within(list).getAllByTestId('month-row');
   expect(rows.map(r => r.props.accessibilityLabel)).toEqual([
-    `${formatAnswerDate('2025-11-25')}, 시장 구경과 공원 산책 중, 시장 구경, 챙겨 드릴 거리, 가까운 시장 같이 구경 가기`,
+    `${formatAnswerDate('2025-11-25')}, 시장 구경과 공원 산책 중, 시장 구경, 여쭤볼 거리, 가까운 시장 같이 구경 가기`,
     `${formatAnswerDate('2025-11-23')}, 국밥과 칼국수 중, 칼국수`,
-    `${formatAnswerDate('2025-11-20')}, 봄과 가을 중, 가을, 챙겨 드릴 거리, 가을 산 같이 걷기`,
+    `${formatAnswerDate('2025-11-20')}, 봄과 가을 중, 가을, 여쭤볼 거리, 가을 산 같이 걷기`,
   ]);
   // care 줄은 '›' + 문장만 보이고(이름은 읽기에만), care 없는 답에는 줄이 없다
   expect(within(rows[0]).getByText('› 가까운 시장 같이 구경 가기')).toBeTruthy();
@@ -74,7 +74,7 @@ test('care 가 하나도 없으면 줄 없이 사실만', async () => {
   render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: LATEST, month}]})} role="child" />);
   await waitFor(() => screen.getByTestId('month-list'));
   expect(screen.queryAllByTestId('month-care')).toHaveLength(0);
-  expect(screen.queryByText(/챙겨 드릴 거리/)).toBeNull();
+  expect(screen.queryByText(/여쭤볼 거리/)).toBeNull();
 });
 
 test('빈 목록: 고르신 것이 여기 모여요', async () => {

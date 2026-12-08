@@ -55,7 +55,7 @@ function parseChildSummary(data: Record<string, any>): ChildSummary {
   const first = parents[0];
   return {
     parentTitle: family,
-    shared: first ? first.shared : true, // 어르신이 아직 없으면 "나누지 않는 중"이라 하지 않는다
+    shared: first ? first.shared : true, // 어르신이 아직 없으면 "지금은 답이 보이지 않아요"라 하지 않는다
     latest: first?.latest ?? null,
     parents,
   };
