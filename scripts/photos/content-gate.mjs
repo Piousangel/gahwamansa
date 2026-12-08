@@ -37,7 +37,7 @@ export function parseReview(md) {
 }
 
 /**
- * 게시할 묶음 검사. entries: [{day_index, photo, caption, keyword, option_a, option_b, ...}],
+ * 게시할 묶음 검사. entries: [{day_index, photo, caption, keyword, option_a, option_b, care_a, care_b, recall_options[3], ...}],
  * review: parseReview 결과, existingMax: 서버의 지금 최대 day_index, hashes: {photo파일명: sha256}(이름 검사를 통과한 파일만 스크립트가 계산).
  * 돌려주는 값: 문제 목록(빈 배열이면 통과).
  */
@@ -67,6 +67,27 @@ export function checkBatch(entries, review, existingMax, hashes = {}) {
     if (!r.reviewer) problems.push(`day ${e.day_index}: 검수자가 없어요`);
     for (const [k, v] of Object.entries(r.checks)) if (!v) problems.push(`day ${e.day_index}: "${k}" 확인이 안 됐어요`);
     for (const f of ['caption', 'keyword', 'option_a', 'option_b']) if (!String(e[f] ?? '').trim()) problems.push(`day ${e.day_index}: ${f}가 비었어요`);
+    // 0070: 챙겨 드릴 거리·② 보기도 같이 게시(빠지면 서버가 거부 — 업로드 전에 먼저 알린다). 금지어·겹침은 서버(care_line_ok·recall_label_ok)가 본다.
+    for (const f of ['care_a', 'care_b']) {
+      const v = typeof e[f] === 'string' ? e[f].trim() : '';
+      if (v.length < 1 || v.length > 17) problems.push(`day ${e.day_index}: ${f}(챙겨 드릴 거리)는 1~17자여야 해요`);
+      // 서버 btrim은 보통 띄어쓰기만 지운다 — 줄바꿈·탭·NBSP 같은 다른 공백은 글자 수가 어긋나거나 보이지 않게 저장되므로 막는다
+      if (typeof e[f] === 'string' && /[^\S ]/.test(e[f])) problems.push(`day ${e.day_index}: ${f}에 보통 띄어쓰기가 아닌 공백(줄바꿈·탭·NBSP)이 있어요`);
+    }
+    const ro = e.recall_options;
+    if (!Array.isArray(ro) || ro.length !== 3 || new Set(ro).size !== 3 || !ro.every((x) => typeof x === 'string' && /^[가-힣]{2,4}$/.test(x))) {
+      problems.push(`day ${e.day_index}: recall_options(② 보기)는 서로 다른 한글 2~4자 낱말 3개여야 해요`);
+    } else {
+      // 서버(0070)·적재 SQL과 같은 겹침 규칙: ③ 두 보기(띄어 쓴 낱말 단위)·사진 낱말·사진 이름
+      const words = `${String(e.option_a ?? '').trim()} ${String(e.option_b ?? '').trim()}`.split(/\s+/).filter(Boolean);
+      const keyword = String(e.keyword ?? '').trim();
+      const caption = String(e.caption ?? '').trim();
+      for (const l of ro) {
+        const w = words.find((x) => l.includes(x) || x.includes(l));
+        if (w) problems.push(`day ${e.day_index}: recall_overlap — ② 보기 '${l}'가 ③ 보기 낱말 '${w}'와 겹쳐요`);
+        if ((keyword && l.includes(keyword)) || caption.includes(l)) problems.push(`day ${e.day_index}: recall_overlap — ② 보기 '${l}'가 사진 낱말·이름과 겹쳐요`);
+      }
+    }
   }
   return problems;
 }

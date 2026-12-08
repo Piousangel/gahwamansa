@@ -120,7 +120,7 @@ test('M3: 확인 패널이 열리면 패널 끝까지 보이게 본문을 스크
   expect(scrollTo).toHaveBeenLastCalledWith({y: 500 + 260 - 300 + 12, animated: true});
 });
 
-// #298 QA-3 M1: '다시 보여 주기' 확인 칸은 v6 동의 글이 들어 있어 창보다 클 수 있다. 칸 아래(좋아요)에 맞추면 제목·첫 줄이 화면 위로 밀린 채
+// #298 QA-3 M1: '다시 보여 주기' 확인 칸은 v6 동의 글이 들어 있어 창보다 클 수 있다. 칸 아래(보여 줄게요)에 맞추면 제목·첫 줄이 화면 위로 밀린 채
 // 동의가 기록될 수 있다 → 칸이 창보다 크면 칸 위쪽에 맞춘다(제목·첫 줄부터, 버튼은 스크롤로). 창에 들어가면 지금처럼 칸 끝까지
 test('#298 M1: 창보다 큰 확인 칸은 위쪽(제목)에 맞춘다, 창에 들어가면 칸 끝까지', async () => {
   mockDims = {width: 360, height: 640, scale: 3, fontScale: 2};
@@ -182,7 +182,7 @@ test('#298 L4·L5: 다시 보여 주기 칸 — 동의 제목·다섯 줄·거�
   const panel = await waitFor(() => screen.getByTestId('settings-confirm'));
   const {within} = require('@testing-library/react-native');
   expect(within(panel).getByText(copy.consent.title)).toBeTruthy();
-  // #298 QA-1 L3: 이 칸의 버튼은 좋아요·닫기 → 거절 안내도 '닫기'를 말하는 설정 전용 키. 없는 버튼('싫어요')을 말하는 동의 화면 줄은 없다
+  // #298 QA-1 L3: 이 칸의 버튼은 보여 줄게요·닫기 → 거절 안내도 '닫기'를 말하는 설정 전용 키. 없는 버튼('안 보여 줄게요')을 말하는 동의 화면 줄은 없다
   expect(within(panel).getByText(copy.settings.reshow_note)).toBeTruthy();
   expect(within(panel).queryByText(copy.consent.decline_note)).toBeNull();
   expect(within(panel).getByText(copy.settings.keep)).toBeTruthy();

@@ -34,7 +34,7 @@ test('답이 없을 때만 빈 문구, 나누지 않으면 그 안내', async ()
   unmount();
   render(<AppRoot api={createFakeApi({consented: false})} role="child" />);
   await openPast();
-  await waitFor(() => expect(screen.getAllByText('답을 나누지 않는 중이에요').length).toBeGreaterThan(0));
+  await waitFor(() => expect(screen.getAllByText('지금은 답이 보이지 않아요').length).toBeGreaterThan(0));
 });
 
 test('불러오기 실패면 빈 문구가 아니라 오류와 다시 시도', async () => {
