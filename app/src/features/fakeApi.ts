@@ -100,7 +100,7 @@ export type FakeParent = {
   connectedDate?: string | null;
   month?: MonthItem[]; // 있으면 이 분은 v6 이상 동의(서버 0068 게이트 통과). 없으면 키 없음(v5)
 };
-// 화면 확인용 '챙겨 드릴 거리' 예시(고르신 보기마다 미리 쓴 한 줄 — 서버 content_questions.care_a/b 흉내). 없는 보기는 null(줄 숨김)
+// 화면 확인용 '여쭤볼 거리' 예시(고르신 보기마다 미리 쓴 한 줄 — 서버 content_questions.care_a/b 흉내). 없는 보기는 null(줄 숨김)
 const FAKE_CARE: Record<string, string> = {봄: '봄꽃 길 같이 걷기', 가을: '가을 산 같이 걷기', '시장 구경': '가까운 시장 같이 구경 가기'};
 const consentNum = (v: string | null) => (v && /^v\d+$/.test(v) ? Number(v.slice(1)) : 0);
 const todayKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
