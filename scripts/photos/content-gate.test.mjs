@@ -13,7 +13,7 @@ const md = `# 검수표
 | 16 | day-16.jpg | ${H16} | 2026-11-20 | 검수자A | ✅ | ✅ |  |
 | 17 | day-17.jpg |  |  |  | ✅ | ✅ | ✅ |
 `;
-const entry = (d) => ({ day_index: d, photo: `day-${d}.jpg`, caption: '설명', keyword: '낱말', prompt: '질문', option_a: '가', option_b: '나' });
+const entry = (d) => ({ day_index: d, photo: `day-${d}.jpg`, caption: '설명', keyword: '낱말', prompt: '질문', option_a: '가', option_b: '나', care_a: '가 같이 먹기', care_b: '나 같이 먹기', recall_options: ['아랫목', '함박눈', '문풍지'] });
 const hashes = { 'day-15.jpg': H15, 'day-16.jpg': H16, 'day-17.jpg': 'c'.repeat(64) };
 
 test('통과: 검수 완료·파일·해시 일치·끝에 이어 붙임', () => {
@@ -53,6 +53,19 @@ test('거부 5(C-M2): 검수 뒤 파일이 바뀜(해시 불일치)·검수한 �
 test('거부 6(C-M2): 검수표에 같은 날 줄이 두 번', () => {
   const dup = md + `| 15 | day-15.jpg | ${H15} | 2026-11-21 | 검수자B | ✅ | ✅ | ✅ |\n`;
   assert.ok(checkBatch([entry(15)], parseReview(dup), 14, hashes).some((x) => x.includes('두 번')));
+});
+
+test('거부 7(대기열 91): 챙겨 드릴 거리·② 보기가 빠지거나 모양이 틀리면 업로드 전에 멈춘다', () => {
+  const bad = (patch) => checkBatch([{ ...entry(15), ...patch }], parseReview(md), 14, hashes);
+  assert.ok(bad({ care_a: undefined }).some((x) => x.includes('care_a')));
+  assert.ok(bad({ care_b: '가'.repeat(18) }).some((x) => x.includes('care_b')));
+  assert.ok(bad({ care_a: '가 같이 먹기\u00a0' }).some((x) => x.includes('NBSP')), 'NBSP');
+  assert.ok(bad({ recall_options: undefined }).some((x) => x.includes('recall_options')));
+  assert.ok(bad({ recall_options: ['아랫목', '함박눈'] }).some((x) => x.includes('recall_options')));
+  assert.ok(bad({ recall_options: ['아랫목', '아랫목', '문풍지'] }).some((x) => x.includes('recall_options')));
+  assert.ok(bad({ recall_options: ['아랫목', '함박 눈', '문풍지'] }).some((x) => x.includes('recall_options')));
+  assert.ok(bad({ recall_options: ['아랫목', '가방', '문풍지'] }).some((x) => x.includes('recall_overlap')), '③ 보기 낱말(가)과 겹침');
+  assert.ok(bad({ recall_options: ['아랫목', '낱말', '문풍지'] }).some((x) => x.includes('recall_overlap')), '사진 낱말과 겹침');
 });
 
 test('대상 확인(C-M1): 입력한 환경의 ref와 호스트가 같아야 한다', () => {
