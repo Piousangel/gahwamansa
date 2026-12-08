@@ -126,7 +126,7 @@ test('#207 캡처(R-15): 어르신이 둘이면 둘째 카드가 첫 화면 끝�
 test('리뷰 L3 ①: 동의한 분(답 없음) + 나누지 않는 분이 섞이면 빈 상태 대신 기존 카드', async () => {
   const api = createFakeApi({consented: true, parents: [{title: '엄마'}, {title: '아빠', shared: false}]});
   render(<AppRoot api={api} role="child" />);
-  await waitFor(() => screen.getByText('답을 나누지 않는 중이에요'));
+  await waitFor(() => screen.getByText('지금은 답이 보이지 않아요'));
   expect(screen.queryByTestId('child-home-empty')).toBeNull();
 });
 
@@ -174,7 +174,7 @@ test('답이 하나라도 있으면 빈 상태 대신 실제 답 카드(첫날 �
 
 test('어르신이 답을 나누지 않으면 그렇게 알린다', async () => {
   render(<AppRoot api={createFakeApi({consented: false})} role="child" />);
-  await waitFor(() => screen.getByText('답을 나누지 않는 중이에요'));
+  await waitFor(() => screen.getByText('지금은 답이 보이지 않아요'));
   expectNoPressure();
 });
 

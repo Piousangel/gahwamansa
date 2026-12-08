@@ -1,7 +1,7 @@
 // P2 동의 v4(시안 P6_P7_N1_P2_ds4b P2 + 전문가 리뷰 N-12·7:42 + #175 리뷰 법률 M1·L, AI 티 M1·M2):
 // - 카드 안 줄들(v6 다섯 줄)은 ✓ 대신 점 머리표(V4), 150% 이상은 점 칸 없이 전폭. 안내 두 줄(안심·거절)은 카드 밖, 기본 글자색.
 // - 두 버튼은 본문이 Dock 위 창에 들어가면 Dock, 넘치면 본문 끝(실측). 같은 높이·글자.
-// - 읽기 순서: 다섯 줄 → 안심 줄 → 거절 안내 → (오류) → 좋아요 → 싫어요. P2 v6(11-26) 문구, 버튼 문구는 법률 확인 전이라 그대로.
+// - 읽기 순서: 다섯 줄 → 안심 줄 → 거절 안내 → (오류) → 보여 줄게요 → 안 보여 줄게요. P2 v6(11-26) 문구, 버튼 문구는 12-02 D2(보여 줄게요·안 보여 줄게요).
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
@@ -100,7 +100,7 @@ test('본문이 Dock 위 창에 다 들어가면 Dock 그대로(글자 배율이
   expect(screen.getByTestId('screen-dock')).toBeTruthy();
 });
 
-test('넘치면(N-12) 버튼은 본문 끝 — 순서는 다섯 줄 → 안심 줄 → 거절 안내 → 좋아요 → 싫어요(법률 #175 M1), 200%는 점 칸 없이 전폭', async () => {
+test('넘치면(N-12) 버튼은 본문 끝 — 순서는 다섯 줄 → 안심 줄 → 거절 안내 → 보여 줄게요 → 안 보여 줄게요(법률 #175 M1), 200%는 점 칸 없이 전폭', async () => {
   mockDims = {width: 320, height: 640, scale: 3, fontScale: 2};
   await toConsent();
   expect(screen.queryAllByTestId('consent-dot', H)).toHaveLength(0);
@@ -142,7 +142,7 @@ test('안내 두 줄은 기본 글자색(muted 아님 — 어르신 7:1, 법률 
   expect(ink('consent-reassure')).toBe(t.color.inkBody);
 });
 
-test('동의 실패: 오류 띠는 좋아요 앞(읽기 순서 거절 안내 → 오류 → 좋아요), 다시 누를 수 있다', async () => {
+test('동의 실패: 오류 띠는 보여 줄게요 앞(읽기 순서 거절 안내 → 오류 → 보여 줄게요), 다시 누를 수 있다', async () => {
   const api = createFakeApi();
   const give = jest.spyOn(api, 'giveConsent').mockRejectedValueOnce(new OfflineError('x'));
   await toConsent(api);
@@ -159,7 +159,7 @@ test('동의 실패: 오류 띠는 좋아요 앞(읽기 순서 거절 안내 →
   expect(give).toHaveBeenCalledTimes(2);
 });
 
-test('싫어요: 거부 안내 화면 → 오늘 코스로', async () => {
+test('안 보여 줄게요: 거부 안내 화면 → 오늘 코스로', async () => {
   await toConsent();
   await press(copy.consent.decline);
   await waitFor(() => screen.getByText(copy.consent.declined_notice));

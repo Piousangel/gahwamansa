@@ -30,12 +30,12 @@ type Load = {kind: 'loading'} | {kind: 'ok'; data: Data} | {kind: 'failed'; mess
 // 데이터는 서버 0050 parent_preview_child_view(자녀 child_summary·child_answer_history 와 같은 내부 함수, 본인 항목 1개)를
 // 자녀 화면과 같은 파서로 읽은 값이다(PR #11 리뷰 M1): 최근 답은 기간 제한 없음(자녀 C4 와 같음), 지난 답 줄은 서버 prompt_short.
 // 호칭은 summary.parents[0].title(가족 기본 호칭 parent_title 이 아님, 리뷰 L1). 날짜는 자녀와 같은 lib formatAnswerDate.
-// - 동의 거부·철회: '{호칭}의 최근 답 / 답을 나누지 않는 중이에요', 소개문 sub_off, 아래 두 줄 없음(디자인 확인·리드 결정 11-19).
+// - 동의 거부·철회: '{호칭}의 최근 답 / 지금은 답이 보이지 않아요', 소개문 sub_off, 아래 두 줄 없음(디자인 확인·리드 결정 11-19).
 // - 아직 고른 답 없음: '고른 답이 생기면 여기에 보여요', 소개문·아래 두 줄 그대로.
 // - 불러오기 실패·오프라인(PR #11 리뷰 M2): 빈 상태나 기본 호칭을 보이지 않는다(사실이 아닌 미리보기 금지). 기기 틀 안에는 카드 없이
 //   오류 Banner(다음 할 일 = 다시 불러오기)만.
 // - 기획 v2.1 Q13(from 'month', P7 그달 첫 한 줄에서): 보여 주는 중이면 아래 [그만 보여 주기] / [이대로 둘게요] 같은 무게 두 버튼.
-//   다시 동의를 받는 화면이 아니다(동의 글·'좋아요' 없음). 그만 보여 주기는 설정과 같은 확인 한 단계(StopShareConfirm) → 같은 철회 경로.
+//   다시 동의를 받는 화면이 아니다(동의 글·'보여 줄게요' 없음). 그만 보여 주기는 설정과 같은 확인 한 단계(StopShareConfirm) → 같은 철회 경로.
 //   이대로 둘게요는 아무것도 바꾸지 않고 돌아간다. 멈춘 뒤에는 결과 한 줄 + 다시 불러온 '보여 주지 않는 중' 미리보기 + [알겠어요].
 export function FamilyPreviewScreen() {
   const navigation = useNavigation();

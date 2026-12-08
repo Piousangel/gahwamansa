@@ -108,7 +108,7 @@ select is(public.admin_publish_content(jsonb_build_array(jsonb_build_object('day
 select is(public.admin_publish_content(jsonb_build_array(jsonb_build_object('day_index', 10, 'image_url', 'https://ref.supabase.co/storage/v1/object/public/content-photos/v2/day-10.jpg',
           'caption', 'c', 'keyword', 'k', 'option_a', 'a', 'option_b', 'b', 'recall_questions', jsonb_build_array(''))), '추가', 'ops') ->> 'reason', 'invalid_item', '빈 회상 질문은 거부');
 select is(public.admin_publish_content(jsonb_build_array(jsonb_build_object('day_index', 10, 'image_url', 'https://ref.supabase.co/storage/v1/object/public/content-photos/v2/day-10.jpg',
-          'caption', 'c', 'keyword', 'k', 'option_a', 'a', 'option_b', 'b')), '11월 추가', 'ops-hyun') ->> 'ok', 'true', '올바른 항목은 게시(인자 순서: 묶음, 사유, 처리자)');
+          'caption', 'c', 'keyword', 'k', 'option_a', 'a', 'option_b', 'b', 'care_a', 'a', 'care_b', 'b', 'recall_options', jsonb_build_array('아랫목', '함박눈', '문풍지'))), '11월 추가', 'ops-hyun') ->> 'ok', 'true', '올바른 항목은 게시(인자 순서: 묶음, 사유, 처리자)');
 reset role;
 select is((select operator || '/' || reason from public.admin_audit where action = 'content_publish' order by id desc limit 1), 'ops-hyun/11월 추가', '감사 행의 처리자·사유가 바뀌지 않는다');
 
