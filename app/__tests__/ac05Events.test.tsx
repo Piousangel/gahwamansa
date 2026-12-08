@@ -107,21 +107,21 @@ describe('동의(P2): consent_shown · parent_consent_accepted · parent_consent
     await waitFor(() => screen.getByText('고르신 답을 가족과 나눠요'));
   }
 
-  test('보이면 consent_shown, 좋아요 → 저장된 뒤 accepted{consent_version}', async () => {
+  test('보이면 consent_shown, 보여 줄게요 → 저장된 뒤 accepted{consent_version}', async () => {
     const api = createFakeApi();
     const log = jest.spyOn(api, 'logEvent');
     await toConsent(api);
     await waitFor(() => expect(callsOf(log, 'consent_shown')).toHaveLength(1));
-    await press('좋아요');
+    await press('보여 줄게요');
     await waitFor(() => expect(callsOf(log, 'parent_consent_accepted')).toEqual([{consent_version: expect.stringMatching(/^v\d+$/)}]));
     expect(events(log)).not.toContain('parent_consent_declined');
   });
 
-  test('싫어요 → declined', async () => {
+  test('안 보여 줄게요 → declined', async () => {
     const api = createFakeApi();
     const log = jest.spyOn(api, 'logEvent');
     await toConsent(api);
-    await press('싫어요');
+    await press('안 보여 줄게요');
     expect(callsOf(log, 'parent_consent_declined')).toHaveLength(1);
     expect(events(log)).not.toContain('parent_consent_accepted');
   });
@@ -131,7 +131,7 @@ describe('동의(P2): consent_shown · parent_consent_accepted · parent_consent
     jest.spyOn(api, 'giveConsent').mockRejectedValueOnce(new Error('x'));
     const log = jest.spyOn(api, 'logEvent');
     await toConsent(api);
-    await press('좋아요');
+    await press('보여 줄게요');
     await waitFor(() => screen.getByTestId('consent-error'));
     expect(events(log)).not.toContain('parent_consent_accepted');
   });

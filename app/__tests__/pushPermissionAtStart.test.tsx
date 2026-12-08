@@ -71,7 +71,7 @@ async function shareCode() {
 }
 
 describe('어르신: P2 직후 N1 → 시스템 창', () => {
-  test('순서 — 동의(좋아요) → N1(우리 말) → [알려 주세요] → 받기 동의 → 시스템 창 → 토큰. 답하기 전 getToken 0회', async () => {
+  test('순서 — 동의(보여 줄게요) → N1(우리 말) → [알려 주세요] → 받기 동의 → 시스템 창 → 토큰. 답하기 전 getToken 0회', async () => {
     const source = createFakeTokenSource();
     const getToken = jest.spyOn(source, 'getToken');
     setTokenSourceForTest(source);

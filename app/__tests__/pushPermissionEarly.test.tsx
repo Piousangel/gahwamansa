@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe('어르신: 연결 직후 N1', () => {
-  test('번호 연결 → 답 보여 주기(좋아요) → 코스 홈에 오면 바로 N1 — 알려 주세요 = 받기 동의 + 시스템 창', async () => {
+  test('번호 연결 → 답 보여 주기(보여 줄게요) → 코스 홈에 오면 바로 N1 — 알려 주세요 = 받기 동의 + 시스템 창', async () => {
     const api = createFakeApi({pushEnabled: false});
     const en = jest.spyOn(api, 'setPushEnabled');
     await toHome(api);
@@ -51,7 +51,7 @@ describe('어르신: 연결 직후 N1', () => {
     expect(request).toHaveBeenCalled();
   });
 
-  test('답 보여 주기를 거절(싫어요)해도 묻는다 — 알림 받기와 별개 동의(PR #65 L1)', async () => {
+  test('답 보여 주기를 거절(안 보여 줄게요)해도 묻는다 — 알림 받기와 별개 동의(PR #65 L1)', async () => {
     const api = createFakeApi({pushEnabled: false});
     await toHome(api, false);
     await waitFor(() => screen.getByTestId('n1'));
