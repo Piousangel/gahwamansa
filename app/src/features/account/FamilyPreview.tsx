@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import type {ButtonHandle} from '../../ui/ds';
+import {MoreBand, type ButtonHandle} from '../../ui/ds';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {useSession} from '../../app/session';
 import {Screen, type ScreenScroll} from '../../ui/Screen';
@@ -16,7 +16,8 @@ import type {ChildParent, HistoryItem, LatestAnswer} from '../types';
 import {MonthList} from '../../shared/MonthList';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 import {focusLater} from '../../ui/screenTitle';
-import {StopShareConfirm, StopShareError, stopErrorMessage, stopSharing} from './ParentSettings';
+import {StopShareConfirm, StopShareError, stopErrorMessage} from './ParentSettings';
+import {stopSharing} from '../stopSharing';
 
 const pv = copy.settings.preview;
 const ch = copy.child;
@@ -123,6 +124,9 @@ export function FamilyPreviewScreen() {
   return (
     <Screen
       scrollRef={scroll}
+      // #309 QA-2 L: 200%에서 결정 두 버튼이 본문 끝에만 있어 옛 28 흐림으로는 '아래 더 있음'이 약했다 →
+      // ds 공용 '더 있음' 띠(R-19, 스크롤 영역 밖 — 글자에 겹치지 않음, DsScreen 과 같은 부품). showRange 는 띠를 뺀 실제 창(onLayout)으로 잰다
+      moreBand={<MoreBand />}
       top={
         <>
           <BackBar />

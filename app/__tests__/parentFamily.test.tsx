@@ -46,9 +46,10 @@ test('가족 2명: 인원 요약·행마다 "가족 휴대폰 / {월}월 {일}�
   expect(screen.getByRole('button', {name: '그만두기, 답 보여 주기만 그만두거나, 모두 지울 수 있어요'})).toBeTruthy();
 });
 
-test('그만두기 시트: 그만 보여 주기는 확인 없이 바로 실행 + 되돌리는 길 안내, 연결은 그대로', async () => {
+test('그만두기 시트: 그만 보여 주기는 확인 없이 바로 실행(consent_revoked 1회) + 되돌리는 길 안내, 연결은 그대로', async () => {
   const api = createFakeApi({consented: true, familyDates: ['2026-11-12']});
   const withdraw = jest.spyOn(api, 'withdrawConsent');
+  const log = jest.spyOn(api, 'logEvent');
   await openFamily(api);
   await press('그만두기, 답 보여 주기만 그만두거나, 모두 지울 수 있어요');
   const sheet = screen.getByTestId('family-stop-sheet');
@@ -58,6 +59,8 @@ test('그만두기 시트: 그만 보여 주기는 확인 없이 바로 실행 +
   await press('그만 보여 주기, 지난 답은 지워져요. 연결은 그대로예요');
   expect(withdraw).toHaveBeenCalledTimes(1);
   await waitFor(() => screen.getByText('이제 고르신 답은 가족에게 안 보여요. 설정에서 다시 보여 줄 수 있어요'));
+  // #309 QA-3 L2: 설정·Q13 과 같은 공용 철회(stopSharing) — consent_revoked 1회
+  expect(log.mock.calls.map(c => c[0]).filter(n => n === 'consent_revoked')).toHaveLength(1);
   expect(screen.queryByTestId('family-stop-sheet')).toBeNull();
   expect(screen.getByText('가족 1명과 연결돼 있어요')).toBeTruthy(); // 연결은 그대로
 });
