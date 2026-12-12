@@ -161,7 +161,20 @@ adb install -r app/android/app/build/outputs/apk/staging/release/app-staging-rel
 
 ## 8. production 빌드·Play 업로드
 
-- [ ] **4단계 코스 서버 먼저(#312 리뷰 L2)**: 운영 DB에 0061·0067 반영(9절 `scripts/db-push.sh production`)을 **앱 출시(업로드·공개)보다 먼저**, 사용자가 적은 시간에 끝낸다. 반영되는 순간 이미 깔린 앱은 다음 동기화에서 4단계가 되어 그날 3단계로 끝낸 코스가 다시 열린다(② 떠올려 보기가 다음 차례). **제출 전** 운영 `get_today_content` 응답에 `five_steps_supported`·`four_steps_supported` 두 표지가 다 있는지 확인 — 없으면 앱은 3단계로 돌고 스토어 문장('먼저 떠오르는 것 고르기')이 틀린다.
+### 8.0 출시 전 확인 목록(v6 · 12-02 모음)
+
+지난 1주 PR·절차서에 흩어져 있던 출시 전 조건을 한 곳에 모았다. 자세한 이유·절차는 각 줄 끝 근거가 원본이다. **위에서 아래 순서**로 보고, 끝나면 8.1(빌드·업로드)로 간다.
+
+- [ ] **① 운영 DB 먼저 — 0061·0067·0068·0069(·0070)를 앱 출시(업로드·공개)보다 먼저**, 사용자가 적은 시간에(9절 `scripts/db-push.sh production`). 반영되는 순간 이미 깔린 앱은 다음 동기화에서 4단계가 되어 그날 3단계로 끝낸 코스가 다시 열린다(② 떠올려 보기가 다음 차례). 0068(v6 동의 게이트·최근 한 달)·0069(허용 동의 버전)도 같은 push에 들어간다. 0070([#319](https://github.com/Piousangel/gahwamansa/pull/319))·0071([#326](https://github.com/Piousangel/gahwamansa/pull/326))은 12-09 main에 병합돼 같은 push에 들어간다(0067~0071 전부). 근거: [#312](https://github.com/Piousangel/gahwamansa/pull/312) 리뷰 L2, [#313](https://github.com/Piousangel/gahwamansa/pull/313), [staging 절차서 0절 순서](ops/2026-12-01-staging-rollout.md)
+- [ ] **② 제출 전 `get_today_content` 두 표지 확인**: 운영 `get_today_content` 응답에 `five_steps_supported`·`four_steps_supported`가 **둘 다** 있어야 한다(함수 정의로 볼 때는 절차서 1절 `four_steps_marker`와 같은 `pg_get_functiondef(...) like '%…%'`를 두 표지 각각에). 없으면 앱은 3단계로 돌고 스토어 문장('먼저 떠오르는 것 고르기')이 틀린다. 근거: [#312](https://github.com/Piousangel/gahwamansa/pull/312)·[#313](https://github.com/Piousangel/gahwamansa/pull/313), [staging 절차서 1절](ops/2026-12-01-staging-rollout.md)
+- [ ] **③ 방침 v3.0·약관 v1.2 사이트 게시가 v6 앱 배포(외부 테스터 포함)보다 먼저**: `legal/publish-drafts/`의 privacy.html·terms.html을 `site/`에 반영(오너 몫, M2 게이트). 근거: [#301](https://github.com/Piousangel/gahwamansa/pull/301) 결정 8, [게시 조건](legal/publish-drafts/CHANGES.md)
+- [ ] **④ 테스터 v5 동의·답 초기화는 v6 빌드 설치 확인 뒤**: 테스터 어르신 폰마다 설정 화면 버전 줄이 v6 동의 빌드인지 먼저 본다. v5 빌드면 초기화 뒤 다시 v5로 동의되어 답만 잃고 0068 게이트를 못 넘는다(staging 절차, 운영에서 같은 초기화를 할 때도 같은 순서). 근거: [#311](https://github.com/Piousangel/gahwamansa/pull/311), [절차서 0절 순서 3→4·2-2절](ops/2026-12-01-staging-rollout.md)
+- [ ] **⑤ Crashlytics는 기본 끔 그대로 나가는지**: `app/firebase.json`의 `crashlytics_auto_collection_enabled: false`, 앱 JS에서 crashlytics import 0(`app/__tests__/crashlyticsPrivacy.test.ts`가 고정). **켜는 것은 별도 PR**이고 조건을 모두 채워야 한다: 리드·법무가 '설치 ID 생성 시점' 문장 수정 승인 + data-safety-form #16 '예'·Play Console 반영 + 방침 개정본 게시, 켜는 방식은 하나만((a) firebase.json 필수 / (b) 앱 안 토글, 섞지 않음), 켜기 직전 `deleteUnsentReports()` 판단, (b)면 끄기·탈퇴·철회 길 코드와 시험, `recordError` 메시지에 개인정보 없음 점검. 근거: [#314](https://github.com/Piousangel/gahwamansa/pull/314) 본문 '켜는 조건'
+- [ ] **⑥ 31~63일 콘텐츠는 사진이 생긴 뒤 `publish-content.mjs`로만**: 운영·staging에 시드 SQL(`seed_content_60d.sql`·겨울 대체 칸·`seed_content_30d.sql`)을 **직접 실행하지 않는다**. 커서는 `image_url`을 보지 않아 `pending://` 행이 사진 없이 활성이 된다(시드에 Vault 차단 장치가 있지만 기대지 않는다). 게시는 [`scripts/photos/publish-content.mjs`](../../scripts/photos/publish-content.mjs) → `admin_publish_content`(끝에서 이어서만). care·② 보기까지 함께 넣는 `--from-seed`·0070은 [#319](https://github.com/Piousangel/gahwamansa/pull/319) 병합 뒤(12-02 기준 열림)라, 그 전에는 31일 이후를 게시하지 않는다. 근거: [#317](https://github.com/Piousangel/gahwamansa/pull/317)·[#319](https://github.com/Piousangel/gahwamansa/pull/319), [dev-server-notes '시드를 원격에 넣지 않는다'](dev-server-notes.md)
+- [ ] **⑦ 스토어 캡션 이미지 재생성**: 캡션 정의(s3·s5·s6)만 바뀌었고 `docs/design/v3/store/export/*.png`·`img/*.png`에는 옛 캡션이 남아 있다. 올리기 전에 [STORE_graphics.dc.html](../design/v3/store/STORE_graphics.dc.html)에서 다시 렌더해 바꾼다. 근거: [#303](https://github.com/Piousangel/gahwamansa/pull/303), [play-console-draft §3.1](store/play-console-draft.md)
+- [ ] **⑧ 개발자 메뉴 4단계 스위치 상태 확인(staging 확인 회차)**: 단추가 '오늘 코스 4단계 끄기(3단계로)'면 켬(기본), '켜기'로 보이면 그 기기는 꺼 둔 상태라 4단계가 안 나온다. production 빌드에는 개발자 메뉴 진입 경로가 없어야 한다(R1-5). 근거: [#313](https://github.com/Piousangel/gahwamansa/pull/313), [device-runbook R0-4·R1-5](qa/device-runbook.md)
+
+### 8.1 빌드·업로드
 
 1. (처음 한 번) `cp app/env/production.env.example app/env/production.env` → 새 Pro 프로젝트의 ref·URL·publishable 키(대시보드 Project Settings > API), 카카오·구글 production 값 채우기
 2. main 브랜치, 커밋된 상태 확인
@@ -214,7 +227,7 @@ $AAPT2 dump resources $APK | grep -A1 -E "string/(app_env|supabase_url|kakao_sch
 
 | 증상 | 원인·해결 |
 |---|---|
-| `app/env/production.env 가 없어요` / `예시 값 금지` | 8-1 단계(확인용 빌드만 `-PallowPlaceholderEnv`) |
+| `app/env/production.env 가 없어요` / `예시 값 금지` | 8.1 1단계(확인용 빌드만 `-PallowPlaceholderEnv`) |
 | `versionCode 를 git 커밋 수로 정하지 못했어요` | git 저장소 안에서 빌드하거나 `-PversionCode=<번호>` |
 | `SUPABASE_PUBLISHABLE_KEY 는 sb_publishable_ …` | 대시보드 API 키 화면의 publishable 키를 넣는다(anon·service_role 금지) |
 | `release 서명 설정이 필요해요` | 5 단계 |

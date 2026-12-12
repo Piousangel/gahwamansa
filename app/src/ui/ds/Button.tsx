@@ -27,7 +27,7 @@ export type ButtonProps = {
   /** 비활성 이유. 버튼 위 한 줄 + TalkBack 힌트 */
   disabledReason?: string;
   accessibilityHint?: string;
-  /** 대등한 두 답(동의 좋아요·싫어요)일 때 보조도 주 버튼 높이·글자 크기 — 주·보조는 색·모양으로만 나눈다(전문가 리뷰 N-12·7:42: 높이가 다르면 한쪽으로 이끈다) */
+  /** 대등한 두 답(동의 보여 줄게요·안 보여 줄게요)일 때 보조도 주 버튼 높이·글자 크기 — 주·보조는 색·모양으로만 나눈다(전문가 리뷰 N-12·7:42: 높이가 다르면 한쪽으로 이끈다) */
   even?: boolean;
   style?: LayoutOnlyStyle;
   testID?: string;

@@ -151,6 +151,7 @@
 ### 3.3 가드 지표(나빠지면 멈춤)
 - 동의율: `parent_consent_accepted` / `consent_shown`. P2 v2 문구 전후로 비교하고 `consent_version` 속성으로 가른다. 지금 값이 나오면 바로 기준선으로 쓴다.
 - `consent_revoked` 주간 수. 월 1회 '이렇게 보여요'(Q13)를 넣은 뒤에도 본다.
+  - **해석 메모(AN-1, 12-02 · 대기열 86)**: 쿼리는 [`supabase/ops/metrics.sql`](../../../supabase/ops/metrics.sql) ⑭. [#315](https://github.com/Piousangel/gahwamansa/pull/315)(12-02 기준 **열림**)가 병합되면 P16 '연결된 가족' 화면의 '그만 보여 주기'도 `consent_revoked`에 잡힌다. 그 전에는 설정 P13·Q13 미리보기 두 경로만 잡혔고 P16 철회는 이벤트가 빠졌다(서버 철회는 정상). 그래서 **#315 병합일 전후(실제로는 그 판 앱이 출시·보급되는 동안)로 철회 수를 나란히 비교하지 않는다** — 늘어난 몫의 일부는 계측이 넓어진 것이다. `consent_revoked`에는 앱 판이 실리지 않아 쿼리로 가를 수 없으니, 기준선은 새 판 보급 뒤 주부터 다시 잡는다. Q13 효과를 볼 때도 같은 이유로 이 경계를 넘는 비교는 하지 않는다.
 - 알림 허용률: `push_permission_result` result=granted. 권한을 앞당긴 뒤와 비교한다.
 - 연결률: `parent_code_redeemed` / `invite_code_issued`. 링크 자동 채움 뒤에는 `code_prefilled` source별로 본다.
 

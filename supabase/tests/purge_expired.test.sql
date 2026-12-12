@@ -12,8 +12,10 @@ insert into public.families (id, created_by) values ('77f00000-0000-0000-0000-00
 insert into public.profiles (id, user_id, family_id, role, consented_at) values
   ('77b00000-0000-0000-0000-0000000000c1', '77000000-0000-0000-0000-0000000000c1', '77f00000-0000-0000-0000-000000000001', 'child', null),
   ('77b00000-0000-0000-0000-0000000000a1', '77000000-0000-0000-0000-0000000000a1', '77f00000-0000-0000-0000-000000000001', 'parent', now());
+-- 대기열 90: 빈 day_index를 고른다(시드가 14일·30일·60일 어느 것이 들어가 있어도 겹치지 않게 — 고정 29는 30d 시드와 충돌)
 insert into public.content_questions (id, day_index, option_a, option_b) values
-  ('77c00000-0000-0000-0000-000000000001', 29, 'a', 'b');
+  ('77c00000-0000-0000-0000-000000000001',
+   greatest((select coalesce(max(day_index), 0) from public.content_questions), (select coalesce(max(day_index), 0) from public.content_photos)) + 1, 'a', 'b');
 -- 답: 30일 전 회차(남김), 31일 전 회차(지움)
 insert into public.answers (family_id, parent_id, question_id, choice, session_date, answered_at) values
   ('77f00000-0000-0000-0000-000000000001', '77b00000-0000-0000-0000-0000000000a1', '77c00000-0000-0000-0000-000000000001', 'A', public.kst_today() - 30, now()),

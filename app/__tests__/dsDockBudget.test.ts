@@ -96,7 +96,7 @@ const DOCK_CASES: Case[] = [
     dock: {primary: {label: copy.child.wait.resend, onPress: noop}, secondary: {kind: 'text', label: copy.child.wait.copy, onPress: noop}},
   },
   {
-    name: 'P2 동의(좋아요 + 싫어요 같은 높이·글자, 넘치면 본문 끝 — N-12·#175)',
+    name: 'P2 동의(보여 줄게요 + 안 보여 줄게요 같은 높이·글자, 넘치면 본문 끝 — N-12·#175)',
     screen: 'ConsentScreen',
     variant: 'step',
     audience: 'elder',

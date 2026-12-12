@@ -53,7 +53,7 @@ select is(public.admin_publish_content(jsonb_build_array(jsonb_build_object('day
 select is(public.admin_publish_content(jsonb_build_array(jsonb_build_object('day_index', 3, 'image_url', 'http://good.supabase.co/storage/v1/object/public/content-photos/v2/day-03.jpg',
           'caption', 'c', 'keyword', 'k', 'option_a', 'a', 'option_b', 'b')), '추가', 'ops') ->> 'reason', 'invalid_item', 'http는 거부');
 select is(public.admin_publish_content(jsonb_build_array(jsonb_build_object('day_index', 3, 'image_url', 'https://good.supabase.co/storage/v1/object/public/content-photos/v2/day-03.jpg',
-          'caption', 'c', 'keyword', 'k', 'option_a', 'a', 'option_b', 'b')), '추가', 'ops') ->> 'ok', 'true', '내 프로젝트 https 주소는 된다');
+          'caption', 'c', 'keyword', 'k', 'option_a', 'a', 'option_b', 'b', 'care_a', 'a', 'care_b', 'b', 'recall_options', jsonb_build_array('아랫목', '함박눈', '문풍지'))), '추가', 'ops') ->> 'ok', 'true', '내 프로젝트 https 주소는 된다');
 -- R-L2: 사진 주소 바꾸면 감사
 update public.content_photos set image_url = 'https://good.supabase.co/storage/v1/object/public/content-photos/v3/day-01.jpg' where day_index = 1;
 reset role;

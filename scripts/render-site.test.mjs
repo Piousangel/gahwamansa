@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fillPlaceholders, render, PLACEHOLDER_KEYS, validateValues, assertSafeOutDir } from './render-site.mjs';
+
+test('값이 있으면 채우고 HTML 특수문자는 이스케이프한다', () => {
+  const r = fillPlaceholders('<p>{상호 — Play 개발자 이름과 같게}</p>', { bizName: 'A&B <주>' });
+  assert.equal(r.html, '<p>A&amp;B &lt;주&gt;</p>');
+  assert.deepEqual(r.remaining, []);
+});
+
+test('값이 없으면 자리표시를 남기고 보고한다', () => {
+  const r = fillPlaceholders('<p>{문의 메일}</p>', {});
+  assert.deepEqual(r.remaining, ['{문의 메일}']);
+  assert.match(r.html, /\{문의 메일\}/);
+});
+
+test('주석과 style 안의 중괄호는 건드리지 않는다', () => {
+  const html = '<!-- {…} 0건 --><style>p{margin:0}</style><b>{시행일}</b>';
+  const r = fillPlaceholders(html, { effectiveDate: '2026-12-10' });
+  assert.equal(r.html, '<!-- {…} 0건 --><style>p{margin:0}</style><b>2026-12-10</b>');
+});
+
+test('실제 게시본 3종의 자리표시는 전부 키에 연결돼 있다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
+  const all = Object.fromEntries(PLACEHOLDER_KEYS.map(([, k]) => [k, 'X']));
+  const res = render({ values: { ...all, domain: 'example.com' }, outDir: dir });
+  assert.equal(res.total, 0, JSON.stringify(res.report));
+  assert.ok(fs.existsSync(path.join(dir, 'index.html')));
+  assert.ok(fs.existsSync(path.join(dir, '.nojekyll')));
+  assert.equal(fs.readFileSync(path.join(dir, 'CNAME'), 'utf8'), 'example.com\n');
+  assert.ok(!fs.existsSync(path.join(dir, 'drafts')));
+  assert.ok(!fs.existsSync(path.join(dir, 'c/platform.test.js')));
+});
+
+test('값이 비면 ok=false (게시 막음), 미리보기 옵션이면 통과', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
+  assert.equal(render({ values: {}, outDir: dir }).ok, false);
+  assert.equal(render({ values: {}, outDir: dir, allowRemaining: true }).ok, true);
+});
+
+test('값 안의 따옴표는 이스케이프하고, 값에 {…}가 있으면 남은 자리표시로 센다', () => {
+  assert.equal(fillPlaceholders('<a title="{상호}">x</a>', { bizName: 'a"b' }).html, '<a title="a&quot;b">x</a>');
+  const r = fillPlaceholders('<p>{상호}</p>', { bizName: '{대표자 성명}' });
+  assert.equal(r.remaining.length, 1);
+});
+
+test('script 안의 중괄호는 자리표시로 세지 않는다', () => {
+  const r = fillPlaceholders('<script>if(a){b()}</script><p>{상호}</p>', { bizName: 'X' });
+  assert.deepEqual(r.remaining, []);
+});
+
+test('도메인·지문·형식이 틀린 값 파일은 막는다', () => {
+  assert.ok(validateValues({ domain: 'https://a.com' }).length > 0);
+  assert.ok(validateValues({ domain: 'gahwamansa.com' }).length === 0);
+  assert.ok(validateValues({ playSigningSha256: 'abc' }).length > 0);
+  assert.ok(validateValues({ bizName: 123 }).length > 0);
+  assert.ok(validateValues({ playSigningSha256: Array(32).fill('AB').join(':') }).length === 0);
+});
+
+test('--out 이 저장소·홈·원본 폴더면 거부하고, 모르는 비어 있지 않은 폴더도 거부한다', () => {
+  assert.throws(() => assertSafeOutDir('.'));
+  assert.throws(() => assertSafeOutDir(process.env.HOME));
+  assert.throws(() => assertSafeOutDir(path.resolve('site')));
+  assert.throws(() => assertSafeOutDir(path.resolve('docs/team')));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-'));
+  fs.writeFileSync(path.join(d, 'x.txt'), 'x');
+  assert.throws(() => assertSafeOutDir(d));
+});

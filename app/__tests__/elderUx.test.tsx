@@ -209,7 +209,7 @@ describe('U-8(사용자 결정 11-19): P4·P5 하단 "오늘 코스로" 링크 �
 describe('U8 설정 행 목록(시안 P13_more v2)', () => {
   test('구역 제목 가족·알림과 소리·앱, 안심 줄, 행 순서, 위험 행은 맨 아래', async () => {
     await renderLinkedSettings(createFakeApi({linked: true, consented: true})); // 설정만(대기열 71)
-    await waitFor(() => screen.getByText('고르신 답과 날짜가 한 달 동안 모여 가족에게 보여요. 답에 따라 챙겨 드릴 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도 보여요'));
+    await waitFor(() => screen.getByText('고르신 답과 날짜가 한 달 동안 모여 가족에게 보여요. 답에 따라 여쭤볼 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도 보여요'));
     for (const h of ['가족', '알림과 소리', '앱']) {
       expect(screen.getByRole('header', {name: h})).toBeTruthy();
     }
@@ -235,7 +235,7 @@ describe('U8 설정 행 목록(시안 P13_more v2)', () => {
 });
 
 describe('리뷰 낮음 반영', () => {
-  test("W0 ③: 거부 상태 P3 띠 '다시 정하기' → 설정이 '다시 보여 주기' 확인을 펼친 채, 제목에 포커스, 좋아요 한 번이면 끝", async () => {
+  test("W0 ③: 거부 상태 P3 띠 '다시 정하기' → 설정이 '다시 보여 주기' 확인을 펼친 채, 제목에 포커스, 보여 줄게요 한 번이면 끝", async () => {
     // 첫 포커스는 Screen 이 화면 읽기가 켜져 있을 때만 옮긴다(AP-11: 시간 차 대신 Screen initialFocusRef 로 순서 보장)
     (AccessibilityInfo.isScreenReaderEnabled as unknown as jest.Mock).mockImplementation(() => Promise.resolve(true));
     const api = createFakeApi({linked: true, consented: false});
@@ -248,7 +248,7 @@ describe('리뷰 낮음 반영', () => {
     await waitFor(() =>
       expect(send.mock.calls.some(c => (c[0] as unknown as {props?: {accessibilityLabel?: string}})?.props?.accessibilityLabel === '오늘부터 고르신 답이 가족에게 보여요')).toBe(true),
     );
-    await press('좋아요');
+    await press('보여 줄게요');
     expect(give).toHaveBeenCalledTimes(1);
   });
   test('P3 v4 정정: 다 마치면 \'오늘 코스 다시 보기\' 보조 64 + 사진 아이콘', async () => {

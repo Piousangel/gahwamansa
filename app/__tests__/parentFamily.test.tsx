@@ -70,7 +70,7 @@ test('그만두기 시트: 모두 지우기는 P9 두 단계 확인으로 이어
   const del = jest.spyOn(api, 'deleteMyAccount');
   await openFamily(api);
   await press('그만두기, 답 보여 주기만 그만두거나, 모두 지울 수 있어요');
-  await press('모두 지우기, 고르신 답과 도장이 지워지고 연결도 끊겨요');
+  await press('모두 지우기, 고르신 답과 도장이 지워지고 연결도 풀려요');
   await waitFor(() => screen.getByText('모두 지울까요?'));
   expect(del).not.toHaveBeenCalled();
 });
