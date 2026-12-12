@@ -127,3 +127,41 @@
 - 일부러 깨기 2건 모두 잡혔고 되돌렸다.
   - 탭 안 판정 제거 → 탭 시험 실패.
   - showRange 띠 자리 빼기 제거 → L1 시험 실패.
+
+## 재확인 r3 — `7e356f0b` + main(`origin/main` 합친 상태) (2026-12-12 20:39~20:44)
+
+- 기기: `gahwa_parent`(Pixel 7, API 35), density 480, staging debug APK, fake, Metro 8092.
+  - p100: `wm size 1080x1920`, font_scale 1.0 → 360×640dp 100%
+  - b200: `wm size 960x1920`, font_scale 2.0 → 320×640dp 200%
+- 코드: `chore/queue-77-83-84`(7e356f0b)에 `origin/main`을 합친 로컬 가지. 머지 뒤 모습과 같게 봤다.
+- 임시 변경(커밋하지 않고 되돌림)
+  - App.tsx: `createFakeApi({linked: true, consented: true, consentVersion: 'v6', completedSteps: ['photo', 'recall', 'question'], familyDates: [...]})`
+  - config.local.ts: example 복사본(API_MODE fake). 끝난 뒤 지웠다.
+- P7 진입: 코스 홈 [오늘은 여기까지 할게요] → P7 → 그달 한 줄 → 미리보기(Dock 없음). r2처럼 CourseHome을 고치지 않았다.
+  - 한 달 한 번 표시라 크기·내비를 바꿀 때마다 `accountTag`를 바꿔 다시 들어갔다.
+- 맥 부하 1분 평균은 찍는 동안 약 3~16이었다.
+- 끝난 뒤: font_scale 2.0·960x1920·gestural(시작 때 이 에뮬레이터 상태)로 돌려 두었다.
+
+| 파일 | 내용 | 결과 |
+|---|---|---|
+| r3-p100-41-preview-gesture | Q13 미리보기 첫 화면, 제스처 | 띠가 제스처 막대 위 ✅ (M1 유지) |
+| r3-p100-42-stop-confirm-gesture | 끝까지 내림(띠 없음) → [그만 보여 주기] 한 번 → 확인 칸 | 칸 아래 테두리 1740px, 띠 1776px부터. **두 버튼과 칸 끝이 모두 띠 위에 보인다** ✅ (M2 해결) |
+| r3-p100-43-preview-3button | 같은 화면, 3버튼 | 띠(1704~1776px)가 ◀●■ 막대 위 ✅ |
+| r3-p100-44-stop-confirm-3button | 같은 동작, 3버튼 | 칸 끝 1668px, 띠 1704px부터. **버튼 글자 잘림 없음** ✅ (M2 해결. r2-p100-25에서는 글자가 반쯤 잘렸다) |
+| r3-b200-45-preview-end | 200% 끝까지 내림 | 두 버튼이 본문 끝에 있고 띠가 사라진다 ✅ |
+| r3-b200-46-stop-confirm-top | 200% 확인 칸 | 칸이 창보다 커서 위쪽 맞춤. [닫기]가 보이고 [그만 보여 주기]는 띠 아래(내려서 닿음). r1 b200-03과 같은 설계 동작 ✅ |
+
+### r3 판정 메모
+
+- **M2 해결**: 기기 순서(내용 크기 변경 → 칸 배치 → 띠 배치)에서도 칸 끝이 띠 위에서 멈춘다. 제스처·3버튼 모두.
+- **L3 반영(코드)**: DsScreen이 `useMoreBandInset(!!dock && !undock, kb > 0)`을 넘긴다. 자판이 열리면 띠 아래 여백 0.
+  - 320×640 200%에서는 Dock이 풀리지 않아 r2처럼 기기 재현은 하지 않았다.
+- 설정 경로 미리보기는 [알겠어요] Dock만 있고 결정 버튼이 없다(설계 그대로, 회귀 없음).
+- #315 범위 밖 관찰(별도 건): 200% P1 번호 입력은 R-15로 2번째 키 줄을 접힘 아래로 민다. 그래서 첫 화면에 1·2·3 줄만 보이고, 옛 Screen 흐림이라 '더 있음' 표시가 거의 보이지 않는다. DsScreen 이전 때 띠로 바꾸면 풀린다.
+
+### r3 확인
+
+- `tsc --noEmit` 0 (main 합친 상태)
+- jest 4 묶음(screenMoreBandInset·monthPreview·consentFlow·parentFamily) 52/52 통과
+- 일부러 깨기 1건: `bandHidden` 판정을 옛 식(`content - rawView - y > 4`)으로 되돌림 → 'M2: 끝까지 내린 뒤 칸이 생기는 기기 순서…' 시험 1건 실패. 되돌렸다.
+- 전체 시험·eslint는 이 가지 CI에 맡겼다.
