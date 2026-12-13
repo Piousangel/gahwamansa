@@ -32,4 +32,7 @@ a.ok(buttons.every((h) => h === '{신청서 링크}'), '신청 버튼은 모두 
 a.ok(/<meta name="robots" content="noindex">/.test(html), '검색에 올리지 않음');
 a.ok(/만 19세 이상/.test(visible), '성인만 모집 고지(guardrails §4)');
 a.ok(/30일 안에 지워요/.test(visible), '지우는 때 고지(guardrails §4)');
+// 국외 이전·거부권 고지(개인정보 보호법 제28조의8 공개 항목, CHANGES.md LG-12 거부 문장): 보관 나라 빈칸이 비면 게시되지 않는다
+a.ok(html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}'), '받는 곳·나라 빈칸');
+a.ok(/테스트에 초대해 드릴 수 없어요/.test(visible), '안 주셔도 된다는 것과 그 결과');
 console.log('join page OK');

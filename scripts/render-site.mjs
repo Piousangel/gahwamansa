@@ -34,6 +34,7 @@ export const PLACEHOLDER_KEYS = [
   // 테스터 신청 페이지(site/join/index.html)
   ['신청서 링크', 'joinFormUrl'],
   ['신청서 서비스 이름', 'joinFormService'],
+  ['신청서 보관 나라', 'joinFormCountry'],
   ['감사 방식', 'joinThanks'],
 ];
 

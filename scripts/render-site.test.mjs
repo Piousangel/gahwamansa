@@ -29,7 +29,7 @@ const allValues = () => ({
   joinFormUrl: FORM,
   domain: 'example.com',
 });
-const JOIN_KEYS = ['joinFormUrl', 'joinFormService', 'joinThanks'];
+const JOIN_KEYS = ['joinFormUrl', 'joinFormService', 'joinFormCountry', 'joinThanks'];
 
 test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에 연결돼 있다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
