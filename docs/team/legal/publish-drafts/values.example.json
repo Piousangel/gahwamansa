@@ -18,5 +18,8 @@
   "hostingProcessorRow": "",
   "hostingVisitorLogNote": "",
   "overseasTransferNote": "",
-  "supabaseLogCountry": ""
+  "supabaseLogCountry": "",
+  "joinFormUrl": "",
+  "joinFormService": "",
+  "joinThanks": ""
 }

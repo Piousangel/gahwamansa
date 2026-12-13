@@ -23,16 +23,55 @@ test('주석과 style 안의 중괄호는 건드리지 않는다', () => {
   assert.equal(r.html, '<!-- {…} 0건 --><style>p{margin:0}</style><b>2026-12-10</b>');
 });
 
-test('실제 게시본 3종의 자리표시는 전부 키에 연결돼 있다', () => {
+const FORM = 'https://forms.example.com/abc?x=1&y=2';
+const allValues = () => ({
+  ...Object.fromEntries(PLACEHOLDER_KEYS.map(([, k]) => [k, 'X'])),
+  joinFormUrl: FORM,
+  domain: 'example.com',
+});
+const JOIN_KEYS = ['joinFormUrl', 'joinFormService', 'joinThanks'];
+
+test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에 연결돼 있다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
-  const all = Object.fromEntries(PLACEHOLDER_KEYS.map(([, k]) => [k, 'X']));
-  const res = render({ values: { ...all, domain: 'example.com' }, outDir: dir });
+  const res = render({ values: allValues(), outDir: dir });
   assert.equal(res.total, 0, JSON.stringify(res.report));
+  assert.deepEqual(res.skipped, {});
   assert.ok(fs.existsSync(path.join(dir, 'index.html')));
   assert.ok(fs.existsSync(path.join(dir, '.nojekyll')));
   assert.equal(fs.readFileSync(path.join(dir, 'CNAME'), 'utf8'), 'example.com\n');
   assert.ok(!fs.existsSync(path.join(dir, 'drafts')));
   assert.ok(!fs.existsSync(path.join(dir, 'c/platform.test.js')));
+  const join = fs.readFileSync(path.join(dir, 'join/index.html'), 'utf8');
+  assert.equal(join.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, '').match(/\{[^{}]*\}/g), null);
+  assert.ok(join.includes('href="https://forms.example.com/abc?x=1&amp;y=2"'), '신청서 링크가 href 에 들어감');
+  assert.ok(!fs.existsSync(path.join(dir, 'join/page.test.js')));
+});
+
+test('신청 페이지는 빈칸이 하나라도 남으면 게시하지 않고, 법률 문서 게시는 막지 않는다', () => {
+  for (const k of JOIN_KEYS) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
+    const values = allValues();
+    delete values[k];
+    const res = render({ values, outDir: dir });
+    assert.equal(res.ok, true, `${k} 가 비어도 방침·약관은 게시 가능`);
+    assert.equal(res.total, 0);
+    assert.ok(res.skipped['join/index.html']?.length > 0, `${k} 가 비면 건너뜀으로 보고`);
+    assert.ok(!fs.existsSync(path.join(dir, 'join')), `${k} 가 비면 join 폴더를 만들지 않음`);
+  }
+});
+
+test('미리보기 옵션이면 빈칸이 남은 신청 페이지도 만든다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
+  const res = render({ values: {}, outDir: dir, allowRemaining: true });
+  assert.ok(fs.existsSync(path.join(dir, 'join/index.html')));
+  assert.ok(res.skipped['join/index.html'].length > 0);
+});
+
+test('신청서 링크는 https 주소만 받는다', () => {
+  assert.ok(validateValues({ joinFormUrl: 'javascript:alert(1)' }).length > 0);
+  assert.ok(validateValues({ joinFormUrl: 'http://forms.example.com/a' }).length > 0);
+  assert.ok(validateValues({ joinFormUrl: 'https://a b' }).length > 0);
+  assert.ok(validateValues({ joinFormUrl: 'https://forms.gle/abc123' }).length === 0);
 });
 
 test('값이 비면 ok=false (게시 막음), 미리보기 옵션이면 통과', () => {
