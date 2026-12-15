@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 링크로만 찾아오는 모집 페이지라 검색에 올리지 않는다(아무나 신청해 인원이 흩어지는 것 방지). 신청서로 넘어갈 때 출처를 보내지 않는다 -->
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>가화만사성 2주 테스트 — 부모님과 함께할 가족을 찾아요</title>
+<meta name="description" content="안드로이드 폰 · 14일 · 부모님과 함께. 광고도 점수도 없어요.">
+<style>
+  /* 색은 /c 페이지(동결 시안 C_page)와 같은 값. 글자는 rem 이라 폰 글자 크기 설정을 따라 커지고, 좌우 여백은 px 이라 글자가 커져도 줄 폭을 덜 먹는다 */
+  :root{--bg:#F6F3EE;--ink:#4E2F14;--sub:#85592F;--btn:#744821;--on-btn:#FFFFFF;--line:#E3D5C5;--card:#FFFFFF}
+  @media (prefers-color-scheme:dark){:root{--bg:#1c1a16;--ink:#f1ece0;--sub:#cdbfa6;--btn:#ffb069;--on-btn:#2b1a08;--line:#3c372e;--card:#26231d}}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:500 1.25rem/1.7 'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+  main{max-width:36rem;margin:0 auto;padding:16px 20px 48px}
+  .brand{font-weight:700;font-size:1.25rem;padding:.25rem 0 .75rem;border-bottom:1px solid var(--line)}
+  h1{font-size:1.75rem;line-height:1.35;margin:1.25rem 0 .5rem}
+  .tags{margin:0 0 1rem;color:var(--sub);font-weight:700}
+  h2{font-size:1.375rem;line-height:1.4;margin:2.25rem 0 .5rem;padding-top:1rem;border-top:1px solid var(--line)}
+  h3{font-size:1.25rem;margin:0 0 .25rem}
+  p,li{margin:.5rem 0}
+  ul,ol{padding-left:28px;margin:.5rem 0}
+  a{color:var(--sub)}
+  .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:3.5rem;margin:1.25rem 0 .5rem;padding:8px 20px;border-radius:999px;background:var(--btn);color:var(--on-btn);font-weight:700;font-size:1.375rem;line-height:1.4;text-align:center;text-decoration:none}
+  .note{margin:0;color:var(--sub);font-size:1.0625rem;text-align:center}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:.75rem 0}
+  .card ol{margin-bottom:0}
+  .ask{background:var(--card);border:2px solid var(--btn);border-radius:16px;padding:14px 16px;margin:1rem 0;font-weight:700}
+  .info{margin:.5rem 0;padding:0;list-style:none}
+  .info li{margin:.75rem 0}
+  .info b{display:block}
+  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--sub);font-size:1rem}
+</style>
+</head>
+<body>
+<!--
+  테스터 모집 페이지 /join — 설계: docs/plans/20-tester-and-promo-plan.md §5, 신청서 문항: docs/plans/15-tester-recruit.md §3.
+  - 중괄호 빈칸은 scripts/render-site.mjs 가 값 파일로 채운다. 하나라도 비면 이 페이지는 게시되지 않는다(방침·약관 게시는 그대로).
+    신청서 링크 → joinFormUrl(https만), 신청서 서비스 이름 → joinFormService(회사 이름·개인정보 문의처까지), 신청서 보관 나라 → joinFormCountry,
+    감사 방식 → joinThanks, 문의 메일·상호는 방침과 같은 값. 권장 값은 15번 §3-1.
+  - '받는 정보'는 국외 이전 고지 항목(받는 곳·나라·항목·언제 어떻게·목적과 보관·거부 방법)을 다 담는다. 신청서 첫머리 고지와 같은 내용.
+  - 외부 글꼴·스크립트·이미지를 넣지 않는다(page.test.js). 방문자 정보가 제3자에게 가지 않게.
+  - 사실 문장은 출시 빌드와 맞춰 본 것만 쓴다(guardrails.md §2): 번호 6자리, 가입 없음(부모님), 광고·점수 없음,
+    가족 사진 안 올림(사진 선택 기능 없음), AI가 만든 그림, '안 보여 줄게요', '오늘은 여기까지 할게요'(질문에 답한 뒤 나옴).
+  - 문안 금지어: guardrails.md §1(효도·감시 오해·의료 효능·과장). page.test.js 가 일부를 막는다.
+-->
+<main>
+<div class="brand">가화만사성</div>
+
+<h1>부모님과 2주 동안 같이 써 볼 가족을 찾아요</h1>
+<p class="tags">안드로이드 폰 · 14일 · 10가족</p>
+
+<p>부모님과 전화하면 "밥 먹었니"에서 끝나곤 하죠. 가화만사성은 하루 한 번, 옛날 사진 한 장과 질문 하나를 부모님께 보내요. 부모님이 고른 답이 자녀에게 오면, 그 답으로 이야기를 꺼낼 수 있어요.</p>
+
+<a class="btn" href="{신청서 링크}">신청서 열기</a>
+<p class="note">Gmail 주소와 폰 종류만 받아요. 이름과 전화번호는 받지 않아요.</p>
+
+<p>개인 개발자가 만들고 있어요. Play 스토어에 내기 전에 실제 가족이 2주 동안 써 보고 불편한 점을 알려 주시면, 고쳐서 내려고 해요.</p>
+
+<h2>이런 건 없어요</h2>
+<ul>
+<li>광고가 없어요.</li>
+<li>점수나 순위가 없어요.</li>
+<li>가족 사진을 올리지 않아요. 앱의 옛날 사진은 AI가 만든 그림이고, 실제 장소가 아니에요.</li>
+<li>부모님이 고른 답과 날짜는 연결된 가족에게만 보여요. 부모님이 "안 보여 줄게요"를 누르면 가족에게 답이 보이지 않아요.</li>
+</ul>
+
+<h2>2주 동안 하는 일</h2>
+<div class="card">
+<h3>자녀</h3>
+<ol>
+<li>앱을 설치하고 카카오·구글·이메일 중 하나로 로그인해요.</li>
+<li>앱에서 번호 6자리를 만들어 부모님께 보내요.</li>
+<li>부모님 답이 오면 열어 보고, 그 답으로 말을 걸어 보세요.</li>
+</ol>
+</div>
+<div class="card">
+<h3>부모님</h3>
+<ol>
+<li>앱을 설치하고 자녀가 보낸 번호 6자리를 써요. 가입은 없어요.</li>
+<li>하루 한 번 옛날 사진을 보고, 떠오르는 것과 둘 중 한쪽을 골라요. 정답은 없어요.</li>
+<li>고른 뒤에는 "오늘은 여기까지 할게요"를 눌러 언제든 멈출 수 있어요.</li>
+</ol>
+</div>
+<p>7일째와 14일째에 짧은 설문을 보내 드려요.</p>
+<p class="ask">14일 동안 테스트를 그만두지 말고, 앱도 지우지 말아 주세요. 12명 이상이 14일 동안 이어서 참여해야 Play 스토어에 낼 수 있어요.</p>
+
+<h2>필요한 것</h2>
+<ul>
+<li><b>자녀</b>: 안드로이드 폰과 구글 계정(Gmail). 만 19세 이상만 신청할 수 있어요.</li>
+<li><b>부모님</b>: 안드로이드 폰과 그 폰의 구글 계정. 아이폰은 아직 연결되지 않아요.</li>
+<li>부모님 폰이 아이폰이어도 자녀 혼자 신청할 수 있어요. 다만 부모님과 연결돼야 앱을 제대로 써 볼 수 있어요.</li>
+</ul>
+
+<h2>신청 방법</h2>
+<ol>
+<li><b>신청서에 Gmail 주소를 적어요.</b> 부모님도 함께하시면, 부모님께 먼저 말씀드리고 부모님 폰의 Gmail도 적어 주세요.</li>
+<li><b>안내 메일이 오면, 메일 속 링크를 폰에서 열고 [테스터 되기]를 눌러요.</b> 폰의 Play 스토어 계정이 신청서에 적은 Gmail과 같아야 해요.</li>
+<li><b>Play 스토어에서 [설치]를 눌러요.</b> 부모님 폰은 자녀가 옆에서 도와드려도 돼요.</li>
+</ol>
+<a class="btn" href="{신청서 링크}">신청서 열기</a>
+
+<h2>받는 정보</h2>
+<ul class="info">
+<li><b>받는 것</b>자녀와 부모님의 Gmail 주소, 폰 종류(안드로이드·아이폰)</li>
+<li><b>쓰는 곳</b>Play 테스터 등록과 테스트 안내 메일에만 써요. 광고나 홍보에 쓰지 않아요.</li>
+<li><b>지우는 때</b>테스트가 끝나고 30일 안에 지워요.</li>
+<li><b>저장되는 곳</b>{신청서 서비스 이름}. 신청서를 내면 답이 인터넷으로 {신청서 보관 나라}의 서버에 옮겨져, 지우는 때까지 보관돼요.</li>
+<li><b>받지 않는 것</b>이름, 전화번호</li>
+<li><b>안 주셔도 돼요</b>신청하지 않으셔도 돼요. 다만 그러면 테스트에 초대해 드릴 수 없어요.</li>
+</ul>
+<p>앱이 다루는 정보는 <a href="../">개인정보처리방침</a>에 있어요.</p>
+
+<h2>감사의 뜻</h2>
+<p>{감사 방식}</p>
+<p>리뷰나 별점은 부탁드리지 않아요. 의견은 설문으로만 받아요.</p>
+
+<h2>받은 의견은</h2>
+<p>테스트가 끝나면 받은 의견과 고친 점을 이 페이지에 적어 둘게요.</p>
+
+<footer>문의 <a href="mailto:{문의 메일}">{문의 메일}</a> · {상호}</footer>
+</main>
+</body>
+</html>

@@ -3,6 +3,7 @@
 // 사용: node scripts/render-site.mjs --values values.json --out /경로/site-out [--allow-remaining]
 // - 값이 없는 자리표시가 하나라도 남으면 종료 코드 1 (게시 조건 P1: `{` 0건). --allow-remaining 이면 미리보기용으로 통과.
 // - 원본(docs/team/legal/publish-drafts/*.html)과 site/는 건드리지 않는다. site/drafts·.well-known 템플릿은 복사하지 않는다.
+// - 테스터 신청 페이지(site/join/)는 빈칸이 하나도 없을 때만 내보낸다. 빈칸이 남아도 방침·약관 게시는 막지 않는다(건너뜀으로 보고).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,11 @@ export const PLACEHOLDER_KEYS = [
   ['이 안내 페이지', 'hostingVisitorLogNote'],
   ['미국 등 — 국외 이전', 'overseasTransferNote'],
   ['Supabase 로그 저장 국가', 'supabaseLogCountry'],
+  // 테스터 신청 페이지(site/join/index.html)
+  ['신청서 링크', 'joinFormUrl'],
+  ['신청서 서비스 이름', 'joinFormService'],
+  ['신청서 보관 나라', 'joinFormCountry'],
+  ['감사 방식', 'joinThanks'],
 ];
 
 const PAGES = [
@@ -37,6 +43,9 @@ const PAGES = [
   ['terms.html', 'terms.html'],
   ['delete-account.html', 'delete-account.html'],
 ];
+
+// site/ 아래 페이지 중 빈칸이 다 채워졌을 때만 게시하는 것(미리보기 옵션이면 빈칸째 만든다).
+const OPTIONAL_PAGES = ['join/index.html'];
 
 const escapeHtml = (s) =>
   String(s)
@@ -75,6 +84,7 @@ export function fillPlaceholders(html, values) {
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i;
 const SHA256_RE = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i;
+const HTTPS_URL_RE = /^https:\/\/[^\s"'<>{}]+$/;
 
 export function validateValues(values) {
   const errs = [];
@@ -84,6 +94,8 @@ export function validateValues(values) {
   if (values.domain && !DOMAIN_RE.test(values.domain.trim())) errs.push('domain: 스킴·경로·공백 없이 도메인만(예: gahwamansa.com)');
   if (values.playSigningSha256 && !SHA256_RE.test(values.playSigningSha256.trim()))
     errs.push('playSigningSha256: AA:BB:… 형식 32바이트(콜론 31개)');
+  if (values.joinFormUrl && !HTTPS_URL_RE.test(values.joinFormUrl.trim()))
+    errs.push('joinFormUrl: https:// 로 시작하는 주소만(공백·따옴표 없이)');
   return errs;
 }
 
@@ -118,6 +130,14 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     report[dest] = r.remaining;
     fs.writeFileSync(path.join(outDir, dest), r.html);
   }
+  const skipped = {};
+  for (const rel of OPTIONAL_PAGES) {
+    const r = fillPlaceholders(fs.readFileSync(path.join(SITE, rel), 'utf8'), values);
+    if (r.remaining.length) skipped[rel] = r.remaining;
+    if (r.remaining.length && !allowRemaining) continue;
+    fs.mkdirSync(path.dirname(path.join(outDir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(outDir, rel), r.html);
+  }
   fs.copyFileSync(path.join(SITE, 'style.css'), path.join(outDir, 'style.css'));
   fs.cpSync(path.join(SITE, 'c'), path.join(outDir, 'c'), {
     recursive: true,
@@ -141,7 +161,7 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     fs.writeFileSync(path.join(dir, 'assetlinks.json'), JSON.stringify(links, null, 2) + '\n');
   }
   const total = Object.values(report).reduce((n, a) => n + a.length, 0);
-  return { report, total, ok: total === 0 || allowRemaining };
+  return { report, skipped, total, ok: total === 0 || allowRemaining };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -166,6 +186,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   for (const [page, left] of Object.entries(res.report)) {
     console.log(`${page}: 남은 자리표시 ${left.length}건`);
+    left.forEach((m) => console.log(`   ${m.slice(0, 70)}${m.length > 70 ? '…' : ''}`));
+  }
+  for (const [page, left] of Object.entries(res.skipped)) {
+    const how = args.includes('--allow-remaining') ? '미리보기라 빈칸째 만듦' : '게시 안 함';
+    console.log(`${page}: 빈칸 ${left.length}건 → ${how} (신청 페이지는 다 채워졌을 때만 올려요)`);
     left.forEach((m) => console.log(`   ${m.slice(0, 70)}${m.length > 70 ? '…' : ''}`));
   }
   if (!res.ok) {
