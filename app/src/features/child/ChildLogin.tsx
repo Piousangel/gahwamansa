@@ -118,7 +118,8 @@ export function ChildLogin() {
             kind="text"
             size="inline"
             align="start"
-            label={t.parent_exit_top}
+            // D-43(device-backlog): 글자 200%에서 꺾일 때 '·'가 다음 줄 머리에 오지 않게 앞 낱말에 줄바꿈 없는 공백으로 붙인다
+            label={t.parent_exit_top.replace(/ · /g, '\u00A0· ')}
             accessibilityLabel={t.parent_exit_top.split(' · ').join('. ')}
             onPress={resetRole}
             testID="parent-exit"
