@@ -17,6 +17,9 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+// 화면 글자: D-43(device-backlog) — 200%에서 줄이 꺾일 때 '·'가 다음 줄 머리에 오지 않게 앞 낱말에 줄바꿈 없는 공백으로 붙인다
+const EXIT = '부모님은 로그인하지 않아요\u00A0· 처음으로';
+
 async function openC0(w: number, h: number, fontScale = 1) {
   jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({width: w, height: h, scale: 2.625, fontScale});
   render(<AppRoot api={createFakeApi()} />);
@@ -42,7 +45,7 @@ for (const [name, w, h] of [
     const body = within(screen.getByTestId('screen-body'));
     expect(body.getByTestId('legal-child')).toBeTruthy();
     expect(body.getByTestId('age-notice')).toBeTruthy();
-    expect(body.getByRole('button', {name: '부모님은 로그인하지 않아요 · 처음으로'})).toBeTruthy();
+    expect(body.getByRole('button', {name: EXIT})).toBeTruthy();
     expect(body.queryByText('부모님이시면 처음으로')).toBeNull(); // 본문 끝 옛 출구는 없앴다(하나로)
   });
 }
@@ -53,15 +56,19 @@ test('P-13: 부모님 출구는 제목 바로 다음(안내·약관보다 앞), 
   const order = within(body)
     .getAllByText(/로그인하고 시작해요|부모님은 로그인하지 않아요|가족 연결 번호를 만들 때 필요해요/)
     .map(n => n.props.children);
-  expect(order).toEqual(['로그인하고 시작해요', '부모님은 로그인하지 않아요 · 처음으로', '가족 연결 번호를 만들 때 필요해요']);
+  expect(order).toEqual(['로그인하고 시작해요', EXIT, '가족 연결 번호를 만들 때 필요해요']);
   const exit = screen.getByTestId('parent-exit');
   expect(exit.props.accessibilityLabel).toBe('부모님은 로그인하지 않아요. 처음으로'); // #163 리뷰 M: '·'는 읽지 않는다
   // #163 재확인 L: 문구(copy)가 바뀌어도 읽기 이름에 가운뎃점이 남지 않는다(copy 값으로 다시 확인)
   expect(require('../src/copy/copy').copy.login.parent_exit_top.split(' · ').join('. ')).not.toMatch(/·/);
   expect(exit.props.accessibilityLabel).not.toMatch(/·/);
-  expect(StyleSheet.flatten(within(exit).getByText('부모님은 로그인하지 않아요 · 처음으로').props.style).textAlign).toBe('left'); // 제목·안내와 같은 왼쪽 정렬
+  // D-43: 가운뎃점 앞은 줄바꿈 없는 공백, 뒤는 보통 공백(꺾이면 '…않아요 ·' / '처음으로'). 읽기 이름은 그대로 마침표
+  const shown: string = within(exit).getByText(/처음으로/).props.children;
+  expect(shown).not.toMatch(/ ·/);
+  expect(shown).toMatch(/\u00A0· /);
+  expect(StyleSheet.flatten(within(exit).getByText(EXIT).props.style).textAlign).toBe('left'); // 제목·안내와 같은 왼쪽 정렬
   expect(StyleSheet.flatten(exit.props.style).minHeight).toBeGreaterThanOrEqual(64);
-  expect(StyleSheet.flatten(within(exit).getByText('부모님은 로그인하지 않아요 · 처음으로').props.style).fontSize).toBeGreaterThanOrEqual(20);
+  expect(StyleSheet.flatten(within(exit).getByText(EXIT).props.style).fontSize).toBeGreaterThanOrEqual(20);
   await act(async () => fireEvent.press(exit));
   await waitFor(() => screen.getByText(/이 휴대폰은 누구 거예요/));
 });
