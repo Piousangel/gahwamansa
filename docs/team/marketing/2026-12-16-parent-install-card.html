@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>가화만사성 설치 방법 (부모님용 그림 두 장)</title>
+<!--
+  부모님용 설치 안내(비공개 테스트, 12-16판). 자녀가 카톡으로 그림 두 장으로 보낸다(링크는 그림 밖 글로 따로).
+  카톡 그림 보기는 화면 높이에 맞춰 줄이므로, 한 장이 화면보다 길면 글자가 작아진다 → 화면 한 장 크기 두 장으로 나눴다.
+  글은 2026-12-16-tester-family-kit.md 3절과 한 글자도 다르지 않게 둔다(app/__tests__/handoutButtons.test.ts 가 대조).
+  그림 만들기: 폭 360px·배율 3 → 1080px 폭 PNG. 주소 끝에 #s1·#s2 를 붙이면 그 장만 보인다(붙이지 않으면 두 장 다).
+  외부 글꼴·스크립트·그림 없음. 색은 초대 페이지(/c)·모집 페이지(/join)와 같다.
+-->
+<style>
+  :root{--bg:#F6F3EE;--ink:#4E2F14;--sub:#85592F;--line:#E3D5C5;--card:#FFFDF9}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+    word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+  .sheet{max-width:360px;margin:0 auto;padding:24px 18px 28px;box-sizing:border-box}
+  .sheet + .sheet{border-top:6px dashed var(--line)}
+  body:has(.sheet:target) .sheet:not(:target){display:none}
+  body:has(.sheet:target) .sheet + .sheet{border-top:0}
+  h1{font-size:1.8rem;line-height:1.25;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  h1 .page{font-size:1.2rem;color:var(--sub);font-weight:700;white-space:nowrap}
+  .lead{font-size:1.3rem;line-height:1.5;margin:0 0 16px;color:var(--sub);font-weight:600}
+  ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+  li{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 14px 16px}
+  .step{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:1.3rem;font-weight:800}
+  .num{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:42px;height:42px;border-radius:50%;
+    background:var(--ink);color:#FFFFFF;font-size:1.45rem;font-weight:800}
+  li p{font-size:1.4rem;line-height:1.55;margin:0}
+  li p + p{margin-top:8px}
+  .nw{white-space:nowrap}
+  .btn{display:inline-block;border:2px solid var(--ink);border-radius:10px;padding:0 6px;margin:2px 0;font-weight:800}
+  .next{margin:16px 0 0;font-size:1.25rem;font-weight:700;color:var(--sub);text-align:right}
+  .after{margin:18px 0 0}
+  .after p{font-size:1.4rem;line-height:1.55;margin:0 0 10px}
+  .after p strong{font-weight:800}
+  .foot{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:1rem;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+  <section class="sheet" id="s1">
+    <h1>가화만사성 설치 방법 <span class="page">1/2</span></h1>
+    <p class="lead">가족이 보낸 테스트 링크와 숫자 6개로 해요. 순서대로 해 주세요.</p>
+    <ol>
+      <li>
+        <p class="step"><span class="num">1</span> 테스트 링크</p>
+        <p>링크를 누르고 <span class="nw"><span class="btn">[테스터 되기]</span>를</span> <span class="nw">눌러 주세요.</span></p>
+      </li>
+      <li>
+        <p class="step"><span class="num">2</span> 설치</p>
+        <p>같은 화면에서 Play 스토어로 가는 링크를 누르고 <span class="nw"><span class="btn">[설치]</span>를</span> <span class="nw">눌러 주세요.</span></p>
+      </li>
+    </ol>
+    <p class="next">다음 그림에 이어져요</p>
+  </section>
+  <section class="sheet" id="s2">
+    <h1>가화만사성 설치 방법 <span class="page">2/2</span></h1>
+    <ol start="3">
+      <li>
+        <p class="step"><span class="num">3</span> 앱</p>
+        <p>앱을 열고 <span class="nw"><span class="btn">[부모님 휴대폰이에요]</span>를</span> <span class="nw">눌러 주세요.</span></p>
+        <p>번호 칸이 나오면 가족이 보낸 숫자 6개를 써 주세요.</p>
+        <p>마지막으로 <span class="nw"><span class="btn">[이 번호로 연결하기]</span>를</span> <span class="nw">눌러 주세요.</span></p>
+      </li>
+    </ol>
+    <div class="after">
+      <p>연결된 뒤에 앱이 물어보는 것은 <strong>직접 골라 주세요.</strong> 어느 쪽을 골라도 앱은 그대로 써요.</p>
+      <p>2주 동안 앱을 지우지 말아 주세요.</p>
+      <p>잘 안 되면 링크를 보낸 가족에게 전화해 주세요.</p>
+    </div>
+    <p class="foot">가화만사성 비공개 테스트 · 안드로이드 폰만 돼요</p>
+  </section>
+</main>
+</body>
+</html>
