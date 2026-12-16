@@ -13,7 +13,7 @@
 | D-04 | 360×780에서 위 여백 max(52, 상태바+12) 부작용: 번호 화면 키패드 맞춤 단계·사진 화면 질문 노출 | R-QAF:18, DAN:266 | 키패드 마지막 줄 스크롤 없이 | R2 | 열림 |
 | D-05 | 3버튼 내비 기기에서 키패드 스크롤·하단 버튼 가림 | 13 QA-10 | 가림 0 | R2 | 열림(3버튼 기기 필요) |
 | D-06 | 키보드 회피·dock 상한(edge-to-edge에서 adjustResize 안 될 위험) — 자녀 지우기 확인 입력·이메일 로그인 | R-DSC:20, RESPONSE:73, DAN:102 | 입력칸·하단 버튼 보임 | R2 | 열림 |
-| D-07 | Connect가 스택에 없을 때 popTo 동작 | RESPONSE:56 | 크래시·빈 화면 0 | R2 | 열림 |
+| D-07 | Connect가 스택에 없을 때 popTo 동작 | RESPONSE:56 | 크래시·빈 화면 0 | R2 | 닫힘(12-17, 코드·시험): popTo 대상은 이제 `CourseHome` 뿐(Connect 로 popTo 하는 곳 0 — 연결 화면은 코스에서 왔을 때만 popTo, 아니면 reset). 대상이 스택에 없으면 지금 화면이 그 화면으로 바뀜(routers 7.6.6 POP_TO) — `__tests__/popToMissing.test.ts` 로 고정 |
 | D-08 | 연결 화면 live region·포커스(칸 아래 줄 읽기, 확인 화면 제목 300ms 포커스) | R-CE:37·92 | TalkBack이 결과 문장을 한 번 읽음 | R4 | 열림 |
 | D-09 | 연결 화면 떠 있는 동안 새 링크 반영(b1-photo-zoom H1) | b1-photo-zoom 리뷰 | 새 번호로 띠 갱신 | R5 | 조건(브랜치 병합) |
 | D-10 | P6 키보드 3종(삼성 천지인·두벌식·Gboard): 조합, 추천 줄(autoCorrect=false가 추천 끔 이슈), 자동 띄어쓰기, 겹받침 순간 빈칸(갈→갋), Hermes normalize | R-P68:31·41, R-DS:14 | 결정된 추천 정책대로, 맞는 낱말은 3종 모두 "맞음" | R2 | 열림 |
