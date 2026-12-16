@@ -29,7 +29,8 @@ afterEach(() => {
 
 /** 화면에 그려진(호스트) 요소 중 글이 q 인 첫 요소의 트리 순서 */
 const orderOf = (...qs: string[]) => {
-  const texts = screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && typeof n.props.children === 'string').map(n => n.props.children as string);
+  // 줄바꿈 없는 빈칸(NBSP, keepTail — D-45)도 빈칸으로 본다(getByText 기본 정규화와 같이)
+  const texts = screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && typeof n.props.children === 'string').map(n => (n.props.children as string).replace(/\s/g, ' '));
   return qs.map(q => texts.findIndex(t => t.includes(q)));
 };
 

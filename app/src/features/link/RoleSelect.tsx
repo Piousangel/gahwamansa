@@ -128,7 +128,8 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
           <Text20 weight="bold" style={styles.bandText}>{f.code_found}</Text20>
         </View>
       ) : null}
-      <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.question}>{f.question}</Text20>
+      {/* D-45: 질문도 keepTail — 320dp·200% 에서 "이 휴대폰은 누구 / 거예요?"가 아니라 "이 휴대폰은 / 누구 거예요?" */}
+      <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.question}>{keepTail(f.question)}</Text20>
       {/* D2-C: 두 버튼 동등한 양자택일(부모님 노랑·자녀 하늘), 사이 14 */}
       <View style={styles.choices}>
         <RoleChoiceButton tone="parent" title={f.parent} sub={f.parent_sub} onPress={() => onChoose('parent')} />
