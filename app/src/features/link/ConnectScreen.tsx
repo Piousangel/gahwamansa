@@ -7,7 +7,8 @@ import {CommonActions} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
-import {Screen, SCREEN_FADE_H, type ScreenScroll} from '../../ui/Screen';
+import {Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
+import {MoreBand, MORE_BAND_H} from '../../ui/ds/MoreBand';
 import {color, layout, radius} from '../../ui/tokens';
 import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
@@ -164,17 +165,22 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   const overflow = level >= 4;
   const scroll = level >= 2;
   const scrollRef = useRef<ScreenScroll>(null);
-  // 첫 화면 묶음의 예정 높이: 0·1단계 = 창 − 위 여백 − 아래 여백, 2·3단계 = 창 − 위 여백 − 흐림(− 하단 고정 없으면 아래 inset).
-  // 잰 본문 창이 있으면 그것, 없으면 같은 식의 어림(그리기용. 판정은 pickStage)
+  // 첫 화면 창(접힘·사후 검증 기준)은 늘 본문 영역(스크롤 창 + 띠 자리)에서 잰다 — D-42(12-16).
+  //   옛 흐림(28)은 글자 위에 겹쳤지만 ds 띠(R-19)는 스크롤 창 밖에 자리를 차지해, 띠가 나오고 사라질 때마다 스크롤 창이 줄고 늘어난다.
+  //   스크롤 창으로 재면 그때마다 기준이 흔들린다(DsScreen 의 onBodyArea 와 같은 이유, PR #83 재확인 H1).
+  //   · 2~4단계: 본문 영역 − 띠 24 − 띠 아래 여백(하단 고정이 없으면 inset). 띠는 첫 화면 아래에 늘 보이는 자리라 미리 뺀다
+  //   · 0·1단계: 본문 영역 그대로. 맞으면 띠가 없고, 넘쳐서 띠가 나와도 그건 넘쳤다는 표시일 뿐 기준 창은 띠 없는 크기다(리뷰: 띠만큼 더 넘친 것으로 재 키를 줄이지 않게)
+  // 첫 화면 묶음의 예정 높이: 0·1단계 = 창 − 위 여백 − 아래 여백, 2·3단계 = 창 − 위 여백(띠는 창 밖이라 묶음이 창 아래 끝까지 채운다).
+  // 잰 창이 있으면 그것, 없으면 같은 식의 어림(그리기용. 판정은 pickStage)
   const dockConfig = noDock ? 2 : legalInBody ? 1 : 0;
-  const [view, setView] = useState<{h: number; dock: number; for: string} | null>(null);
-  const viewH = view && view.dock === dockConfig && view.for === inputKey ? view.h : 0; // 다른 구성·다른 판정 입력에서 잰 창은 쓰지 않는다
-  const firstH = viewH > 0 ? Math.max(0, viewH - FIRST_PAD - SCREEN_FADE_H - (noDock ? insets.bottom : 0)) : firstBlockGuess(level, input);
+  const bandInset = useMoreBandInset(!noDock); // Screen 이 띠 아래에 붙이는 여백과 같은 값(하단 고정이 있으면 0)
+  const [bodyArea, setBodyArea] = useState<{h: number; dock: number; for: string} | null>(null);
+  const bodyH = bodyArea && bodyArea.dock === dockConfig && bodyArea.for === inputKey ? bodyArea.h : 0; // 다른 구성·다른 판정 입력에서 잰 값은 쓰지 않는다
+  const viewH = bodyH > 0 ? (scroll ? Math.max(0, bodyH - MORE_BAND_H - bandInset) : bodyH) : 0;
+  const firstH = viewH > 0 ? Math.max(0, viewH - FIRST_PAD) : firstBlockGuess(level, input);
   const fillExpected = viewH > 0 ? viewH - FIRST_PAD - BODY_BOTTOM : 0;
-  // 대기열 53: 2·3단계 묶음 끝은 창 − 흐림(− inset)이라, 본문 간격 16 만 두면 다음 요소(약관 줄·링크) 위 12 가 첫 화면 '더 있음' 흐림 안에
-  //   반쯤 잘린 채 보였다(411×914 글자 130% 실측). 묶음 아래 여백으로 흐림을 채워 다음 요소가 첫 화면 끝(창 아래 끝)부터 시작하게 한다(R-15)
-  const foldPush = Math.max(0, SCREEN_FADE_H + (noDock ? insets.bottom : 0) - layout.bodyPadding.gap);
-  const onViewport = (h: number) => setView(v => (v && v.h === h && v.dock === dockConfig && v.for === inputKey ? v : {h, dock: dockConfig, for: inputKey}));
+  // 대기열 53(R-15): 2·3단계 묶음 아래 요소(약관 줄·링크)는 첫 화면 밖에서 시작한다 — 묶음이 창 아래 끝까지 채우고 그 뒤 본문 간격이라 저절로 지켜진다
+  const onBodyArea = (h: number) => setBodyArea(v => (v && v.h === h && v.dock === dockConfig && v.for === inputKey ? v : {h, dock: dockConfig, for: inputKey}));
 
   // 재확인 5 M9: 넘침은 묶음 컨테이너 높이(minHeight·flexGrow 로 늘어난 값)가 아니라 **내용 높이**로 잰다.
   //   내용 아래 끝 = 키패드 영역의 위치 y(제목·안심 줄 높이로만 정해짐) + 키패드 실제 높이(키 높이로만 정해짐).
@@ -221,7 +227,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
 
   // 4단계 접힘 경계(리드 결정 L25·디자인 #54, RULES-V4 R-15 '모든 배율에서 접힘 경계는 줄·요소 경계'):
   //   첫 화면 끝(스크롤 창 아래 끝)이 키 줄을 반쯤 가르면, 그 줄 앞에 여백을 넣어 줄 전체를 접힘 밖으로 민다. 키 높이 64 는 그대로.
-  //   접힘 바로 위 '더 있음' 흐림(28) 구간에는 키가 걸치지 않게 한다. 줄 위치는 여백을 뺀 값으로 기록해 여백이 판정을 흔들지 않는다.
+  //   '더 있음' 띠와 시스템 버튼(3버튼 내비)은 첫 화면 창 밖(아래)이라 창 안의 줄은 가려지지 않는다(D-42). 줄 위치는 여백을 뺀 값으로 기록해 여백이 판정을 흔들지 않는다.
   const [rows, setRows] = useState<{for: string; key: number; y: Record<number, {y: number; h: number}>} | null>(null);
   const [fold, setFold] = useState<{for: string; before: number; h: number} | null>(null);
   const foldGap = overflow && fold?.for === inputKey ? {before: fold.before, h: fold.h} : undefined;
@@ -241,10 +247,8 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       return;
     }
     const top = FIRST_PAD + areaAt.y; // 키패드 위 끝(본문 안 y)
-    const foldAt = viewH; // 첫 화면 끝 = 스크롤 창 아래 끝(제스처 막대는 투명해 그 밑 내용도 보인다 — 에뮬레이터 실측 11-19)
-    // '더 있음' 흐림 시작. 3버튼 내비(inset 48)는 불투명 버튼이 창 아래를 덮어 그 밑 줄을 누르면 시스템 버튼이 눌린다(재확인 7 M10)
-    //   → 흐림과 시스템 버튼 중 큰 쪽 위에서 끝나지 않는 줄은 접힘 밖으로 민다. 제스처 내비(inset 작음)는 28 그대로
-    const fadeAt = foldAt - Math.max(SCREEN_FADE_H, insets.bottom);
+    // 첫 화면 끝 = 첫 화면 창 아래 끝 = 띠 위 끝. 3버튼 내비(inset 48)의 불투명 버튼(재확인 7 M10)은 띠 아래 여백 자리라 창 안을 덮지 않는다
+    const foldAt = viewH;
     let next: {before: number; h: number} | null = null;
     for (const r of [1, 2, 3, 4]) {
       const at = rows.y[r];
@@ -252,7 +256,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
         return; // 네 줄을 다 잰 뒤에
       }
       const rowTop = top + at.y;
-      if (rowTop + at.h > fadeAt) {
+      if (rowTop + at.h > foldAt) {
         next = rowTop >= foldAt ? null : {before: r, h: Math.ceil(foldAt - rowTop)}; // 반쯤 걸린 줄 → 접힘 밖으로
         break;
       }
@@ -261,7 +265,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
     if ((next?.before ?? 0) !== (cur?.before ?? 0) || Math.abs((next?.h ?? 0) - (cur?.h ?? 0)) > 1) {
       setFold(next ? {for: inputKey, ...next} : null);
     }
-  }, [overflow, viewH, areaAt, areaShape, rows, keyH, inputKey, fold, insets.bottom]);
+  }, [overflow, viewH, areaAt, areaShape, rows, keyH, inputKey, fold]);
 
   const ok = state.kind === 'ok';
   const groupRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -331,7 +335,9 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       scrollEnabled
       fillScrollable // 안전망: 0·1단계(fill)도 내용이 창보다 크면 스크롤(맞으면 스크롤이 생기지 않는다)
       dense={overflow}
-      onViewport={onViewport}
+      onBodyArea={onBodyArea}
+      moreBand={<MoreBand />}
+      moreBandInset={bandInset}
       scrollRef={scrollRef}
       top={<BackBar onBack={back} to={backTo} />}
       bottom={
@@ -345,7 +351,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       {/* 첫 화면 묶음: 0·1단계는 본문(fill)을 채우고, 2·3단계는 잰 창 높이로 고정(그 아래 약관·링크는 스크롤 밖), 4단계는 보통 배치 */}
       <View
         testID="connect-first"
-        style={[styles.first, overflow ? styles.firstDense : null, scroll && !overflow ? {minHeight: firstH, marginBottom: foldPush} : null, !scroll ? styles.fillFirst : null]}>
+        style={[styles.first, overflow ? styles.firstDense : null, scroll && !overflow ? {minHeight: firstH} : null, !scroll ? styles.fillFirst : null]}>
         <Text20 size={level >= 1 ? 22 : 28} weight="bold" accessibilityRole="header" textBreakStrategy="balanced" style={styles.title}>
           {TITLE}
         </Text20>

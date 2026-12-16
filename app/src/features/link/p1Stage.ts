@@ -17,7 +17,7 @@ export type StageInput = {
 export type Stage = {level: 0 | 1 | 2 | 3 | 4; keyH: number};
 
 // ui 수치(바뀌면 여기도): 위 TopSafe 52·상단 12(Screen topPad), 이전 바 64(touchMin), 본문 위 4·좌우 24·아래 8(fill)·간격 16,
-// 하단 고정 위 6·아래 max(28, 16+inset), 링크 줄 64(TextLink touch), 링크 사이 24, 흐림 28
+// 하단 고정 위 6·아래 max(28, 16+inset), 링크 줄 64(TextLink touch), 링크 사이 24, '더 있음' 띠 24
 const TOP_SAFE_MIN = 52;
 const TOP_GAP = 12;
 const BACK_BAR = 64;
@@ -28,7 +28,8 @@ const GAP = 16;
 const DOCK_TOP = 6;
 const LINK_ROW = 64;
 const LINK_GAP = 24;
-export const P1_FADE = 28;
+/** 2~4단계 첫 화면 아래 '더 있음' 띠 높이(= ui/ds MORE_BAND_H, D-42 — 옛 흐림 28 대신). 순수 함수라 값을 두고 시험이 같은지 본다 */
+export const P1_BAND = 24;
 // 글자 폭 어림(글자 크기 대비): 한글 등 전각 0.98, 숫자·영문 0.6, 띄어쓰기 0.3. 에뮬레이터 실측(360dp 제목 22 한 줄)과 맞춘 값
 const em = (text: string) => [...text].reduce((w, c) => w + (c === ' ' ? 0.3 : /[0-9A-Za-z.,?!]/.test(c) ? 0.6 : 0.98), 0);
 
@@ -58,7 +59,7 @@ export function areaFor(level: number, x: StageInput): number {
   const title = textHeight(x.text.title, level >= 1 ? 22 : 28, x.fontScale, width);
   const safe = textHeight(x.text.safe, 20, x.fontScale, width);
   const scroll = level >= 2;
-  const below = scroll ? P1_FADE + (level >= 3 ? x.insets.bottom : 0) : BODY_BOTTOM; // 2·3단계는 흐림, 0·1단계는 본문 아래 여백
+  const below = scroll ? P1_BAND + (level >= 3 ? x.insets.bottom : 0) : BODY_BOTTOM; // 2·3단계는 띠(+ 하단 고정이 없으면 띠 아래 inset), 0·1단계는 본문 아래 여백
   return x.windowH - top - dockHeight(level, x, width) - BODY_TOP - title - GAP - safe - GAP - below;
 }
 
@@ -86,5 +87,5 @@ export function keyFor(level: number, x: StageInput): number {
 export function firstBlockGuess(level: number, x: StageInput): number {
   const width = x.windowW - 2 * BODY_X;
   const top = Math.max(TOP_SAFE_MIN, x.insets.top + TOP_GAP) + BACK_BAR;
-  return Math.max(0, x.windowH - top - dockHeight(level, x, width) - BODY_TOP - P1_FADE - (level >= 3 ? x.insets.bottom : 0));
+  return Math.max(0, x.windowH - top - dockHeight(level, x, width) - BODY_TOP - P1_BAND - (level >= 3 ? x.insets.bottom : 0));
 }
