@@ -103,3 +103,13 @@ test('D-44: 소개 줄은 마지막 두 어절만 붙여, 꺾이면 뜻 단위�
     expect(keepTail(t)).toMatch(/ /);
   }
 });
+
+test('D-45: 질문 제목도 마지막 두 어절을 붙여 "이 휴대폰은 / 누구 거예요?"로 꺾인다(200%·320dp 에서 "거예요?"만 남지 않게)', async () => {
+  render(<AppRoot api={createFakeApi()} />);
+  const q = screen.getByRole('header', {name: /휴대폰은 누구/});
+  const text = [q.props.children].flat().join('');
+  expect(text).toBe('이 휴대폰은 누구\u00A0거예요?');
+  // 읽는 글자는 같다(NBSP 는 빈칸으로 읽힌다) — 시험·화면 읽기에서 문구 그대로 찾힌다
+  expect(screen.getByText('이 휴대폰은 누구 거예요?')).toBeTruthy();
+});
+

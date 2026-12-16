@@ -10,7 +10,7 @@ tags:
 - runFlow:
     file: ../common/dismiss-system-dialogs.yaml
 - extendedWaitUntil:
-    visible: '이 휴대폰은 누구 거예요\?'
+    visible: '이 휴대폰은 누구.거예요\?'
     timeout: 60000
 - tapOn: '자녀 휴대폰이에요.*'
 - extendedWaitUntil:
