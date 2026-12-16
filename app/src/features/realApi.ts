@@ -29,7 +29,9 @@ export interface RealApi extends Api {
 type SbError = {message: string; code?: string; status?: number; name?: string};
 // 서버가 응답한 오류에는 Postgres 코드가 붙는다. 코드가 없는 실패만 네트워크 문제 후보로 본다
 // (fetch 실패는 supabase-js 가 코드 없이 TypeError 메시지로 감싼다).
-const NETWORK_RE = /network request failed|failed to fetch|fetch failed|timed? ?out|ECONN|ENOTFOUND/i;
+// 시간 제한으로 끊은 요청(lib/timedFetch)은 postgrest-js 2.119 가 {message: 'AbortError: Aborted', code: ''} 로 바꾸고
+// 오류 객체에 status 를 두지 않는다 → 'abort' 도 끊김으로 본다(D-25).
+const NETWORK_RE = /network request failed|failed to fetch|fetch failed|timed? ?out|abort|ECONN|ENOTFOUND/i;
 const looksOffline = (e: SbError) =>
   !e.code && (e.status === 0 || e.name === 'AuthRetryableFetchError' || NETWORK_RE.test(e.message));
 // 서버가 raise 한 예외 이름과 정확히 같은지(P0001 + 메시지 일치)
@@ -216,7 +218,7 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       waiting.length = 0; // 리뷰 L1
       // #208 리드 지시: 화면만 풀면 요청은 남는다 → 요청 자체를 RPC_TIMEOUT_MS 에 끊는다(supabase-js abortSignal).
       //   끊으면 끊김(OfflineError) — 서버에서 끝났을 수도 있어 화면은 unsure(#156 분기·done_unsure)로 간다.
-      //   앱 전체 공통 시간 제한은 서버 멱등성 점검 뒤 L4 가 넣는다 — 그때 이 개별 제한과 겹치지 않게 하나로 합칠 것
+      //   앱 공통 시간 제한(lib/timedFetch, D-25)은 delete_my_account 를 이보다 긴 40초로 둔 안전망이라 이 개별 제한이 먼저 걸린다.
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), DELETE_RPC_TIMEOUT_MS);
       const q = sb.rpc('delete_my_account') as unknown as PromiseLike<{data: unknown; error: unknown}> & {abortSignal?: (s: AbortSignal) => PromiseLike<{data: unknown; error: unknown}>};

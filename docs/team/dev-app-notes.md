@@ -743,5 +743,12 @@
 - 위험 영역: 인증·삭제 경로를 건드리므로 리뷰 2명이 필요하다.
 - 서버 확인 3건(send_cheer·delete_my_account·save_answer 의 재전송 결과)을 먼저 서버 레인에 묻는다.
 
+### 7. 구현(2026-12-17, D-25)
+- 선행 조건 확인: 서버 쓰기 재시도 표(dev-server-notes 20절)와 그 고침 0059(send_cheer `p_request_id`, create_family 자녀 재시도 ok)가 main 에 있다. 앱도 응원 요청 id 를 보낸다(`realApi.ts` send_cheer).
+- `lib/timedFetch.ts`: `timeoutFor(url, method)`(3절 표 — 읽기 RPC 이름 목록, 표에 없는 RPC 는 쓰기, `/auth/v1/` 인증, GET 은 읽기) + `timedFetch()`(AbortController + setTimeout, 호출자 signal 존중, 끝나면 타이머 정리). `AbortSignal.timeout/any` 대신 직접 만든 것은 jest 가짜 타이머로 시험하고 플랫폼 지원 차이를 피하려고.
+- 계정 삭제는 40초 안전망: realApi 개별 제한(30초 → TimeoutError → '알 수 없어요' 화면)이 먼저 걸린다. 두 제한은 합치지 않았다(개별 제한이 화면 분기를 정함).
+- **2절 정정:** postgrest-js 2.119 의 fetch 실패 결과에서 `status: 0` 은 응답 객체에 있고 **오류 객체에는 없다**. 오류 message 는 `'AbortError: Aborted'`(RN whatwg-fetch)라 옛 `NETWORK_RE` 에 안 걸려 **서버 오류로 분류**됐다 → `NETWORK_RE` 에 `abort` 추가(코드가 붙은 서버 오류는 그대로).
+- 시험: `__tests__/requestTimeout.test.ts` — 실제 `createSupabase` + `createRealApi` 에 끝나지 않는 fetch 를 끼워 읽기 RPC 10초·익명 로그인 20초 뒤 OfflineError 로 끝나는지(고치기 전: 끝나지 않음).
+
 ## jest 실행 중 맥 잠자기(대기열 65, 2026-11-26)
 - 밤 루틴 맥은 DarkWake(45~60초)와 Maintenance Sleep(900~1040초)을 되풀이한다. jest 가 그 사이에 걸리면 돌던 스위트가 모두 ~920초 멈췄다가 시간 초과로 실패한다. 이제 jest 는 darwin 에서만 `caffeinate -i -s -w <jest pid>` 를 걸고(testUtils/jestGlobalSetup.js), 그래도 잠들었으면 끝에 [잠자기 감지] 경고를 찍는다(실패로 만들지는 않음). -s 는 전원 연결 때만 듣고 jest 시작 전·jest 밖 명령(supabase·빌드)은 덮지 않는다. 루틴이 거는 caffeinate 는 -i 뿐이라 유지보수 잠자기를 못 막는다 — 루틴을 -s 로 바꿀지는 리드가 판단.

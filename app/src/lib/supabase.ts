@@ -1,5 +1,6 @@
 import {createClient, SupabaseClient} from '@supabase/supabase-js';
 import {loadConfig} from './config';
+import {timedFetch} from './timedFetch';
 
 type Storage = {
   getItem(k: string): Promise<string | null> | string | null;
@@ -8,6 +9,7 @@ type Storage = {
 };
 
 // 테스트(node)와 앱에서 같은 팩토리를 쓴다. 앱은 AsyncStorage 를 넘긴다.
+// 모든 요청(PostgREST·Auth·Functions)은 시간 제한 fetch 를 탄다(D-25, lib/timedFetch — RN 안드로이드 기본은 시간 제한 없음).
 export function createSupabase(url: string, key: string, storage?: Storage): SupabaseClient {
   return createClient(url, key, {
     auth: {
@@ -16,6 +18,7 @@ export function createSupabase(url: string, key: string, storage?: Storage): Sup
       autoRefreshToken: !!storage,
       detectSessionInUrl: false,
     },
+    global: {fetch: timedFetch()},
   });
 }
 
