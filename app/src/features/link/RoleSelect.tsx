@@ -23,11 +23,12 @@ const CIRCLE = [color.accentSun, color.sky, color.accentPeach];
 const STD = Easing.bezier(0.4, 0, 0.2, 1);
 const POP = Easing.bezier(0.2, 0.8, 0.2, 1);
 
-// 의미 단위 줄바꿈: 마지막 세 어절을 붙여 "가요"만 다음 줄로 넘어가지 않게 한다
-// ("고르신 / 답으로 가족과 이야기해요"). 한 줄에 들어가면 그대로 한 줄.
+// 의미 단위 줄바꿈: 마지막 두 어절을 붙여, 꺾이면 "고르신 답으로 / 가족과 이야기해요"처럼 앞뒤 뜻 단위로 나뉘게 한다.
+// 끝 어절만 다음 줄로 넘어가는 것도 막는다. 한 줄에 들어가면 그대로 한 줄.
+// D-44(12-16): 11-17 옛 문구("…자녀가 취향을 알아 가요")에 맞춰 세 어절을 붙였더니, 바뀐 문구에서 "고르신 / 답으로 가족과 이야기해요"가 됐다.
 export const keepTail = (t: string) => {
   const w = t.split(' ');
-  return w.length < 4 ? t : `${w.slice(0, -3).join(' ')} ${w.slice(-3).join(' ')}`;
+  return w.length < 3 ? t : `${w.slice(0, -2).join(' ')} ${w.slice(-2).join('\u00A0')}`;
 };
 
 // 첫 화면(FS_D "앨범 펼침"). 위 심볼+워드마크, 소개(제목 + 색 원 아이콘 항목 3줄), 가운데 사진 3장 묶음(캡션·AI 표시 없음),
@@ -197,7 +198,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
                 ]}>
                 <Icon name={ICONS[i]} size={24} color={color.inkTitle} />
               </Animated.View>
-              {/* 항목은 보통 굵기, 두 줄 허용(셋째 줄의 주어 "자녀가"를 빼지 않는다) */}
+              {/* 항목은 보통 굵기, 두 줄 허용(꺾이는 곳은 keepTail — 뜻 단위) */}
               <Text20 style={styles.itemText}>{keepTail(t)}</Text20>
             </Animated.View>
           ))}

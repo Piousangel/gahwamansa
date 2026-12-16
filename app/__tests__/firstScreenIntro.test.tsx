@@ -89,7 +89,17 @@ test('하단 고정 영역 아래 여백은 16 + inset 이상', async () => {
   insets.mockImplementation(orig);
 });
 
-test('둘째 줄은 마지막 세 어절을 붙여 "고르신 / 답으로 가족과 이야기해요"로만 나뉜다', () => {
+test('D-44: 소개 줄은 마지막 두 어절만 붙여, 꺾이면 뜻 단위로 앞뒤가 나뉜다', () => {
   const {keepTail} = require('../src/features/link/RoleSelect');
-  expect(keepTail('고르신 답으로 가족과 이야기해요')).toBe('고르신 답으로\u00A0가족과\u00A0이야기해요');
+  // 둘째 줄: "고르신 / 답으로 가족과 이야기해요"(한 낱말만 남음)가 아니라 "고르신 답으로 / 가족과 이야기해요"
+  expect(keepTail('고르신 답으로 가족과 이야기해요')).toBe('고르신 답으로 가족과\u00A0이야기해요');
+  // 좁은 화면에서도 "옛날 사진 보며 / 추억을 떠올려요", "사진 속 낱말을 / 자판으로 써요"
+  expect(keepTail('옛날 사진 보며 추억을 떠올려요')).toBe('옛날 사진 보며 추억을\u00A0떠올려요');
+  expect(keepTail('사진 속 낱말을 자판으로 써요')).toBe('사진 속 낱말을 자판으로\u00A0써요');
+  // 두 어절 이하는 그대로(붙이면 꺾일 곳이 없어진다)
+  expect(keepTail('오늘 사진')).toBe('오늘 사진');
+  // 지금 문구 세 줄 모두 줄바꿈 가능한 빈칸이 남는다(통째로 붙어 넘치지 않게)
+  for (const t of INTRO) {
+    expect(keepTail(t)).toMatch(/ /);
+  }
 });
