@@ -59,6 +59,8 @@ type Props = {
 export type ScreenScroll = {
   /** 본문의 [top, bottom] 구간이 보이도록 필요할 때만 스크롤한다(아래가 가려지면 아래 끝을, 위가 가려지면 위 끝을 맞춤) */
   showRange(top: number, bottom: number): void;
+  /** 본문을 맨 위로. 마지막으로 받은 스크롤 위치와 상관없이 보낸다 — 덮인 동안 내린 화면은 onScroll 이 오지 않아 위치가 0으로 남을 수 있다(D-47 리뷰) */
+  toTop(): void;
 };
 
 // 표준 화면 틀(design-system/components/README.md §15): TopSafe → Top(고정) → Body(스크롤, flex 1) → Dock(고정).
@@ -126,6 +128,9 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
         } else if (from < y) {
           bodyScroll.current?.scrollTo({y: Math.max(0, from - space.md), animated: true});
         }
+      },
+      toTop() {
+        bodyScroll.current?.scrollTo({y: 0, animated: true});
       },
     }),
     [],
