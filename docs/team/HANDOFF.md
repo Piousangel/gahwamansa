@@ -67,6 +67,7 @@
 - 진행 기록은 `.claude/progress.md`(gitignore, 로컬에만 있음 — 이 문서가 그 요약입니다).
 
 ### 4.3 에뮬레이터 확인(fake API)
+- 도구와 자세한 절차는 `scripts/emu/README.md`(글자로 찾아 누르기 `adbui.py`, 연결 확인 화면 캡처 `p1c.sh`, 기본 상태로 `restore.sh`).
 - SDK: `/opt/homebrew/share/android-commandlinetools`, AVD `gahwa_parent`, staging 앱 `com.bumojasik.app.staging`.
 - 서버 없이 보려면 `app/src/lib/config.local.ts`(gitignore)에 `{API_MODE: 'fake', SUPABASE_URL: ''}`를 두고 Metro를 `--reset-cache`로 다시 띄웁니다. 확인 뒤 그 파일을 지웁니다. fake에서 연결 번호 `123456`이 통과합니다.
 - Metro 포트를 바꿨으면 `adb reverse tcp:<포트> tcp:<포트>`와 앱 개발 설정(`debug_http_host`)을 맞춥니다.
@@ -108,4 +109,4 @@
 | 하위 에이전트(리뷰어·조사) | 세션 안 | 병렬 리뷰·조사 | 별도 세션/작업자 |
 | 메모리 | `~/.claude/projects/…/memory/` | 위임 범위·인계 일정 | 이 문서 §5~§7에 옮겨 둠 |
 | `.claude/progress.md` | 로컬(gitignore) | 날짜별 진행 기록 | 이 문서 §1~§3이 요약. 원본은 로컬 파일 |
-| 에뮬레이터 도우미 스크립트 | 세션 임시 폴더(곧 사라짐) | 글자로 탭·키패드 탭·화면 기다리기 | 12-19 최종본에서 `scripts/emu/`로 옮길 예정 |
+| 에뮬레이터 도우미 스크립트 | `scripts/emu/`(12-16 저장소로 옮김) | 글자로 탭·키패드 탭·화면 기다리기·P1c 캡처 | 도구와 상관없이 그대로 씀(python3·bash·adb) |
