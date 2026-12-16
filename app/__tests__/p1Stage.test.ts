@@ -87,3 +87,9 @@ describe('pickStage 성질', () => {
     expect(pickStage(at(411, 891, 1)).level).toBe(0);
   });
 });
+
+test('D-42: 단계 판정의 띠 높이 = ds MoreBand 높이(옛 흐림 28 아님)', () => {
+  const {P1_BAND} = require('../src/features/link/p1Stage');
+  const {MORE_BAND_H} = require('../src/ui/ds/MoreBand');
+  expect(P1_BAND).toBe(MORE_BAND_H);
+});

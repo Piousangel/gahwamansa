@@ -33,10 +33,19 @@ async function openConnect() {
   await press(/부모님 휴대폰이에요/);
   await waitFor(() => screen.getByText('가족에게 받은 번호를 써 주세요'));
 }
-// 레이아웃 모의: 본문 창 높이(Screen 스크롤 창 onLayout)
-const viewport = async (h: number) =>
+// 레이아웃 모의(D-42): 창은 늘 본문 영역(screen-body-area)에서 잰다. '더 있음' 띠는 스크롤 창 밖이라 나오고 사라질 때 스크롤 창만 줄고 늘어난다.
+//   viewport(h)     = 2~4단계 첫 화면 창 h → 본문 영역 = h + 띠 24 + 띠 아래 여백(하단 고정이 없을 때 inset. 3단계 이상 + inset 모의일 때만 넘긴다)
+//   fillViewport(h) = 0·1단계 창 h → 본문 영역 = h(띠가 숨은 상태의 스크롤 창과 같다. 띠가 나오면 넘쳤다는 표시일 뿐 기준 창은 그대로)
+const BAND = 24;
+const viewport = async (h: number, bandInset = 0) =>
   act(async () => {
     fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: h}}});
+    fireEvent(screen.getByTestId('screen-body-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: h + BAND + bandInset}}});
+  });
+const fillViewport = async (h: number) =>
+  act(async () => {
+    fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: h}}});
+    fireEvent(screen.getByTestId('screen-body-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: h}}});
   });
 const keyH = (label = '숫자 0') => {
   const st = screen.getByLabelText(label).props.style;
@@ -50,7 +59,6 @@ const inDock = (id: string) => {
 const firstHeight = () => StyleSheet.flatten(screen.getByTestId('connect-first').props.style).minHeight as number | undefined;
 const titleSize = () => StyleSheet.flatten(screen.getByRole('header').props.style).fontSize;
 // 2단계(하단 고정 = 위 6 + 링크 줄 64 + 아래 max(28, 16+inset))를 뺀 창. 360×640 제스처 내비: 위 116(TopSafe 52 + 이전 바 64)
-const FADE = 28;
 
 // 리드 결정(11-19): 단계는 pickStage(창·글자·inset·문구) 한 번으로 정한다. 아래는 화면이 그 결과를 그대로 그리는지,
 // 사후 검증(실제 키패드가 넘치면 한 단계, 최대 1회)만 onLayout 을 쓰는지 본다. jest 안전 영역 모의 inset 은 0.
@@ -121,7 +129,7 @@ describe('사후 검증(재확인 4 H5, 최대 2회·올리기만)', () => {
     await openConnect();
     const st = stageOf(411, 914, 1);
     expect(st.level).toBe(0);
-    await viewport(700);
+    await fillViewport(700);
     const expected = 700 - 4 - FILL_BOTTOM;
     await block(expected + 10); // 10 넘침 → 키 4줄에서 3 씩 덜면 들어감
     expect(titleSize()).toBe(28); // 0단계 유지
@@ -131,7 +139,7 @@ describe('사후 검증(재확인 4 H5, 최대 2회·올리기만)', () => {
   test('64 로도 안 되면 한 단계, 올린 뒤에도 넘치면 곧바로 4단계(잘림 없이 보통 배치 + 스크롤), 더는 없다', async () => {
     dims(411, 914);
     await openConnect();
-    await viewport(700);
+    await fillViewport(700);
     await block(700 - 4 - FILL_BOTTOM + 60); // 많이 넘침
     expect(titleSize()).toBe(22); // 1단계
     await block(700 - 4 - FILL_BOTTOM + 40); // 1단계 키로 그린 묶음도 넘침
@@ -139,6 +147,24 @@ describe('사후 검증(재확인 4 H5, 최대 2회·올리기만)', () => {
     expect(keyH()).toBe(64);
     await block(900);
     expect(keyH()).toBe(64); // 4단계에서 멈춤
+  });
+
+  test('D-42 리뷰: 0단계에서 조금 넘쳐 띠가 나와 스크롤 창이 24 줄어도, 넘침은 본문 영역(띠 없는 창) 기준 — 키를 더 줄이거나 단계를 올리지 않는다', async () => {
+    dims(411, 914);
+    await openConnect();
+    const st = stageOf(411, 914, 1);
+    expect(st.level).toBe(0);
+    await fillViewport(700);
+    await block(700 - 4 - FILL_BOTTOM + 5); // 5 넘침 → 키 4줄에서 2 씩
+    const k = Math.floor(st.keyH - 5 / 4);
+    expect(keyH()).toBe(k);
+    // 넘친 동안 띠가 나와 스크롤 창만 24 줄어든다(본문 영역 700 은 그대로). 옛 기준이면 넘침 5 + 24 = 29 로 다시 재 키를 64 아래로 → 단계를 올렸다
+    await act(async () => {
+      fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 700 - BAND}}});
+    });
+    await block(700 - 4 - FILL_BOTTOM + 5 - 4 * (st.keyH - k)); // 줄인 키로 다시 그린 내용 → 들어감
+    expect(keyH()).toBe(k);
+    expect(titleSize()).toBe(28); // 0단계 그대로
   });
 
   test('다른 단계·다른 키 높이로 잰 묶음은 쓰지 않는다(옛 값으로 판정하지 않음)', async () => {
@@ -161,13 +187,11 @@ describe('사후 검증(재확인 4 H5, 최대 2회·올리기만)', () => {
   test('글자 크기가 바뀌면 판정을 처음부터(사후 조정도 무효)', async () => {
     const spy = dims(411, 914);
     await openConnect();
-    await viewport(700);
+    await fillViewport(700);
     await block(700 - 4 - FILL_BOTTOM + 60);
     expect(titleSize()).toBe(22);
     spy.mockReturnValue({width: 411, height: 900, scale: 2, fontScale: 1});
-    await act(async () => {
-      fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 590}}});
-    });
+    await fillViewport(590); // 창이 다시 잼(실기기는 창 크기 이벤트로 다시 그린다. 모의는 이 onLayout 이 다시 그리기를 일으킨다)
     await waitFor(() => expect(titleSize()).toBe(stageOf(411, 900, 1).level >= 1 ? 22 : 28));
   });
 });
@@ -183,7 +207,7 @@ describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 �
     await act(async () => {
       fireEvent(screen.getByTestId('connect-first'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: guess}}});
     });
-    await viewport(guess + 4 + FADE - 20); // 실제 창은 어림보다 20 작다
+    await viewport(guess + 4 - 20); // 실제 첫 화면 창은 어림보다 20 작다
     const real = firstHeight() as number;
     expect(real).toBe(guess - 20);
     // 내용(제목·안심 줄 아래 키패드)은 실제 창 안에 들어간다
@@ -197,9 +221,9 @@ describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 �
     dims(411, 914);
     await openConnect();
     const st = stageOf(411, 914, 1);
-    await viewport(700);
+    await fillViewport(700);
     await content(600); // 여유 있게 들어감
-    await viewport(640); // Banner 로 하단 고정이 커져 창이 60 줄어듦
+    await fillViewport(640); // Banner 로 하단 고정이 커져 창이 60 줄어듦
     expect(titleSize()).toBe(28);
     expect(keyH()).toBe(st.keyH);
     // 정말로 넘치게 되면(내용 아래 끝 > 예정) 그때 조정한다
@@ -207,7 +231,7 @@ describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 �
     expect(keyH()).toBe(st.keyH - 2);
   });
 
-  test('재확인 5 L22: fill 화면이어도 안전망으로 넘치면 아래 \'더 있음\' 흐림이 보인다', async () => {
+  test('재확인 5 L22·D-42: fill 화면이어도 안전망으로 넘치면 아래 \'더 있음\' 띠가 보인다(흐림 아님)', async () => {
     dims(411, 914);
     await openConnect();
     const body = screen.getByTestId('screen-body');
@@ -215,7 +239,8 @@ describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 �
       fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 600}}});
       fireEvent(body, 'scroll', {nativeEvent: {contentOffset: {x: 0, y: 0}, contentSize: {width: 312, height: 900}, layoutMeasurement: {width: 312, height: 600}}});
     });
-    expect(screen.getByTestId('screen-more', {includeHiddenElements: true})).toBeTruthy();
+    expect(screen.getByTestId('screen-more-band')).toBeTruthy();
+    expect(screen.queryByTestId('screen-more', {includeHiddenElements: true})).toBeNull();
   });
 });
 
@@ -236,12 +261,15 @@ describe('4단계 접힘 경계는 줄 경계', () => {
     dims(360, 640);
     await openConnect();
     expect(stageOf(360, 640, 1).level).toBe(4);
-    await viewport(560); // 4단계 창(하단 고정 없음, 모의 inset 0) → 접힘 560, 흐림 532부터
+    await viewport(560); // 4단계 첫 화면 창(하단 고정 없음, 모의 inset 0) → 접힘 560(띠는 그 아래, 스크롤 창 밖)
     await areaY(130); // 키패드 위 끝 = 4 + 130 = 134 → 줄 위 끝 248·318·388·458
     await rowsAt(ROWS);
-    // 4번째 줄(458~522)은 흐림(532) 위라 걸리지 않는다 → 여백 없음
+    // 4번째 줄(458~522)은 접힘(560) 안 → 여백 없음
     expect(screen.queryByTestId('fold-gap')).toBeNull();
-    await viewport(500); // 접힘 500, 흐림 472 → 4번째 줄(458~522)이 반쯤
+    // D-42: 흐림이 없으니 접힘 바로 위 28 도 비우지 않는다(옛 기준이면 530 − 28 = 502 에 걸려 4번째 줄을 밀었다)
+    await viewport(530);
+    expect(screen.queryByTestId('fold-gap')).toBeNull();
+    await viewport(500); // 접힘 500 → 4번째 줄(458~522)이 반쯤
     const gap = screen.getByTestId('fold-gap');
     expect(StyleSheet.flatten(gap.props.style).height).toBe(500 - 458); // 줄 위 끝을 접힘으로
     expect(keyH()).toBe(64);
@@ -257,12 +285,12 @@ describe('4단계 접힘 경계는 줄 경계', () => {
     await areaY(300); // 큰 글자: 제목·안심 줄이 길다 → 위 끝 304, 줄 418·488·558·628
     await rowsAt(ROWS);
     const gap = screen.getByTestId('fold-gap');
-    expect(StyleSheet.flatten(gap.props.style).height).toBe(560 - 488); // 2번째 줄(488~552)이 흐림(532)에 걸림 → 그 앞에서
+    expect(StyleSheet.flatten(gap.props.style).height).toBe(560 - 558); // 2번째 줄(488~552)은 접힘 안, 3번째 줄(558~622)이 걸림 → 그 앞에서
     const container = screen.getByTestId('key-row-2').parent;
     expect(container).toBeTruthy();
   });
 
-  test('재확인 7 M10: 3버튼 내비(inset 48)는 시스템 버튼에 덮이는 줄도 접힘 밖으로(흐림 28 대신 48)', async () => {
+  test('재확인 7 M10·D-42: 3버튼 내비(inset 48)는 띠가 시스템 버튼 위에 앉고 첫 화면 창이 그만큼 줄어, 창 안의 줄은 버튼에 덮이지 않는다', async () => {
     const SafeArea = require('react-native-safe-area-context');
     const insets = SafeArea.useSafeAreaInsets as jest.Mock;
     const orig = insets.getMockImplementation();
@@ -270,17 +298,51 @@ describe('4단계 접힘 경계는 줄 경계', () => {
     try {
       dims(360, 640);
       await openConnect();
-      await viewport(560); // 접힘 560. 제스처라면 흐림 532 → 4번째 줄(458~522)은 통과
-      await areaY(130); // 줄 위 끝 248·318·388·458, 4번째 줄 아래 끝 522
-      await rowsAt([114, 184, 254, 324 + 6]); // 4번째 줄 464~528: 532 위지만 560 − 48 = 512 아래 → 버튼 밑
-      const gap = screen.getByTestId('fold-gap');
-      expect(StyleSheet.flatten(gap.props.style).height).toBe(560 - 464); // 줄 위 끝을 접힘(창 아래 끝)으로
+      // 본문 영역 632 = 첫 화면 창 560 + 띠 24 + 띠 아래 여백 48(시스템 버튼 자리). 스크롤 창은 띠 위에서 끝난다
+      await viewport(560, 48);
+      await areaY(130); // 줄 위 끝 248·318·388·458
+      await rowsAt([114, 184, 254, 324 + 6]); // 4번째 줄 464~528: 접힘 560 안 → 밀지 않음(옛 기준은 창 아래 48 을 버튼 밑으로 보고 밀었다)
+      expect(screen.queryByTestId('fold-gap')).toBeNull();
+      await rowsAt([114, 184, 254, 324 + 70]); // 4번째 줄 528~592: 접힘에 걸림 → 그 앞에서
+      expect(StyleSheet.flatten(screen.getByTestId('fold-gap').props.style).height).toBe(560 - 528);
       expect(keyH()).toBe(64);
-      // 같은 줄 배치를 inset 0(제스처)에서는 밀지 않는다 — 위 '360×640 1.0' 테스트의 4번째 줄(458~522) 경우와 같음
     } finally {
       screen.unmount();
       insets.mockImplementation(orig);
     }
+  });
+
+  test('D-42: 320×640 글자 200%(4단계) — 첫 화면 아래에 \'더 있음\' 띠(아래 화살표)가 보이고 옛 흐림은 없다, 끝까지 내리면 띠가 사라진다', async () => {
+    dims(320, 640, 2);
+    await openConnect();
+    expect(stageOf(320, 640, 2).level).toBe(4);
+    await viewport(400);
+    const body = screen.getByTestId('screen-body');
+    await act(async () => {
+      fireEvent(body, 'scroll', {nativeEvent: {contentOffset: {x: 0, y: 0}, contentSize: {width: 272, height: 1300}, layoutMeasurement: {width: 272, height: 400}}});
+    });
+    expect(screen.getByTestId('screen-more-band')).toBeTruthy();
+    expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
+    expect(screen.queryByTestId('screen-more', {includeHiddenElements: true})).toBeNull();
+    await act(async () => {
+      fireEvent(body, 'scroll', {nativeEvent: {contentOffset: {x: 0, y: 900}, contentSize: {width: 272, height: 1300}, layoutMeasurement: {width: 272, height: 400}}});
+    });
+    expect(screen.queryByTestId('screen-more-band')).toBeNull();
+  });
+
+  test('D-42: 띠가 나오고 사라져 스크롤 창이 바뀌어도 접힘 여백은 그대로(본문 영역 기준)', async () => {
+    dims(360, 640);
+    await openConnect();
+    await viewport(500);
+    await areaY(130);
+    await rowsAt(ROWS);
+    expect(StyleSheet.flatten(screen.getByTestId('fold-gap').props.style).height).toBe(42);
+    // 끝까지 내려 띠가 사라지면 스크롤 창만 24 커진다(본문 영역은 그대로)
+    await act(async () => {
+      fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 524}}});
+    });
+    await rowsAt([ROWS[0], ROWS[1], ROWS[2], ROWS[3] + 42]);
+    expect(StyleSheet.flatten(screen.getByTestId('fold-gap').props.style).height).toBe(42);
   });
 
   test('0~3단계에서는 여백을 넣지 않는다(첫 화면 묶음이 키패드를 담는다)', async () => {
@@ -291,13 +353,13 @@ describe('4단계 접힘 경계는 줄 경계', () => {
 });
 
 describe('2·3단계 묶음(그리기)', () => {
-  test('잰 본문 창이 오면 묶음 = 창 − 위 여백 − 흐림(재리뷰 M1), 판정은 바뀌지 않는다', async () => {
+  test('잰 첫 화면 창이 오면 묶음 = 창 − 위 여백(재리뷰 M1·D-42: 띠는 창 밖), 판정은 바뀌지 않는다', async () => {
     dims(360, 914, 1.3);
     await openConnect();
     const st = stageOf(360, 914, 1.3);
     expect(st.level === 2 || st.level === 3).toBe(true);
     await viewport(600);
-    expect(firstHeight()).toBe(600 - 4 - FADE);
+    expect(firstHeight()).toBe(600 - 4);
     expect(titleSize()).toBe(22);
     expect(inDock('connect-links')).toBe(st.level < 3);
   });
@@ -348,7 +410,7 @@ describe('키패드 남는 높이', () => {
   test('남는 높이가 24 이하면 전부 칸·키 사이 여백으로, 넘으면 24 까지만(나머지는 영역 가운데 정렬로 위·아래 반씩)', async () => {
     dims(411, 914);
     await openConnect();
-    await viewport(700);
+    await fillViewport(700);
     await area(400, 390);
     expect(keysGapNow()).toBe(10);
     await area(500, 390);
@@ -371,7 +433,7 @@ describe('키패드 남는 높이', () => {
   test('여백은 버림(Math.floor): 남는 높이 10.6 → 10', async () => {
     dims(411, 914);
     await openConnect();
-    await viewport(700);
+    await fillViewport(700);
     await area(400.6, 390);
     expect(keysGapNow()).toBe(10);
   });
@@ -408,20 +470,22 @@ describe('대기열 53: 2·3단계 묶음 아래 요소(약관 줄·링크)는 �
     [360, 740, 1, 3],
     [360, 914, 1.3, 2],
   ] as const) {
-    test(`${w}×${h} 글자 ${f}(${lv}단계): 묶음 끝 + 여백 + 간격 = 창 아래 끝`, async () => {
+    test(`${w}×${h} 글자 ${f}(${lv}단계): 묶음 끝 = 첫 화면 창 아래 끝(띠 위), 다음 요소는 그 아래`, async () => {
       expect(stageOf(w, h, f).level).toBe(lv);
       dims(w, h, f);
       await openConnect();
       await viewport(600);
       const first = firstHeight() as number;
-      expect(first).toBe(600 - FIRST_PAD - FADE);
-      // 고치기 전: 4 + 568 + 0 + 16 = 588 → 약관(2단계)·링크(3단계) 위 12 가 첫 화면 흐림 안에 보였다
-      expect(FIRST_PAD + first + marginBottom() + BODY_GAP).toBe(600);
+      expect(first).toBe(600 - FIRST_PAD);
+      // D-42: 흐림(글자 위에 겹침)이 없어 묶음 아래를 비워 밀 필요가 없다. 묶음이 창을 채우고 다음 요소는 간격 16 뒤(첫 화면 밖)
+      expect(marginBottom()).toBe(0);
+      expect(FIRST_PAD + first).toBe(600);
+      expect(FIRST_PAD + first + marginBottom() + BODY_GAP).toBeGreaterThan(600);
     });
   }
 
   // 대기열 55(#294 리뷰 L1): 3단계는 하단 고정이 없어 3버튼 내비(inset 48)가 창 아래를 덮는다 → 묶음·여백에 inset 을 더해야 한다
-  test('360×740 글자 1(3단계) 3버튼 내비 inset 48: 여백 = 흐림 28 + 48 − 간격 16 = 60, 위 여백 + 묶음 + 여백 + 간격 = 창', async () => {
+  test('360×740 글자 1(3단계) 3버튼 내비 inset 48: 띠 아래 여백 48 은 첫 화면 창에서 빠져 있다 — 위 여백 + 묶음 = 창', async () => {
     const SafeArea = require('react-native-safe-area-context');
     const insets = SafeArea.useSafeAreaInsets as jest.Mock;
     const orig = insets.getMockImplementation();
@@ -437,21 +501,18 @@ describe('대기열 53: 2·3단계 묶음 아래 요소(약관 줄·링크)는 �
       expect(st.level).toBe(3);
       dims(360, 740);
       await openConnect();
-      await viewport(600);
+      await viewport(600, 48); // 본문 영역 672 = 창 600 + 띠 24 + 48
       const first = firstHeight() as number;
-      expect(first).toBe(600 - FIRST_PAD - FADE - 48);
-      expect(marginBottom()).toBe(60);
-      expect(FIRST_PAD + first + marginBottom() + BODY_GAP).toBe(600);
+      expect(first).toBe(600 - FIRST_PAD);
+      expect(marginBottom()).toBe(0);
     } finally {
       screen.unmount();
       insets.mockImplementation(orig);
     }
   });
 
-  // 대조(#297 리뷰 L3): 2단계는 하단 고정(Dock)이 inset 을 이미 먹으므로 묶음·여백에 inset 을 더하지 않는다(noDock 조건의 반대쪽).
-  // 참고: 여기 묶음·여백은 흐림과 시스템 버튼이 **겹치지 않고 쌓이는** 길이라 FADE + inset(덧셈), 4단계 키 줄 접힘(ConnectScreen fadeAt)은
-  // '이 선 아래는 가려짐'의 경계 하나라 max(FADE, inset) — 둘은 재는 것이 다르다.
-  test('대조: 411×914 글자 1.3(inset 48에서 2단계, 하단 고정 있음) inset 48 — 여백 = 28 − 16 = 12, 묶음에 inset 을 빼지 않음', async () => {
+  // 대조(#297 리뷰 L3): 2단계는 하단 고정(Dock)이 inset 을 이미 먹으므로 띠 아래 여백이 0 — 첫 화면 창 = 본문 영역 − 띠 24 만(noDock 조건의 반대쪽)
+  test('대조: 411×914 글자 1.3(inset 48에서 2단계, 하단 고정 있음) inset 48 — 띠 아래 여백 0, 묶음에 inset 을 빼지 않음', async () => {
     const SafeArea = require('react-native-safe-area-context');
     const insets = SafeArea.useSafeAreaInsets as jest.Mock;
     const orig = insets.getMockImplementation();
@@ -467,9 +528,9 @@ describe('대기열 53: 2·3단계 묶음 아래 요소(약관 줄·링크)는 �
       expect(st.level).toBe(2);
       dims(411, 914, 1.3);
       await openConnect();
-      await viewport(600);
-      expect(firstHeight()).toBe(600 - FIRST_PAD - FADE);
-      expect(marginBottom()).toBe(FADE - BODY_GAP);
+      await viewport(600); // 본문 영역 624 = 창 600 + 띠 24(+ 0)
+      expect(firstHeight()).toBe(600 - FIRST_PAD);
+      expect(marginBottom()).toBe(0);
     } finally {
       screen.unmount();
       insets.mockImplementation(orig);
