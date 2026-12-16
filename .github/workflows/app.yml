@@ -11,7 +11,6 @@ on:
       - 'design-system/**' # 토큰·브랜드 자산 동기 테스트
       - 'docs/team/legal/publish-drafts/**' # termsAgreement 가 게시본 '버전 N'을 읽는다(PR #53 리뷰 M1)
       - 'docs/team/marketing/**' # handoutButtons 가 안내지 버튼 이름을 앱 문구와 대조한다(12-16)
-      - 'site/c/**' # handoutButtons 가 초대 페이지 버튼 이름을 읽는다
       - '.github/workflows/app.yml'
   push:
     branches: [main]
@@ -23,7 +22,6 @@ on:
       - 'design-system/**'
       - 'docs/team/legal/publish-drafts/**'
       - 'docs/team/marketing/**'
-      - 'site/c/**'
       - '.github/workflows/app.yml'
 
 permissions:

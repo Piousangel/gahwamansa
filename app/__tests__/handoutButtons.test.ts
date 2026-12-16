@@ -13,7 +13,6 @@ const MK = 'docs/team/marketing/';
 const CARD = read(`${MK}2026-12-16-parent-install-card.html`);
 const FACILITY = read(`${MK}2026-11-25-facility-handout.html`);
 const KIT = read(`${MK}2026-12-16-tester-family-kit.md`);
-const INVITE = read('site/c/index.html');
 
 // 앱 문구 값(개발 메모 _키 제외)
 function values(v: unknown, out: string[] = []): string[] {
@@ -31,8 +30,8 @@ function values(v: unknown, out: string[] = []): string[] {
   return out;
 }
 const APP = new Set(values(copy));
-// 초대 페이지(/c) 버튼
-const INVITE_BUTTONS = [...INVITE.matchAll(/<a class="btn"[^>]*><span>([^<]+)<\/span>/g)].map(m => m[1]);
+// 초대 페이지(/c) 버튼은 넣지 않는다: 번호가 있으면 [가화만사성 앱에서 열기]만 먼저 보이고 [Play 스토어에서 받기]는
+// 2.5초 뒤 대체로만 보여, "있는 말"이어도 그 화면에서 바로 보인다는 보장이 없다(12-16 리뷰). 안내는 /c 에 기대지 않는다(kit 3절).
 // Google Play 화면 말(우리 빌드 밖) — [대조] 미확인: U7 뒤 실제 테스트 링크로 맞춘다(kit 5절)
 const PLAY = ['테스터 되기', '설치'];
 
@@ -68,10 +67,6 @@ const TEXTS: [string, string][] = [
   ...KIT_BLOCKS.map(([n, lines]) => [`kit ${n}`, lines.join('\n')] as [string, string]),
 ];
 
-test('초대 페이지 버튼을 읽었다(정규식이 /c 모양과 맞는지)', () => {
-  expect(INVITE_BUTTONS).toContain('Play 스토어에서 받기');
-});
-
 test('안내지 HTML에 외부 자원·스크립트가 없다(/c·/join 과 같은 규칙)', () => {
   const tagAttr = /<(?!a[\s>])[a-z][^>]*?\b(?:src|srcset|href|action|poster|data|formaction)\s*=\s*["']?\s*(?:https?:)?\/\/[^\s"'>]*/gi;
   const cssExternal = /@import|url\(\s*["']?\s*(?:https?:)?\/\//gi;
@@ -82,12 +77,12 @@ test('안내지 HTML에 외부 자원·스크립트가 없다(/c·/join 과 같�
   }
 });
 
-test('대괄호 버튼 이름은 모두 앱 문구·/c 버튼·Play 화면 말 중 하나다', () => {
-  const allowed = (l: string) => APP.has(l) || INVITE_BUTTONS.includes(l) || PLAY.includes(l);
+test('대괄호 버튼 이름은 모두 앱 문구·Play 화면 말 중 하나다', () => {
+  const allowed = (l: string) => APP.has(l) || PLAY.includes(l);
   const bad = TEXTS.flatMap(([n, t]) => labels(t).filter(l => !allowed(l)).map(l => `${n}: [${l}]`));
   expect(bad).toEqual([]);
   // 검사가 빈 목록으로 통과하지 않게
-  expect(labels(TEXTS[0][1]).length).toBeGreaterThanOrEqual(5);
+  expect(labels(TEXTS[0][1]).length).toBeGreaterThanOrEqual(4); // 테스터 되기·설치·부모님 휴대폰이에요·이 번호로 연결하기
   expect(labels(TEXTS[1][1]).length).toBeGreaterThanOrEqual(5);
 });
 
