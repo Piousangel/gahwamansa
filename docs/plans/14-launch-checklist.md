@@ -33,7 +33,7 @@
 | A5 | 출시 빌드 사전 검증: `tsc`·`jest` 전체, release 번들 grep(`check-dev-menu-bundle.sh`), 병합 매니페스트 AD_ID·권한, Crashlytics 끔 | 검증 결과표 | 로컬 환경 | ◐ tsc 0·jest 2104 통과·eslint 오류 0(경고 217). 남음: 번들 grep·AD_ID(release 빌드 필요) |
 | A6 | Supabase 대시보드(Chrome) 읽기 전용 확인 | 현황표 | 사이트 접근 허용 | ☑ **production 프로젝트 없음**. 조직 bumo-jasik에 프로젝트 1개(서울 ap-northeast-2, NANO Free, DB 31/500MB, MAU 2) = staging. 같은 계정에 mongmang·the-run 조직도 있음(무관). production은 Pro로 새로 만들어야 함(U4) |
 | A7 | production DB 반영 준비: `db-push.sh production` **dry-run 출력** 검토, 0001~0070·시드·사진 순서표, ① 순서(DB가 앱보다 먼저) 확인 | 실행 스크립트·순서표(실행은 U6) | U4 완료 | ⏸ |
-| A8 | 콘솔 입력 답안 패키지: 데이터 보안·IARC·타깃 연령(18+)·광고 없음·건강 앱·앱 액세스 — `play-console-draft`를 현재 코드(Crashlytics 제거, FCM, AD_ID)에 맞게 갱신 | 복붙용 답안 문서 | A5 | ⏸ |
+| A8 | 콘솔 입력 답안 패키지: 데이터 보안·IARC·타깃 연령(18+)·광고 없음·건강 앱·앱 액세스 — `play-console-draft`를 현재 코드(Crashlytics 설치·수집 꺼짐, FCM, AD_ID 0)에 맞게 갱신 | 복붙용 답안 문서 | A5 | ☑ 12-17 v2.4(크래시 두 행은 제출 AAB의 수집 스위치로 정함 — 초안 §4.2. 남은 확인: 출시 AAB 매니페스트·카카오/구글 SDK 안내 대조·N-1) |
 | A9 | 등록정보 확정안: 이름·짧은 설명·긴 설명 A안, 금지어 검사, `[대조]` 표를 출시 빌드 화면과 대조 | 제출용 문안 | U12 선택 | ⏸ |
 | A10 | 스토어 그래픽 재생성(⑦): 캡션 정의 변경분 반영, 아이콘 512·피처 1024×500·스크린샷 2~8장 | PNG 세트 | 출시 빌드 캡처 | ⏸ |
 | A11 | 테스터 모집 글·안내문(설치 3단계·Gmail 등록 방법) + 12~20명 명단 시트 틀 | 모집 문안 | — | ☑ docs/plans/15-tester-recruit.md |

@@ -1,4 +1,6 @@
-# Play Console 입력 초안 v2.3 (⑥a, 정책·UX 라이터, 2026-11-17 · WR-05 문구 확정 2026-11-18 · v6 판단어 제거·기능 대조 2026-11-26)
+# Play Console 입력 초안 v2.4 (⑥a, 정책·UX 라이터, 2026-11-17 · WR-05 문구 확정 2026-11-18 · v6 판단어 제거·기능 대조 2026-11-26 · 지금 코드 대조 2026-12-17)
+
+> v2.4(12-17, 체크리스트 A8): §4·§5·§8·§10을 main 코드(83dcdb80)에 맞췄다. ① Crashlytics는 **설치됐고 수집은 꺼짐**(#314, `app/firebase.json` `crashlytics_auto_collection_enabled: false`, 앱 JS에서 import 0) — '제거'가 아니다(DECISIONS 11-25 크래시 수집). 비정상 종료 로그·진단 답은 **제출하는 AAB의 수집 스위치**로 정한다(§4.2). ② FCM(`messaging` 27.1.0, `FCM_WIRED=true`) 있음 → 기기 또는 기타 ID '예'. ③ 광고 ID: stagingRelease 병합 매니페스트 `AD_ID` 0(#19 리뷰·#314에서 확인) → '아니오'. ④ 심사 접근은 서버 **0025** `review_access`로 main에 있음(옛 표기 '0027 예정'). ⑤ 데이터 보안 정본은 `docs/team/legal/data-safety-form.md` §2 — 이 문서 §4는 복붙용 요약이고, 둘이 다르면 그쪽이 맞다.
 
 > v2.3(11-26, 대기열 64): 기획 v2.1 0.1 Q1 — 앱이 부모님을 판단·풀이하는 말은 스토어에서도 쓰지 않는다(`docs/team/writer.md` 규칙). 메시지는 동의 v6와 같은 범위: 고르신 답으로 이야기를 꺼낸다. 앱은 풀이하지 않는다. 기능 설명은 출시 범위(4단계, 최근 한 달 목록, 여쭤볼 거리 스위치 기본 꺼짐, 말하기 없음 — 말하기는 1.2)에 맞췄다. 바꾼 줄은 §3·§3.1·§3.2·§6.2·§8, 대조 표는 §3 끝(11-26판). 시험: `app/__tests__/storeCopyJudge.test.ts`
 
@@ -7,15 +9,15 @@
 
 법률 자문 아님. 근거: DECISIONS.md(11-17 전 항목), docs/plans/09·10, docs/team/policy.md §7·§8, site/drafts/privacy-v2.html·delete-account-v2.html.
 표시: **[사용자]** = 사용자가 콘솔에서 직접 입력·확인할 값 · **[팀]** = 팀이 정한 답(사용자는 붙여 넣기만) · **불확실** = 구현·확인 전.
-콘솔 화면 문구·칸 이름은 바뀔 수 있음(이번에 콘솔을 직접 보지 않음). 선행: 방침 v2 게시 URL, U14(이벤트)·U15(푸시)·U16(크래시) 도구 확정.
+콘솔 화면 문구·칸 이름은 바뀔 수 있음(이번에 콘솔을 직접 보지 않음). 선행: 방침 v2 게시 URL. 도구는 정해짐(12-17): 이벤트 = 자체 Supabase `events`(26종, `app/src/api/contract/events.ts`), 푸시 = FCM, 크래시 = Crashlytics(수집 꺼짐 상태로 설치).
 
 ## 0. 사용자가 먼저 정할 것 (한곳에 모음)
 | # | 항목 | 비고 |
 |---|---|---|
-| U-1 | 개발자 이름(스토어 표시), 사업자 상호·대표·주소·사업자번호 | 약관(terms-v1)·방침·삭제 안내·스토어·앱 설정 "앱 정보" 모두 글자까지 똑같이(DECISIONS 법률팀 권고) |
-| U-2 | 문의 메일(공개됨), 개인정보 보호책임자 | 개인 메일 대신 전용 주소 권장 |
+| U-1 | 개발자 이름(스토어 표시), 사업자 상호·대표·주소·사업자번호 | 약관(terms-v1)·방침·삭제 안내·스토어·앱 설정 "앱 정보" 모두 글자까지 똑같이(DECISIONS 법률팀 권고). **12-17 총괄 결정: 개발자 표시 이름 = 사업자 상호와 같게** — 상호 값은 콘솔 입력 때 오너가 넣음 |
+| U-2 | 문의 메일(공개됨), 개인정보 보호책임자 | 개인 메일 대신 전용 주소 — **정해짐**(전용 주소, `docs/plans/14-launch-checklist.md` 참고). 보호책임자는 U-1과 함께 오너 |
 | U-3 | 방침 URL·삭제 URL(호스팅 주소) | `site/index.html`·`site/delete-account.html` 자리에 v2 반영 후 |
-| U-4 | 계정 유형 개인/조직 | 조직이면 12명·14일 미적용, D-U-N-S 필요(10 §3) |
+| U-4 | 계정 유형 개인/조직 | **개인 계정(11-17 생성, 체크리스트 0절)** → 비공개 테스트 12명·14일 적용. 조직이면 미적용이나 D-U-N-S 필요(10 §3) |
 | U-5 | 심사용 구글 계정(2단계 인증 끔) 1개, 심사용 고정 번호 운영 승인 | §8 |
 | U-6 | 운영 메일 발송 서비스(SMTP) | 방침 5절 위탁 행 |
 
@@ -128,6 +130,7 @@
 
 ## 4. 앱 콘텐츠 > 데이터 보안 [팀, 사용자는 입력]
 기준: https://support.google.com/googleplay/android-developer/answer/10787469 (policy.md에서 확인. 서비스 제공자에게 보낸 것은 "공유" 아님, SDK 전송분 포함)
+**정본: `docs/team/legal/data-safety-form.md` §1(수집 대조표)·§2(콘솔 입력).** 아래는 그 요약이다. 행 근거·보관 기간은 정본 표의 번호(#)로 찾는다.
 
 ### 4.1 공통 질문
 | 질문 | 답 | 근거 |
@@ -145,23 +148,24 @@
 | 개인 정보 > 이름 | 예 | 선택 | 앱 기능, 계정 관리 | 구글 이름·카카오 닉네임(선택 동의). 이메일 인증번호 가입자는 없음 → 선택 |
 | 개인 정보 > 이메일 주소 | 예 | 선택 | 계정 관리 | 구글·이메일 인증번호만. **카카오는 받지 않음** |
 | 개인 정보 > 사용자 ID | 예 | 필수 | 앱 기능, 계정 관리 | 익명 로그인 번호, 카카오 회원번호, 구글 고유번호 |
-| 앱 활동 > 앱 상호작용 | 예 | 필수 | 앱 기능, 분석 | 코스 기록(단계·시간), 이벤트(U14) |
+| 앱 활동 > 앱 상호작용 | 예 | 필수 | 앱 기능, 분석 | 코스 기록(단계·시간), 이벤트 26종(자체 서버 `events`, 정본 #12) |
 | 앱 활동 > 기타 작업(Other actions) | 예 | 선택 | 앱 기능 | 고른 답(A/B, 동의 시만). 자유 창작이 아니므로 "사용자 생성 콘텐츠" 아님 |
 | 메시지 > 기타 인앱 메시지 | 예 | 선택 | 앱 기능 | 응원(정해진 문구라도 사용자 간 전달 → 과소 신고 피해 신고) |
-| 앱 정보 및 성능 > 비정상 종료 로그 | 예 | 필수 | 분석(안정성) | **U16 Crashlytics 도입 시에만**. 안 쓰면 아니오 |
-| 앱 정보 및 성능 > 진단 | 예 | 필수 | 분석 | 위와 같음(기기 모델·OS 버전) |
-| 기기 또는 기타 ID | 예 | 필수 | 앱 기능(푸시), 분석(Crashlytics) | FCM 토큰·Firebase 설치 ID·Crashlytics 설치 UUID. "필수"인 이유: 알림 거부해도 Firebase 설치 ID는 생성될 수 있음(**불확실**) |
+| 앱 정보 및 성능 > 비정상 종료 로그 | **제출 AAB 기준**(아래 '크래시 행 정하기') | 필수 | 분석(안정성) | Crashlytics 27.1.0 설치됨(#314). 수집이 켜진 빌드면 예, 꺼진 빌드면 아니오. **지금 main = 꺼짐 → 아니오** |
+| 앱 정보 및 성능 > 진단 | 위와 같음 | 필수 | 분석 | 기기 모델·OS·앱 버전. Crashlytics와 함께 들어온 Firebase Sessions(세션 시작 시각·세션 ID)도 같은 스위치로만 보냄(#314) |
+| 기기 또는 기타 ID | 예 | 필수(권장 — 정본 §4-2, 공식 상담 N-1 판단 대기) | 앱 기능(푸시). Crashlytics를 켠 빌드면 분석 추가 | FCM 토큰·Firebase 설치 ID(정본 #13·#15). Android 12 이하는 알림이 OS 기본 허용이라 역할만 고르면 토큰·설치 ID가 생김 → 사용자가 고를 길이 없어 필수 권장. 받기 동의 전 토큰은 서버가 받고 저장하지 않음(0062). Crashlytics를 켜면 Crashlytics 설치 UUID 추가 |
 | 위치·연락처·사진·동영상·오디오·파일·캘린더·금융·건강·이메일/SMS 메시지·웹 기록 | 아니오 | | | |
 | IP 주소 | 신고 안 함 | | | Play 양식에 IP 유형이 없고, 위치 추정에 쓰지 않으므로 "대략적 위치" 신고 대상 아님 |
-- **SDK 전송분 점검(제출 전, 앱 담당)**: ① Kakao SDK(@react-native-kakao)·Google Sign-In이 기기 정보·식별자를 각 사로 보내는지 카카오·구글의 "데이터 보안 안내"(SDK 공개 문서)로 확인해 위 표에 추가 ② Firebase(FCM·Crashlytics) 항목은 Firebase 공식 데이터 공개 문서와 대조 — 지금 앱 package.json에 Firebase 없음(검토 C), 도입 뒤 재점검
+- **크래시 행 정하기(제출 직전, 앱 담당)**: 제출할 커밋에서 `app/firebase.json`의 `crashlytics_auto_collection_enabled` 값과 `git grep -n "setCrashlyticsCollectionEnabled" -- app/src app/index.js` 결과를 본다. 값이 false이고 켜는 호출이 없으면 두 행 모두 **아니오**, 하나라도 켜면 **예**. 켜는 PR은 방침 개정본 게시·정본 #15 문장 수정이 먼저다(#314 '켜는 조건'). 콘솔 답과 빌드가 어긋나면 거절 사유가 되므로 켜는 PR을 병합한 날 이 답도 바꾼다.
+- **SDK 전송분 점검(제출 전, 앱 담당)**: ① Kakao SDK(@react-native-kakao 3.2.0)·Google Sign-In(17.0.0)이 기기 정보·식별자를 각 사로 보내는지 카카오·구글의 "데이터 보안 안내"(SDK 공개 문서)로 확인해 위 표에 추가(정본 #22·§4-3, 남음) ② Firebase는 app·messaging·crashlytics 27.1.0이 들어 있다 — Firebase 공식 데이터 공개 문서와 대조(정본 #15·#15-1·#16)
 - 일시적 처리(ephemeral) 표시: 사용 안 함(전부 저장됨)
-- 자판으로 친 글자: 서버로 보내지 않으면 신고 대상 아님 — P6 구현 확인 필요
+- 자판으로 친 글자: 기기 안에서만 비교하고 서버로 보내지 않음(정본 #21, 서버로 가는 것은 단계 완료 이벤트뿐) → 신고 안 함
 
 ## 5. 앱 콘텐츠 > 기타 선언
 | 항목 | 답 | 담당 | 근거·상태 |
 |---|---|---|---|
 | 광고 포함 | 아니오 | [팀] | 광고 SDK 없음 |
-| 광고 ID 사용 | **아니오** | [팀] 답, [팀·앱] 확인 | **점검 대상: firebase-messaging·Crashlytics·Kakao SDK·Google Sign-In.** 이 라이브러리들이 `com.google.android.gms.permission.AD_ID`를 병합하는지 출시 AAB 병합 매니페스트로 확인. 들어와 있으면 `tools:node="remove"`로 빼고 "아니오", 단 FCM 토큰 갱신 영향 실기기 확인(U16). **불확실**: 공식 문서로 미확인(포럼 근거뿐). 콘솔 답과 매니페스트가 다르면 거절 사례 있음 |
+| 광고 ID 사용 | **아니오** | [팀] 답, [팀·앱] 확인 | stagingRelease 병합 매니페스트에 `com.google.android.gms.permission.AD_ID` **없음**(사실: #19 리뷰 `reviews/2026-11-19-pr19-review.md`, Crashlytics 병합 #314 확인 — firebase-messaging·crashlytics·Kakao SDK·Google Sign-In 모두 포함한 빌드). 앱 매니페스트에 제거 지시(`tools:node="remove"`)를 둘 필요도 없었다. 남은 일: 출시 AAB에서 한 번 더(정본 §4-1). 콘솔 답과 매니페스트가 다르면 거절 사례 있음 |
 | 정부 앱 | 아니오 | [팀] | |
 | 금융 기능 | 없음 | [팀] | |
 | 건강 앱 신고 | **건강 기능 없음** 선택 | [팀] | 출시 트랙 있는 모든 앱이 작성 의무. https://support.google.com/googleplay/android-developer/answer/14738291 . 표현 규칙 policy.md §3 |
@@ -192,18 +196,19 @@
 - 웹 URL: [사용자] U-3. 내용은 site/drafts/delete-account-v2.html
 - 부분 삭제(계정 유지, 데이터만): 있음 — 부모님 "그만 보여 주기"(저장된 답 삭제)
 
-## 8. 앱 액세스(심사용) [팀 결정: A안 채택 — DECISIONS "정책 문서 v2 관련 리드 결정", 서버 0027 예정]
+## 8. 앱 액세스(심사용) [팀 결정: A안 채택 — DECISIONS "정책 문서 v2 관련 리드 결정", 서버 0025 `review_access`(main)]
 기준(policy.md 7.4에서 확인): https://support.google.com/googleplay/android-developer/answer/15748846 — 재사용 가능한 자격 증명, 2단계·일회용 코드 피하기, 영어.
 
 **채택 A: 심사 전용 가족 + 만료 없는 재사용 번호.** 부모님 경로는 원래 1회용·7일 만료 번호라 심사자가 들어갈 수 없어서. (기각: B 설명만=거절 위험, C 심사자가 번호 직접 발급=한 기기 한 역할 규칙·재설치로 따라 하기 어려움)
 
-0027 보안 요구(서버 담당에게 전달):
-- 번호는 **기본 꺼짐**, 운영자가 심사 제출 때만 켜고 심사 끝나면 끔
-- **연결 수 상한**(제안: 심사 가족에 붙는 부모님 프로필 최대 5개, 넘으면 거절) — 번호가 새도 피해 범위 제한
-- 심사 종료 뒤 심사 가족에 붙은 부모님 프로필·답 정리(운영자 실행)
-- 일반 6자리 번호와 겹치지 않는 값, 시도 제한은 일반 번호와 같게
-- 심사 가족에 자녀 2명(심사용 구글 계정 + 운영자 계정)을 두어 심사자가 계정을 지워도 가족 전체가 지워지지 않게
+보안 요구와 구현(0025, main — 12-17 대조):
+- 번호는 **기본 꺼짐**, 운영자가 심사 제출 때만 켜고 심사 끝나면 끔 → `admin_set_review_code`(서비스 역할 전용)
+- **연결 수 상한** → `max_uses` 기본 5, 심사 가족 어르신 프로필이 상한 이상이면 'invalid'
+- 심사 종료 뒤 정리 → `admin_cleanup_review_family`(심사 어르신 프로필·답·익명 계정 삭제, 번호 끔. 자녀·가족은 남김)
+- 시도 제한은 일반 번호와 같게 → 10분 5회·전역 300회 그대로
+- 심사 가족에 자녀 2명(심사용 구글 계정 + 운영자 계정) → `admin_create_review_family(자녀 auth id 배열)`, 운영 스크립트 `supabase/ops/create-review-access.mjs`(번호는 출력만)
 - 실제 번호·계정 값은 비밀: 콘솔 입력칸에만, 저장소·문서에 쓰지 않음
+- 남은 일: 운영(production) DB에 0025 반영과 심사 가족 만들기 — Supabase 작업이라 오너 몫(지금 보류, 12-17 총괄)
 
 자녀 경로: **구글 심사용 계정**(2단계 인증 끔, [사용자] U-5) 제공. 카카오 테스트 계정은 카카오 개발자 팀원 등록 필요 가능성(**불확실**)이라 구글로 안내. 이메일 인증번호는 일회용 코드라 심사 경로로 쓰지 않음.
 
@@ -213,24 +218,26 @@ This app has two roles: Parent and Child (adult child of the parent).
 
 Child (Google sign-in):
 1. Open the app and tap "자녀 휴대폰이에요" (This is the child's phone).
-2. Tap the Google sign-in button and use: [USER: review Google account] / [USER: password]. 2-step verification is off.
-3. A review family is already set up, so you will see the album home.
+2. Tap "Google로 계속하기" (Continue with Google) and use: [USER: review Google account] / [USER: password]. 2-step verification is off. Signing in means agreeing to the terms; there is no separate terms screen.
+3. A review family is already set up, so you will see the family home.
 
 Parent (no sign-up, uses a 6-digit code):
 1. On a different device (or after clearing app data), open the app and tap "부모님 휴대폰이에요" (This is the parent's phone).
-2. Enter the code [USER: fixed review code]. It does not expire during review.
-3. On the consent screen tap "보여 줄게요" (Show), then start today's course: photo -> pick what comes to mind first -> choose one of two -> type a word.
+2. Enter the code [USER: fixed review code] on the on-screen keypad, then tap "이 번호로 연결하기" (Connect with this code). It does not expire during review.
+3. On the consent screen tap "보여 줄게요" (Show) — scroll down if it is not visible. If the phone asks about notifications, either choice is fine. Then start today's course (4 steps): 사진 보기 (look at the photo) -> 떠올려 보기 (pick what comes to mind first) -> 둘 중 고르기 (choose one of two) -> 낱말 쓰기 (type a word).
 
-Account deletion: Parent: 설정 (Settings) > 모두 지우기. Child: 설정 > 내 계정 지우기. Web: [USER: delete URL].
+Account deletion: Parent: 설정 (Settings) > 모두 지우기 (Delete all). Child: 설정 > 내 계정 지우기 (Delete my account), then type 지우기 in the box to confirm. Web: [USER: delete URL].
 All features are free. No payment is required.
 ```
-- "A review family is already set up": 심사용 구글 계정을 심사 가족의 자녀로 미리 연결해 둬야 함(사용자가 prod에서 1회, 0027 반영 뒤)
-- "type a word"는 P6 자판으로 쓰기 구현 전이면 지움(§3 대조 표와 같이)
+- "A review family is already set up": 심사용 구글 계정을 심사 가족의 자녀로 미리 연결해 둬야 함(오너가 production에서 1회, 0025 반영 뒤 `create-review-access.mjs`)
+- 버튼·단계 이름은 12-17 main 문구(`app/src/copy/copy.ko.json`: `first.child`·`login.google`·`consent.accept`·`settings.delete_row`·`child.delete_link`·`delete.child.type_word`)와 에뮬레이터 화면으로 대조함. 낱말 쓰기(P6)는 구현됨 → "type a word" 유지. 5단계 스위치를 켠 빌드로 제출하면 단계 줄을 다시 맞춘다
 
 ## 9. 테스터 안내문 [팀]
 대상: 성인만(DECISIONS 마케팅 검토). 모집 시 수집 고지 포함.
 
-### 9.1 모집 글(카톡·문자용)
+> **12-17: 모집 글·신청서·설치 안내의 정본은 `docs/plans/15-tester-recruit.md`(§2 모집 글, §3-1 신청서, §4 설치 안내)다.** 신청은 Google 설문지로 받고, 감사 표시는 없다(총괄 12-17). 아래 9.1·9.2는 11-17 초안으로 참고용이다 — 특히 9.1의 'Gmail 주소를 답장' 방식은 쓰지 않는다.
+
+### 9.1 모집 글(카톡·문자용) — 옛 초안
 ```
 [가화만사성 테스트에 함께해 주세요]
 부모님과 옛날 사진 한 장으로 이야기를 나누는 앱을 만들고 있어요.
@@ -247,7 +254,7 @@ All features are free. No payment is required.
 ```
 - **불확실**: 테스트 명단 메일의 보관·파기(위 "테스트 끝나면 지움")는 운영자가 지켜야 하는 약속 — 사용자 확인
 
-### 9.2 초대 후 보낼 안내
+### 9.2 초대 후 보낼 안내 — 옛 초안
 ```
 초대해 드렸어요. 순서대로 해 주세요.
 1. 이 링크를 Gmail로 로그인한 휴대폰에서 열어 주세요: [사용자: 테스트 참여 링크]
@@ -263,11 +270,12 @@ All features are free. No payment is required.
 
 ## 10. 남은 검토 요청
 1. 카테고리 "라이프스타일"·IARC "기타 앱 유형"·사용자 간 소통 "예(제한적)" — 검토 C에서 지적 없음, 콘솔 입력 때 설명 문구로 최종 확인.
-2. "기기 또는 기타 ID" 필수 판단 — 알림 거부 기기에서 Firebase 설치 ID 생성 여부 실기기 확인(U15·U16).
-3. 광고 ID "아니오"의 전제 — 앱 담당이 AAB 병합 매니페스트로 실측(4개 라이브러리).
-4. 0027 연결 수 상한 값(제안 5) — 서버 담당.
+2. "기기 또는 기타 ID" 필수 판단 — 권장 필수, 공식 상담 N-1 대기(정본 §4-2). 다시 관찰 목록 ①~④도 정본에 있음.
+3. 광고 ID "아니오"의 전제 — stagingRelease에서 AD_ID 0 확인(#19·#314). 출시 AAB에서 한 번 더.
+4. ~~0027 연결 수 상한 값(제안 5)~~ — 0025 `max_uses` 기본 5로 구현(12-17 대조).
 5. 스토어 문구의 "부모님" 표현과 "부모로 분류된 앱 거부감" 우려(라이터·PM).
 6. 법률팀 이용약관·준법 점검표 완성 뒤 테스터 고지·연령 문구 대조.
+7. (12-17 추가) 크래시 행 — 제출 AAB의 Crashlytics 수집 스위치에 맞춰 §4.2 '크래시 행 정하기'로 정한다.
 
 ## 11. v2.1 반영 표 (검토 2026-11-17-policy-docs-review C절)
 | # | 지적 | 반영 |
