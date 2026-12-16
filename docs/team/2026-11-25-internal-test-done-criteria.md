@@ -142,7 +142,7 @@
 
 | ID | 기준 | 어떻게 확인하나 | 구분 | 지금 | 근거 |
 |---|---|---|---|---|---|
-| O1 | 크래시 수집이 켜져 있고 staging에서 일부러 낸 크래시가 콘솔에 보인다 | 콘솔 캡처(G-19, AU-05) | 필수 | ❌ | 앱에 크래시 수집 SDK 없음(`app/package.json`에 firebase app·messaging만, `legal/data-safety-form.md` 16행 '예정'). **도구 = Crashlytics**(리드 결정 11-25, 로드맵 D-04가 정본. DECISIONS 357행 'Crashlytics·AD_ID 제거'는 AD_ID 제거로 읽음). 패키지 `@react-native-firebase/crashlytics` 설치는 오너 승인. **정리 필요**: 스토어 문서 6절 3행('Crashlytics 제거 → 비정상 종료 로그 행 아니오')은 이 결정과 어긋남 → 마케팅·법률이 T5와 함께 고침 |
+| O1 | 크래시 수집이 켜져 있고 staging에서 일부러 낸 크래시가 콘솔에 보인다 | 콘솔 캡처(G-19, AU-05) | 필수 | ❌ | **12-17 갱신: SDK는 설치됨(#314, 오너 승인 O-13), 수집은 꺼짐 — 남은 것은 켜는 PR(#314 '켜는 조건': 방침 개정본 게시·설치 ID 문장 수정·켤 방식 하나로)과 staging 크래시 캡처. 스토어 문서 정리는 12-17 A8에서 끝냄.** (11-25 기록) 앱에 크래시 수집 SDK 없음(`app/package.json`에 firebase app·messaging만, `legal/data-safety-form.md` 16행 '예정'). **도구 = Crashlytics**(리드 결정 11-25, 로드맵 D-04가 정본. DECISIONS 357행 'Crashlytics·AD_ID 제거'는 AD_ID 제거로 읽음). 패키지 `@react-native-firebase/crashlytics` 설치는 오너 승인. **정리 필요**: 스토어 문서 6절 3행('Crashlytics 제거 → 비정상 종료 로그 행 아니오')은 이 결정과 어긋남 → 마케팅·법률이 T5와 함께 고침 |
 | O2 | 파기 배치(31일)·연결 전 계정 90일 정리가 매일 성공 | 06시 점검 쿼리 3개(`dev-server-notes.md` §14-4: job_run_details·account_purged·stale_purge_failures) | 필수 | ⚠️ | staging '파기 배치 하루 이내 성공'(DECISIONS 11-19 0049·0050 반영 줄). 0057 반영(11-20) 뒤 점검 결과 기록은 확인 못 함 |
 | O3 | production Supabase·Firebase 준비(테스터는 production 서버를 씀) | production ref로 remote-checks 전부 true | 필수 | ❌ | `app/env/`에 `production.env.example`만. Pro 결제는 오너(DECISIONS 11-19 Q-06). 테스터 = production 서버(`docs/plans/09-environments.md` 23줄) |
 | O4 | 모든 콘솔 2단계 인증, 노출된 staging 비밀값 교체 | 내부관리 대장 날짜(C-07·C-13) | 필수 | 확인 필요 | CHANGES P13 '대기' |
