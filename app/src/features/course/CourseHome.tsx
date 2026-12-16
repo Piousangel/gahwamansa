@@ -47,7 +47,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 꺼져 있으면 아래 five 분기는 모두 지나가고 3단계 화면 그대로다
   const steps = five ? FIVE_STEP_ORDER : STEPS;
   const {stop, error: stopError, busy: stopping} = useStopHere();
-  const scrollRef = useRef<{showRange(top: number, bottom: number): void}>(null); // DsScreen scrollRef(ui/Screen ScreenScroll 과 같은 꼴)
+  const scrollRef = useRef<{showRange(top: number, bottom: number): void; toTop(): void}>(null); // DsScreen scrollRef(ui/Screen ScreenScroll 과 같은 꼴 — 옛 Screen import 기준선을 늘리지 않게)
   const [rowsAt, setRowsAt] = useState<{top: number; heights: Readonly<Record<string, number>>} | null>(null);
   const onRows = useCallback((top: number, heights: Readonly<Record<string, number>>) => setRowsAt({top, heights}), []);
   const order = useRef<string[]>([]); // 본문 묶음 key 순서(지금 행 위치 계산용)
@@ -103,8 +103,15 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
     if (prev && done.length > prev.length) {
       const step = done.find(x => !prev.includes(x)) ?? null;
       afterTransition(() => setJustDone(step));
+      // 12-16 에뮬레이터(320×640·200%): 다 마친 순간 지금 행은 없어지고 완료 머리글(제목 + 날짜 도장)이 맨 위에 생기는데,
+      // 지금 행으로 내려 둔 스크롤이 남아 돌아온 홈에서 제목·도장이 위로 가려졌다 → 맨 위로. showRange(0, 0)은 마지막으로 받은 위치가 0이면
+      // 움직이지 않는데, 덮인 동안 내린 위치는 onScroll 로 오지 않을 수 있어 toTop 으로 늘 보낸다(리뷰). 이미 맨 위면 보이는 변화가 없다.
+      // 마지막 단계를 마치든 '오늘은 여기까지'든 같은 길. 처음부터 다 마친 홈은 prev 가 없어 여기 오지 않는다
+      if (allStepsDone(done, five) && !allStepsDone(prev, five)) {
+        scrollRef.current?.toTop();
+      }
     }
-  }, [done, content, afterTransition]);
+  }, [done, content, afterTransition, five]);
 
   const header = (label: string) => (
     <View style={styles.headRow}>
