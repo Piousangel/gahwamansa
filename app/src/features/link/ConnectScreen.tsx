@@ -396,8 +396,12 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
   // 글자 1.5배 이상(대기열 44 H1·M2): Dock 에는 [이 번호로 연결하기]만 두고 약관 줄·'다른 번호 쓰기'는 본문 끝으로.
   //   Dock 이 40%(상한)를 채워 본문 창이 41%뿐이라 확인할 번호가 첫 화면에 없었고, 약관 줄이 잘리고 '다른 번호 쓰기'는 Dock 을 밀어야 보였다(#272 p1c-1)
   // P1c 만 150%부터: 320×640 150%에서도 번호 둘째 줄이 첫 화면 끝에 걸쳤다(에뮬레이터 실측, 대기열 44). 공용 문턱(1.6)보다 낮다
-  const {fontScale, width} = useWindowDimensions();
-  const big = fontScale >= P1C_BIG_SCALE;
+  const {fontScale, width, height} = useWindowDimensions();
+  // D-48: 1.5배 아래라도 Dock 이 실제로 넘치면(320×640 130%: 약관 3줄 + 연결하기 2줄 + 다른 번호 쓰기 > 상한 40%) 큰 글자 배치로.
+  //   한 번 바꾸면 같은 창 크기·배율 동안 유지한다 — 다른 번호 쓰기가 빠진 Dock 은 넘치지 않으므로, 되돌리면 다시 넘쳐 오간다
+  const fitKey = `${width}x${height}@${fontScale}`;
+  const [dockFull, setDockFull] = useState<string | null>(null);
+  const big = fontScale >= P1C_BIG_SCALE || dockFull === fitKey;
   const shortLegal = isBigText(fontScale);
   const oneLine = shortLegal || width < CODE_ONE_LINE_BELOW_W; // 한 줄 번호(D-46: 좁은 폭도). 약관 짧은 고지는 글자 배율로만
   // 약관 고지는 누르는 순간 보여야 한다(리드 결정 #274 QA-2 M1): 모든 배율에서 Dock 안 [이 번호로 연결하기] 바로 위. 본문 스크롤 아래 금지
@@ -450,7 +454,14 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
   return (
     <Screen
       top={<BackBar onBack={busy ? noop : onOther} to={copy.nav.to.Connect} />}
-      onViewport={big ? fold.onViewport : undefined}
+      // 작은 글자 배치에서도 창 높이를 받아 둔다(쓰지는 않음): 넘침으로 큰 글자 배치가 된 뒤 Dock 이 상한 그대로면 본문 창이 다시 재지지 않는다(D-48 리뷰 I2)
+      onViewport={fold.onViewport}
+      onDockOverflow={over => {
+        // 연결 중(로딩 문구)에 잠깐 넘친 값으로는 바꾸지 않는다 — 고정되면 확인 화면으로 돌아와도 풀리지 않는다(D-48 리뷰 I3)
+        if (over && !big && !busy) {
+          setDockFull(fitKey);
+        }
+      }}
       bottom={
         <>
           <View testID="confirm-legal-dock">{shortLegal ? <LegalShort /> : <LegalLine />}</View>

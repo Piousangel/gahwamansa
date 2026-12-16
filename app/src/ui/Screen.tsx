@@ -54,6 +54,14 @@ type Props = {
   moreBand?: React.ReactNode;
   /** 띠 아래 여백을 바깥에서 정한다(DsScreen: 자판 상태까지 아는 쪽). 없으면 useMoreBandInset(Dock 유무) */
   moreBandInset?: number;
+  /**
+   * Dock 내용이 상한에 걸려 **아래 여백을 빼고도** 창 밖으로 잘리는지(내용 − 아래 여백 − 창 > 4, 스크롤 위치와 상관없음).
+   * Dock 창·내용 높이가 바뀔 때마다 지금 값을 알린다(스크롤로는 부르지 않음). 값이 바뀔 때만 알리면 회전·글자 크기 변경 뒤 넘침이 그대로일 때
+   * 받는 쪽이 다시 판단할 기회가 없다(D-48 리뷰 I1).
+   * 아래 여백만 넘치는 정도(마지막 요소는 다 보임)는 넘침으로 보지 않는다(D-48 실측: 320×640 100%는 여백 40 중 22만 넘쳐 그대로가 낫다).
+   * 넘치면 배치를 바꾸고 싶은 화면용(D-48 P1c: 다른 번호 쓰기를 본문 끝으로)
+   */
+  onDockOverflow?: (over: boolean) => void;
 };
 
 export type ScreenScroll = {
@@ -65,7 +73,7 @@ export type ScreenScroll = {
 
 // 표준 화면 틀(design-system/components/README.md §15): TopSafe → Top(고정) → Body(스크롤, flex 1) → Dock(고정).
 // 글자를 크게 하면 Body 만 스크롤되고 Dock 은 그대로 화면 안에 남는다. top·bottom 없이 쓰면 예전처럼 한 겹 스크롤.
-export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRatio, fill, dense, fillScrollable, initialFocusRef, scrollRef, onViewport, onBodyArea, moreBand, moreBandInset}: Props) {
+export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRatio, fill, dense, fillScrollable, initialFocusRef, scrollRef, onViewport, onBodyArea, moreBand, moreBandInset, onDockOverflow}: Props) {
   const insets = useSafeAreaInsets();
   const {height} = useWindowDimensions();
   // TopSafe 52 이상(§15). 상태바 바로 아래에 붙지 않게 상태바 높이 + 12(QA B6)
@@ -84,10 +92,16 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   };
   const dockBox = useRef({view: 0, content: 0, y: 0});
   const [dockMore, setDockMore] = useState(false);
+  const dockSeen = useRef({view: 0, content: 0}); // onDockOverflow 를 마지막으로 부른 Dock 창·내용 높이
+  const dockPadBottom = Math.max(layout.dock.paddingBottomMin, 16 + insets.bottom); // Dock 내용 아래 여백(제스처 바 위)
   const measureDock = (next: Partial<typeof dockBox.current>) => {
     const b = (dockBox.current = {...dockBox.current, ...next});
     const m = b.view > 0 && b.content - b.view - b.y > 4;
     setDockMore(prev => (prev === m ? prev : m));
+    if (onDockOverflow && b.view > 0 && (b.view !== dockSeen.current.view || b.content !== dockSeen.current.content)) {
+      dockSeen.current = {view: b.view, content: b.content};
+      onDockOverflow(b.content - dockPadBottom - b.view > 4);
+    }
   };
   const bodyScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const hasBand = useRef(false);
@@ -246,7 +260,7 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
               onScrollEndDrag={onDockScroll}
               onMomentumScrollEnd={onDockScroll}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={[styles.dockPad, {paddingBottom: Math.max(layout.dock.paddingBottomMin, 16 + insets.bottom)}]}>
+              contentContainerStyle={[styles.dockPad, {paddingBottom: dockPadBottom}]}>
               {bottom}
             </ScrollView>
             {moreBand && dockMore ? <View testID="screen-dock-more-band">{moreBand}</View> : null}
