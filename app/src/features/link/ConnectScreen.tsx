@@ -55,6 +55,8 @@ function LegalShort() {
 }
 const SHORT_TERMS_WORD = '약관';
 const CODE_ONE_LINE_CAP = 1.2;
+// D-46: 이 폭보다 좁으면 글자 배율과 상관없이 한 줄 번호(320 폭 100%에서 '123 / 456' 두 줄 → 카드가 첫 화면 끝에 걸쳐 뒷줄이 가려졌다). 360 은 100%·130% 한 줄(실측)
+const CODE_ONE_LINE_BELOW_W = 360;
 
 // 번호 칸 묶음 읽기(라이터 확정 11-2 #12)
 function groupA11y(code: string): string {
@@ -394,9 +396,10 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
   // 글자 1.5배 이상(대기열 44 H1·M2): Dock 에는 [이 번호로 연결하기]만 두고 약관 줄·'다른 번호 쓰기'는 본문 끝으로.
   //   Dock 이 40%(상한)를 채워 본문 창이 41%뿐이라 확인할 번호가 첫 화면에 없었고, 약관 줄이 잘리고 '다른 번호 쓰기'는 Dock 을 밀어야 보였다(#272 p1c-1)
   // P1c 만 150%부터: 320×640 150%에서도 번호 둘째 줄이 첫 화면 끝에 걸쳤다(에뮬레이터 실측, 대기열 44). 공용 문턱(1.6)보다 낮다
-  const {fontScale} = useWindowDimensions();
+  const {fontScale, width} = useWindowDimensions();
   const big = fontScale >= P1C_BIG_SCALE;
   const shortLegal = isBigText(fontScale);
+  const oneLine = shortLegal || width < CODE_ONE_LINE_BELOW_W; // 한 줄 번호(D-46: 좁은 폭도). 약관 짧은 고지는 글자 배율로만
   // 약관 고지는 누르는 순간 보여야 한다(리드 결정 #274 QA-2 M1): 모든 배율에서 Dock 안 [이 번호로 연결하기] 바로 위. 본문 스크롤 아래 금지
   const other = (
     <View style={styles.links}>
@@ -411,7 +414,7 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
   const code = (
     <View testID="confirm-code" accessible accessibilityLabel={a11y}>
       {/* 짧은 고지(1.6 이상)로 Dock 이 커진 만큼 본문 창이 줄어(280dp) 두 줄 번호 카드(190)가 걸쳤다(실측) → 번호를 한 줄로(확대 상한 1.2 = 62dp, 100%의 52보다 크다) */}
-      <Text20 size={52} weight="bold" style={[styles.code, shortLegal ? styles.codeOneLine : null]} {...(shortLegal ? {maxFontSizeMultiplier: CODE_ONE_LINE_CAP} : null)}>
+      <Text20 size={52} weight="bold" style={[styles.code, oneLine ? styles.codeOneLine : null]} {...(oneLine ? {maxFontSizeMultiplier: CODE_ONE_LINE_CAP} : null)}>
         {formatCode(state.code)}
       </Text20>
     </View>
@@ -425,7 +428,7 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
     {
       key: 'card',
       node: (
-        <View testID="confirm-card" style={[styles.card, shortLegal ? styles.cardOneLine : null]}>
+        <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
           {code}
         </View>
       ),
@@ -466,7 +469,7 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
       ) : (
         <>
           {title}
-          <View testID="confirm-card" style={styles.card}>
+          <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
             {from}
             {code}
           </View>
