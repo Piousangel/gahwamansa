@@ -1,6 +1,6 @@
 # 가화만사성 인계 문서
 
-> 기준: **2026-12-17 15:30 갱신본** (origin/main `529689ee`, #379 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
+> 기준: **2026-12-17 16:40 갱신본** (origin/main `aac6f578`, #383 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
 > 오너 계획(참고): 12-19까지 Claude Code, 그 뒤 Codex. 12-20 이후 이 Claude 세션이 살아 있어야 하는 일은 없습니다(예약 작업은 세션 안에만 있고 12-18 23:47에 끝남).
 
 ## 0. 처음 30분에 할 일
@@ -14,7 +14,7 @@
 
 ### 앱
 - 저장소 `Piousangel/gahwamansa`, 로컬 `~/Desktop/bumo-jasik`. React Native(Android 먼저), 서버 Supabase.
-- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-17 15:30 기준 jest 190묶음 2202건 통과, tsc 오류 0.
+- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-17 16:40 기준 jest 190묶음 2207건 통과, tsc 오류 0.
 - 12-16 머지: #336~#341(첫 화면 낱말 꺾임 D-44·D-45, P1 '더 있음' 띠 D-42, 대기열 재확인 D-39·D-11·D-41, 연결 확인 번호 한 줄 D-46).
 - 12-16~17 머지:
   - 앱 고침: #343 다 마친 순간 코스 홈 맨 위로(D-47), #344 P1c Dock 넘침 시 큰 글자 배치(D-48), #348 모든 supabase 요청에 시간 제한(D-25), #355 자녀 '계정 지우기' 첫 누름 무반응 → 한 번에 지우기(마지막 자녀만 글자 확인).
@@ -54,6 +54,11 @@
   - #379 **응원 보낸 뒤 '되돌리기' 포커스가 덮이던 것 고침(D-53)**:
     - 문제: 600ms 포커스가 TalkBack 되돌림(시트가 닫히고 0.7~1.3초)에 덮였습니다.
     - 고침: Android 는 시트가 닫히고 2.5초 뒤 '되돌리기'로 보내고, 되돌리기 창도 그만큼 늘립니다.
+  - #380 이 문서 갱신, #381 결정 모음(#375·#378·#379).
+  - #382 **시트를 열면 TalkBack 포커스가 '시트 손잡이'에 머물던 것 고침(D-54)**: TalkBack 은 새 창의 첫 포커스를 위치로 고릅니다(맨 위 손잡이). 칸이 하나인 시트는 손잡이를 화면 읽기에서 숨겨 제목에 갑니다(닫기는 X·뒤로).
+  - #383 **시트·대화상자를 닫으면 연 버튼을 두 번 읽던 것 고침(D-52)**:
+    - Android 는 닫힘 포커스를 TalkBack 되돌림에 맡깁니다(`useModalFocus`, iOS 는 그대로 앱이 되돌림).
+    - 열린 동안 연 버튼이 바뀌었거나 비었을 때만 닫힘 + 2초(`MODAL_RETURN_FALLBACK_MS`)에 앱이 되돌립니다. 입력 칸에 포커스가 있으면 안 합니다.
 - 기기 확인은 에뮬레이터 `gahwa_parent`(320×640dp·글자 200%·제스처 내비가 기본 상태)에서 합니다. 절차는 §4.3.
 
 ### 출시
@@ -88,11 +93,8 @@
    - **D-49**: Dock '더 있음' 표시가 시스템 내비 자리에 그려지고, 아래 여백만 잘려도 켜집니다. 디자인 판단이 필요합니다(지금 가려지는 버튼은 없음).
    - **D-25**: 코스 중·세션이 있는 첫 실행의 끊김은 staging 로그인 세션이 있어야 봅니다(Supabase 잠금이라 남김).
    - 실기기·디자이너가 필요한 행:
-     - TalkBack 읽는 말은 이제 에뮬레이터로 봅니다(§4.3 '음성 출력 표시'). D-08·D-13·D-53 고침, D-12 통과. 실기기에서는 다른 TalkBack 버전·삼성 TTS·손가락 경로만 보면 됩니다
-     - 판단이 필요한 TalkBack 행(디자이너·접근성):
-       - D-52: 대화상자·시트를 여닫을 때 제목을 두 번 읽음
-       - D-54: 시트를 열면 포커스가 '시트 손잡이'에 머묾
-     - TalkBack 손가락 경로: D-13·D-15. 특히 '연결된 가족 → 그만두기 → 닫기 → 행으로 돌아옴'. 에뮬레이터 주입 탭으로는 판정할 수 없습니다(§4.3)
+     - TalkBack 읽는 말·손가락 경로는 이제 에뮬레이터로 봅니다(§4.3 '음성 출력 표시'·'손가락 경로 재현'). D-08·D-13·D-52·D-53·D-54 고침, D-12 통과. 실기기에서는 다른 TalkBack 버전·삼성 TTS 만 보면 됩니다
+     - D-15 남은 경로 '연결된 가족 → 그만두기 → 닫기 → 행으로 돌아옴'은 §4.3 '손가락 경로 재현'으로 에뮬레이터에서 볼 차례입니다
      - D-10 키보드 3종, D-23 아이콘(Android 11 이하), D-36 성능, D-03 밝기, D-17·D-20 모션 체감
    - 에뮬레이터로 되는 것만 골라 확인하고, 고치면 PR.
 2. 자녀 C6 200%(12-17 관찰): 재판정 결과 **고칠 것 없음**. 접힘이 글줄 경계에 있어(마지막 줄이 통째로 띠 아래) R-15 를 충족합니다(`docs/team/qa/evidence/2026-12-17-child-150-200/README.md`).
@@ -143,13 +145,21 @@
   - 켜기: `settings put secure enabled_accessibility_services com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService` + `settings put secure accessibility_enabled 1`. 끄기는 빈 값·0.
   - 처음 켜면 알림 권한 창이 뜹니다. 초록 테두리가 TalkBack 포커스이고, 녹화 프레임에서 그 위치·시각을 잽니다.
   - **켠 뒤에는 `uiautomator dump`/`events` 를 쓰지 않습니다.** TalkBack 이 멈췄다 다시 켜져 권한 창이 다시 뜨고, 포커스가 창의 첫 요소로 갑니다(앱 결함처럼 보임). 누를 좌표는 켜기 전에 재 둡니다.
-  - `input tap`(주입)은 TalkBack 터치 탐색을 거치지 않습니다. 한 번이 곧 '누르기'이고 포커스는 안 옮겨집니다. `input keycombination`(Alt+→)과 `sendevent` 로도 포커스를 못 옮겼습니다. 그래서 '연 버튼으로 포커스 복귀'처럼 손가락 경로가 필요한 판정은 실기기에서 합니다.
+  - `input tap`(주입)은 TalkBack 터치 탐색을 거치지 않습니다. 한 번이 곧 '누르기'이고 포커스는 안 옮겨집니다. `input keycombination`(Alt·Search+→)과 `sendevent` 로도 포커스를 못 옮겼습니다.
+  - **손가락 경로 재현(D-52, 12-17)**: '버튼에 포커스 → 두 번 눌러 열기'를 이렇게 만듭니다.
+    - `input keyevent KEYCODE_TAB`·`KEYCODE_DPAD_DOWN`(주입)으로 키보드 포커스를 옮기면 TalkBack 포커스가 따라갑니다. 녹화·캡처로 초록 테두리가 원하는 버튼에 왔는지 봅니다.
+    - 그 버튼을 `input tap` 으로 누릅니다. 터치 모드로 돌아가며 열리고, TalkBack 의 마지막 포커스 = 그 버튼이라 손가락 경로와 같습니다.
+    - 키보드(Enter)로 열지 않습니다. Android 입력 포커스가 창을 따라 움직여 손가락 경로와 달라집니다.
+    - 닫기는 `input keyevent KEYCODE_BACK`.
+    - 예: `docs/team/qa/evidence/2026-12-17-d52-modal-return/README.md`.
 - **TalkBack 읽는 말을 글자로 보기(D-08·D-12, 12-17)**: 소리를 못 들어도 읽는 말을 확인할 수 있습니다.
   - 개발자 옵션 켜기: `settings put global development_settings_enabled 1`.
   - TalkBack 설정 열기: `am start -n com.google.android.marvin.talkback/com.android.talkback.TalkBackPreferencesActivity`.
   - Advanced settings → Developer settings → **Display speech output** 를 켭니다. 이 단계는 TalkBack 을 켜기 전에 `uiautomator` 로 눌러도 됩니다.
   - 그러면 TalkBack 이 읽는 말이 화면 아래 띠로 뜹니다. `screenrecord` 로 찍고, `ffmpeg -vf fps=4,crop=…` 로 아래쪽만 잘라 바뀐 프레임을 봅니다.
-  - 말 시각: `dumpsys audio` 의 재생 기록에서 `usage=USAGE_ASSISTANCE_ACCESSIBILITY` 인 AudioTrack 의 started/stopped. 다음 말이 앞 말이 끝나고 수십 ms 안에 시작하면 줄 선 것이고, 앞 말이 원래 길이보다 짧으면 끊긴 것입니다.
+  - 말 시각: `dumpsys audio` 의 재생 기록에서 `usage=USAGE_ASSISTANCE_ACCESSIBILITY` 인 AudioTrack 의 started/stopped. 다음 말이 앞 말이 끝나고 수십 ms 안에 시작하면 줄 선 것이고, 앞 말이 원래 길이보다 짧으면 끊긴 것입니다. 이 기록은 짧게만 남으니 녹화 직후 바로 떠 둡니다.
+  - **말 횟수**: `adb logcat -d -v time | grep "TTS dispatch"` — 읽을 때마다 한 줄, 언어(ko-kr·en-us)가 붙습니다. 그 시각의 녹화 프레임(아래 띠)으로 무슨 말인지 맞춥니다. 띠는 몇 초 남아 프레임만으로는 같은 말이 두 번인지 모릅니다.
+  - '음성 출력 표시' 줄이 화면 맨 아래면 누르기가 빗나갈 수 있습니다. 끈 뒤 `uiautomator dump` 의 스위치 `checked` 로 확인합니다(TalkBack 꺼진 상태에서).
   - 말 속도: `settings put secure tts_default_rate 60`(느리게).
   - 끝나면 되돌립니다: Display speech output 끄기, `settings delete global development_settings_enabled`, `settings delete secure tts_default_rate`.
   - 한글은 `input text` 로 칠 수 없습니다. 확인할 때만 가짜 낱말을 영문으로 잠깐 바꾸고 커밋하지 않습니다(`fakeApi.ts`).
@@ -161,7 +171,8 @@
   - 대응:
     - 연 버튼 없이 뜨는 창은 '돌아갈 곳이 마지막 포커스가 된 뒤'에 엽니다(`CheerDialog`, `lastFocusSent`).
     - 창이 닫힌 직후 포커스는 되돌림 뒤로 미룹니다(`ds/Toast` `TOAST_FOCUS_AFTER_MODAL_MS`).
-    - iOS VoiceOver 는 되돌림이 없어 앱 복귀가 필요합니다. 공용 복귀(`useModalFocus`)는 그대로 둡니다.
+    - 공용 복귀(`useModalFocus`)는 iOS 만 300ms 에 앱이 되돌립니다(VoiceOver 는 되돌림이 없음). Android 는 TalkBack 되돌림에 맡기고, 열린 동안 연 버튼이 바뀐 경우만 2초에 되돌립니다(D-52).
+  - 새 창이 열릴 때 TalkBack 은 첫 포커스를 그리는 순서가 아니라 **위치**(맨 위)로 고릅니다. 시트 손잡이처럼 제목 위에 있는 요소는 화면 읽기에서 숨기거나 제목 뒤로 둡니다(D-54).
   - 확인은 '음성 출력 표시' 녹화에서 초록 테두리 위치와 읽는 말을 함께 봅니다. 테두리 없이 읽기만 했다면 포커스가 자리 잡지 않은 것입니다.
 - **소리 확인(D-40, 12-17)**:
   - 무엇이 어느 스트림으로 나오는지: `dumpsys audio` 의 `AudioPlaybackConfiguration … usage=` 와 재생 기록(started/stopped 시각).
