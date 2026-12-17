@@ -123,6 +123,27 @@ test('JS 첫 화면이 그려지면(루트 onLayout) 네이티브 스플래시�
   expect((NativeModules as {SplashModule: {hide: jest.Mock}}).SplashModule.hide).toHaveBeenCalledTimes(1);
 });
 
+// D-22 후속(12-17 에뮬레이터): 앱이 켜진 채 글자 크기를 바꾸면(configChanges 에 fontScale 없음) 액티비티가 다시 만들어진다.
+//   네이티브는 onCreate 마다 스플래시 대기(setKeepOnScreenCondition)를 다시 걸지만 JS 모듈 상태는 프로세스와 함께 남는다.
+//   걷기 신호를 프로세스에 한 번만 보내면 새 액티비티는 3초 안전장치까지 그려지지 않았다(약 2초 멈춤 + 1초 검은 화면).
+test('새 화면 틀(액티비티 재생성 = AppRoot 다시 마운트)마다 첫 onLayout 에 한 번 걷는다 — JS 모듈 상태는 남아 있어도', async () => {
+  const hide = (NativeModules as {SplashModule: {hide: jest.Mock}}).SplashModule.hide;
+  const lay = async () => {
+    const root = screen.getByTestId('app-root');
+    await act(async () => {
+      fireEvent(root, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 780}}});
+      fireEvent(root, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 780}}});
+    });
+  };
+  const first = render(<AppRoot api={createFakeApi()} />);
+  await lay();
+  expect(hide).toHaveBeenCalledTimes(1);
+  first.unmount(); // 액티비티 종료(글자 크기 변경) — resetSplash 는 부르지 않는다(프로세스는 그대로)
+  render(<AppRoot api={createFakeApi()} />);
+  await lay();
+  expect(hide).toHaveBeenCalledTimes(2);
+});
+
 test('복원 대기 화면은 "잠시만요" 글자 대신 심볼만, 2초가 넘으면 그때 "잠시만요"', async () => {
   jest.useFakeTimers();
   const api = createFakeApi();

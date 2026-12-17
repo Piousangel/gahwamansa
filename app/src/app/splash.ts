@@ -2,11 +2,11 @@ import {useEffect, useLayoutEffect, useState} from 'react';
 import {NativeModules} from 'react-native';
 
 // 스플래시 이어가기(SPL_A, docs/design/v3/splash/NOTES-splash.md).
-// 1) 네이티브 스플래시: JS 첫 화면이 그려지면 한 번 걷는다(네이티브 쪽 3초 안전장치는 MainActivity).
+// 1) 네이티브 스플래시: 화면 틀(AppRoot)이 마운트될 때마다 첫 onLayout 에 한 번 걷는다(네이티브 쪽 3초 안전장치는 MainActivity).
+//    네이티브는 액티비티 onCreate 마다 대기를 다시 걸므로(글자 크기 변경 등으로 재생성) 프로세스에 한 번이 아니라 마운트마다(D-22 후속).
 // 2) 첫 화면 심볼 이동: 실행당 한 번, 가운데 164 심볼(네이티브 스플래시와 같은 크기)이 첫 화면 워드마크 옆 40 자리로 날아간다.
 export type SplashTarget = {x: number; y: number; size: number};
 
-let hidden = false;
 // 시작 대기(boot): 앱이 켜진 뒤 첫 "진짜 화면"이 나올 때까지 어느 경로든(첫 실행·어르신·자녀 세션·오프라인)
 // 스플래시와 같은 심볼 대기 화면 하나만 보인다. 첫 로딩 중인 화면은 useBootLoading(true) 로 알린다.
 // 대기 중인 화면이 하나도 없는 상태가 잠깐(BOOT_GRACE_MS) 이어지면 시작 대기를 끝낸다(화면 교체 사이 틈은 무시).
@@ -19,11 +19,8 @@ let target: SplashTarget | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(l => l());
 
+// 한 번 부르기는 부르는 쪽(AppRoot 마운트마다 한 번)이 지킨다. 네이티브 hide 는 몇 번 불러도 같다(ready = true)
 export function hideNativeSplash() {
-  if (hidden) {
-    return;
-  }
-  hidden = true;
   (NativeModules as {SplashModule?: {hide(): void}}).SplashModule?.hide();
 }
 
@@ -112,7 +109,6 @@ export function resetSplash() {
     clearTimeout(endTimer);
     endTimer = null;
   }
-  hidden = false;
   flightDone = false;
   target = null;
   emit();
