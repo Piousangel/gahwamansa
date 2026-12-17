@@ -1,7 +1,7 @@
 // 자녀 UX 승인안(DECISIONS 11-18, ux-improvements-2026-11-18): U2 토스트 자리, U10 응원 취소, U12 C3 공유 뒤 안내,
 // C4 호칭 겹침(시안 C4_title_dup), N3 앱 안 배너(시안 N3_connected), C0 연령 안내
 import React from 'react';
-import {AccessibilityInfo, AppState, PixelRatio, Share, StyleSheet, Text} from 'react-native';
+import {AccessibilityInfo, AppState, PixelRatio, Platform, Share, StyleSheet, Text} from 'react-native';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
@@ -10,7 +10,7 @@ import {Screen} from '../src/ui/Screen';
 import {BottomSheet} from '../src/ui/BottomSheet';
 import {toastBottom} from '../src/ui/toastPlacement';
 import {CHEER_UNDO_MS} from '../src/features/home/useSendCheer';
-import {toastDurationMs, TOAST_MS} from '../src/ui/ds/Toast';
+import {toastDurationMs, TOAST_FOCUS_AFTER_MODAL_MS, TOAST_MS} from '../src/ui/ds/Toast';
 import {findTitleDup} from '../src/features/home/titleDup';
 import {newConnection, parseSeen} from '../src/features/home/newConnection';
 import {NewConnectionBanner} from '../src/features/home/NewConnectionBanner';
@@ -307,6 +307,51 @@ describe('D-17a 화면 읽기 켜짐: 응원 보냄 토스트 10초 + 초점 되
       expect(focusCalls()).toBe(afterExpire + 1);
     } finally {
       jest.useRealTimers();
+    }
+  });
+
+  // D-53(12-17 에뮬레이터): Android 는 시트가 닫히면 TalkBack 이 아래 창의 마지막 포커스로 되돌린다(닫히고 약 0.7~1.3초).
+  // 600ms 에 보낸 '되돌리기' 포커스는 읽히기만 하고 이 되돌림에 덮였다. 그래서 닫힘 + TOAST_FOCUS_AFTER_MODAL_MS 에 보내고,
+  // 그만큼 토스트(= 되돌리기 창)도 늦게 닫아 포커스가 간 뒤 남는 시간은 위(iOS, 600ms)와 같게 한다. iOS VoiceOver 는 되돌림이 없어 위 시험 그대로
+  test('D-53 Android 화면 읽기: 시트가 닫히고 TalkBack 되돌림 뒤에 "되돌리기"로 가고, 되돌리기 시간은 줄지 않는다', async () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    focus.mockClear();
+    const api = createFakeApi({consented: true, parentTitle: '엄마'});
+    const send = jest.spyOn(api, 'sendCheer');
+    jest.useFakeTimers();
+    try {
+      await pickCheerSr(api);
+      const focusCalls = () => focus.mock.calls.filter(c => c[1] === 'focus').length;
+      const label = () => (focus.mock.calls[focus.mock.calls.length - 1][0] as unknown as {props?: {accessibilityLabel?: string}})?.props?.accessibilityLabel;
+      await act(async () => {
+        jest.advanceTimersByTime(400); // 시트가 닫히며 연 버튼(응원 보내기)으로 가는 초점(300ms)
+      });
+      const before = focusCalls();
+      await act(async () => {
+        jest.advanceTimersByTime(TOAST_FOCUS_AFTER_MODAL_MS - 500); // 되돌림 시간 안: 아직 보내지 않음
+      });
+      expect(focusCalls()).toBe(before);
+      await act(async () => {
+        jest.advanceTimersByTime(200); // 닫힘 + TOAST_FOCUS_AFTER_MODAL_MS 지남: '되돌리기'가 마지막 초점
+      });
+      expect(focusCalls()).toBe(before + 1);
+      expect(label()).toBe('엄마께 보냈어요, 되돌리기');
+      const extra = TOAST_FOCUS_AFTER_MODAL_MS - 600; // 늘어난 대기
+      await act(async () => {
+        jest.advanceTimersByTime(10000 - TOAST_FOCUS_AFTER_MODAL_MS + extra - 200); // 포커스 뒤 9.4초 가까이: 아직 되돌릴 수 있다
+      });
+      expect(send).not.toHaveBeenCalled();
+      expect(screen.getByTestId('toast-action').props.accessibilityState?.disabled).toBe(false);
+      await act(async () => {
+        jest.advanceTimersByTime(600); // 포커스 뒤 9.4초를 넘김: 보냄
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true, writable: true});
     }
   });
 

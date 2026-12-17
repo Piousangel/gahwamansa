@@ -29,6 +29,12 @@ export const TOAST_SCREEN_READER_MS = 10000;
 export const TOAST_BIG_TEXT_MS = 8000;
 
 /**
+ * D-53: Android 에서 시트·대화상자가 닫힌 뒤 '되돌리기'로 포커스를 보내기까지.
+ * TalkBack 되돌림(에뮬레이터 0.7~1.3초)보다 뒤, 느린 기기 여유 포함. 시트·대화상자는 닫힘 애니메이션이 없어(animationType none) 닫힌 시각 = 창이 사라진 시각
+ */
+export const TOAST_FOCUS_AFTER_MODAL_MS = 2500;
+
+/**
  * 토스트 표시 시간 계산 한 곳(D-17·D-17a). 우선순위: 화면 읽기 10초 > 글자 150% 이상 8초 > 기본(호출부 durationMs, 없으면 6초).
  * 응원 되돌리기(기본 4초)처럼 짧게 둔 토스트도 이 규칙으로 늘어난다 — 되돌리기 창 = 표시 시간(U10)이라 함께 늘어난다
  */
@@ -159,6 +165,18 @@ export function ToastProvider({children, bottomOffset = 0}: {children: React.Rea
     [hide],
   );
 
+  // D-53: 시트·대화상자가 닫힌 시각. Android 는 닫히면 TalkBack 이 아래 창에서 마지막으로 포커스했던 곳으로 되돌린다(닫히고 약 0.7~1.3초, 12-17 에뮬레이터).
+  // 그 전에 보낸 '되돌리기' 포커스는 읽히기만 하고 덮인다. 그래서 닫힌 지 TOAST_FOCUS_AFTER_MODAL_MS 안에 보이는 토스트는 그때까지 기다려 포커스한다.
+  // 늘어난 만큼 토스트(= 되돌리기 창)도 늦게 닫아 포커스가 간 뒤 남는 시간은 줄지 않게 한다. iOS VoiceOver 는 되돌림이 없어 전처럼 600ms.
+  // 아래 보이기 효과보다 먼저 선언해야 같은 커밋에서 닫힌 시각이 먼저 적힌다
+  const modalClosedAt = useRef(-Infinity);
+  const prevModals = useRef(modals);
+  useEffect(() => {
+    if (prevModals.current > 0 && modals === 0) {
+      modalClosedAt.current = Date.now();
+    }
+    prevModals.current = modals;
+  }, [modals]);
   // 리뷰 L3: 시트·대화상자가 열려 숨긴 동안에는 읽지도 시간을 세지도 않는다. 닫히면 그때 읽고 처음부터 센다
   const visible = !!toast && modals === 0;
   const announced = useRef(0);
@@ -169,10 +187,14 @@ export function ToastProvider({children, bottomOffset = 0}: {children: React.Rea
       return;
     }
     let cancelFocus: (() => void) | undefined;
+    let later = 0; // 기본 600ms 보다 늦게 포커스한 만큼(되돌리기 창을 그만큼 늘림)
     if (announced.current !== toast.id) {
       announced.current = toast.id;
       if (focusing) {
-        cancelFocus = focusLater(() => actionRef.current, FOCUS_DELAY_MS * 2);
+        // 시트 복귀 포커스(300ms)보다 뒤, Android 에서 시트·대화상자가 막 닫혔으면 TalkBack 되돌림보다도 뒤(D-53)
+        const afterModal = Platform.OS === 'android' ? modalClosedAt.current + TOAST_FOCUS_AFTER_MODAL_MS - Date.now() : 0;
+        later = Math.max(0, afterModal - FOCUS_DELAY_MS * 2);
+        cancelFocus = focusLater(() => actionRef.current, FOCUS_DELAY_MS * 2 + later);
       } else {
         announce(toast.text);
       }
@@ -189,7 +211,7 @@ export function ToastProvider({children, bottomOffset = 0}: {children: React.Rea
       return cancelFocus;
     }
     const id = toast.id;
-    const t = setTimeout(() => hide(id), toastDurationMs(toast.durationMs ?? TOAST_MS, screenReader, PixelRatio.getFontScale()));
+    const t = setTimeout(() => hide(id), toastDurationMs(toast.durationMs ?? TOAST_MS, screenReader, PixelRatio.getFontScale()) + later);
     return () => {
       clearTimeout(t);
       cancelFocus?.();
