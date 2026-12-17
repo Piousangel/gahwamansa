@@ -1,5 +1,6 @@
 // AP-04 배경 음악 연결(시안 PX_music). 음원(CT-04) 전에는 모두 숨김, 음원이 있으면 P3 버튼·P7 첫 완료 권유·P13 행.
 import React from 'react';
+import {AccessibilityInfo} from 'react-native';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
@@ -99,6 +100,27 @@ test('P7 완료 1회 권유(첫날 다음부터, 출처 줄 포함) → 들어 �
   });
   expect(await prefs.bgmEnabled()).toBe(false);
   expect(await prefs.bgmOffered()).toBe(true);
+});
+
+// D-51(12-17 D-13 확인 중 코드에서 발견): 권유·미리 듣기는 연 버튼이 없는 자동 대화상자라 returnFocusRef 가 없다.
+// 화면 읽기가 켜져 있으면 권유 자체가 뜨지 않으므로(useCourseBgm available = 음원 && !화면 읽기) 포커스 복귀가 필요 없다 → 이 전제를 고정한다.
+// 화면 읽기 사용자에게도 권유를 보이게 바꾸면 두 대화상자에 P7 제목으로 돌아가는 returnFocusRef 를 함께 넣는다(권유 → 미리 듣기로 이어질 땐 비움).
+test('D-51 전제: 화면 읽기가 켜져 있으면 P7 음악 권유가 뜨지 않고, 권유한 것으로 남기지도 않는다', async () => {
+  const reader = AccessibilityInfo.isScreenReaderEnabled as jest.Mock;
+  const before = reader.getMockImplementation();
+  reader.mockImplementation(() => Promise.resolve(true));
+  try {
+    setBgmAssetForTest('bgm_test');
+    await prefs.noteFirstDoneDay('2026-01-01'); // 이미 다른 날 코스를 마친 기기(화면 읽기가 꺼져 있으면 권유가 뜨는 조건)
+    await finishCourse();
+    await act(async () => {
+      await new Promise<void>(r => setTimeout(() => r(), 2500)); // 연출이 끝난 뒤(권유가 뜰 시점)까지
+    });
+    expect(screen.queryByTestId('bgm-offer')).toBeNull();
+    expect(await prefs.bgmOffered()).toBe(false); // 화면 읽기를 끄고 마친 다음 완료 때 묻는다
+  } finally {
+    reader.mockImplementation(before);
+  }
 });
 
 test('P13 "배경 음악" 행: 기본 꺼짐, 누르면 켜짐', async () => {
