@@ -7,13 +7,18 @@ import {Image} from 'react-native';
 const SRC_40 = require('./symbol-3d-40.png');
 const SRC_164 = require('./symbol-3d-164.png');
 
-export function BrandSymbol({size = 48}: {size?: number}) {
+// onLoad: 그림이 불러와지면(못 불러와도) 한 번 — 스플래시 넘겨주기가 기다린다(app/splash.ts)
+export function BrandSymbol({size = 48, onLoad}: {size?: number; onLoad?: () => void}) {
   return (
     <Image
       testID="brand-symbol"
       source={size <= 40 ? SRC_40 : SRC_164}
       style={{width: size, height: size}}
       resizeMode="contain"
+      // Android 기본 300ms 서서히 나타남을 끈다: 시스템 스플래시를 이어받는 164 심볼이 투명에서 시작해 빈 화면이 깜빡였다(D-22)
+      fadeDuration={0}
+      onLoad={onLoad}
+      onError={onLoad}
       accessibilityElementsHidden
       importantForAccessibility="no"
     />

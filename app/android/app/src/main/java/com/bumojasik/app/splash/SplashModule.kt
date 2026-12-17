@@ -3,14 +3,28 @@ package com.bumojasik.app.splash
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import android.os.SystemClock
 
-// JS 첫 화면이 그려진 뒤 hide() 를 부른다 → MainActivity 의 setKeepOnScreenCondition 이 풀려 스플래시가 걷힌다.
+// JS 루트가 그려지고 가운데 164 심볼 그림까지 불러와진 뒤 hide(대기 번호) 를 부른다(app/splash.ts useNativeSplashHandOff)
+// → MainActivity 의 setKeepOnScreenCondition 이 풀려 스플래시가 퇴장 애니메이션 없이 바로 떨어진다.
 class SplashModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName() = NAME
 
+  // JS 안전장치가 네이티브 3초보다 먼저 걷도록 지금 화면 틀의 남은 시간을 알려 준다(AppRoot 마운트마다 부름).
+  // 모듈 상수는 JS 인스턴스마다 한 번 읽혀, 글자 크기 변경으로 화면 틀만 다시 만들면 낡은 값이 남았다(리뷰)
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun safetyLeftMs(): Double {
+    val left = SplashState.SAFETY_MS - (SystemClock.uptimeMillis() - SplashState.startedAt.get())
+    return left.coerceIn(0L, SplashState.SAFETY_MS).toDouble()
+  }
+
+  // 지금 화면 틀의 대기 번호(AppRoot 마운트 때 한 번 받아 hide 에 넘긴다)
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun waitId(): Double = SplashState.startedAt.get().toDouble()
+
   @ReactMethod
-  fun hide() {
-    SplashState.ready.set(true)
+  fun hide(id: Double) {
+    SplashState.release(id.toLong())
   }
 
   companion object {
