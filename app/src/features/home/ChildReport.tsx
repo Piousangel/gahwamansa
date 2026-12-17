@@ -137,7 +137,7 @@ function Row({item}: {item: HistoryItem}) {
   return (
     <View testID="child-past-item" style={styles.row} accessible accessibilityLabel={label}>
       <Text role="sub" tone="muted">
-        {`${date} · ${keepTail(q)}`}
+        {`${date}\u00A0· ${keepTail(q)}`}
       </Text>
       <SignPair optionA={item.optionA} optionB={item.optionB} chosen={item.choiceLabel} readLabel={item.choiceLabel} testID="child-past-pair" />
     </View>

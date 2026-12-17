@@ -49,7 +49,7 @@ export function MonthList({parents, testID = 'month-list'}: {parents: ChildParen
         </View>
       ))}
       <Text role="sub" tone="muted">
-        {m.expire_note}
+        {keepTail(m.expire_note)}
       </Text>
     </View>
   );
@@ -60,13 +60,14 @@ function MonthRow({item, who}: {item: MonthItem; who: string | null}) {
   const label = [who, date, item.promptShort, item.choiceLabel, item.care ? `${m.care_label}, ${item.care}` : null].filter(Boolean).join(', ');
   return (
     <View testID="month-row" accessible accessibilityLabel={label} style={styles.row}>
+      {/* N52: '·'는 날짜에 붙여(NBSP) 줄 첫머리로 가지 않게 */}
       <Text role="body" tone="muted">
-        {`${date} · ${keepTail(item.promptShort)}`}
+        {`${date}\u00A0· ${keepTail(item.promptShort)}`}
       </Text>
       <Text role="answerRow">{item.choiceLabel}</Text>
       {item.care ? (
         <Text role="body" testID="month-care">
-          {`${m.care_mark} ${item.care}`}
+          {`${m.care_mark} ${keepTail(item.care)}`}
         </Text>
       ) : null}
     </View>

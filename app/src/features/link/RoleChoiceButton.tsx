@@ -3,6 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {color, FONT_SCALE_MAX} from '../../ui/tokens';
 import {keepAllChildren, koreanTextProps} from '../../ui/koreanText';
 import {Icon} from '../../ui/assets/icons';
+import {keepTail} from '../../lib/keepTail';
 
 // 첫 화면 역할 선택 버튼 전용(D2-C, DECISIONS 11-17). 토큰 규칙("단단한 하단 그림자 폐기"·"눌림은 움직임 없음")의
 // 예외는 이 버튼에만 쓴다: 앱의 첫 탭이라 '누르는 것' 신호가 가장 필요해서. 다른 화면에서 쓰지 않는다.
@@ -22,8 +23,9 @@ export function RoleChoiceButton({tone, title, sub, onPress}: Props) {
         </Text>
         <Icon name="icon-chevron-right" size={26} color={color.ink} />
       </View>
+      {/* N52: 320dp·150% 에서 "가족에게 받은 번호를 / 써요" → 끝 두 어절을 붙인다(읽기 이름은 위 accessibilityLabel 그대로) */}
       <Text {...koreanTextProps} maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.sub}>
-        {keepAllChildren(sub)}
+        {keepAllChildren(keepTail(sub))}
       </Text>
     </Pressable>
   );

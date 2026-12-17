@@ -17,6 +17,8 @@ import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {keepTail} from '../../lib/keepTail';
 
 const f = copy.first;
+// N52: 320dp·150% 에서 "하루 한 장, 우리 집 / 앨범" → 뜻 단위 셋을 붙여 "하루 한 장, / 우리 집 앨범"(NBSP 는 빈칸으로 읽혀 읽는 말은 같다)
+const INTRO_TITLE = keepTail(f.intro_title, 3);
 // 소개 순서 = 코스 순서(사진 → 고르기 → 자판). copy 11절 WR-01
 const ICONS: IconName[] = ['icon-photo', 'icon-family', 'icon-pencil'];
 // 아이콘 원(장식, 색만으로 정보를 전하지 않음): 사진 노랑, 연필 하늘(한글 쓰기 단계와 같은 색), 가족 복숭아
@@ -194,7 +196,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
   if (fullScroll) {
     // 큰 글씨: 하단 고정을 풀고 한 번에 스크롤. 글자 1.6배 이상이면 질문 → 두 버튼을 먼저, 워드마크·소개는 그 아래로(대기열 44 M1).
     //   V4-INDEX 장식 범위 ④ 'FS 200%는 숨기지 말고 순서만 바꾼다'·FS-5 '질문과 두 버튼이 먼저'. 워드마크 먼저면 320×640 200%에서 '자녀 휴대폰이에요'가 반쯤 잘렸다(#272 fs-1)
-    const intro = <Text20 testID="intro-title" size={24} weight="bold">{f.intro_title}</Text20>;
+    const intro = <Text20 testID="intro-title" size={24} weight="bold">{INTRO_TITLE}</Text20>;
     return (
       <Screen scrollEnabled onViewport={askFirst ? fold.onViewport : undefined}>
         {askFirst ? (
@@ -232,7 +234,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
       {brand}
       {showItems ? (
         <View accessible accessibilityLabel={[f.intro_title, ...f.intro.slice(0, itemCount)].join('. ')} style={styles.intro}>
-          <Text20 testID="intro-title" size={24} weight="bold">{f.intro_title}</Text20>
+          <Text20 testID="intro-title" size={24} weight="bold">{INTRO_TITLE}</Text20>
           {f.intro.slice(0, itemCount).map((t, i) => (
             <Animated.View key={ICONS[i]} style={[styles.item, {opacity: items[i], transform: [{translateX: rise(items[i], -8)}]}]}>
               <Animated.View
@@ -250,7 +252,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
           ))}
         </View>
       ) : (
-        <Text20 testID="intro-title" size={24} weight="bold">{f.intro_title}</Text20>
+        <Text20 testID="intro-title" size={24} weight="bold">{INTRO_TITLE}</Text20>
       )}
       </View>
       <View testID="polaroid-area" style={styles.area} onLayout={onArea}>

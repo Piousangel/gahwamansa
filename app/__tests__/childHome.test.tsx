@@ -1,6 +1,6 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, getDefaultNormalizer, render, screen, waitFor} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {formatAnswerDate} from '../src/features/home/formatDate';
@@ -32,6 +32,20 @@ test('최근 답: 호칭 제목, 선택지, 날짜, 대화 제안을 보여 준�
   expect(screen.getByText('2020년 11월 16일')).toBeTruthy(); // 오래된 날짜도 그대로
   expect(screen.getByText('이 답으로 이야기를 시작해 봐요')).toBeTruthy(); // 지난 날 답(C4 확정)
   expectNoPressure();
+});
+
+test('N52: 카드 머리 "엄마의 최근 답"은 끝 두 어절을 붙인다(좁은 칸·큰 글자에서 "답"만 다음 줄로 가지 않게, 읽기 이름은 보통 빈칸)', async () => {
+  const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
+  const api = createFakeApi({
+    parents: [
+      {title: '큰 이모', latest: {prompt: null, choiceLabel: '가을', answeredDate: '2020-11-16'}},
+      {title: '아빠', shared: false},
+    ],
+  });
+  render(<AppRoot api={api} role="child" />);
+  await waitFor(() => screen.getByText('큰 이모의 최근\u00A0답', raw));
+  expect(screen.getByText('아빠의 최근\u00A0답', raw)).toBeTruthy(); // 나누지 않는 분 카드 머리도
+  expect(screen.getAllByTestId('child-home-card')[0].props.accessibilityLabel).toMatch(/^큰 이모의 최근 답, 가을, /);
 });
 
 test('C4 첫날 빈 상태 안 B(#59): 한 줄 + 흐린 예시 카드 2장(예시 칩·점선, 누르는 것 아님) + 이야기 꺼내기 한 줄', async () => {

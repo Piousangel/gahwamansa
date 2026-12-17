@@ -34,7 +34,7 @@ test('N51 줄바꿈: 날짜 줄은 끝 두 어절을 붙여 끝 낱말 하나만
   await openPast();
   await waitFor(() => screen.getByTestId('child-past-item'));
   const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
-  expect(screen.getByText(`${formatAnswerDate('2020-11-16')} · 라디오 듣기와 텔레비전 보기\u00A0중`, raw)).toBeTruthy();
+  expect(screen.getByText(`${formatAnswerDate('2020-11-16')}\u00A0· 라디오 듣기와 텔레비전 보기\u00A0중`, raw)).toBeTruthy(); // N52: '·'는 날짜에 붙인다
   expect(screen.getByTestId('child-past-item').props.accessibilityLabel).toContain('라디오 듣기와 텔레비전 보기 중'); // 읽기 이름은 보통 빈칸
 });
 
