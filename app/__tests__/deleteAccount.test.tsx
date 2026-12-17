@@ -76,7 +76,6 @@ test('#198 리뷰 M: 지우는 중에는 뒤로 링크·안 지울래요·하드
   const del = jest.spyOn(api, 'deleteMyAccount').mockImplementation(hangingDelete); // 끝나지 않는 지우기
   await openChildDelete(api, '내 계정만 지워져요. 부모님의 답과 기록은 남아요');
   await press('계정 지우기');
-  await press('계정 지우기');
   await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
   // #206 후속: 뒤로 링크는 '사용 안 함'으로 읽히고(비활성 모양), 진행은 위험 버튼 글자 '지우고 있어요'가 보여 준다
   expect(screen.getByTestId('back-link').props.accessibilityState).toMatchObject({disabled: true});
@@ -131,7 +130,6 @@ describe('#208 리뷰 H1: 지우기 화면 안전망 시간 제한(50초, 요청
     const say = jest.spyOn(require('react-native').AccessibilityInfo, 'announceForAccessibility');
     say.mockClear();
     jest.useFakeTimers();
-    await press('계정 지우기');
     await press('계정 지우기');
     expect(screen.getByText('지우고 있어요')).toBeTruthy();
     expect(say.mock.calls.filter(c => c[0] === '지우고 있어요')).toHaveLength(1); // #208 리뷰 L: 화면 읽기에도 한 번
@@ -214,7 +212,6 @@ describe('#208 리뷰 H1: 지우기 화면 안전망 시간 제한(50초, 요청
       .mockRejectedValueOnce(new ServerError('delete_my_account', 'no_profile', 'P0001'));
     await openChildDelete(api, '내 계정만 지워져요. 부모님의 답과 기록은 남아요');
     jest.useFakeTimers();
-    await press('계정 지우기');
     await press('계정 지우기');
     await act(async () => {
       jest.advanceTimersByTime(50500);
@@ -300,7 +297,6 @@ test('자녀: 내 계정만 삭제된 경우 결과 문구', async () => {
   expect(screen.queryByText('부모님의 기록도 함께 지워져요')).toBeNull();
   expect(screen.getByText('되돌릴 수 없어요')).toBeTruthy(); // #197: 본문에서 뺀 경고는 빨간 머리글(warn_label)이 한 번 맡는다
   await press('계정 지우기');
-  await press('계정 지우기');
   await waitFor(() => screen.getByText('내 계정이 지워졌어요'));
 });
 
@@ -311,8 +307,23 @@ test('0049: 가족과 연결하기 전 자녀 계정(scope none)은 호칭 기�
   expect(screen.queryByText(/함께 지워져요/)).toBeNull();
   expect(screen.getByText('되돌릴 수 없어요')).toBeTruthy(); // #197: 가족 연결 전에도 빨간 머리글은 그려진다
   await press('계정 지우기');
-  await press('계정 지우기'); // 마지막 자녀용 '지우기' 입력 없이
   await waitFor(() => screen.getByText('내 계정이 지워졌어요'));
+});
+
+// 12-17 에뮬레이터(360×780 150%·200%): 자녀가 남는 경우 첫 누름에 화면이 그대로라 '안 눌린 것'처럼 보이고 두 번째 누름에 지워졌다.
+//   시안 C8(자녀가 남는 경우)은 기본 → 지우는 중 → 실패뿐(두 번째 확인 없음). 2단계는 '지우기' 글자 칸이 나오는 마지막 자녀(family)만
+describe.each([
+  ['child', '내 계정만 지워져요. 부모님의 답과 기록은 남아요'],
+  ['none', '가족과 연결하기 전이라 지울 가족 기록은 없어요. 로그인 정보, 약관 동의 기록, 알림 받기 정보가 지워져요'],
+] as const)('자녀 scope %s: 계정 지우기는 한 번 누르면 바로 지운다', (deleteScope, body) => {
+  test('첫 누름에 지우기 요청, 결과 화면으로', async () => {
+    const api = createFakeApi({deleteScope});
+    const del = jest.spyOn(api, 'deleteMyAccount');
+    await openChildDelete(api, body);
+    await press('계정 지우기');
+    expect(del).toHaveBeenCalledTimes(1);
+    await waitFor(() => screen.getByText('내 계정이 지워졌어요'));
+  });
 });
 
 test('PR1 리뷰 M2: scope none 이면 호칭(가족 요약)을 묻지 않는다, 가족이 있으면 묻는다', async () => {
@@ -483,7 +494,6 @@ describe('#146 리뷰 H1: no_profile 은 지우지 못한 것(로그인 정보 �
     const api = createFakeApi({deleteScope: 'child'});
     jest.spyOn(api, 'deleteMyAccount').mockRejectedValue(new ServerError('delete_my_account', 'no_profile', 'P0001'));
     await openChildDelete(api, '내 계정만 지워져요. 부모님의 답과 기록은 남아요');
-    await press('계정 지우기');
     await press('계정 지우기');
     await waitFor(() => screen.getByText('로그인이 풀려 지워지지 않았어요'));
     expect(screen.getByText('다시 로그인한 뒤 해 주세요')).toBeTruthy();

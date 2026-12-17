@@ -240,9 +240,11 @@ export function DeleteAccountScreen({role}: Props) {
     ? {label: failed.button, onPress: run, loading: busy, loadingLabel: dl, buttonRef: child ? undefined : yesRef} // L1: 다시 하기도 같은 자리라 포커스 되돌림 ref 유지
     : !child
       ? {label: dp.yes, onPress: () => setConfirm2(true), loading: busy, loadingLabel: dl, buttonRef: yesRef}
-      : stage === 1
-        ? {label: dc.danger, onPress: () => setStage(2), disabled: scope === null}
-        : {label: dc.danger, onPress: run, disabled: !confirmEnabled, loading: busy, loadingLabel: dl};
+      : // 12-17: 2단계는 '지우기' 글자 칸이 나오는 마지막 자녀(strong)만. 자녀가 남거나(child) 가족 전(none)이면 바뀌는 것 없는
+        //   2단계가 '안 눌린 것'처럼 보여(에뮬레이터 150%·200%) 시안 C8 대로 한 번에 지운다. 범위 조회 중(null)에는 누를 수 없다
+        strong && stage === 1
+        ? {label: dc.danger, onPress: () => setStage(2)}
+        : {label: dc.danger, onPress: run, disabled: scope === null || !confirmEnabled, loading: busy, loadingLabel: dl};
 
   const heading = !child
     ? dp.title
