@@ -6,9 +6,18 @@ import {AccessibilityInfo} from 'react-native';
 /** 화면 진입·창 열림/닫힘 직후엔 포커스가 튕기므로 300ms 뒤에 옮긴다(R2). */
 export const FOCUS_DELAY_MS = 300;
 
+// D-13: 앱이 마지막으로 접근성 포커스를 보낸 요소. TalkBack 은 별도 창(대화상자·시트)이 닫히면 아래 창에서 마지막으로 포커스했던 곳으로 되돌린다.
+// 그래서 연 버튼 없이 뜨는 대화상자(P8 응원)는 이것이 돌아갈 제목인지 보고 띄운다.
+let lastSent: unknown = null;
+/** 앱이 마지막으로 포커스를 보낸 요소(없으면 null). */
+export function lastFocusSent(): unknown {
+  return lastSent;
+}
+
 /** 호스트 요소에 접근성 포커스. 보조 기능이라 실패해도 화면은 그대로. */
 export function focusNode(node: unknown) {
   if (!node) return;
+  lastSent = node;
   try {
     AccessibilityInfo.sendAccessibilityEvent(node as never, 'focus');
   } catch {

@@ -4,7 +4,7 @@ import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BottomTabBarHeightContext} from '@react-navigation/bottom-tabs';
 import {color, layout, space} from './tokens';
-import {registerScreenTitleGetter, ScreenTitleContext} from './screenTitle';
+import {focusNode, registerScreenTitleGetter, ScreenTitleContext} from './screenTitle';
 import {useReportDock} from './toastPlacement';
 import {MORE_BAND_H} from './ds/MoreBand';
 
@@ -193,14 +193,8 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
           return;
         }
         t = setTimeout(() => {
-          const node = initialFocusRef?.current ?? tops.current[0] ?? bodies.current[0];
-          if (node) {
-            try {
-              AccessibilityInfo.sendAccessibilityEvent(node as never, 'focus'); // 호스트 요소 ref 를 바로 받는 API
-            } catch {
-              // 포커스는 보조 기능: 실패해도 화면은 그대로
-            }
-          }
+          // 포커스는 보조 기능: 실패해도 화면은 그대로. 마지막 포커스로 기록된다(D-13 lastFocusSent)
+          focusNode(initialFocusRef?.current ?? tops.current[0] ?? bodies.current[0]);
         }, TITLE_FOCUS_MS);
       })
       .catch(() => {});

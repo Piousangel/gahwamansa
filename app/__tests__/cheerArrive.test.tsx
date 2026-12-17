@@ -1,7 +1,7 @@
 import React from 'react';
 import {AccessibilityInfo} from 'react-native';
 import {act, render, screen, waitFor} from '@testing-library/react-native';
-import {press, toHomeConsented} from '../testUtils/flow';
+import {press, pressBackLink, pressCourseNext, toHomeConsented} from '../testUtils/flow';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
 import {kstDateLine} from '../src/features/course/stamps';
@@ -158,6 +158,67 @@ test('알겠어요로 닫히면 포커스를 코스 홈 제목으로 돌려준�
     send.mock.calls.some(c => (c[0] as unknown as {props?: {accessibilityLabel?: string}})?.props?.accessibilityLabel === kstDateLine()); // 코스 홈 제목 = 날짜 줄(P3 v4)
   await waitFor(() => expect(toTitle()).toBe(true));
   send.mockRestore();
+});
+
+// D-13(12-17 에뮬레이터, TalkBack '음성 출력 표시'): 응원이 코스 홈 제목 포커스(마운트 300ms 뒤)보다 먼저 뜨면
+// 제목은 읽히기만 하고 포커스가 자리 잡지 못했다. 그래서 닫을 때 TalkBack 창 복원이 제목이 아니라 '지금 할 차례' 행으로 갔다.
+// 기준: 대화상자가 보이는 순간, 앱이 마지막으로 포커스를 보낸 곳이 코스 홈 제목(날짜 줄)이어야 한다.
+describe('D-13: 화면 읽기가 켜져 있으면 응원은 코스 홈 제목이 마지막 포커스가 된 뒤에 뜬다', () => {
+  // jest 기본 모의(jest.fn)라 spyOn·mockRestore 대신 구현을 바꿨다가 되돌린다(readAloud 시험과 같은 방식)
+  const reader = AccessibilityInfo.isScreenReaderEnabled as unknown as jest.Mock;
+  let send: jest.SpyInstance;
+  beforeEach(() => {
+    reader.mockImplementation(() => Promise.resolve(true));
+    send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
+  });
+  afterEach(() => {
+    send.mockRestore();
+    reader.mockImplementation(() => Promise.resolve(false));
+  });
+  const label = (c: unknown[]) => (c[0] as {props?: {accessibilityLabel?: string}} | undefined)?.props?.accessibilityLabel;
+  const lastIsTitle = () => {
+    const calls = send.mock.calls.filter(c => c[1] === 'focus');
+    return calls.length > 0 && label(calls[calls.length - 1]) === kstDateLine();
+  };
+  // 대화상자가 처음 보인 순간의 판정(대화상자 자신의 제목 포커스는 그 뒤 300ms)
+  const whenShown = async (timeout = 4000) => {
+    let atShow: boolean | null = null;
+    await waitFor(
+      () => {
+        screen.getByText('가족이 보낸 응원이에요');
+        atShow ??= lastIsTitle();
+      },
+      {timeout},
+    );
+    return atShow;
+  };
+
+  test('바로 받아 온 경우: 제목 포커스(300ms)가 간 뒤에 뜬다', async () => {
+    await home({cheers: ['love_you']});
+    expect(await whenShown()).toBe(true);
+  });
+
+  test('로딩 화면이 먼저 제목 포커스를 받은 경우(리뷰 12-17): 날짜 줄 제목으로 옮긴 뒤에 뜬다', async () => {
+    const api = createFakeApi({linked: true, consented: true, cheers: ['love_you']});
+    const later = <T,>(f: () => Promise<T>) => () => new Promise<T>(r => setTimeout(() => r(f()), 600));
+    const start = api.startToday.bind(api); // 모의로 바꾸기 전에 원본을 잡는다
+    const get = api.getTodayContent.bind(api);
+    jest.spyOn(api, 'startToday').mockImplementation(later(start));
+    jest.spyOn(api, 'getTodayContent').mockImplementation(later(get));
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'), {timeout: 3000});
+    expect(await whenShown()).toBe(true);
+  }, 15000);
+
+  test('기다리는 사이 단계로 갔다 돌아와도(리뷰 12-17): 응원을 잃지 않고, 돌아온 포커스 뒤 제목으로 옮긴 다음 뜬다', async () => {
+    await home({cheers: ['love_you']});
+    await pressCourseNext(); // 대화상자가 뜨기 전(1초 안)에 첫 단계로
+    await waitFor(() => screen.getByRole('button', {name: '다 봤어요'}));
+    expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull();
+    await pressBackLink();
+    await waitFor(() => screen.getByTestId('date-line'));
+    expect(await whenShown()).toBe(true);
+  }, 15000);
 });
 
 test('코스 홈 진입은 start_today(0024)를 한 번 부른다', async () => {
