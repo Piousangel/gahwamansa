@@ -35,6 +35,9 @@ type Props = {
   onBack?: () => void;
   /** TalkBack R12: 닫히면 포커스를 돌려줄 요소(이 대화상자를 연 버튼) */
   returnFocusRef?: RefObject<unknown>;
+  /** 여는 그리기에서 연 버튼이 사라지고 returnFocusRef 가 다른 요소를 가리킬 때 true(200% 자판 '다 썼어요' → Dock 버튼).
+   *  TalkBack 은 돌아갈 요소가 없으니 Android 도 닫힌 뒤 앱이 보낸다(useModalFocus). 닫히는 그리기의 값으로 본다 */
+  returnFocusReplaced?: boolean;
   /** 모달 안 오류 한 줄(리뷰 M2: 모달 위 토스트는 Modal 창 밑에 그려져 안 보인다). 버튼 바로 위, 화면 읽기 polite */
   error?: string | null;
   testID?: string;
@@ -45,9 +48,9 @@ type Props = {
  * 접근성: alertdialog + accessibilityViewIsModal(iOS), Android 는 Modal 이 별도 창이라 TalkBack 포커스가 안에 갇힌다.
  * 열리면 300ms 뒤 포커스가 제목으로, 닫히면 연 버튼으로(TalkBack R2·R12). 열기 모션은 불투명도만 300ms(동작 줄이기면 바로).
  */
-export function Dialog({visible, title, body, children, actions, warningLabel, onBack, returnFocusRef, error, testID}: Props) {
+export function Dialog({visible, title, body, children, actions, warningLabel, onBack, returnFocusRef, returnFocusReplaced, error, testID}: Props) {
   const titleRef = useRef<React.ComponentRef<typeof View>>(null);
-  const openFocus = useModalFocus(visible, titleRef, returnFocusRef);
+  const openFocus = useModalFocus(visible, titleRef, returnFocusRef, returnFocusReplaced);
   useToastModalGuard(visible); // 열려 있는 동안 토스트를 띄우지 않는다(UX U2)
   const {opacity, start} = useFadeIn(visible);
 

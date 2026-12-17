@@ -38,8 +38,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function toP6() {
-  render(<AppRoot api={createFakeApi({linked: true, consented: true, completedSteps: ['photo', 'question']})} role="parent" restore />);
+async function toP6(extra: Parameters<typeof createFakeApi>[0] = {}) {
+  render(<AppRoot api={createFakeApi({linked: true, consented: true, completedSteps: ['photo', 'question'], ...extra})} role="parent" restore />);
   await waitFor(() => screen.getByTestId('date-line'));
   await pressCourseNext();
   return waitFor(() => screen.getByLabelText('낱말 쓰는 칸'));
@@ -87,6 +87,83 @@ test('#192 리뷰 L1: 200% 자판 열림에서 다 썼어요 아래 영문 안�
   });
   const mt = StyleSheet.flatten(screen.getByTestId('kb-roman-wrap').props.style)?.marginTop ?? 0;
   expect(mt).toBeGreaterThan(0);
+});
+
+// 12-17 후속 리뷰(D-52): 200% 자판 열림의 줄 안 '다 썼어요'로 시트를 열면 그 버튼은 사라지고 같은 ref 에 Dock 버튼이 붙는다.
+// 대화상자에 '연 버튼이 바뀜'을 알려 줘야 닫힌 뒤(저장이 느리거나 실패해 화면에 남을 때) 포커스를 되돌린다. Dock 에서 열면 알리지 않는다
+test("D-52: 200% 줄 안 '다 썼어요'로 연 시트는 returnFocusReplaced, Dock 에서 열면 아니다", async () => {
+  const {Dialog} = require('../src/ui/Dialog');
+  mockFontScale = 2;
+  const input = await toP6();
+  await openKb(input);
+  await act(async () => {
+    fireEvent.changeText(input, '가');
+  });
+  await act(async () => {
+    fireEvent.press(within(screen.getByTestId('kb-done-inline')).getByRole('button', {name: '다 썼어요'}));
+    (kbHandlers.keyboardDidHide ?? []).forEach(f => f());
+  });
+  const sheet = () => screen.UNSAFE_getAllByType(Dialog).find(d => typeof d.props.returnFocusReplaced === 'boolean');
+  expect(sheet()?.props.visible).toBe(true);
+  expect(sheet()?.props.returnFocusReplaced).toBe(true);
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', {name: '다시 써 볼게요'}));
+  });
+  // 리뷰: '다시 써 볼게요'는 화면이 입력 칸으로 보낸다 — 닫히는 그리기에서 끈다
+  expect(sheet()?.props.visible).toBe(false);
+  expect(sheet()?.props.returnFocusReplaced).toBe(false);
+  await act(async () => {
+    (kbHandlers.keyboardDidHide ?? []).forEach(f => f());
+    fireEvent(input, 'blur');
+  });
+  await act(async () => {
+    fireEvent.press(within(screen.getByTestId('screen-dock')).getByRole('button', {name: '다 썼어요'}));
+  });
+  expect(sheet()?.props.visible).toBe(true);
+  expect(sheet()?.props.returnFocusReplaced).toBe(false);
+});
+
+// 리뷰: '이대로 마칠게요' 뒤 저장이 실패하면 Dock 이 오류 Dock('다시 하기')으로 바뀐다. 그 버튼이 대화상자가 되돌릴 ref 에 붙어야
+// 2초 되돌리기가 갈 곳이 있다(같은 자리, 다음에 할 일)
+test("D-52: 줄 안 '다 썼어요' → 이대로 마칠게요 저장 실패 — 오류 Dock '다시 하기'가 대화상자가 되돌릴 ref 에 붙는다", async () => {
+  const {Dialog} = require('../src/ui/Dialog');
+  mockFontScale = 2;
+  const input = await toP6({failRecord: 1});
+  await openKb(input);
+  await act(async () => {
+    fireEvent.changeText(input, '가');
+  });
+  await act(async () => {
+    fireEvent.press(within(screen.getByTestId('kb-done-inline')).getByRole('button', {name: '다 썼어요'}));
+    (kbHandlers.keyboardDidHide ?? []).forEach(f => f());
+  });
+  const sheet = screen.UNSAFE_getAllByType(Dialog).find(d => typeof d.props.returnFocusReplaced === 'boolean');
+  const back = sheet?.props.returnFocusRef;
+  expect(back).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', {name: '이대로 마칠게요'}));
+  });
+  await waitFor(() => screen.getByTestId('step-error'));
+  expect(within(screen.getByTestId('screen-dock')).getByRole('button', {name: '다시 하기'})).toBeTruthy();
+  expect(screen.UNSAFE_getAllByProps({label: '다시 하기'}).some(n => n.props.buttonRef === back)).toBe(true);
+});
+
+// 리뷰: 200% 자판 열림에서 자판 '완료' 키로 연 시트는 연 것이 입력 칸이다(TalkBack 이 입력 칸으로 되돌림) — 알리지 않는다
+test("D-52: 200% 자판 '완료' 키로 연 시트는 returnFocusReplaced 가 아니다", async () => {
+  const {Dialog} = require('../src/ui/Dialog');
+  mockFontScale = 2;
+  const input = await toP6();
+  await openKb(input);
+  await act(async () => {
+    fireEvent.changeText(input, '가');
+  });
+  await act(async () => {
+    fireEvent(input, 'submitEditing');
+    (kbHandlers.keyboardDidHide ?? []).forEach(f => f());
+  });
+  const sheet = screen.UNSAFE_getAllByType(Dialog).find(d => typeof d.props.returnFocusReplaced === 'boolean');
+  expect(sheet?.props.visible).toBe(true);
+  expect(sheet?.props.returnFocusReplaced).toBe(false);
 });
 
 test('100% 자판 열림은 Dock 그대로(결정 b 는 200%에서만)', async () => {

@@ -222,9 +222,86 @@ describe('Dialog(어르신 대화상자)', () => {
     }
   });
 
-  // D-52 리뷰: 열리는 그 순간 연 버튼이 다른 요소로 바뀌면(예: 200% 자판 열림의 '다 썼어요' — 누르면 자판이 닫히며 줄 안 버튼이 사라지고
-  // 같은 ref 에 Dock 버튼이 붙는다) TalkBack 은 되돌아갈 요소가 없다. 그때는 Android 도 앱이 되돌린다 — TalkBack 되돌림 시간 뒤에(읽기를 끊지 않게)
-  test('D-52 Android: 열릴 때 연 버튼이 바뀌었으면(같은 커밋 포함) 닫힌 뒤 MODAL_RETURN_FALLBACK_MS 에 새 연 버튼으로', () => {
+  // D-52 리뷰: 열려 있는 동안 연 버튼이 다른 요소로 바뀌면(다시 붙음) TalkBack 은 되돌아갈 요소가 없다.
+  // 그때는 Android 도 앱이 되돌린다 — TalkBack 되돌림 시간 뒤에(읽기를 끊지 않게)
+  // 12-17 후속: 여는 커밋에서 바뀐 것은 누를 때 손으로 넣은 ref(아래 시험)와 가를 수 없어 '열린 동안'만 본다
+  test('D-52 Android: 열린 동안 연 버튼이 바뀌었으면 닫힌 뒤 MODAL_RETURN_FALLBACK_MS 에 새 연 버튼으로', () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
+    jest.useFakeTimers();
+    const spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    try {
+      const opener: {current: unknown} = {current: {tag: 'inline-done'}};
+      render(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      screen.rerender(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      const dock = {tag: 'dock-done'};
+      opener.current = dock; // 열린 동안 바뀜(다시 붙음)
+      spy.mockClear();
+      screen.rerender(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS - 100));
+      expect(spy).not.toHaveBeenCalled(); // TalkBack 되돌림 시간 안에는 보내지 않는다
+      act(() => jest.advanceTimersByTime(200));
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith(dock, 'focus');
+    } finally {
+      spy.mockRestore();
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true, writable: true});
+    }
+  });
+
+  // 12-17 후속(D-15 녹화): 누를 때 손으로 ref 에 행을 넣고 여는 화면(ChildSettings 이름 행·ParentFamily 그만두기 행)은
+  // 닫혀 있는 동안 ref 가 비었거나(처음 들어옴) 지난번 행이다(다른 행). 그것을 '바뀜'으로 보면 2초 되돌리기가 돌아,
+  // 그 사이 사용자가 옮긴 TalkBack 포커스를 행으로 끌어왔다(에뮬레이터 evidence/2026-12-17-d52-record-at-open)
+  describe('D-52 Android: 누를 때 손으로 넣은 연 버튼은 바뀐 것이 아니다', () => {
+    const os = Platform.OS;
+    let spy: jest.SpyInstance;
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
+      jest.useFakeTimers();
+      spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      spy.mockRestore();
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true, writable: true});
+    });
+    const cycle = (opener: {current: unknown}, row: unknown) => {
+      opener.current = row; // onPress: 행을 넣고
+      screen.rerender(<Dialog visible title="무엇을 할까요?" actions={actions()} returnFocusRef={opener} />); // 연다
+      spy.mockClear();
+      screen.rerender(<Dialog visible={false} title="무엇을 할까요?" actions={actions()} returnFocusRef={opener} />);
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS + 1000));
+    };
+    test('처음(닫혀 있는 동안 비어 있던 ref) — 되돌리지 않는다', () => {
+      const opener: {current: unknown} = {current: null};
+      render(<Dialog visible={false} title="무엇을 할까요?" actions={actions()} returnFocusRef={opener} />);
+      cycle(opener, {tag: 'row-a'});
+      expect(spy).not.toHaveBeenCalled();
+    });
+    test('열 때 연 버튼이 아직 없다가 나중에 붙어도 — 되돌리지 않는다(무엇이 열었는지 모름, 리뷰)', () => {
+      const opener: {current: unknown} = {current: null};
+      render(<Dialog visible={false} title="무엇을 할까요?" actions={actions()} returnFocusRef={opener} />);
+      screen.rerender(<Dialog visible title="무엇을 할까요?" actions={actions()} returnFocusRef={opener} />);
+      opener.current = {tag: 'late'};
+      spy.mockClear();
+      screen.rerender(<Dialog visible={false} title="무엇을 할까요?" actions={actions()} returnFocusRef={opener} />);
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS + 1000));
+      expect(spy).not.toHaveBeenCalled();
+    });
+    test('두 번째로 다른 행을 눌러 열어도 — 되돌리지 않는다', () => {
+      const opener: {current: unknown} = {current: null};
+      render(<Dialog visible={false} title="무엇을 할까요?" actions={actions()} returnFocusRef={opener} />);
+      cycle(opener, {tag: 'row-a'});
+      cycle(opener, {tag: 'row-b'});
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
+
+  // 12-17 후속 리뷰: 여는 그리기 안에서 연 버튼이 바뀌는 곳(200% 자판 '다 썼어요' → 자판이 닫히며 같은 ref 에 Dock 버튼)은
+  // 값으로는 손으로 넣은 ref 와 가를 수 없다. 부르는 쪽이 returnFocusReplaced 로 알려 주면 닫힌 뒤 되돌린다
+  // ('이대로 마칠게요' 뒤 저장이 느리거나 실패해 화면에 남을 때 TalkBack 은 돌아갈 요소가 없다)
+  test('D-52 Android: returnFocusReplaced 면 여는 그리기에서 바뀐 연 버튼으로 닫힌 뒤 MODAL_RETURN_FALLBACK_MS 에', () => {
     const os = Platform.OS;
     Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
     jest.useFakeTimers();
@@ -233,15 +310,37 @@ describe('Dialog(어르신 대화상자)', () => {
       const opener: {current: unknown} = {current: {tag: 'inline-done'}};
       render(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
       const dock = {tag: 'dock-done'};
-      opener.current = dock; // 여는 커밋에서 바뀜
-      screen.rerender(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      opener.current = dock; // 여는 그리기에서 바뀜
+      screen.rerender(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} returnFocusReplaced />);
       spy.mockClear();
-      screen.rerender(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      screen.rerender(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} returnFocusReplaced />);
       act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS - 100));
-      expect(spy).not.toHaveBeenCalled(); // TalkBack 되돌림 시간 안에는 보내지 않는다
+      expect(spy).not.toHaveBeenCalled();
       act(() => jest.advanceTimersByTime(200));
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy).toHaveBeenCalledWith(dock, 'focus');
+    } finally {
+      spy.mockRestore();
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true, writable: true});
+    }
+  });
+
+  // 리뷰: returnFocusReplaced 는 닫히는 그리기의 값으로 본다 — 부르는 쪽이 닫으며 직접 포커스를 보내면('다시 써 볼게요' → 입력 칸) false 로 돌려 되돌리지 않게
+  test('D-52 Android: 닫힐 때 returnFocusReplaced 를 끄면 되돌리지 않는다', () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
+    jest.useFakeTimers();
+    const spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    try {
+      const opener: {current: unknown} = {current: {tag: 'inline-done'}};
+      render(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      opener.current = {tag: 'dock-done'};
+      screen.rerender(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} returnFocusReplaced />);
+      spy.mockClear();
+      screen.rerender(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} returnFocusReplaced={false} />);
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS + 1000));
+      expect(spy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
       jest.useRealTimers();
