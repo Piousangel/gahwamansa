@@ -33,3 +33,7 @@
 - 맥 부하가 아주 높으면(load 150 이상) 앱·System UI 가 '응답 없음'을 띄운다. 우리 앱 창이면 'Wait'를 누르고, 계속되면 부하가 내려간 뒤 다시 한다.
 - zsh 에서 `for c in "960x1920 1.3 이름"; do p1c.sh $c; done` 은 인자를 나누지 않는다 → `bash -c` 안에서 돌리거나 인자를 따로 쓴다.
 - 앱이 화면에 쓰는 줄바꿈 방지 문자(NBSP) 때문에 Maestro 정규식의 `' '` 가 맞지 않는다 → `.` 을 쓴다(D-45).
+- **`adb shell input text` 은 키 이벤트라 기기를 '터치 모드' 밖으로 꺼낸다**(12-17). 그 상태에서 포커스된 입력칸이 사라지면(인증번호 6자리 자동 확인 → 다음 화면) 안드로이드가 다음 칸에 포커스를 주고 스크롤 목록을 그쪽으로 내린다 — 호칭 화면(C1) 150%가 세 줄 내려간 채 열려 앱 버그로 오인했다. 버튼에는 포커스 테두리(회색 면)도 그려진다. 실제 사용자는 화면 자판을 눌러 터치 모드가 유지되므로 이 현상이 없다(화면 자판 좌표를 눌러 입력하면 정상 — 확인). 화면을 판정하는 캡처 전에는 **화면 자판을 좌표로 누르거나, 아무 빈 곳을 한 번 탭해 터치 모드로 되돌린 뒤** 찍는다. 확인: `adb shell dumpsys window | grep mInTouchMode`.
+- **`pm clear` 로 앱 데이터를 지우면 Metro 주소도 지워져** 에뮬레이터 기본값(10.0.2.2:8081)으로 붙으려다 빨간 'Unable to load script'가 뜬다. `debug_http_host` 를 다시 넣는다: `<map><string name="debug_http_host">localhost:8092</string></map>` 를 `/data/local/tmp/` 에 올린 뒤 `adb shell "run-as com.bumojasik.app.staging sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/rnprefs.xml shared_prefs/com.bumojasik.app.staging_preferences.xml'"`.
+- fake 자녀 로그인: 이메일 아무거나 → 인증번호 **246810**(부모님 연결 번호 123456 과 다름, `fakeApi.ts`). fake 에는 화면에서 부모님 연결을 흉내 낼 길이 없다 — 자녀 홈·지난 날을 보려면 확인용 작업 트리에서만 `selectApi.ts` 의 `createFakeApi()` 에 `{childLinked: true, consented: true, consentVersion: 'v6'}` 를 잠시 넣고, 끝나면 되돌린다(커밋 금지).
+- 에뮬레이터(`google_apis` 이미지)에도 TalkBack(`com.google.android.marvin.talkback`)과 Google TTS 가 있다. 다만 낱말 쓰기(P6)는 한글을 쳐야 해서 `input text`(ASCII만)로는 일치 상태를 만들 수 없다 — D-12 같은 P6 화면 읽기 확인은 실기기.
