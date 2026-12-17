@@ -28,6 +28,8 @@
 ### 3-1. 신청서 문구 (12-13 확정, 만들 때 그대로 붙여 넣기)
 폼 서비스는 **Google 설문지**를 권한다(테스터는 어차피 구글 계정이 있어야 하고, Play 테스터 목록도 Gmail이라 옮기기 쉬움). 다른 서비스를 쓰면 아래 '저장되는 곳'과 값 두 개를 그 회사·나라로 바꾼다. 만드는 것은 사용자(오너) 몫이고, 만든 뒤 링크를 값 파일 `joinFormUrl`에 넣으면 /join 페이지가 게시 대상이 된다.
 
+**12-17: 신청서 만듦**(총괄이 오너 Google 계정에서, 아래 문구·문항·설정 그대로). 응답 링크와 아래 값 두 개, 감사 방식은 `docs/team/legal/publish-drafts/values.example.json`에 넣었다. /join 게시와 모집 글은 총괄 승인·오너 확인 뒤.
+
 Google 설문지일 때 값 파일(`values.example.json` 형식):
 - `joinFormService`: `Google 설문지(Google LLC, 개인정보 문의 support.google.com/policies/troubleshooter/2990837)` — 방침 6절 Google 행과 같은 문의처
 - `joinFormCountry`: `미국 등 Google 데이터센터가 있는 나라`

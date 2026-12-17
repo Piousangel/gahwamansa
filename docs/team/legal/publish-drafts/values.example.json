@@ -19,8 +19,8 @@
   "hostingVisitorLogNote": "",
   "overseasTransferNote": "",
   "supabaseLogCountry": "",
-  "joinFormUrl": "",
-  "joinFormService": "",
-  "joinFormCountry": "",
-  "joinThanks": ""
+  "joinFormUrl": "https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform",
+  "joinFormService": "Google 설문지(Google LLC, 개인정보 문의 support.google.com/policies/troubleshooter/2990837)",
+  "joinFormCountry": "미국 등 Google 데이터센터가 있는 나라",
+  "joinThanks": "돈이나 선물은 따로 드리지 않아요. 2주 동안 함께해 주시는 것만으로도 큰 도움이 돼요."
 }
