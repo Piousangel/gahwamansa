@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Keyboard, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Screen as BaseScreen, useMoreBandInset, type ScreenScroll} from '../Screen';
 import {BackLink, type BackLinkProps} from './BackLink';
@@ -9,6 +9,7 @@ import {ds} from './roles';
 import {MoreBand, MORE_BAND_H} from './MoreBand';
 import {Button} from './Button';
 import {isBigText} from '../bigText';
+import {useKeyboardHeight} from '../useKeyboardHeight';
 
 /** 빌드 1 구현 틀(SUMMARY Q8): step·form·intro. list·done·state 는 빌드 1 끝에(60h 안이면) */
 export type ScreenVariant = 'step' | 'form' | 'intro';
@@ -55,22 +56,6 @@ export type DsScreenProps = {
   bigTextBody?: boolean;
 };
 
-/** 자판 높이(dp, 닫혀 있으면 0). 열림 여부는 > 0 */
-function useKeyboardHeight(enabled: boolean) {
-  const [h, setH] = useState(0);
-  useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-    const show = Keyboard.addListener('keyboardDidShow', e => setH(Math.max(1, Math.round(e?.endCoordinates?.height ?? 1))));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setH(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, [enabled]);
-  return enabled ? h : 0;
-}
 
 /**
  * v4 화면 틀. 옛 ui/Screen(KAV·첫 포커스·본문 페이드·토스트 자리)을 감싸고, variant 가 Dock 상한·자판 정책을 정한다.

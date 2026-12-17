@@ -7,6 +7,7 @@ import {color, layout, space} from './tokens';
 import {focusNode, registerScreenTitleGetter, ScreenTitleContext} from './screenTitle';
 import {useReportDock} from './toastPlacement';
 import {MORE_BAND_H} from './ds/MoreBand';
+import {useKeyboardHeight} from './useKeyboardHeight';
 
 const FADE_H = 28; // §15: 본문이 넘치면 아래 28 높이 페이드로 "더 있음"
 /** 아래 '더 있음' 흐림 높이(첫 화면에 꼭 보여야 할 묶음이 이 밑에 깔리지 않게 빼는 데 쓴다, P1) */
@@ -57,7 +58,7 @@ type Props = {
   moreBandInset?: number;
   /** Dock 넘침 표시도 띠로(기본). false 면 Dock 은 예전 흐림 — 띠는 Dock 안 자리를 차지해 스크롤 창을 줄이므로,
    *  Dock 넘침에 따라 배치를 바꾸는 화면(P1c onDockOverflow)은 띠가 나오고 줄어든 창으로 다시 넘침이 되는 되먹임이 생긴다(D-05 후속 에뮬레이터 실측).
-   *  Dock 표시가 시스템 내비게이션 밑에 그려지는 문제는 device-backlog D-49 */
+   *  띠·흐림 모두 버튼 내비 위에 그리고, 실제 내용이 가릴 때만 켠다(D-49 dockHidesContent) */
   dockMoreBand?: boolean;
   /**
    * Dock 내용이 상한에 걸려 **아래 여백을 빼고도** 창 밖으로 잘리는지(내용 − 아래 여백 − 창 > 4, 스크롤 위치와 상관없음).
@@ -78,6 +79,28 @@ export type ScreenScroll = {
 
 /** 본문·Dock '더 있음' 판정 여유: 내용이 창보다 이만큼 넘게 길 때만 넘침으로 본다(접힘 맞춤이 같은 기준을 쓴다 — P1c 리뷰 I1) */
 export const MORE_SLACK = 4;
+
+/**
+ * D-49: Dock 안 실제 내용(아래 여백 padBottom 뺌)이 시스템 내비 위로 보이는 창 밖에 남았는가.
+ * navCover = Dock 스크롤 창 아래쪽이 내비게이션에 가리는 높이(dockNavCover).
+ * 아래 여백만 잘린 것은 넘침이 아니다(예전에는 여백까지 재서 흐림이 켜졌다). '더 있음' 흐림과 onDockOverflow(D-48)가 같은 기준을 쓴다(y 0).
+ */
+/** 이보다 큰 아래 inset 은 버튼 내비(3버튼 48·2버튼 48·작업 표시줄)로 본다. 제스처 막대는 16~24(에뮬레이터 24 실측) */
+const OPAQUE_NAV_MIN = 40;
+
+/**
+ * D-49: Dock 스크롤 창 아래가 내비게이션에 '가리는' 높이.
+ * 버튼 내비는 불투명하고 그 자리 터치를 가져가 가림 = inset. 제스처 막대는 비쳐 보이고 탭이 앱으로 와 가림 0(D-05: 제스처·3버튼 차이).
+ * behind = Dock 과 내비 사이에 다른 것이 있음: 자판(내비는 자판 밑, DsScreen dockBottomPad 와 같은 규칙)·하단 탭 막대(useMoreBandInset 과 같은 규칙).
+ * RN 은 tappableElement inset 을 주지 않아 높이로 가른다.
+ */
+export function dockNavCover(insetBottom: number, behind: boolean): number {
+  return !behind && insetBottom >= OPAQUE_NAV_MIN ? insetBottom : 0;
+}
+
+export function dockHidesContent(box: {view: number; content: number; y: number}, padBottom: number, navCover: number): boolean {
+  return box.view > 0 && box.content - padBottom - (box.y + box.view - navCover) > MORE_SLACK;
+}
 
 // 표준 화면 틀(design-system/components/README.md §15): TopSafe → Top(고정) → Body(스크롤, flex 1) → Dock(고정).
 // 글자를 크게 하면 Body 만 스크롤되고 Dock 은 그대로 화면 안에 남는다. top·bottom 없이 쓰면 예전처럼 한 겹 스크롤.
@@ -100,17 +123,29 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   };
   const dockBox = useRef({view: 0, content: 0, y: 0});
   const [dockMore, setDockMore] = useState(false);
-  const dockSeen = useRef({view: 0, content: 0}); // onDockOverflow 를 마지막으로 부른 Dock 창·내용 높이
+  const dockSeen = useRef({view: 0, content: 0, cover: -1}); // onDockOverflow 를 마지막으로 부른 Dock 창·내용 높이·내비 가림
   const dockPadBottom = Math.max(layout.dock.paddingBottomMin, 16 + insets.bottom); // Dock 내용 아래 여백(제스처 바 위)
-  const measureDock = (next: Partial<typeof dockBox.current>) => {
+  // D-49: Dock 스크롤 창 아래가 내비에 가리는 높이(버튼 내비만, 자판이 열렸거나 하단 탭 안이면 0 — 리뷰 I5)
+  const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;
+  const navCover = dockNavCover(insets.bottom, useKeyboardHeight(!!bottom) > 0 || inTabs);
+  // 가림은 띠 유무와 무관하게 둔다(리뷰 I1: 띠가 뜨면 가림 0 으로 바꾸던 것은 낡은 창 높이로 다시 재며 띠가 끝없이 깜빡였다).
+  //   띠가 떠 있는 동안 창은 내비 위라 가림만큼 더 센다 → 띠가 끝 무렵(남은 실제 내용 −44 이하)에 사라질 뿐 되먹임은 없다
+  const measureDock = (next: Partial<typeof dockBox.current>, report = true) => {
     const b = (dockBox.current = {...dockBox.current, ...next});
-    const m = b.view > 0 && b.content - b.view - b.y > MORE_SLACK;
+    const m = dockHidesContent(b, dockPadBottom, navCover);
     setDockMore(prev => (prev === m ? prev : m));
-    if (onDockOverflow && b.view > 0 && (b.view !== dockSeen.current.view || b.content !== dockSeen.current.content)) {
-      dockSeen.current = {view: b.view, content: b.content};
-      onDockOverflow(b.content - dockPadBottom - b.view > MORE_SLACK);
+    if (report && onDockOverflow && b.view > 0 && (b.view !== dockSeen.current.view || b.content !== dockSeen.current.content || navCover !== dockSeen.current.cover)) {
+      dockSeen.current = {view: b.view, content: b.content, cover: navCover};
+      onDockOverflow(dockHidesContent({...b, y: 0}, dockPadBottom, navCover));
     }
   };
+  // 자판·내비 가림만 바뀌면(창·내용 측정이 새로 오지 않아도) '더 있음' 표시만 다시 판정한다.
+  //   넘침(onDockOverflow)은 새 측정이 올 때만 알린다(리뷰 I3: 회전 직후 옛 창 높이로 넘침을 알리면 P1c 가 큰 글자 배치에 묶였다)
+  useEffect(() => {
+    measureDock({}, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 가림·여백이 바뀔 때만 다시 잰다(measureDock 은 그리기마다 새로 만든다)
+  }, [navCover, dockPadBottom]);
+  const dockBandUp = !!moreBand && dockMoreBand && dockMore;
   const bodyScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const hasBand = useRef(false);
   hasBand.current = !!moreBand; // showRange 는 한 번 만든 손잡이라 ref 로 지금 값을 읽는다
@@ -269,9 +304,10 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
               contentContainerStyle={[styles.dockPad, {paddingBottom: dockPadBottom}]}>
               {bottom}
             </ScrollView>
-            {moreBand && dockMoreBand && dockMore ? <View testID="screen-dock-more-band">{moreBand}</View> : null}
+            {/* D-49: 띠·흐림 모두 내비 위에(예전에는 Dock 맨 아래 = 3버튼 막대 밑이라 안 보였다) */}
+            {dockBandUp ? <View testID="screen-dock-more-band" style={{marginBottom: navCover}}>{moreBand}</View> : null}
             {/* 접근성 패널 r1 A1(P1c 200% '다른 번호 쓰기'): 옛 화면 Dock 이 상한을 넘어 안에서 스크롤되면 마지막 줄이 화면 끝에 숨는데 표시가 없었다 → 본문과 같은 흐림 */}
-            {(!moreBand || !dockMoreBand) && dockMore ? <MoreFade testID="screen-dock-more" /> : null}
+            {(!moreBand || !dockMoreBand) && dockMore ? <MoreFade testID="screen-dock-more" bottom={navCover} /> : null}
           </View>
         ) : null}
       </KeyboardAvoidingView>
@@ -279,9 +315,9 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   );
 }
 // 아래 '더 있음' 28 흐림(§15). 장식이라 화면 읽기에서 숨긴다
-function MoreFade({testID}: {testID: string}) {
+function MoreFade({testID, bottom = 0}: {testID: string; /** 화면 아래에서 띄울 높이(D-49 Dock: 내비 위) */ bottom?: number}) {
   return (
-    <View testID={testID} pointerEvents="none" style={styles.more} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View testID={testID} pointerEvents="none" style={[styles.more, {bottom}]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width="100%" height={FADE_H}>
         <Defs>
           <LinearGradient id={testID} x1="0" y1="0" x2="0" y2="1">

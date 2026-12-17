@@ -45,8 +45,11 @@ test('옛 화면 Dock 이 넘치면 Dock 아래 흐림, Dock 끝까지 내리면
   act(() => fireEvent(dock, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 256}}}));
   act(() => fireEvent(dock, 'contentSizeChange', 360, 310));
   expect(screen.getByTestId('screen-dock-more', H_ALL)).toBeTruthy();
-  act(() => fireEvent.scroll(dock, ev(30, 310, 256)));
+  // D-49: 아래 여백(28)만 남으면 끈다 → 여백 밖 실제 내용이 아직 가린 자리(26 − 10 = 16 > 4)에서 확인
+  act(() => fireEvent.scroll(dock, ev(10, 310, 256)));
   expect(screen.getByTestId('screen-dock-more', H_ALL)).toBeTruthy();
+  act(() => fireEvent.scroll(dock, ev(30, 310, 256))); // 남은 24 는 모두 여백
+  expect(screen.queryByTestId('screen-dock-more', H_ALL)).toBeNull();
   act(() => fireEvent(dock, 'momentumScrollEnd', ev(54, 310, 256)));
   expect(screen.queryByTestId('screen-dock-more', H_ALL)).toBeNull();
 });
