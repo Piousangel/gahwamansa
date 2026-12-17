@@ -74,7 +74,7 @@ test('맞지 않는 번호: 숫자는 그대로, 칸 아래 한 줄, 고치면 �
   render(<AppRoot api={api} role="parent" />);
   await typeCode('999999');
   await waitFor(() => screen.getByText('이 번호로는 연결되지 않아요. 숫자를 한 번 더 봐 주세요'));
-  expect(screen.getByLabelText('연결 번호 6자리, 다 썼어요')).toBeTruthy(); // 지우지 않음
+  expect(screen.getByLabelText('이 번호로는 연결되지 않아요. 숫자를 한 번 더 봐 주세요. 연결 번호 6자리, 다 썼어요')).toBeTruthy(); // 지우지 않음(D-08: 묶음이 오류부터 읽음)
   expect(screen.queryByText('번호를 못 알아봤어요')).toBeNull();
   fireEvent.press(screen.getByLabelText('한 칸 지우기'));
   expect(screen.queryByText('이 번호로는 연결되지 않아요. 숫자를 한 번 더 봐 주세요')).toBeNull();
@@ -208,6 +208,22 @@ test('M2·M4: 칸 아래 줄은 늘 있는 live region 하나(글만 바뀜), �
   await waitFor(() => screen.getByText('이 번호로는 연결되지 않아요. 숫자를 한 번 더 봐 주세요'));
   expect(screen.getByTestId('connect-below')).toBe(region); // 같은 노드
   expect(screen.getByTestId('icon-warning', {includeHiddenElements: true})).toBeTruthy();
+});
+
+test('D-08: 맞지 않음은 포커스가 가는 칸 묶음이 오류부터 읽고, 칸 아래 줄은 대비로 polite 그대로', async () => {
+  // 에뮬레이터 TalkBack 15(12-17): 칸 아래 polite 줄이 바뀐 뒤 300ms 에 포커스가 칸 묶음으로 가며 그 줄 알림이 밀려,
+  // '연결 번호 6자리, 다 썼어요'만 읽고 오류 문장은 한 번도 읽지 않았다 → 포커스 대상(묶음)이 오류를 읽게 한다.
+  // 줄 알림은 끄지 않는다(리뷰): 포커스가 이미 묶음에 있거나 옮겨지지 않을 때 그 줄이 대신 읽는다
+  render(<AppRoot api={createFakeApi()} role="parent" />);
+  const region = screen.getByTestId('connect-below');
+  await typeCode('999999');
+  await waitFor(() => screen.getByText('이 번호로는 연결되지 않아요. 숫자를 한 번 더 봐 주세요'));
+  expect(screen.getByLabelText('이 번호로는 연결되지 않아요. 숫자를 한 번 더 봐 주세요. 연결 번호 6자리, 다 썼어요')).toBeTruthy();
+  expect(screen.getByTestId('connect-below')).toBe(region); // 같은 노드(글만 바뀜)
+  expect(region.props.accessibilityLiveRegion).toBe('polite');
+  // 고쳐 쓰기 시작하면 묶음은 다시 자리 수만 읽는다
+  press('한 칸 지우기');
+  await waitFor(() => screen.getByLabelText('연결 번호 6자리, 5자리 썼어요'));
 });
 
 test('L1: 밖에서 들어온 번호가 6자리 숫자가 아니면 무시한다(확인하지 않음)', async () => {
