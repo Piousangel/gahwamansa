@@ -4,6 +4,7 @@ import {Heading, Text} from '../ui/ds';
 import {ds} from '../ui/ds/roles';
 import {copy} from '../copy/copy';
 import {formatAnswerDate} from '../lib/childFormat';
+import {keepTail} from '../lib/keepTail';
 import type {ChildParent, MonthItem} from '../features/types';
 
 const m = copy.child.home.month;
@@ -27,7 +28,8 @@ export function MonthList({parents, testID = 'month-list'}: {parents: ChildParen
   const many = parents.length > 1;
   return (
     <View testID={testID} style={styles.wrap}>
-      <Heading level={2}>{m.title}</Heading>
+      {/* N51: 200%에서 "최근 한 달 고르신 / 것" → 끝 두 어절을 붙인다 */}
+      <Heading level={2}>{keepTail(m.title)}</Heading>
       {shown.map(p => (
         <View key={`month-${p.parentId}`} testID="month-parent" style={styles.group}>
           {many ? (
@@ -59,7 +61,7 @@ function MonthRow({item, who}: {item: MonthItem; who: string | null}) {
   return (
     <View testID="month-row" accessible accessibilityLabel={label} style={styles.row}>
       <Text role="body" tone="muted">
-        {`${date} · ${item.promptShort}`}
+        {`${date} · ${keepTail(item.promptShort)}`}
       </Text>
       <Text role="answerRow">{item.choiceLabel}</Text>
       {item.care ? (

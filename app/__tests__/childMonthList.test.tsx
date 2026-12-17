@@ -2,7 +2,7 @@
 // 숫자·횟수·순위 없음(Q3) — 보이는 숫자는 날짜뿐. 어르신 두 분이면 분마다. month 키가 없으면(v5) 지금 화면 그대로.
 // 어르신 미리보기(Q13·P13)도 같은 파서·같은 컴포넌트.
 import React from 'react';
-import {render, screen, waitFor, within} from '@testing-library/react-native';
+import {getDefaultNormalizer, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import type {MonthItem} from '../src/features/types';
@@ -37,6 +37,17 @@ function visibleText(node: ReturnType<typeof screen.getByTestId>): string[] {
   walk(node as never);
   return out;
 }
+
+test('N51 줄바꿈: 날짜 줄·제목은 끝 두 어절을 붙여 끝 낱말 하나만 다음 줄로 떨어지지 않게(읽기 이름은 보통 빈칸)', async () => {
+  // 360×780·100% 에뮬레이터: "12월 16일 · 라디오 듣기와 텔레비전 보기 / 중", 200%: "최근 한 달 고르신 / 것"
+  const month: MonthItem[] = [{answeredDate: '2025-11-25', promptShort: '라디오 듣기와 텔레비전 보기 중', optionA: '라디오 듣기', optionB: '텔레비전 보기', choiceLabel: '라디오 듣기', care: null}];
+  render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: LATEST, month}]})} role="child" />);
+  const list = await waitFor(() => screen.getByTestId('month-list'));
+  const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
+  expect(within(list).getByText(`${formatAnswerDate('2025-11-25')} · 라디오 듣기와 텔레비전 보기\u00A0중`, raw)).toBeTruthy();
+  expect(within(list).getByText('최근 한 달 고르신\u00A0것', raw)).toBeTruthy();
+  expect(within(list).getByTestId('month-row').props.accessibilityLabel).toBe(`${formatAnswerDate('2025-11-25')}, 라디오 듣기와 텔레비전 보기 중, 라디오 듣기`);
+});
 
 test('목록: 제목 + 날짜순 행(날짜 · 짧은 질문 / 고르신 보기) + 여쭤볼 거리 줄은 있는 답에만, 31일 안내', async () => {
   render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: LATEST, month: MONTH}]})} role="child" />);
