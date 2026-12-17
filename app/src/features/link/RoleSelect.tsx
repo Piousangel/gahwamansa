@@ -11,7 +11,7 @@ import {stackLayout} from './polaroidLayout';
 import {PolaroidStack} from './PolaroidStack';
 import {MotionMode, useMotionMode} from './useReduceMotion';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {flightPending, setSplashTarget, useSplashLanded} from '../../app/splash';
+import {flightPending, setSplashTarget, useFirstScreenMotionReady, useSplashLanded} from '../../app/splash';
 import {isBigText} from '../../ui/bigText';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 
@@ -86,7 +86,10 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
   };
   const lay = showPhoto && area ? stackLayout(area.w, area.h) : null;
   const measured = area !== null || fullScroll; // 모션은 영역을 잰 뒤 시작(px 위치 계산 때문)
-  const mode: MotionMode | null = measured ? reduce : null;
+  // 네이티브 스플래시를 넘겨받고 시작 대기 덮개도 걷힌 뒤 시작(그 전에는 스플래시·덮개 밑에서 끝나 버려
+  // 순서 '심볼 이동 → 소개·사진'이 뒤집혔다, D-22 리뷰)
+  const ready = useFirstScreenMotionReady();
+  const mode: MotionMode | null = measured && ready ? reduce : null;
 
   // 등장 모션 값(0→1). 심볼 1개 + 항목 3줄 + 아이콘 원 3개
   const symbol = useRef(new Animated.Value(0)).current;

@@ -1,9 +1,10 @@
-import {useEffect, useLayoutEffect, useState} from 'react';
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {NativeModules} from 'react-native';
 
 // 스플래시 이어가기(SPL_A, docs/design/v3/splash/NOTES-splash.md).
-// 1) 네이티브 스플래시: 화면 틀(AppRoot)이 마운트될 때마다 첫 onLayout 에 한 번 걷는다(네이티브 쪽 3초 안전장치는 MainActivity).
-//    네이티브는 액티비티 onCreate 마다 대기를 다시 걸므로(글자 크기 변경 등으로 재생성) 프로세스에 한 번이 아니라 마운트마다(D-22 후속).
+// 1) 네이티브 스플래시: 화면 틀(AppRoot)이 마운트될 때마다 한 번 걷는다 — 루트가 그려지고, 가운데 164 심볼이 떠 있으면 그 그림까지
+//    불러와진 뒤(useNativeSplashHandOff). 네이티브는 액티비티 onCreate 마다 대기를 다시 걸므로(글자 크기 변경 등으로 재생성)
+//    프로세스에 한 번이 아니라 마운트마다(D-22 후속). 3초 안전장치는 네이티브(MainActivity)와 JS 양쪽.
 // 2) 첫 화면 심볼 이동: 실행당 한 번, 가운데 164 심볼(네이티브 스플래시와 같은 크기)이 첫 화면 워드마크 옆 40 자리로 날아간다.
 export type SplashTarget = {x: number; y: number; size: number};
 
@@ -19,9 +20,100 @@ let target: SplashTarget | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(l => l());
 
-// 한 번 부르기는 부르는 쪽(AppRoot 마운트마다 한 번)이 지킨다. 네이티브 hide 는 몇 번 불러도 같다(ready = true)
-export function hideNativeSplash() {
-  (NativeModules as {SplashModule?: {hide(): void}}).SplashModule?.hide();
+// 언제 부를지는 useNativeSplashHandOff 가 정한다. 네이티브 hide 는 몇 번 불러도 같다(ready = true)
+type SplashNative = {hide?: (id: number) => void; waitId?: unknown; safetyLeftMs?: unknown};
+const splashNative = () => (NativeModules as {SplashModule?: SplashNative}).SplashModule;
+
+// 지금 화면 틀의 대기 번호(마운트 때 한 번). 옛 틀 JS 의 늦은 hide 가 새 틀의 대기를 풀지 않게 hide 에 함께 보낸다(리뷰 5차).
+// 메서드가 없으면(시험·다른 환경) -1
+function readWaitId() {
+  const ask = splashNative()?.waitId;
+  const id = typeof ask === 'function' ? (ask as () => unknown)() : undefined;
+  return typeof id === 'number' && Number.isFinite(id) ? id : -1;
+}
+
+export function hideNativeSplash(waitId: number) {
+  splashNative()?.hide?.(waitId);
+}
+
+export const JS_SPLASH_SAFETY_MS = 3000; // 네이티브 SplashState.SAFETY_MS 와 같다
+// 루트가 그려진 뒤 심볼 그림 이벤트를 기다리는 상한. 캐시된 그림을 다시 그릴 때 등 이벤트가 오지 않아도 3초씩 남지 않게(리뷰 10차).
+// 첫 디코딩은 실측 수십 ms(에뮬레이터 재부팅 직후 첫 실행에서도 마운트 → 걷기 17ms)라 넉넉하다
+export const SYMBOL_LOAD_CAP_MS = 500;
+const JS_SAFETY_LEAD_MS = 100;
+// JS 안전장치 시간: 네이티브 3초는 화면 틀 onCreate 부터 세므로, 마운트할 때 네이티브에 물은 남은 시간보다 100ms 먼저.
+// 마운트부터 3초를 세면 네이티브가 먼저 떼고 심볼이 멈춘 채 남았다(리뷰 3차). 화면 틀마다 다르므로 마운트마다 묻는다(4차).
+// 메서드가 없거나 값이 이상하면(시험·다른 환경) 3초
+function jsSafetyMs() {
+  const ask = splashNative()?.safetyLeftMs;
+  const left = typeof ask === 'function' ? (ask as () => unknown)() : undefined;
+  return typeof left === 'number' && Number.isFinite(left)
+    ? Math.max(0, Math.min(JS_SPLASH_SAFETY_MS, left - JS_SAFETY_LEAD_MS))
+    : JS_SPLASH_SAFETY_MS;
+}
+
+// 이 화면 틀(AppRoot 마운트)이 네이티브 스플래시를 넘겨받았는지. AppRoot 가 useNativeSplashHandOff 의 hidden 을 내려 준다.
+// 프로세스에 하나로 두면 글자 크기 변경으로 다시 만든 틀이 아직 넘겨받지 않았는데도 '넘겨받음'으로 읽혔다(리뷰 8차).
+// AppRoot 밖(화면 단위 시험 등)에는 네이티브 스플래시가 없으므로 기본값 true
+export const SplashHandOffContext = createContext(true);
+
+// 네이티브 스플래시 넘겨주기(화면 틀 마운트마다 한 번): 루트가 처음 그려지고, 164 심볼이 떠 있으면 지금 떠 있는 그 그림까지
+// 불러와진 뒤에 걷는다. 네이티브는 퇴장 애니메이션 없이 바로 떼므로(MainActivity) 아래 화면에 같은 심볼이 이미 그려져 있어야 한다.
+// 루트 onLayout 에 바로 걷으면 그림이 디코딩 전이라 빈 종이색이 비쳤다(D-22 staging release 녹화 12-17).
+// - 심볼 그림은 대기 → 날아가기 내내 같은 Image 다(SplashOverlay). 심볼이 없어지면(오프라인 화면) 그때 걷는다.
+// - 그림을 못 불러와도(onError) 걷는다. 루트가 그려진 뒤 그림 이벤트는 SYMBOL_LOAD_CAP_MS 까지만 기다린다.
+//   루트도 안 그려지면 네이티브 안전장치보다 조금 먼저 걷는다(jsSafetyMs, hidden 이 켜져 날아가기·첫 화면 모션이 멈춘 채 남지 않게).
+// hidden: 걷었는지. 날아가는 심볼과 첫 화면 등장 모션은 걷은 뒤에 움직인다(스플래시 밑에서 먼저 움직이지 않게).
+// 네이티브 스플래시 모듈이 없으면(iOS 는 시스템 LaunchScreen 이 첫 프레임에 걷힘, 다른 화면 시험) 처음부터 걷힌 것으로 본다
+export function useNativeSplashHandOff(symbolUp: boolean) {
+  const [hidden, setHidden] = useState(() => typeof splashNative()?.hide !== 'function');
+  const done = useRef(hidden);
+  const laid = useRef(false);
+  const loaded = useRef(false);
+  const shown = useRef(symbolUp); // 커밋된 값(그리는 중에는 쓰지 않는다)
+  const [waitId] = useState(readWaitId); // 이 마운트(화면 틀)의 대기 번호
+  const tryHide = useCallback((force = false) => {
+    if (done.current) {
+      return;
+    }
+    if (!force && (!laid.current || (shown.current && !loaded.current))) {
+      return;
+    }
+    done.current = true;
+    hideNativeSplash(waitId);
+    setHidden(true);
+  }, [waitId]);
+  useLayoutEffect(() => {
+    if (shown.current !== symbolUp) {
+      shown.current = symbolUp;
+      if (symbolUp) {
+        loaded.current = false; // 심볼이 새로 붙으면(새 Image) 다시 기다린다
+      }
+    }
+    tryHide();
+  }, [symbolUp, tryHide]);
+  useEffect(() => {
+    const t = setTimeout(() => tryHide(true), jsSafetyMs());
+    return () => clearTimeout(t);
+  }, [tryHide]);
+  const capTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (capTimer.current) {
+      clearTimeout(capTimer.current);
+    }
+  }, []);
+  const onRootLayout = useCallback(() => {
+    if (!laid.current) {
+      capTimer.current = setTimeout(() => tryHide(true), SYMBOL_LOAD_CAP_MS);
+    }
+    laid.current = true;
+    tryHide();
+  }, [tryHide]);
+  const onSymbolLoad = useCallback(() => {
+    loaded.current = true;
+    tryHide();
+  }, [tryHide]);
+  return {hidden, onRootLayout, onSymbolLoad};
 }
 
 export function flightPending() {
@@ -55,6 +147,13 @@ export const useSplashTarget = () => useSplashStore(readTarget);
 export const useBootActive = () => useSplashStore(readBoot);
 // 날아오는 심볼이 도착했는지(도착 전에는 첫 화면의 진짜 심볼을 숨겨 두 개가 겹쳐 보이지 않게)
 export const useSplashLanded = () => useSplashStore(readLanded);
+// 첫 화면 등장 모션을 시작해도 되는지: 이 화면 틀이 네이티브를 넘겨받았고 시작 대기 덮개도 걷혔다(= 심볼이 날아가기 시작).
+// 복원이 끝나도 덮개는 BOOT_GRACE_MS 동안 남아, 넘겨받음만 보면 그동안 덮개 밑에서 모션이 돌았다(리뷰 7차)
+export function useFirstScreenMotionReady() {
+  const handedOff = useContext(SplashHandOffContext);
+  const boot = useBootActive();
+  return handedOff && !boot;
+}
 
 function scheduleBootEnd() {
   if (bootDone || loaders > 0 || endTimer) {
