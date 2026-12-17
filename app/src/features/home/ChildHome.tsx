@@ -20,6 +20,7 @@ import {formatAnswerDate} from './formatDate';
 import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {childErrorMessage} from '../../shared/childError';
 import {daysSinceYmd} from '../../lib/childFormat';
+import {keepTail} from '../../lib/keepTail';
 import {track, trackDaily, trackOnce} from '../track';
 import {ChildHomeEmpty, useEmptyFold} from './ChildHomeEmpty';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
@@ -257,12 +258,13 @@ export function ChildHome() {
 // v4(V4-INDEX '시안 없음, 토큰 효과만'): 배치는 v3 그대로, 글자는 ds 역할(호칭 sub·답 answer(#103)·날짜 body·이야기 bodyLg), 면·선은 v4 토큰
 function AnswerCard({parent: p, withHeader}: {parent: ChildParent; withHeader: boolean}) {
   const head = `${p.title}${c.title_suffix}`;
+  const headShown = keepTail(head); // N52: 좁은 칸·큰 글자에서 "엄마의 최근 / 답"이 되지 않게(읽기 이름은 head 그대로)
   if (!p.shared || !p.latest) {
     return (
       <View style={withHeader ? styles.card : styles.plain}>
         {withHeader ? (
           <Text role="sub" tone="muted">
-            {head}
+            {headShown}
           </Text>
         ) : (
           <BrandSymbol size={72} />
@@ -284,7 +286,7 @@ function AnswerCard({parent: p, withHeader}: {parent: ChildParent; withHeader: b
       accessibilityLabel={[head, p.latest.choiceLabel, formatAnswerDate(p.latest.answeredDate), p.starter ? `${h.starter_label}, ${p.starter}` : today ? `${p.latest.choiceLabel}${c.talk}` : h.talk_old].join(', ')}>
       <View style={styles.tape} />
       <Text role="sub" tone="muted">
-        {head}
+        {headShown}
       </Text>
       {/* R-21: answer 는 화면에 1개 — 어르신 한 분일 때만. 여러 분(withHeader)이면 행마다 answerRow(#125 리뷰 M1) */}
       <Text role={withHeader ? 'answerRow' : 'answer'}>{p.latest.choiceLabel}</Text>

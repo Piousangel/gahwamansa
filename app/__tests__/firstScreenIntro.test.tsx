@@ -104,6 +104,23 @@ test('D-44: 소개 줄은 마지막 두 어절만 붙여, 꺾이면 뜻 단위�
   }
 });
 
+test('N52: keepTail(t, n) 은 끝 n 어절을 붙인다 — 소개 제목은 "하루 한 장, / 우리 집 앨범"(150%·320dp 에서 "앨범"만 남지 않게)', () => {
+  const {keepTail} = require('../src/lib/keepTail');
+  expect(keepTail('하루 한 장, 우리 집 앨범', 3)).toBe('하루 한 장, 우리\u00A0집\u00A0앨범');
+  expect(keepTail('우리 집 앨범', 3)).toBe('우리 집 앨범'); // n 어절 이하는 그대로(꺾일 곳이 남게)
+  expect(keepTail('가족에게 받은 번호를 써요')).toBe('가족에게 받은 번호를\u00A0써요'); // 기본 2
+});
+
+test('N52: 소개 제목·역할 단추 설명도 끝 어절을 붙인다(읽기 이름은 보통 빈칸)', () => {
+  const {getDefaultNormalizer} = require('@testing-library/react-native');
+  const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
+  render(<AppRoot api={createFakeApi()} />);
+  expect(screen.getByText('부모님께 보낼 번호를\u00A0만들어요', raw)).toBeTruthy();
+  expect(screen.getByText('가족에게 받은 번호를\u00A0써요', raw)).toBeTruthy();
+  expect(screen.getByRole('button', {name: '부모님 휴대폰이에요. 가족에게 받은 번호를 써요'})).toBeTruthy();
+  expect(screen.getAllByTestId('intro-title').map(t => [t.props.children].flat().join(''))).toEqual(['하루 한 장, 우리\u00A0집\u00A0앨범']);
+});
+
 test('D-45: 질문 제목도 마지막 두 어절을 붙여 "이 휴대폰은 / 누구 거예요?"로 꺾인다(200%·320dp 에서 "거예요?"만 남지 않게)', async () => {
   render(<AppRoot api={createFakeApi()} />);
   const q = screen.getByRole('header', {name: /휴대폰은 누구/});

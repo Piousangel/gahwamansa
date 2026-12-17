@@ -10,6 +10,7 @@ import {BigButton} from '../../ui/BigButton';
 import {Banner} from '../../ui/Banner';
 import {color, radius, shadow} from '../../ui/tokens';
 import {formatAnswerDate} from '../../lib/childFormat';
+import {keepTail} from '../../lib/keepTail';
 import {appCopy, copy, offlineMessage, Message} from '../../copy/copy';
 import {isOffline} from '../types';
 import type {ChildParent, HistoryItem, LatestAnswer} from '../types';
@@ -107,6 +108,8 @@ export function FamilyPreviewScreen() {
 
   const data = load.kind === 'ok' ? load.data : null;
   const head = data ? `${data.title}${ch.title_suffix}` : '';
+  // N52: 기기 틀 안은 자녀 화면보다 좁아 200%에서 "엄마의 최근 / 답"이 됐다 → 보이는 머리만 끝 두 어절을 붙인다(읽기 이름은 head)
+  const headShown = keepTail(head);
   // 보여 주는 중인지는 서버 값(자녀와 같은 shared). 불러오기 전·실패 때는 이 기기의 동의 상태로 소개문만 고른다
   const shared = data ? data.shared : consented;
   const latest = data?.shared ? data.latest : null;
@@ -138,7 +141,8 @@ export function FamilyPreviewScreen() {
       bottom={monthPending || monthChoice ? undefined : <BigButton label={pv.ok} onPress={() => navigation.goBack()} />}>
       {notice ? <Text20 testID="preview-stopped" weight="bold" accessibilityLiveRegion="polite">{notice}</Text20> : null}
       {/* 거부·철회 상태: 라이터 확정 sub_off(11-19). 보여 주는 중이면 기존 sub */}
-      <Text20 testID="preview-sub" size={22} weight="bold" style={styles.ink}>{shared ? pv.sub : pv.sub_off}</Text20>
+      {/* N52: 끝 두 어절을 붙인다(360×780·100% "…주는 중인지도 / 보여요") */}
+      <Text20 testID="preview-sub" size={22} weight="bold" style={styles.ink}>{keepTail(shared ? pv.sub : pv.sub_off)}</Text20>
       {/* 리뷰 L3: 불러오기가 끝나 내용이 바뀌면 화면 읽기에 한 번 알린다(polite) */}
       <View testID="preview-device" style={styles.device} accessibilityLiveRegion="polite">
         <Text20 weight="bold" style={styles.sub}>{pv.device_label}</Text20>
@@ -158,7 +162,7 @@ export function FamilyPreviewScreen() {
               accessible
               accessibilityLabel={[head, latest.choiceLabel, formatAnswerDate(latest.answeredDate)].join(', ')}
               style={styles.card}>
-              <Text20 weight="bold" style={styles.sub}>{head}</Text20>
+              <Text20 weight="bold" style={styles.sub}>{headShown}</Text20>
               <Text20 size={40} weight="bold" style={styles.ink}>{latest.choiceLabel}</Text20>
               <Text20 weight="bold" style={styles.sub}>{formatAnswerDate(latest.answeredDate)}</Text20>
             </View>
@@ -180,7 +184,7 @@ export function FamilyPreviewScreen() {
         ) : (
           // 동의 거부·철회 또는 아직 답 없음: 자녀 C4 와 같은 머리 + 한 줄. 윗줄 '가족 휴대폰 화면'은 유지(디자인 확인 11-19)
           <View testID={shared ? 'preview-empty' : 'preview-not-shared'} accessible style={[styles.card, styles.cardState]}>
-            <Text20 weight="bold" style={styles.sub}>{head}</Text20>
+            <Text20 weight="bold" style={styles.sub}>{headShown}</Text20>
             <Text20 size={22}>{shared ? ch.no_answer : ch.not_shared}</Text20>
           </View>
         )}
@@ -188,8 +192,8 @@ export function FamilyPreviewScreen() {
       {/* 거부·철회면 가족에게 가는 답이 없어 '보이지 않아요' 두 줄은 뺀다(라이터 권고·리드 결정 11-19) */}
       {shared ? (
         <View testID="preview-notes" style={styles.notes}>
-          <Text20>{`• ${pv.not_typed}`}</Text20>
-          <Text20>{`• ${pv.not_days}`}</Text20>
+          <Text20>{`• ${keepTail(pv.not_typed)}`}</Text20>
+          <Text20>{`• ${keepTail(pv.not_days)}`}</Text20>
         </View>
       ) : null}
       {monthChoice && confirm ? (

@@ -44,9 +44,23 @@ test('N51 줄바꿈: 날짜 줄·제목은 끝 두 어절을 붙여 끝 낱말 �
   render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: LATEST, month}]})} role="child" />);
   const list = await waitFor(() => screen.getByTestId('month-list'));
   const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
-  expect(within(list).getByText(`${formatAnswerDate('2025-11-25')} · 라디오 듣기와 텔레비전 보기\u00A0중`, raw)).toBeTruthy();
+  expect(within(list).getByText(`${formatAnswerDate('2025-11-25')}\u00A0· 라디오 듣기와 텔레비전 보기\u00A0중`, raw)).toBeTruthy();
   expect(within(list).getByText('최근 한 달 고르신\u00A0것', raw)).toBeTruthy();
   expect(within(list).getByTestId('month-row').props.accessibilityLabel).toBe(`${formatAnswerDate('2025-11-25')}, 라디오 듣기와 텔레비전 보기 중, 라디오 듣기`);
+});
+
+test('N52 줄바꿈: 날짜 뒤 가운뎃점은 날짜에 붙이고, 여쭤볼 거리·안내 줄도 끝 두 어절을 붙인다', async () => {
+  // 에뮬레이터 200%·150%: "› 봄꽃 길 같이 / 걷기", "› 수제비 같이 끓여 / 먹기", "한 달이 지난 것은 / 지워져요"
+  const month: MonthItem[] = [{answeredDate: '2025-11-25', promptShort: '국수와 수제비 중', optionA: '국수', optionB: '수제비', choiceLabel: '수제비', care: '수제비 같이 끓여 먹기'}];
+  render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: LATEST, month}]})} role="child" />);
+  const list = await waitFor(() => screen.getByTestId('month-list'));
+  const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
+  // '·'가 줄 첫머리로 가지 않게 날짜와 붙인다
+  expect(within(list).getByText(`${formatAnswerDate('2025-11-25')}\u00A0· 국수와 수제비\u00A0중`, raw)).toBeTruthy();
+  expect(within(list).getByText('› 수제비 같이 끓여\u00A0먹기', raw)).toBeTruthy();
+  expect(within(list).getByText('한 달이 지난 것은\u00A0지워져요', raw)).toBeTruthy();
+  // 읽기 이름은 보통 빈칸 그대로
+  expect(within(list).getByTestId('month-row').props.accessibilityLabel).toBe(`${formatAnswerDate('2025-11-25')}, 국수와 수제비 중, 수제비, 여쭤볼 거리, 수제비 같이 끓여 먹기`);
 });
 
 test('목록: 제목 + 날짜순 행(날짜 · 짧은 질문 / 고르신 보기) + 여쭤볼 거리 줄은 있는 답에만, 31일 안내', async () => {

@@ -96,9 +96,21 @@ describe('한국어 줄바꿈(keep-all 동등)', () => {
     expect(keepAll('오늘'.normalize('NFD'))).toBe(`오${J}늘`);
     const emoji = '👨‍👩‍👧 ❤️ 1️⃣ 🇰🇷 👍🏽';
     expect(keepAll(emoji)).toBe(emoji);
-    expect(keepAll('OK 2026년')).toBe(`OK 2026년`);
+    expect(keepAll('OK 2026')).toBe(`OK 2026`); // 숫자·영문 덩어리 안은 그대로
     expect(keepAll('가족👨‍👩‍👧')).toBe(`가${J}족👨‍👩‍👧`);
     expect(keepAll('ㅋㅋ')).toBe('ㅋㅋ');
+  });
+  test('N52: 숫자·영문과 한글이 맞닿은 자리도 붙인다(CSS keep-all — "12월 14 / 일"처럼 어절 안에서 끊기지 않게)', () => {
+    const J = WORD_JOINER;
+    // 320×640·200% 어르신 미리보기에서 "12월 14 / 일 · 국수와"로 끊겼다(숫자 4 와 '일' 사이는 UAX#14 가 끊을 수 있는 자리)
+    expect(keepAll('12월 14일')).toBe(`12${J}월 14${J}일`);
+    expect(keepAll('OK 2026년')).toBe(`OK 2026${J}년`);
+    expect(keepAll('AI가 만든')).toBe(`AI${J}가 만${J}든`);
+    expect(keepAll('제1회')).toBe(`제${J}1${J}회`);
+    // 숫자끼리·영문끼리·이모지는 그대로, 띄어쓰기에서는 끊을 수 있다
+    expect(keepAll('2026 OK')).toBe('2026 OK');
+    expect(keepAll('1️⃣번')).toBe('1️⃣번');
+    expect(keepAll(keepAll('12월 14일'))).toBe(keepAll('12월 14일'));
   });
   test('멱등: 두 번 적용해도 같다', () => {
     const once = keepAll('오늘 코스예요');

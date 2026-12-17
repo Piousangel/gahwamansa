@@ -1,6 +1,6 @@
 // AP-06 P13 '가족에게 이렇게 보여요'(시안 P13_more, 디자인 확인 11-19 두 상태). 자녀 화면에 실제로 보이는 것(호칭·고른 답·날짜)만.
 import React from 'react';
-import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
+import {act, fireEvent, getDefaultNormalizer, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
 import {stackScreenOptions, backGestureOptions} from '../src/navigation/stackOptions';
@@ -44,8 +44,13 @@ test('답 있음: 호칭의 최근 답 카드(고른 답·날짜) + 지난 답 2
   const older = within(device).getAllByTestId('preview-older');
   expect(older.map(o => o.props.accessibilityLabel)).toEqual(['2025년 11월 15일, 산과 바다 중, 바다', '2025년 11월 13일, 곶감과 홍시 중, 홍시']);
   expect(within(device).queryByText(/나무|사진/)).toBeNull();
-  expect(screen.getByTestId('preview-sub').props.children).toBe('고르신 답과 날짜가 한 달 동안 모여 보여요. 답에 따라 여쭤볼 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도 보여요');
+  // N52: 끝 두 어절을 붙인다(360×780·100% "…주는 중인지도 / 보여요", "…보이지 / 않아요")
+  expect(screen.getByTestId('preview-sub').props.children).toBe('고르신 답과 날짜가 한 달 동안 모여 보여요. 답에 따라 여쭤볼 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도\u00A0보여요');
   expect(screen.getByText('• 사진과 자판으로 쓴 글자는 보이지 않아요')).toBeTruthy();
+  const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
+  expect(screen.getByText('• 사진과 자판으로 쓴 글자는 보이지\u00A0않아요', raw)).toBeTruthy();
+  // N52: 카드 머리 "엄마의 최근 / 답"(200% 기기 틀 안) → 끝 두 어절을 붙인다. 읽기 이름은 보통 빈칸
+  expect(within(latest).getByText('엄마의 최근\u00A0답', raw)).toBeTruthy();
   await press('알겠어요');
   await waitFor(() => screen.getByTestId('settings-row-preview'));
 });
@@ -57,7 +62,8 @@ test('동의 거부·철회: "가족 휴대폰 화면" 윗줄 유지 + "엄마�
   expect(within(card).getByText('엄마의 최근 답')).toBeTruthy();
   expect(within(card).getByText('지금은 답이 보이지 않아요')).toBeTruthy();
   expect(within(device).queryByText('가을')).toBeNull();
-  expect(screen.getByTestId('preview-sub').props.children).toBe('지금은 고르신 답이 가족에게 보이지 않아요. 가족 화면에는 \'지금은 답이 보이지 않아요\'만 보여요'); // 라이터 sub_off
+  expect(screen.getByTestId('preview-sub').props.children).toBe('지금은 고르신 답이 가족에게 보이지 않아요. 가족 화면에는 \'지금은 답이 보이지 않아요\'만\u00A0보여요'); // 라이터 sub_off(N52 끝 두 어절 붙임)
+  expect(within(card).getByText('엄마의 최근\u00A0답', {normalizer: getDefaultNormalizer({collapseWhitespace: false})})).toBeTruthy();
   expect(screen.queryByTestId('preview-notes')).toBeNull(); // 거부 상태에서는 '보이지 않아요' 두 줄 없음
 });
 
