@@ -68,6 +68,9 @@ export function KeyboardStep({navigation, route}: NativeStackScreenProps<ParentP
   const [canFinish, setCanFinish] = useState(false);
   const [lateSkip, setLateSkip] = useState(false);
   const [kbOpen, setKbOpen] = useState(false);
+  // D-52 후속 리뷰: 200% 줄 안 '다 썼어요'로 시트를 열면 그 버튼은 사라지고 doneRef 에 Dock 버튼이 붙는다 → 대화상자에 알린다.
+  //   자판 '완료' 키로 열면 연 것은 입력 칸(남아 있음)이라 알리지 않는다
+  const [doneReplaced, setDoneReplaced] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   // 보기 판(사진 + AI 고지 + 따라 쓸 낱말)과 쓰기 칸(안내 + 입력 칸)을 나눈다(오너 S25 11-25, 회의록 docs/design/2026-11-25-p6-clarity).
   // 사진은 원본 비율 그대로(P4 photoFrame) — 옛 고정 높이 56 띠 + cover 는 단풍 숲길을 가는 띠로 잘랐다.
@@ -182,7 +185,7 @@ export function KeyboardStep({navigation, route}: NativeStackScreenProps<ParentP
       matched();
     }
   };
-  const pressDone = () => {
+  const pressDone = (fromInline = false) => {
     setAttempts(a => a + 1);
     if (isMatch(text, word)) {
       matched();
@@ -190,9 +193,11 @@ export function KeyboardStep({navigation, route}: NativeStackScreenProps<ParentP
     }
     Keyboard.dismiss();
     setKbOpen(false);
+    setDoneReplaced(fromInline === true); // Dock onPress 는 눌림 이벤트를 넘긴다 — true 일 때만
     setPhase('sheet');
   };
   const retry = () => {
+    setDoneReplaced(false); // 닫으며 입력 칸으로 보낸다 — 대화상자가 되돌리지 않게(닫히는 그리기의 값)
     setPhase('writing');
     inputRef.current?.focus();
   };
@@ -230,7 +235,7 @@ export function KeyboardStep({navigation, route}: NativeStackScreenProps<ParentP
     <Button kind="text" size="inline" label={k.skip} disabled={busy} onPress={skip} testID="kb-skip" />
   );
   const dock: DockProps = error
-    ? stepErrorDock(error, () => complete(lastResult.current))
+    ? stepErrorDock(error, () => complete(lastResult.current), doneRef) // '이대로 마칠게요' 저장 실패 → 시트가 되돌릴 곳(같은 자리 '다시 하기')
     : phase === 'matched'
       ? {primary: {label: k.finish, buttonRef: finishRef, loading: busy, testID: 'kb-finish', onPress: () => canFinish && complete('finished')}}
       : {
@@ -353,7 +358,7 @@ export function KeyboardStep({navigation, route}: NativeStackScreenProps<ParentP
             setDoneBox(b => (b && b.y === next.y && b.h === next.h ? b : next));
           }}>
           {/* 이유 줄은 그리지 않고 힌트만(100% 자판 열림과 같음): 320×640 200%에서 두 줄 이유가 '다 썼어요'를 '더 있음' 띠 아래로 밀었다(에뮬레이터 실측 11-25) */}
-          <Button label={copy.course.next.hangul} buttonRef={doneRef} disabled={!hasText} accessibilityHint={hasText ? undefined : k.need_one} loading={busy} onPress={pressDone} />
+          <Button label={copy.course.next.hangul} buttonRef={doneRef} disabled={!hasText} accessibilityHint={hasText ? undefined : k.need_one} loading={busy} onPress={() => pressDone(true)} />
         </View>
       ) : null}
       {roman ? (
@@ -376,6 +381,7 @@ export function KeyboardStep({navigation, route}: NativeStackScreenProps<ParentP
         title={k.sheet_title}
         body={`${k.your_word} ${normalizeWord(text)}`}
         returnFocusRef={doneRef} // R12: 닫히면 연 버튼('다 썼어요')으로
+        returnFocusReplaced={doneReplaced}
         actions={[
           {label: k.retry, onPress: retry},
           {label: k.finish_as_is, onPress: () => complete('finished')},

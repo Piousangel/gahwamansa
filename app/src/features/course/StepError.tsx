@@ -3,7 +3,7 @@ import {StyleSheet, View} from 'react-native';
 import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
 import {color, radius} from '../../ui/tokens';
-import {Text, type DockProps} from '../../ui/ds';
+import {Text, type DockAction, type DockProps} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
 import type {Message} from '../../copy/copy';
@@ -45,7 +45,8 @@ export function StepErrorBanner({error}: {error: Message}) {
     </View>
   );
 }
-export const stepErrorDock = (error: Message, onRetry: () => void): DockProps => ({primary: {label: error.button, onPress: onRetry}});
+// buttonRef: 대화상자가 닫힌 뒤 포커스를 되돌릴 ref 를 같은 자리의 '다시 하기'에도 붙일 때(KeyboardStep D-52 후속 리뷰)
+export const stepErrorDock = (error: Message, onRetry: () => void, buttonRef?: DockAction['buttonRef']): DockProps => ({primary: {label: error.button, onPress: onRetry, buttonRef}});
 
 /** 오류가 생기면 본문 맨 위(위험 띠)가 보이게 올린다 — 본문을 내린 채 실패해도 무슨 일인지 보이게(리뷰). DsScreen scrollRef 에 넘긴다 */
 export function useErrorTop(error: Message | null) {
