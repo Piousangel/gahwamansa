@@ -6,6 +6,7 @@ import {BottomTabBarHeightContext} from '@react-navigation/bottom-tabs';
 import {color, layout, space} from './tokens';
 import {registerScreenTitleGetter, ScreenTitleContext} from './screenTitle';
 import {useReportDock} from './toastPlacement';
+import {MORE_BAND_H} from './ds/MoreBand';
 
 const FADE_H = 28; // §15: 본문이 넘치면 아래 28 높이 페이드로 "더 있음"
 /** 아래 '더 있음' 흐림 높이(첫 화면에 꼭 보여야 할 묶음이 이 밑에 깔리지 않게 빼는 데 쓴다, P1) */
@@ -116,6 +117,8 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   const bandH = useRef(0);
   const ownBandInset = useMoreBandInset(!!bottom);
   const bandInset = moreBandInset ?? ownBandInset;
+  const bandInsetNow = useRef(bandInset);
+  bandInsetNow.current = bandInset; // showRange 는 한 번 만든 손잡이라 ref 로 지금 값을 읽는다
   useImperativeHandle(
     scrollRef,
     () => ({
@@ -128,8 +131,10 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
         //   → 띠가 숨어 있으면 띠 자리만큼 줄인 창으로 맞춘다(띠가 보이는 중이면 이미 줄어든 창이라 그대로)
         // #315 QA-2 r2 M2: '넘침' 계산값이 아니라 띠를 실제로 그렸는지로 판정한다 — 기기에서는 내용 크기 변경이 칸 배치(showRange)보다 먼저 와
         //   넘침은 이미 참인데 띠는 다음 그리기에서야 나온다(그 사이 창은 띠 없는 크기)
+        // D-06 리뷰 r2: 띠를 한 번도 그린 적이 없으면 잰 높이가 없다(0) — 띠 자리를 띠 높이 + 아래 여백으로 본다(DsScreen onViewport 와 같은 셈)
         const bandHidden = hasBand.current && !bandDrawn.current;
-        const view = Math.max(1, rawView - (bandHidden ? bandH.current : 0));
+        const bandRoom = bandH.current > 0 ? bandH.current : MORE_BAND_H + bandInsetNow.current;
+        const view = Math.max(1, rawView - (bandHidden ? bandRoom : 0));
         if (from >= y && to <= y + view) {
           return; // 이미 다 보이면 움직이지 않는다
         }

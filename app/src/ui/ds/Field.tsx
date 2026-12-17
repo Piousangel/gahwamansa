@@ -15,6 +15,9 @@ export type FieldProps = {
   value: string;
   onChangeText: (v: string) => void;
   onSubmitEditing?: () => void;
+  /** 칸을 탭했을 때(손을 뗄 때). 끌어 스크롤하면 부르지 않는다. 이미 포커스가 있어도 온다(onFocus 는 다시 오지 않음) —
+   *  지우기 화면이 자판이 열린 채 다시 누르면 칸을 다시 맞춘다(D-06) */
+  onTap?: () => void;
   autoFocus?: boolean;
   editable?: boolean;
   maxLength?: number;
@@ -34,7 +37,7 @@ const KIND: Record<FieldKind, {keyboardType: KeyboardTypeOptions; multiline: boo
 
 const c = ds.color;
 
-export function Field({label, hint, error, kind = 'text', value, onChangeText, onSubmitEditing, autoFocus, editable = true, maxLength, testID = 'field', inputRef, accessibilityLabel}: FieldProps) {
+export function Field({label, hint, error, kind = 'text', value, onChangeText, onSubmitEditing, onTap, autoFocus, editable = true, maxLength, testID = 'field', inputRef, accessibilityLabel}: FieldProps) {
   const a = useAudience();
   const k = KIND[kind];
   // 입력 글자는 fieldInput 역할(상한 1.5, 자판 열림과 상관없이). label·hint 는 각 역할 상한(2.0)
@@ -70,6 +73,8 @@ export function Field({label, hint, error, kind = 'text', value, onChangeText, o
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmitEditing}
+        // 탭에만 온다: Pressability 는 손을 뗄 때만 onPress 를 부르고, 스크롤이 누름을 가져가면(끌기) 부르지 않는다(D-06 리뷰 high 1)
+        onPress={onTap}
         autoFocus={autoFocus}
         editable={editable}
         maxLength={maxLength}
