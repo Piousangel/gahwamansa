@@ -6,6 +6,7 @@ import {useSession} from '../../app/session';
 import {backDestination} from '../../app/backDestination';
 import {Banner, Button, DsScreen, Heading, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
+import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {CONSENT_VERSION, copy, Message} from '../../copy/copy';
 import {errorMessage} from '../course/useFinishStep';
 import {useBusyLatch} from '../../ui/useBusyLatch';
@@ -29,6 +30,8 @@ export function ConsentScreen({navigation}: NativeStackScreenProps<ParentParams,
   const inline = inlineFor === dims;
   const viewport = useRef(0);
   const content = useRef(0);
+  // 넘쳐 본문 끝으로 내린 두 버튼도 첫 화면 끝에 걸치면 통째로 접힘 밖으로(R-15). 12-17 에뮬레이터 360×780·100%: '보여 줄게요' 위쪽만 걸려 보였다
+  const fold = useFoldGap(1, 0);
   const judge = () => {
     if (!inline && viewport.current > 0 && content.current > viewport.current) {
       setInlineFor(dims);
@@ -115,13 +118,16 @@ export function ConsentScreen({navigation}: NativeStackScreenProps<ParentParams,
       onViewport={h => {
         viewport.current = h;
         judge();
+        fold.onViewport(h);
       }}
       dock={inline ? undefined : {primary: {label: c.accept, onPress: accept, disabled: busy}, secondary: {label: c.decline, onPress: decline}, even: true}}
       tail={
         inline ? (
-          <View style={styles.actions} testID="consent-actions">
-            <Button kind="primary" label={c.accept} onPress={accept} disabled={busy} />
-            <Button kind="secondary" even label={c.decline} onPress={decline} />
+          <View onLayout={fold.onBlock} testID="consent-actions-fold">
+            <View style={[styles.actions, fold.gapStyle(0)]} onLayout={fold.onItem(0)} testID="consent-actions">
+              <Button kind="primary" label={c.accept} onPress={accept} disabled={busy} />
+              <Button kind="secondary" even label={c.decline} onPress={decline} />
+            </View>
           </View>
         ) : null
       }>

@@ -166,3 +166,36 @@ test('안 보여 줄게요: 거부 안내 화면 → 오늘 코스로', async ()
   await press(copy.consent.declined_button);
   await waitFor(() => screen.getByTestId('date-line'));
 });
+
+// 12-17 에뮬레이터(360×780·100%, N47 훑기): 넘쳐서 본문 끝으로 내린 두 버튼의 위쪽만 첫 화면 끝에 걸려 '보여 줄게요' 조각이 보였다.
+// 다른 화면의 R-15(걸치면 통째로 접힘 밖으로)를 버튼 묶음에도 쓴다
+describe('넘쳐 본문 끝으로 내린 두 버튼 — 첫 화면 끝에 걸치면 통째로(R-15)', () => {
+  const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 312, height: h}}});
+  const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
+  const toInline = async () => {
+    mockDims = {width: 360, height: 780, scale: 3, fontScale: 1};
+    await toConsent();
+    await overflow();
+    await waitFor(() => expect(screen.queryByTestId('screen-dock')).toBeNull());
+  };
+
+  test('걸치면 버튼 묶음을 접힘 밖으로 민다', async () => {
+    await toInline();
+    await act(async () => {
+      lay('screen-body-area', 0, 724); // 접힘 700
+      lay('consent-actions-fold', 680, 200); // 버튼 묶음 680~880 → 700 에 걸림
+      lay('consent-actions', 0, 200);
+    });
+    expect(mt('consent-actions')).toBe(700 - 680 + 1);
+  });
+
+  test('다 들면 밀지 않는다', async () => {
+    await toInline();
+    await act(async () => {
+      lay('screen-body-area', 0, 1024); // 접힘 1000
+      lay('consent-actions-fold', 680, 200);
+      lay('consent-actions', 0, 200);
+    });
+    expect(mt('consent-actions')).toBeUndefined();
+  });
+});
