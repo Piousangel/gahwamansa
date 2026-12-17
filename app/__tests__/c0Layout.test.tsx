@@ -158,3 +158,54 @@ test('#163 리뷰(R-15): 첫 화면 끝이 안내 줄 묶음을 가르면 그 �
   expect(mt('login-fold-0')).toBeUndefined();
   expect(mt('login-fold-1')).toBe(400 - 356 + 1);
 });
+
+// 12-17 에뮬레이터(360×780·100%, D-38 확인 중): 키 760 이상이라 카드를 그렸는데 Dock(소셜 2 + 이메일)이 커서 첫 화면에 들지 않았다.
+// 카드가 안내 줄과 한 묶음이라 안내 줄까지 접힘 밖으로 밀려 첫 화면 가운데가 비고, 약관 줄('로그인하면 … 동의', 본 로그인 = 동의)도 첫 화면 밖이었다.
+// 카드는 묶음 전체가 첫 화면에 들 때만 — 무엇이든 밀리면 카드를 뺀다(같은 창 높이 동안 유지해 넣고 빼기를 오가지 않는다)
+describe('\'이런 앱이에요\' 카드는 첫 화면에 다 들 때만(360×780 실측)', () => {
+  const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 312, height: h}}});
+  const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
+
+  test('카드 때문에 안내 묶음이 첫 화면 끝에 걸리면 카드를 빼고, 안내 줄·약관이 첫 화면에 남는다', async () => {
+    await openC0(360, 780);
+    expect(screen.getByTestId('login-preview')).toBeTruthy();
+    await act(async () => {
+      lay('screen-body-area', 0, 524); // 접힘 500
+      lay('login-fold', 300, 420);
+      lay('login-fold-0', 0, 260); // 안내 + 카드 300~560 → 500 에 걸림
+      lay('login-fold-1', 0, 120);
+    });
+    expect(screen.queryByTestId('login-preview')).toBeNull();
+    await act(async () => {
+      lay('login-fold-0', 0, 60); // 카드가 빠진 안내 줄만
+    });
+    expect(screen.queryByTestId('login-preview')).toBeNull(); // 다 들어도 다시 넣지 않는다(같은 창 높이)
+    expect(mt('login-fold-0')).toBeUndefined();
+    expect(mt('login-fold-1')).toBeUndefined();
+    expect(screen.getByTestId('legal-child')).toBeTruthy();
+  });
+
+  test('안내 묶음은 들어도 카드 때문에 약관 묶음이 밀리면 카드를 뺀다(약관 줄을 첫 화면에)', async () => {
+    await openC0(360, 780);
+    await act(async () => {
+      lay('screen-body-area', 0, 524);
+      lay('login-fold', 300, 420);
+      lay('login-fold-0', 0, 150); // 300~450 든다
+      lay('login-fold-1', 0, 120); // 약관 묶음이 500 에 걸림
+    });
+    expect(screen.queryByTestId('login-preview')).toBeNull();
+  });
+
+  test('묶음이 다 들면 카드를 그대로 둔다(키 큰 화면)', async () => {
+    await openC0(411, 891);
+    await act(async () => {
+      lay('screen-body-area', 0, 1024);
+      lay('login-fold', 300, 420);
+      lay('login-fold-0', 0, 260);
+      lay('login-fold-1', 0, 120);
+    });
+    expect(screen.getByTestId('login-preview')).toBeTruthy();
+    expect(mt('login-fold-0')).toBeUndefined();
+    expect(mt('login-fold-1')).toBeUndefined();
+  });
+});

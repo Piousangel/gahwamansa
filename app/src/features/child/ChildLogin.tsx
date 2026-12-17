@@ -17,7 +17,8 @@ import {announce} from '../../ui/a11y';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 
 const t = copy.login;
-// 시안 C0 v4: '이런 앱이에요' 카드는 키가 큰 화면(760 이상)에서만, 브랜드 심볼·카드는 글자 150% 이상이면 숨긴다
+// 시안 C0 v4: '이런 앱이에요' 카드는 키가 큰 화면(760 이상)에서만, 브랜드 심볼·카드는 글자 150% 이상이면 숨긴다.
+// 키가 커도 첫 화면에 다 들지 않으면 뺀다(ChildLogin 안 previewOffAt)
 const PREVIEW_MIN_H = 760;
 const RESEND_WAIT_MS = 60 * 1000; // 다시 받기 대기(남용·연타 방지). 화면에는 숫자를 쓰지 않는다
 const CODE_VALID_MS = 10 * 60 * 1000; // 메일 템플릿 기준 유효 10분
@@ -92,6 +93,16 @@ export function ChildLogin() {
   const toEmail = useCallback(() => navigation.navigate('LoginEmail'), [navigation]);
   const failed = note === t.failed.title;
   const fold = useFoldGap(2, FOLD_GAP);
+  // 카드는 묶음 전체가 첫 화면에 들 때만(12-17 에뮬레이터 360×780·100%: 키 760 이상이라 그렸는데 Dock 이 커서 들지 않아,
+  //   안내 줄까지 접힘 밖으로 밀려 가운데가 비고 약관 줄도 첫 화면 밖이었다). 무엇이든 밀리면 빼고, 같은 창 높이 동안 다시 넣지 않는다
+  const [previewOffAt, setPreviewOffAt] = useState<number | null>(null);
+  const preview = !big && height >= PREVIEW_MIN_H && previewOffAt !== height;
+  const pushed = fold.gapStyle(0) !== undefined || fold.gapStyle(1) !== undefined;
+  useEffect(() => {
+    if (preview && pushed) {
+      setPreviewOffAt(height);
+    }
+  }, [preview, pushed, height]);
 
   return (
     <AudienceProvider value="child">
@@ -129,7 +140,7 @@ export function ChildLogin() {
         <View style={styles.fold} onLayout={fold.onBlock} testID="login-fold">
           <View style={[styles.foldItem, fold.gapStyle(0)]} onLayout={fold.onItem(0)} testID="login-fold-0">
             <Text role="bodyLg">{t.hint}</Text>
-            {!big && height >= PREVIEW_MIN_H ? (
+            {preview ? (
               <Card tone="notice" testID="login-preview">
                 <Text role="body">{t.preview_title}</Text>
                 {t.preview_lines.map(line => (
