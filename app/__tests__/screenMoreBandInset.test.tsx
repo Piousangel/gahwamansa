@@ -159,3 +159,15 @@ test('L3: 자판이 열려 Dock 이 풀린 DsScreen 은 띠 아래 여백 0(내�
     spy.mockRestore();
   }
 });
+
+// D-05 후속(12-17): P1c 처럼 Dock 넘침에 따라 배치를 바꾸는 화면은 본문만 띠, Dock 은 예전 흐림(띠는 Dock 창을 줄여 넘침 판정 되먹임)
+test('dockMoreBand={false}: 본문 넘침은 띠, Dock 넘침은 흐림(Dock 띠 없음)', () => {
+  render(<Screen moreBand={<MoreBand />} dockMoreBand={false} bottom={<Text>아래</Text>}><Text>본문</Text></Screen>);
+  overflow();
+  expect(screen.getByTestId('screen-more-band', H)).toBeTruthy();
+  const dock = screen.getByTestId('screen-dock-scroll');
+  act(() => fireEvent(dock, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 256}}}));
+  act(() => fireEvent(dock, 'contentSizeChange', 320, 310));
+  expect(screen.queryByTestId('screen-dock-more-band', H)).toBeNull();
+  expect(screen.getByTestId('screen-dock-more', H)).toBeTruthy();
+});

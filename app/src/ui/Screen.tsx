@@ -55,6 +55,10 @@ type Props = {
   moreBand?: React.ReactNode;
   /** 띠 아래 여백을 바깥에서 정한다(DsScreen: 자판 상태까지 아는 쪽). 없으면 useMoreBandInset(Dock 유무) */
   moreBandInset?: number;
+  /** Dock 넘침 표시도 띠로(기본). false 면 Dock 은 예전 흐림 — 띠는 Dock 안 자리를 차지해 스크롤 창을 줄이므로,
+   *  Dock 넘침에 따라 배치를 바꾸는 화면(P1c onDockOverflow)은 띠가 나오고 줄어든 창으로 다시 넘침이 되는 되먹임이 생긴다(D-05 후속 에뮬레이터 실측).
+   *  Dock 표시가 시스템 내비게이션 밑에 그려지는 문제는 device-backlog D-49 */
+  dockMoreBand?: boolean;
   /**
    * Dock 내용이 상한에 걸려 **아래 여백을 빼고도** 창 밖으로 잘리는지(내용 − 아래 여백 − 창 > 4, 스크롤 위치와 상관없음).
    * Dock 창·내용 높이가 바뀔 때마다 지금 값을 알린다(스크롤로는 부르지 않음). 값이 바뀔 때만 알리면 회전·글자 크기 변경 뒤 넘침이 그대로일 때
@@ -72,9 +76,12 @@ export type ScreenScroll = {
   toTop(): void;
 };
 
+/** 본문·Dock '더 있음' 판정 여유: 내용이 창보다 이만큼 넘게 길 때만 넘침으로 본다(접힘 맞춤이 같은 기준을 쓴다 — P1c 리뷰 I1) */
+export const MORE_SLACK = 4;
+
 // 표준 화면 틀(design-system/components/README.md §15): TopSafe → Top(고정) → Body(스크롤, flex 1) → Dock(고정).
 // 글자를 크게 하면 Body 만 스크롤되고 Dock 은 그대로 화면 안에 남는다. top·bottom 없이 쓰면 예전처럼 한 겹 스크롤.
-export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRatio, fill, dense, fillScrollable, initialFocusRef, scrollRef, onViewport, onBodyArea, moreBand, moreBandInset, onDockOverflow}: Props) {
+export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRatio, fill, dense, fillScrollable, initialFocusRef, scrollRef, onViewport, onBodyArea, moreBand, moreBandInset, dockMoreBand = true, onDockOverflow}: Props) {
   const insets = useSafeAreaInsets();
   const {height} = useWindowDimensions();
   // TopSafe 52 이상(§15). 상태바 바로 아래에 붙지 않게 상태바 높이 + 12(QA B6)
@@ -88,7 +95,7 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   const [more, setMore] = useState(false);
   const measure = (next: Partial<typeof box.current>) => {
     const b = (box.current = {...box.current, ...next});
-    const m = b.view > 0 && b.content - b.view - b.y > 4;
+    const m = b.view > 0 && b.content - b.view - b.y > MORE_SLACK;
     setMore(prev => (prev === m ? prev : m));
   };
   const dockBox = useRef({view: 0, content: 0, y: 0});
@@ -97,11 +104,11 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   const dockPadBottom = Math.max(layout.dock.paddingBottomMin, 16 + insets.bottom); // Dock 내용 아래 여백(제스처 바 위)
   const measureDock = (next: Partial<typeof dockBox.current>) => {
     const b = (dockBox.current = {...dockBox.current, ...next});
-    const m = b.view > 0 && b.content - b.view - b.y > 4;
+    const m = b.view > 0 && b.content - b.view - b.y > MORE_SLACK;
     setDockMore(prev => (prev === m ? prev : m));
     if (onDockOverflow && b.view > 0 && (b.view !== dockSeen.current.view || b.content !== dockSeen.current.content)) {
       dockSeen.current = {view: b.view, content: b.content};
-      onDockOverflow(b.content - dockPadBottom - b.view > 4);
+      onDockOverflow(b.content - dockPadBottom - b.view > MORE_SLACK);
     }
   };
   const bodyScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -268,9 +275,9 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
               contentContainerStyle={[styles.dockPad, {paddingBottom: dockPadBottom}]}>
               {bottom}
             </ScrollView>
-            {moreBand && dockMore ? <View testID="screen-dock-more-band">{moreBand}</View> : null}
+            {moreBand && dockMoreBand && dockMore ? <View testID="screen-dock-more-band">{moreBand}</View> : null}
             {/* 접근성 패널 r1 A1(P1c 200% '다른 번호 쓰기'): 옛 화면 Dock 이 상한을 넘어 안에서 스크롤되면 마지막 줄이 화면 끝에 숨는데 표시가 없었다 → 본문과 같은 흐림 */}
-            {!moreBand && dockMore ? <MoreFade testID="screen-dock-more" /> : null}
+            {(!moreBand || !dockMoreBand) && dockMore ? <MoreFade testID="screen-dock-more" /> : null}
           </View>
         ) : null}
       </KeyboardAvoidingView>
