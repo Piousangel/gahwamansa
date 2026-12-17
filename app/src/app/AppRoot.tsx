@@ -23,6 +23,7 @@ import {
   useBootLoading,
   useNativeSplashHandOff,
   useSplashLanded,
+  setSplashTarget,
   useSplashTarget,
 } from './splash';
 import {SplashOverlay} from './SplashOverlay';
@@ -224,6 +225,13 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const target = useSplashTarget();
   const landed = useSplashLanded();
   const [flying] = useState(flightPending);
+  // 목표는 모듈 전역이라 액티비티가 다시 만들어지면 옛 배치의 목표가 남는다 → 새 앱 루트가 마운트될 때 비운다.
+  // 첫 화면 마운트 때만 비우면, 복원 대기 뒤 첫 화면이 덮개가 걷히는 커밋에 처음 나올 때 덮개가 옛 목표로 시작했다(리뷰 12차)
+  useEffect(() => {
+    if (flying) {
+      setSplashTarget(null);
+    }
+  }, [flying]);
   const showFlight = flying && !landed && !hold && start !== 'offline';
   // 네이티브 스플래시 걷기: 이 마운트(= 액티비티 하나)에 한 번. 글자 크기 변경으로 액티비티가 다시 만들어지면
   //   네이티브가 대기를 다시 거는데, 모듈 전역으로 한 번만 보내면 새 액티비티가 3초 안전장치까지 그려지지 않았다(D-22 후속 에뮬레이터).

@@ -4,6 +4,7 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-na
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {resetFirstScreenMotion} from '../src/features/link/RoleSelect';
+import * as splash from '../src/app/splash';
 import {BOOT_GRACE_MS, resetSplash} from '../src/app/splash';
 import {SplashOverlay} from '../src/app/SplashOverlay';
 
@@ -318,12 +319,17 @@ test('넘겨받기 전에는 대기가 끝나도 뒤 화면을 화면 읽기에�
 
 // 리뷰(high) 2차: 첫 화면 등장 모션(소개 줄·사진)이 스플래시 밑에서 먼저 끝나면 순서 '심볼 이동 → 소개·사진'이 뒤집힌다
 test('첫 화면 등장 모션은 네이티브 스플래시를 넘겨받은 뒤에 시작한다', async () => {
+  // 가짜 시계(진짜 시계 + waitFor 1초는 컴퓨터 부하가 크면 시간이 넘어 실패했다, 12-17 부하 75)
+  jest.useFakeTimers();
   const timing = jest.spyOn(Animated, 'timing');
   render(<AppRoot api={createFakeApi()} />);
+  await act(async () => {
+    jest.advanceTimersByTime(BOOT_GRACE_MS + 50);
+  });
   const area = () => screen.queryByTestId('polaroid-area', {includeHiddenElements: true});
-  await waitFor(() => expect(area()).toBeTruthy());
+  expect(area()).toBeTruthy();
   // 시작 대기 덮개는 걷혔지만(아래 7차 시험이 덮개 쪽을 본다) 네이티브는 아직 넘겨받지 않음
-  await waitFor(() => expect(screen.queryByTestId('splash-hold', {includeHiddenElements: true})).toBeNull());
+  expect(screen.queryByTestId('splash-hold', {includeHiddenElements: true})).toBeNull();
   await act(async () => {
     fireEvent(area()!, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 161}}});
   });
@@ -524,6 +530,161 @@ test('동작 줄이기: 이동 없이 300ms 페이드아웃만', () => {
   render(<SplashOverlay win={{width: 360, height: 780}} target={{x: 24, y: 60, size: 40}} mode="reduce" onDone={() => {}} />);
   const durations = new Set(timing.mock.calls.map(c => (c[1] as {duration: number}).duration));
   expect([...durations]).toEqual([300]);
+});
+
+// D-55: 글자 1.6배 이상 첫 화면은 워드마크 줄이 질문·버튼 아래, 접힘 밖이다. 날아가면 카드 위를 가로질러 보이지 않는 자리로 사라졌다
+// → 목표 자리가 첫 화면 밖이면 날아가지 않고 제자리에서 흐려진다(동작 줄이기와 같은 300ms)
+test('D-55: 목표 자리가 첫 화면 밖이면 날아가지 않고 제자리에서 300ms 흐려진다', () => {
+  const timing = jest.spyOn(Animated, 'timing');
+  render(<SplashOverlay win={{width: 320, height: 640}} target={{x: 24, y: 900, size: 40, offscreen: true}} mode="full" onDone={() => {}} />);
+  const durations = new Set(timing.mock.calls.map(c => (c[1] as {duration: number}).duration));
+  expect([...durations]).toEqual([300]);
+});
+
+// 리뷰 3차: 날아가는 중에 목표가 다시 오면(배치가 바뀌어 다시 잼·자리 다시 마운트) 끝점이 바뀌어 심볼이 튀었다
+// → 날아가기를 시작한 목표로 끝까지 간다
+// jest 의 네이티브 드라이버 흉내는 애니메이션을 곧바로 끝낸다 → 끝을 손으로 부르는 가짜로 '날아가는 중'을 만든다
+const heldTiming = () => {
+  const runs: {duration: number; end: (r: {finished: boolean}) => void}[] = [];
+  jest.spyOn(Animated, 'timing').mockImplementation((_v, cfg) => ({
+    start: (cb?: (r: {finished: boolean}) => void) => {
+      runs.push({duration: (cfg as {duration: number}).duration, end: r => cb?.(r)});
+    },
+    stop: () => {},
+    reset: () => {},
+  }));
+  return runs;
+};
+// 끝점 = 마지막 그리기의 보간 출력 범위(translateX·translateY·scale)
+type T = {x: number; y: number; size: number; offscreen?: boolean};
+const flightEnd = (target: T, next?: T) => {
+  const runs = heldTiming();
+  const interp = jest.spyOn(Animated.Value.prototype, 'interpolate');
+  const onDone = jest.fn();
+  const props = {win: {width: 320, height: 640}, mode: 'full' as const, onDone};
+  const view = render(<SplashOverlay {...props} target={target} />);
+  if (next) {
+    view.rerender(<SplashOverlay {...props} target={next} />);
+    view.rerender(<SplashOverlay {...props} target={next} />); // 흐려지는 중 부모가 다시 그림(리뷰 4차: 가운데로 튀었다)
+  }
+  const out = interp.mock.calls.slice(-3).map(c => c[0].outputRange as readonly number[]);
+  runs.forEach((r, i) => r.end({finished: i === runs.length - 1}));
+  view.unmount();
+  jest.restoreAllMocks();
+  return {out, durations: runs.map(r => r.duration), done: onDone.mock.calls.length};
+};
+const A = {x: 24, y: 40, size: 40};
+test('날아가는 중 같은 자리가 다시 오면(다시 잼) 그대로 날아간다', () => {
+  const alone = flightEnd(A);
+  expect(alone.out.flat().some(v => v !== 0 && v !== 1)).toBe(true); // 실제로 옮겨진다
+  expect(flightEnd(A, {...A})).toEqual(alone);
+});
+// 리뷰 3·4차: 날아가는 중 목표가 바뀌면(배치가 바뀌어 다시 잼·첫 화면 밖) 끝점이 바뀌어 튀거나 왼쪽 위로 작아지거나 옛 자리에 앉은 뒤 튀었다
+// → 그 자리에서 멈추고 300ms 흐려진다. 시작한 목표 기준 그대로라 다시 그려도 튀지 않는다. 끝 알림은 흐려짐이 한 번
+test.each([
+  ['다른 자리로', {x: 200, y: 400, size: 40}],
+  ['첫 화면 밖으로', {x: 0, y: 0, size: 0, offscreen: true}],
+])('날아가는 중 목표가 %s 바뀌면 그 자리에서 멈추고 300ms 흐려진다', (_name, next) => {
+  const alone = flightEnd(A);
+  const r = flightEnd(A, next);
+  expect(r.durations).toEqual([450, 300]);
+  expect(r.out).toEqual(alone.out);
+  expect(r.done).toBe(1);
+});
+// 리뷰 5차: 목표가 늦게 와서 늦게 멈추고 흐려지면 1초 안전 타이머가 흐려지는 중에 덮개를 걷어 한 프레임에 사라졌다
+// → 애니메이션을 시작할 때마다 안전 타이머를 그 길이에 맞춰 다시 건다
+test('늦게 멈추고 흐려져도 안전 타이머가 흐려짐을 끊지 않는다', () => {
+  jest.useFakeTimers();
+  const runs = heldTiming();
+  const onDone = jest.fn();
+  const props = {win: {width: 320, height: 640}, mode: 'full' as const, onDone};
+  const view = render(<SplashOverlay {...props} target={null} />);
+  act(() => {
+    jest.advanceTimersByTime(400); // 목표가 늦게 옴
+  });
+  view.rerender(<SplashOverlay {...props} target={A} />);
+  act(() => {
+    jest.advanceTimersByTime(400);
+  });
+  view.rerender(<SplashOverlay {...props} target={{x: 200, y: 400, size: 40}} />); // 800ms: 멈추고 흐려짐(1100ms 에 끝)
+  act(() => {
+    jest.advanceTimersByTime(250);
+  });
+  expect(onDone).not.toHaveBeenCalled(); // 1050ms
+  expect(runs.map(r => r.duration)).toEqual([450, 300]);
+  act(() => {
+    jest.advanceTimersByTime(2000); // 흐려짐 끝 알림이 안 와도 안전 타이머가 결국 걷는다
+  });
+  expect(onDone).toHaveBeenCalled();
+});
+
+// 리뷰 8차: 날아가기 끝 알림이 흐려짐으로 넘어간 뒤 늦게 오면 덮개를 걷어 흐려짐이 잘렸다 / 날던 중 사라지면 끝 알림이 영영 안 왔다
+test('흐려짐으로 넘어간 뒤 늦게 온 날아가기 끝 알림은 무시한다', () => {
+  const runs = heldTiming();
+  const onDone = jest.fn();
+  const props = {win: {width: 320, height: 640}, mode: 'full' as const, onDone};
+  const view = render(<SplashOverlay {...props} target={A} />);
+  view.rerender(<SplashOverlay {...props} target={{x: 200, y: 400, size: 40}} />);
+  runs[0].end({finished: true}); // 네이티브에서는 이미 끝났던 날아가기
+  expect(onDone).not.toHaveBeenCalled();
+  runs[1].end({finished: true});
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+test('날던 중 사라지면(언마운트) 끝 알림을 한 번 보낸다', () => {
+  const runs = heldTiming();
+  const onDone = jest.fn();
+  const view = render(<SplashOverlay win={{width: 320, height: 640}} mode="full" onDone={onDone} target={A} />);
+  view.unmount();
+  runs[0].end({finished: false}); // 떼어질 때 멈춘 날아가기
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+// 리뷰 10차: 목표를 못 받아 안전 타이머가 걷으면 164 심볼이 한 프레임에 사라졌다 → 아직 아무것도 안 했으면 300ms 흐려지며 걷는다
+test('목표를 1초 안에 못 받으면 제자리에서 300ms 흐려지며 걷는다', () => {
+  jest.useFakeTimers();
+  const runs = heldTiming();
+  const onDone = jest.fn();
+  render(<SplashOverlay win={{width: 320, height: 640}} mode="full" onDone={onDone} target={null} />);
+  act(() => {
+    jest.advanceTimersByTime(1000);
+  });
+  expect(runs.map(r => r.duration)).toEqual([300]);
+  expect(onDone).not.toHaveBeenCalled();
+  runs[0].end({finished: true});
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+// 리뷰 11차: 흐려지는 중 사라지면(언마운트) 안전 타이머도 지워져 끝 알림이 영영 안 왔다
+test('흐려지는 중 사라져도 끝 알림을 한 번 보낸다', () => {
+  const runs = heldTiming();
+  const onDone = jest.fn();
+  const view = render(<SplashOverlay win={{width: 320, height: 640}} mode="full" onDone={onDone} target={{x: 0, y: 0, size: 0, offscreen: true}} />);
+  expect(runs.map(r => r.duration)).toEqual([300]);
+  view.unmount();
+  expect(onDone).toHaveBeenCalledTimes(1);
+  runs[0].end({finished: false}); // 떼어질 때 멈춘 흐려짐 알림이 뒤늦게 와도 한 번
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+// 리뷰 12차: 복원 대기 뒤 첫 화면이 대기 덮개가 걷히는 커밋에 처음 마운트되면, 덮개는 그 그리기에서 읽은 옛 목표로 시작했다
+// → 새 앱 루트가 마운트될 때(첫 화면보다 먼저) 옛 목표를 비운다
+test('새 앱 루트가 마운트되면 첫 화면이 나오기 전에 옛 목표를 비운다', () => {
+  splash.setSplashTarget({x: 24, y: 40, size: 40});
+  const set = jest.spyOn(splash, 'setSplashTarget');
+  render(<AppRoot api={createFakeApi()} restore />);
+  expect(screen.queryByTestId('brand-symbol-seat', {includeHiddenElements: true})).toBeNull(); // 아직 복원 대기
+  expect(set).toHaveBeenCalledWith(null);
+});
+
+test('내려앉은 뒤 목표가 바뀌어도 다시 흐려지거나 옮겨지지 않는다', () => {
+  const runs = heldTiming();
+  const onDone = jest.fn();
+  const props = {win: {width: 320, height: 640}, mode: 'full' as const, onDone};
+  const view = render(<SplashOverlay {...props} target={{x: 24, y: 40, size: 40}} />);
+  act(() => runs[0].end({finished: true}));
+  view.rerender(<SplashOverlay {...props} target={{x: 0, y: 0, size: 0, offscreen: true}} />);
+  expect(runs.map(r => r.duration)).toEqual([450]);
+  expect(onDone).toHaveBeenCalledTimes(1);
 });
 
 test('첫 실행: 시작 대기(심볼) 뒤 이어서 날아가는 심볼, 목표를 못 받아도 1초 뒤 사라진다, 두 번째 첫 화면에서는 없다', async () => {

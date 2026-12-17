@@ -6,7 +6,9 @@ import {NativeModules} from 'react-native';
 //    불러와진 뒤(useNativeSplashHandOff). 네이티브는 액티비티 onCreate 마다 대기를 다시 걸므로(글자 크기 변경 등으로 재생성)
 //    프로세스에 한 번이 아니라 마운트마다(D-22 후속). 3초 안전장치는 네이티브(MainActivity)와 JS 양쪽.
 // 2) 첫 화면 심볼 이동: 실행당 한 번, 가운데 164 심볼(네이티브 스플래시와 같은 크기)이 첫 화면 워드마크 옆 40 자리로 날아간다.
-export type SplashTarget = {x: number; y: number; size: number};
+// offscreen: 목표 자리가 첫 화면 밖(글자 1.6배 이상 '질문 먼저' 배치에서 워드마크 줄이 질문·버튼 아래, D-55)
+// — 날아가지 않고 제자리에서 흐려진다. 위치(x·y·size)는 쓰지 않는다
+export type SplashTarget = {x: number; y: number; size: number; offscreen?: boolean};
 
 // 시작 대기(boot): 앱이 켜진 뒤 첫 "진짜 화면"이 나올 때까지 어느 경로든(첫 실행·어르신·자녀 세션·오프라인)
 // 스플래시와 같은 심볼 대기 화면 하나만 보인다. 첫 로딩 중인 화면은 useBootLoading(true) 로 알린다.
@@ -123,8 +125,8 @@ export function finishFlight() {
   flightDone = true;
   emit();
 }
-// 첫 화면이 워드마크 옆 심볼의 창 기준 위치를 알려 준다
-export function setSplashTarget(t: SplashTarget) {
+// 첫 화면이 워드마크 옆 심볼의 창 기준 위치를 알려 준다. null = 새 첫 화면이 마운트되어 옛 배치의 목표를 비움
+export function setSplashTarget(t: SplashTarget | null) {
   target = t;
   emit();
 }
