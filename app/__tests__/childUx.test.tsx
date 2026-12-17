@@ -201,6 +201,41 @@ describe('U10 응원 취소', () => {
     expect(screen.queryByRole('button', {name: '되돌리기'})?.props.accessibilityState?.disabled ?? true).toBe(true); // 보낸 뒤 취소 없음
   });
 
+  // D-29(12-17 에뮬레이터): Android 10+ 은 최근 앱 화면을 열어도 앱이 일시정지되지 않아 'change' 가 오지 않는다.
+  //   카드를 밀어 끄는 순간에야 background → 보내기 시작 35ms 뒤 프로세스가 죽어 응원이 사라졌다. 창 포커스를 잃는 순간(blur)에 보낸다
+  test('D-29: 창 포커스를 잃으면(최근 앱 화면·알림창, blur) 기다리지 않고 바로 보낸다', async () => {
+    const byType: Record<string, ((s?: string) => void)[]> = {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((type: string, h: (s?: string) => void) => {
+      (byType[type] ??= []).push(h);
+      return {remove: () => {}};
+    }) as never);
+    const api = createFakeApi({consented: true, parentTitle: '엄마'});
+    const send = jest.spyOn(api, 'sendCheer');
+    await pickCheer(api);
+    expect(send).not.toHaveBeenCalled();
+    await act(async () => {
+      (byType.blur ?? []).forEach(h => h());
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', {name: '되돌리기'})?.props.accessibilityState?.disabled ?? true).toBe(true); // 보낸 뒤 취소 없음
+  });
+
+  test('D-29: 기다리는 응원이 없을 때의 blur(응원 창이 열릴 때 등)는 아무것도 보내지 않는다', async () => {
+    const byType: Record<string, ((s?: string) => void)[]> = {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((type: string, h: (s?: string) => void) => {
+      (byType[type] ??= []).push(h);
+      return {remove: () => {}};
+    }) as never);
+    const api = createFakeApi({consented: true, parentTitle: '엄마'});
+    const send = jest.spyOn(api, 'sendCheer');
+    render(<AppRoot api={api} role="child" />);
+    await waitFor(() => expect(screen.getByRole('button', {name: '응원 보내기'})).toBeEnabled());
+    await act(async () => {
+      (byType.blur ?? []).forEach(h => h());
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   test('리뷰 M2: 토스트가 끝나는 순간 보내고, 그때부터 \'취소\'는 비활성(늦은 취소로 조용히 보내지는 틈 없음)', async () => {
     jest.useFakeTimers();
     const api = createFakeApi({consented: true, parentTitle: '엄마'});
