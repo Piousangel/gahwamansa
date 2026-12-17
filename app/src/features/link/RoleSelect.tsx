@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Animated, Easing, LayoutChangeEvent, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {Screen} from '../../ui/Screen';
 import {Text20} from '../../ui/Text20';
@@ -60,21 +60,70 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
   const fromSplash = useRef(flightPending()).current;
   const landed = useSplashLanded();
   const symbolRef = useRef<React.ComponentRef<typeof View>>(null);
-  const onSymbolLayout = () => {
-    if (fromSplash) {
-      symbolRef.current?.measureInWindow((x, y, w) => w > 0 && setSplashTarget({x, y, size: w}));
-    }
-  };
   const detected = useMotionMode();
   const reduce: MotionMode | null = replay ? 'none' : detected;
   // 큰 글씨에서 하단 영역(질문+버튼)이 화면에 다 안 들어가면 고정을 풀고 화면 전체를 스크롤한다
   const [fullScroll, setFullScroll] = useState(false);
+  // 배치(고정 ↔ 전체 스크롤)가 정해졌는지. 1.3배 이상은 아래 영역을 재 봐야 안다, 그 미만은 늘 고정.
+  // 어느 글자 크기에서 쟀는지 둔다 — 마운트 뒤 글자 크기가 바뀌면 다시 재야 한다(리뷰 7·8차)
+  const [dockCheckedAt, setDockCheckedAt] = useState<number | null>(null);
   const onDockContent = (e: LayoutChangeEvent) => {
     const avail = winH - insets.top - insets.bottom - 16 - 12 - 80; // 위 워드마크 줄·여백을 뺀 높이
     if (e.nativeEvent.layout.height > avail) {
       setFullScroll(true);
     }
+    setDockCheckedAt(fontScale);
   };
+  // 스플래시 심볼이 날아갈 목표. 배치가 정해진 뒤에만 보낸다(바뀌기 전 자리로 날아가지 않게).
+  // 질문 먼저 배치(1.6배 이상 + 전체 스크롤)는 워드마크 줄이 질문·버튼 아래(대개 첫 화면 밖)라 날아가지 않고 제자리에서 흐려진다(D-55).
+  // 잰 위치로 첫 화면 안팎을 가르면 접힘(R-15)이 나중에 미는 것·아래 흐림 띠를 놓쳤다(리뷰)
+  // 배치가 정해졌는지는 지금 글자 크기로 본다(글자 크기가 마운트 뒤 바뀌어도, 리뷰 7차).
+  // 전체 스크롤은 되돌아가지 않고 아래 영역도 사라져 다시 잴 수 없으므로 정해진 것(리뷰 9차)
+  const dockReady = fontScale < 1.3 || fullScroll || dockCheckedAt === fontScale;
+  const offscreenLayout = askFirst && fullScroll;
+  // 심볼 자리가 한 번 그려진 뒤에만 잰다(첫 그리기 직후 값은 인셋·배치가 덜 잡혀 뒤에 잰 값과 어긋남, 리뷰 5차).
+  // 배치가 바뀌어 자리가 새로 마운트되면 새 자리가 그려질 때까지 다시 기다린다(리뷰 6차) — ref 콜백은 effect 보다 먼저 돈다
+  const seatLaid = useRef(false);
+  // 재기는 비동기라 가장 최근 요청의 답만 받는다(배치가 바뀐 뒤 늦게 온 옛 측정이 새 목표를 덮었다, 리뷰 7차)
+  const targetSeq = useRef(0);
+  const sendSplashTarget = useCallback(() => {
+    if (!fromSplash || !dockReady) {
+      return;
+    }
+    const seq = ++targetSeq.current;
+    if (offscreenLayout) {
+      setSplashTarget({x: 0, y: 0, size: 0, offscreen: true}); // 자리를 잴 필요 없음 — 새 자리가 그려지길 기다리지 않는다
+      return;
+    }
+    if (seatLaid.current) {
+      symbolRef.current?.measureInWindow((x, y, w) => seq === targetSeq.current && w > 0 && setSplashTarget({x, y, size: w}));
+    }
+  }, [fromSplash, dockReady, offscreenLayout]);
+  // 같은 함수여야 다시 그릴 때마다 불리지 않는다(새 함수면 React 가 null → node 로 다시 불러 '그려짐'이 지워짐)
+  const seatRef = useCallback((node: React.ComponentRef<typeof View> | null) => {
+    if (node !== symbolRef.current) {
+      seatLaid.current = false;
+    }
+    symbolRef.current = node;
+  }, []);
+  const onSeatLayout = () => {
+    seatLaid.current = true;
+    sendSplashTarget();
+  };
+  // 목표는 모듈 전역이라 액티비티가 다시 만들어지면(글자 크기 변경) 옛 배치의 목표가 남는다 → 새로 마운트되면 비운다(리뷰 10차)
+  useEffect(() => {
+    if (fromSplash) {
+      setSplashTarget(null);
+    }
+    // 떼어지면 아직 안 온 측정 답을 버린다(새 앱 루트가 비운 목표에 옛 자리를 다시 쓰지 않게, 리뷰 13차)
+    const seq = targetSeq; // 노드가 아닌 번호 ref — 떼어질 때의 값을 올린다
+    return () => {
+      seq.current++;
+    };
+  }, [fromSplash]);
+  useEffect(() => {
+    sendSplashTarget(); // 배치가 정해지면(아래 영역을 잰 뒤) — 심볼 자리 onLayout 은 다시 안 올 수 있다
+  }, [sendSplashTarget]);
   const [area, setArea] = useState<{w: number; h: number} | null>(null);
   const onArea = (e: LayoutChangeEvent) => {
     const {width, height} = e.nativeEvent.layout;
@@ -142,7 +191,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
   );
   const brand = (
     <Animated.View style={[styles.brand, {opacity: brandOpacity, transform: [{translateY: brandRise}]}]}>
-      <View testID="brand-symbol-seat" ref={symbolRef} collapsable={false} onLayout={onSymbolLayout} style={fromSplash && !landed ? styles.seatHidden : null}>
+      <View testID="brand-symbol-seat" ref={seatRef} collapsable={false} onLayout={onSeatLayout} style={fromSplash && !landed ? styles.seatHidden : null}>
         <BrandSymbol size={40} />
       </View>
       <Text20 size={28} weight="bold" style={styles.wordmark}>{f.wordmark}</Text20>
