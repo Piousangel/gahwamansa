@@ -1,7 +1,8 @@
 import React from 'react';
-import {AccessibilityInfo, Modal, StyleSheet, Text} from 'react-native';
+import {AccessibilityInfo, Modal, Platform, StyleSheet, Text, TextInput} from 'react-native';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import {Dialog} from '../src/ui/Dialog';
+import {MODAL_RETURN_FALLBACK_MS} from '../src/ui/a11y';
 import {FONT_SCALE_MAX, FONT_SCALE_MAX_BODY} from '../src/ui/tokens';
 
 const actions = (stay = jest.fn(), leave = jest.fn()) => [
@@ -194,6 +195,114 @@ describe('Dialog(어르신 대화상자)', () => {
     expect(spy).toHaveBeenCalledWith(opener.current, 'focus');
     spy.mockRestore();
     jest.useRealTimers();
+  });
+
+  // D-52(12-17 에뮬레이터, TalkBack 키보드로 연 버튼에 포커스 → 열기 → 뒤로): Android 는 창이 닫히면 TalkBack 이 아래 창의 마지막 포커스(= 연 버튼)로
+  // 스스로 되돌린다. 앱이 300ms 에 보낸 되돌리기는 창이 닫히는 중이라 '응원 보내기'를 한 번 더 읽기만 했고, 늦게(1.5초) 보내면 TalkBack 의 '…Button' 읽기를 끊었다.
+  // 그래서 Android 는 앱이 되돌리지 않는다. iOS VoiceOver 는 되돌림이 없어 위 시험 그대로
+  test('D-52 Android: 닫혀도 앱은 연 버튼으로 포커스를 보내지 않는다(TalkBack 이 되돌림), 여는 포커스는 그대로', () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
+    jest.useFakeTimers();
+    const spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    try {
+      const opener = {current: {tag: 'opener'}};
+      render(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      act(() => screen.UNSAFE_getByType(Modal).props.onShow?.());
+      act(() => jest.advanceTimersByTime(300));
+      expect(spy).toHaveBeenCalledTimes(1); // 여는 포커스(제목)는 그대로
+      spy.mockClear();
+      screen.rerender(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      act(() => jest.advanceTimersByTime(3000));
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true, writable: true});
+    }
+  });
+
+  // D-52 리뷰: 열리는 그 순간 연 버튼이 다른 요소로 바뀌면(예: 200% 자판 열림의 '다 썼어요' — 누르면 자판이 닫히며 줄 안 버튼이 사라지고
+  // 같은 ref 에 Dock 버튼이 붙는다) TalkBack 은 되돌아갈 요소가 없다. 그때는 Android 도 앱이 되돌린다 — TalkBack 되돌림 시간 뒤에(읽기를 끊지 않게)
+  test('D-52 Android: 열릴 때 연 버튼이 바뀌었으면(같은 커밋 포함) 닫힌 뒤 MODAL_RETURN_FALLBACK_MS 에 새 연 버튼으로', () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
+    jest.useFakeTimers();
+    const spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    try {
+      const opener: {current: unknown} = {current: {tag: 'inline-done'}};
+      render(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      const dock = {tag: 'dock-done'};
+      opener.current = dock; // 여는 커밋에서 바뀜
+      screen.rerender(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      spy.mockClear();
+      screen.rerender(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS - 100));
+      expect(spy).not.toHaveBeenCalled(); // TalkBack 되돌림 시간 안에는 보내지 않는다
+      act(() => jest.advanceTimersByTime(200));
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith(dock, 'focus');
+    } finally {
+      spy.mockRestore();
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true, writable: true});
+    }
+  });
+
+  // D-52 재검토: 닫힐 때 연 버튼이 없고(사라짐) 다음 커밋에 새 버튼이 붙는 경우 — 되돌리기를 잡아 두고 보낼 때 다시 읽는다
+  // 보낼 때 입력 칸에 포커스가 있으면('다시 써 볼게요' → 입력 칸) 빼앗지 않는다
+  describe('D-52 Android: 되돌릴 곳이 바뀐 경우의 경계', () => {
+    const os = Platform.OS;
+    let spy: jest.SpyInstance;
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true, writable: true});
+      jest.useFakeTimers();
+      spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      spy.mockRestore();
+      jest.restoreAllMocks();
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true, writable: true});
+    });
+    const openClose = (opener: {current: unknown}, whileOpen: () => void) => {
+      render(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      screen.rerender(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+      whileOpen();
+      spy.mockClear();
+      screen.rerender(<Dialog visible={false} title="오늘은 여기까지 할까요?" actions={actions()} returnFocusRef={opener} />);
+    };
+
+    test('닫힐 때 연 버튼이 비어 있어도 잡아 두고, 보낼 때 붙은 새 버튼으로', () => {
+      const opener: {current: unknown} = {current: {tag: 'inline-done'}};
+      openClose(opener, () => {
+        opener.current = null; // 열린 동안 사라짐
+      });
+      const later = {tag: 'dock-done'};
+      opener.current = later; // 닫힌 뒤 붙음
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS + 100));
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith(later, 'focus');
+    });
+
+    test('보낼 때도 비어 있으면 보내지 않는다', () => {
+      const opener: {current: unknown} = {current: {tag: 'row'}};
+      openClose(opener, () => {
+        opener.current = null;
+      });
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS + 100));
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('보낼 때 입력 칸에 포커스가 있으면 빼앗지 않는다(다시 써 볼게요)', () => {
+      const opener: {current: unknown} = {current: {tag: 'inline-done'}};
+      openClose(opener, () => {
+        opener.current = {tag: 'dock-done'};
+      });
+      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({} as never);
+      act(() => jest.advanceTimersByTime(MODAL_RETURN_FALLBACK_MS + 100));
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 
   test('R8: 비활성 선택지는 이유를 힌트로, 이유 줄은 중복으로 읽지 않는다', () => {
