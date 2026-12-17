@@ -36,6 +36,10 @@ export function ParentFamilyScreen() {
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const seq = useRef(0);
+  // R12: 시트가 닫히면 연 그만두기 행으로 포커스(D-15, 12-17 TalkBack — 없을 땐 맨 위 '‹ 설정으로'로 갔다).
+  // P9 로 넘어갈 때·그만 보여 주기가 된 때는 비운다: P9 제목 포커스(R2)·알림 띠 안내와 다투지 않게(돌려줄 때 읽는 값이라 비우면 아무 데도 안 보낸다).
+  const stopRow = useRef<React.ComponentRef<typeof Pressable> | null>(null);
+  const returnTo = useRef<React.ComponentRef<typeof Pressable> | null>(null);
 
   const load = useCallback(async () => {
     const mine = ++seq.current;
@@ -64,6 +68,7 @@ export function ParentFamilyScreen() {
     try {
       await stopSharing(api);
       setConsented(false);
+      returnTo.current = null; // 알림 띠가 읽는 안내(되돌리는 길)를 포커스 이동이 끊지 않게(TalkBack 은 포커스가 옮기면 읽던 말을 끊음, 리뷰 I1)
       setSheet(false);
       setNotice(copy.settings.stopped); // 바로 실행 + 되돌리는 길 한 줄(11-8)
     } catch (e) {
@@ -73,6 +78,7 @@ export function ParentFamilyScreen() {
     }
   };
   const toDelete = () => {
+    returnTo.current = null;
     setSheet(false);
     navigation.navigate('DeleteAccount'); // P9 두 단계 확인(여기서 지우지 않음)
   };
@@ -134,9 +140,11 @@ export function ParentFamilyScreen() {
         {/* 시안: 위 구분선 + 아래 구분선 사이 한 줄, 앞 X 아이콘·뒤 화살표 */}
         <View style={styles.stopWrap}>
           <Pressable
+            ref={stopRow}
             accessibilityRole="button"
             accessibilityLabel={`${f.stop_row}, ${f.stop_sub}`}
             onPress={() => {
+              returnTo.current = stopRow.current;
               setSheetError(null);
               setSheet(true);
             }}
@@ -157,6 +165,7 @@ export function ParentFamilyScreen() {
         body={consented ? s.hint : s.hint_one}
         closeLabel={s.close}
         onClose={() => setSheet(false)}
+        returnFocusRef={returnTo}
         error={sheetError}
         secondary={{label: s.cancel, onPress: () => setSheet(false)}}>
         <View style={styles.options}>
