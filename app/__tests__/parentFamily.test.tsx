@@ -1,6 +1,7 @@
 // P16 연결된 가족(시안 parent/P16_family, 문구 copy-v3 11-8, 서버 0030 parent_family_list)
 import React from 'react';
-import {render, screen, waitFor, within} from '@testing-library/react-native';
+import {AccessibilityInfo} from 'react-native';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {createRealApi} from '../src/features/realApi';
@@ -73,6 +74,61 @@ test('그만두기 시트: 모두 지우기는 P9 두 단계 확인으로 이어
   await press('모두 지우기, 고르신 답과 도장이 지워지고 연결도 풀려요');
   await waitFor(() => screen.getByText('모두 지울까요?'));
   expect(del).not.toHaveBeenCalled();
+});
+
+// D-15(12-17 에뮬레이터 TalkBack): 시트를 닫으면 포커스가 맨 위 '‹ 설정으로'로 가 버렸다(returnFocusRef 없음). R12: 연 행으로 돌아간다.
+const STOP_ROW = '그만두기, 답 보여 주기만 그만두거나, 모두 지울 수 있어요';
+const focusLabels = (spy: jest.SpyInstance) =>
+  spy.mock.calls.filter(c => c[1] === 'focus').map(c => (c[0] as {props?: {accessibilityLabel?: string}} | null)?.props?.accessibilityLabel);
+const afterFocusDelay = () => act(() => new Promise<void>(r => setTimeout(r, 400))); // focusLater 300ms 를 넘겨 기다린다
+
+test('R12: 그만두기 시트를 닫으면(아래 닫기) 포커스가 연 그만두기 행으로 돌아간다', async () => {
+  await openFamily(createFakeApi({consented: true, familyDates: ['2026-11-12']}));
+  const spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+  try {
+    await press(STOP_ROW);
+    await afterFocusDelay();
+    spy.mockClear();
+    const sheet = screen.getByTestId('family-stop-sheet');
+    const closes = within(sheet).getAllByRole('button', {name: '닫기'});
+    await act(async () => {
+      fireEvent.press(closes[closes.length - 1]);
+    });
+    expect(screen.queryByTestId('family-stop-sheet')).toBeNull();
+    await afterFocusDelay();
+    expect(focusLabels(spy)).toContain(STOP_ROW);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('R12: 그만 보여 주기가 되면 행으로 포커스를 돌리지 않는다(알림 띠 안내 문장을 포커스 이동이 끊지 않게, 리뷰 I1)', async () => {
+  await openFamily(createFakeApi({consented: true, familyDates: ['2026-11-12']}));
+  const spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+  try {
+    await press(STOP_ROW);
+    await press('그만 보여 주기, 지난 답은 지워져요. 연결은 그대로예요');
+    await waitFor(() => screen.getByText('이제 고르신 답은 가족에게 안 보여요. 설정에서 다시 보여 줄 수 있어요'));
+    expect(screen.queryByTestId('family-stop-sheet')).toBeNull();
+    await afterFocusDelay();
+    expect(focusLabels(spy)).not.toContain(STOP_ROW);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('R12: 모두 지우기로 P9 에 가면 그만두기 행으로 포커스를 돌리지 않는다(P9 제목 포커스와 다투지 않게)', async () => {
+  await openFamily(createFakeApi({consented: true, familyDates: ['2026-11-12']}));
+  const spy = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+  try {
+    await press(STOP_ROW);
+    await press('모두 지우기, 고르신 답과 도장이 지워지고 연결도 풀려요');
+    await waitFor(() => screen.getByText('모두 지울까요?'));
+    await afterFocusDelay();
+    expect(focusLabels(spy)).not.toContain(STOP_ROW);
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 test('이미 보여 주지 않는 중이면 시트에 그만 보여 주기 갈래가 없다', async () => {
