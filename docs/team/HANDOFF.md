@@ -1,6 +1,6 @@
 # 가화만사성 인계 문서
 
-> 기준: **2026-12-17 18:20 갱신본** (origin/main `762a4a10`, #391 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
+> 기준: **2026-12-18 00:50 갱신본** (origin/main `50d09d36`, #401 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
 > 오너 계획(참고): 12-19까지 Claude Code, 그 뒤 Codex. 12-20 이후 이 Claude 세션이 살아 있어야 하는 일은 없습니다(예약 작업은 세션 안에만 있고 12-18 23:47에 끝남).
 
 ## 0. 처음 30분에 할 일
@@ -14,7 +14,7 @@
 
 ### 앱
 - 저장소 `Piousangel/gahwamansa`, 로컬 `~/Desktop/bumo-jasik`. React Native(Android 먼저), 서버 Supabase.
-- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-17 18:20 기준 jest 191묶음 2235건 통과, tsc 오류 0.
+- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-18 00:50 기준 jest 193묶음 2303건 통과, tsc 오류 0.
 - 12-16 머지: #336~#341(첫 화면 낱말 꺾임 D-44·D-45, P1 '더 있음' 띠 D-42, 대기열 재확인 D-39·D-11·D-41, 연결 확인 번호 한 줄 D-46).
 - 12-16~17 머지:
   - 앱 고침: #343 다 마친 순간 코스 홈 맨 위로(D-47), #344 P1c Dock 넘침 시 큰 글자 배치(D-48), #348 모든 supabase 요청에 시간 제한(D-25), #355 자녀 '계정 지우기' 첫 누름 무반응 → 한 번에 지우기(마지막 자녀만 글자 확인).
@@ -71,6 +71,23 @@
     - 이제 연 버튼은 열리는 그리기에서 적습니다. 열 때 비어 있었으면 되돌리지 않습니다.
     - 여는 그리기 안에서 연 버튼이 바뀌는 곳(200% 자판 열림의 줄 안 '다 썼어요')은 부르는 쪽이 `ui/Dialog` `returnFocusReplaced` 로 알립니다. 닫히는 그리기의 값으로 봅니다. '다시 써 볼게요'는 끄고, 저장 실패 때는 오류 Dock '다시 하기'로 보냅니다.
   - #391 결정 모음(#390).
+- 12-17 저녁 ~ 12-18 머지:
+  - #392 이 문서 갱신.
+  - #393 자녀 로그인 C0 Dock 카카오 버튼(D-38) 에뮬레이터 통과. 함께 고침: 360×780·100% 에서 '이런 앱이에요' 카드가 안내·약관 줄을 첫 화면 밖으로 밀던 것 → 카드는 묶음 전체가 첫 화면에 들 때만. #394 결정 모음.
+  - #395 360×780·100% 주요 화면 훑기(N47). 동의 화면에서 본문 끝으로 내린 두 버튼이 첫 화면 끝에 조각으로 걸리던 것 → R-15 대로 묶음째 밀고 '더 있음' 띠. #396 결정 모음.
+  - #397 production release Firebase 검사가 staging release 빌드를 막던 것 고침. 이제 작업 트리·새 복제에서도 staging release 를 만듭니다(§4.3).
+  - #398 **스플래시 → 첫 화면 넘겨받기 깜빡임 고침(D-22)**, D-36 콜드 스타트 10번:
+    - release 녹화에서 넘겨받을 때 심볼 없는 빈 종이 프레임이 끼었습니다. 주원인은 시스템 기본 퇴장(스플래시 창을 내린 다음 앱 창을 올림)입니다.
+    - 고침: 퇴장 애니메이션 없이 바로 뗍니다(`setOnExitAnimationListener { it.remove() … }`). JS 는 같은 자리·같은 크기 심볼 그림이 불러와진 뒤 걷고, 심볼 `Image` 페이드를 끕니다.
+  - #399 결정 모음(#397·#398).
+  - #400 **D-55**: 글자 1.6배 이상 첫 화면(질문 먼저 배치)에서 날아가는 심볼이 첫 화면 밖 워드마크 자리로 사라지던 것 → 그 배치면 날아가지 않고 제자리에서 300ms 흐려집니다. 날아가는 중 목표가 바뀌면 그 자리에서 멈추고 흐려집니다. 결정은 이 PR 안에서 DECISIONS.md 에 직접 넣었습니다(예외).
+  - #401 **D-56 스플래시 복사본을 뗀 뒤에 걷기**:
+    - 문제: 바로 떼기(#398) 뒤 시스템이 스플래시 복사본을 앱 창에 붙이기 전에 앱 프레임이 보였습니다(첫 화면 → 스플래시 → 첫 화면, 녹화 37번 중 1번). 날아가기가 스플래시 밑에서 끝나기도 했습니다.
+    - 고침: 네이티브가 퇴장 콜백에서 복사본을 뗀 뒤 `SplashRemoved`(대기 번호)를 보내고, JS(`useNativeSplashHandOff`)는 그때까지 종이·심볼 덮개를 두고 날아가기·첫 화면 모션을 미룹니다.
+    - 스플래시 없는 틀(Android 12 이상, 살아 있는 프로세스에서 앞 틀의 스플래시가 떼어진 뒤 저장된 상태로 다시 만든 틀 — 글자 크기 변경 등)은 onCreate 에서 바로 '뗌' 입니다. 11 이하는 추적하지 않습니다(경합 없음). 그 밖은 안전망 1.5초.
+    - 알려진 한계 둘: 뒤에서 지워진 틀로 런처에서 돌아올 때(이 PR 전 동작), 첫 스플래시가 걷히는 바로 그 순간 설정이 바뀔 때(날아가기가 새 스플래시 밑에서 끝남).
+    - 스플래시를 고칠 때 먼저 읽을 것: `app/src/app/splash.ts`·`SplashOverlay.tsx`·`AppRoot.tsx`, `MainActivity.kt`·`splash/SplashState.kt`·`SplashModule.kt`, 증거 `docs/team/qa/evidence/2026-12-17-d22-release-splash`·`-d55-offscreen-fade`·`-d56-splash-removed`.
+  - #402 이 문서 갱신 + 결정 모음(#401).
 - 기기 확인은 에뮬레이터 `gahwa_parent`(320×640dp·글자 200%·제스처 내비가 기본 상태)에서 합니다. 절차는 §4.3.
 
 ### 출시
@@ -101,13 +118,13 @@
 
 ### 팀이 할 수 있는 일(오너 답 없이)
 1. 기기 대기열의 열린 항목(`device-backlog.md`에서 상태가 '수정'·'통과'가 아닌 행).
-   - **D-22**: 출시 빌드 콜드 스타트 녹화가 남았습니다. 디버그 빌드는 'Loading from Metro' 팝업 때문에 1.1~1.4초 검은 화면이라 판정할 수 없습니다. staging release 빌드는 env 파일이 있는 오너 맥에서 만들거나, 오너 허락 뒤에 만듭니다. 녹화 방법은 §4.3.
+   - D-22·D-55·D-56(스플래시 넘겨받기)은 고쳤습니다(#398·#400·#401). 남은 것은 #401 의 알려진 한계 둘과 실기기 체감입니다. D-36(성능)은 에뮬레이터 콜드 스타트 10번만 쟀고 저가 실기기 끊김·jank 가 남았습니다. release 확인 방법은 §4.3.
    - **D-49** 남음(#387 뒤): 3버튼 320×640 100% 첫 화면은 두 번째 카드 아래 22dp가 막대 밑입니다. 이제 흐림으로 알립니다. 첫 화면 배치를 바꿀지는 디자인 판단입니다.
    - **D-25**: 코스 중·세션이 있는 첫 실행의 끊김은 staging 로그인 세션이 있어야 봅니다(Supabase 잠금이라 남김).
    - 실기기·디자이너가 필요한 행:
      - TalkBack 읽는 말·손가락 경로는 이제 에뮬레이터로 봅니다(§4.3 '음성 출력 표시'·'손가락 경로 재현'). D-08·D-13·D-52·D-53·D-54 고침, D-12 통과. 실기기에서는 다른 TalkBack 버전·삼성 TTS 만 보면 됩니다
      - D-15 남은 경로 '연결된 가족 → 그만두기 → 닫기 → 행으로 돌아옴'은 에뮬레이터 손가락 경로로 통과했습니다(12-17). 시트를 열 때 TalkBack 새 창 알림이 제목을 한 번 더 읽는 것은 받아들였습니다
-     - D-10 키보드 3종, D-23 아이콘(Android 11 이하), D-36 성능, D-03 밝기, D-17·D-20 모션 체감
+     - D-10 키보드 3종, D-23 아이콘(Android 11 이하), D-36 성능, D-03 밝기, D-17·D-20 모션 체감, 스플래시 넘겨받기(Android 11 이하는 에뮬레이터가 없어 시험으로만 봄)
    - 에뮬레이터로 되는 것만 골라 확인하고, 고치면 PR.
 2. 자녀 C6 200%(12-17 관찰): 재판정 결과 **고칠 것 없음**. 접힘이 글줄 경계에 있어(마지막 줄이 통째로 띠 아래) R-15 를 충족합니다(`docs/team/qa/evidence/2026-12-17-child-150-200/README.md`).
 3. 1등 로드맵(`docs/plans/21`)의 공개 전 준비: 설 연휴 글 초안(01-18 주), 피처링 제안서 숫자 칸은 공개 뒤.
@@ -126,6 +143,12 @@
 3. `cd app && npx tsc --noEmit && npx eslint <바꾼 파일> && npm test` 전체.
    - `npm test` 는 `__integration__`(로컬 Supabase 통합 시험)을 뺍니다. 그냥 `npx jest` 를 돌리면 그 9묶음이 실패로 잡힙니다.
    - **포커스·접근성 시험 함정**: RN jest 프리셋의 `AccessibilityInfo` 함수는 이미 목이라 `jest.spyOn` 이 같은 목을 돌려줍니다. 앞선 호출 기록이 남아 거짓 통과가 납니다(12-17 #365 에서 겪음). 스파이 직후 `spy.mockClear()` 를 하고, 고치기 전에 실패하는지 꼭 봅니다.
+   - **애니메이션·네이티브 시험 요령(12-17 스플래시)**:
+     - 프리셋에서 `useNativeDriver` 애니메이션은 바로 끝납니다. 진행 중을 보려면 `Animated.timing` 을 `{start: cb => …}` 로 잡아 두는 목을 씁니다(`__tests__/splash.test.tsx` 의 `heldTiming`).
+     - 프리셋 뷰의 `measureInWindow` 는 모두 한 목(`@react-native/jest-preset/jest/MockNativeMethods`)입니다. 부른 횟수·돌려줄 값은 그것으로 다룹니다(`splashBigText.test.tsx`).
+     - `Platform.OS`·`Platform.Version` 은 `Object.defineProperty(Platform, 'Version', {value: 30, configurable: true, writable: true})` 로 바꾸고 `afterEach` 에서 되돌립니다.
+     - 네이티브 이벤트는 `DeviceEventEmitter.emit('이름', 값)` 으로 흉내 냅니다. Kotlin 쪽은 소스를 읽어 정규식으로 고정합니다(`splashRemoved.test.tsx`).
+     - 실제 타이머 + `waitFor` 시험은 부하가 높으면 1초를 넘겨 깨집니다. 시각이 걸린 시험은 `jest.useFakeTimers()` 로 씁니다.
 4. 코드 리뷰(크기별 레벨: S low · 버그·M medium · 구조 변경 high). 지적마다 고침/동의 안 함(이유 한 줄).
 5. 화면을 바꿨으면 에뮬레이터 캡처를 `docs/team/qa/evidence/<날짜>-<이름>/`에 README와 함께 남기고, 대기열 행을 갱신합니다.
 6. PR 본문: 목적·변경·검증·리뷰 결과·`## 결정`(있으면). CI 두 검사(check·deleted-files)가 통과하면 머지(`gh pr merge --merge`). 문서만 바꾼 PR은 `deleted-files`만 돕니다.
@@ -133,7 +156,7 @@
 
 ### 4.2 결정 기록
 - 작업 PR은 `DECISIONS.md`를 고치지 않습니다. PR 본문 `## 결정` → 머지 뒤 `scripts/collect-decisions.sh <PR번호…>`로 결정 모음 PR(한 번에 하나).
-  - 마지막 모음: #371(12-17, #369 까지). 그 뒤 `## 결정` 이 있는 PR 을 모읍니다.
+  - 마지막 모음: #402(12-18, #401 까지). #400 은 PR 안에서 DECISIONS.md 에 직접 넣었으니 다시 모으지 않습니다. 그 뒤 `## 결정` 이 있는 PR 을 모읍니다.
   - 찾는 법: `gh pr list --state merged --search "merged:>=2026-12-17" --json number,body --jq '.[] | select(.body|test("(?m)^## 결정")) | .number'`. `--dry-run` 을 먼저 돌립니다.
 - 진행 기록은 `.claude/progress.md`(gitignore, 로컬에만 있음 — 이 문서가 그 요약입니다).
 
@@ -152,7 +175,21 @@
   - `adb shell screenrecord --time-limit 7 /sdcard/x.mp4` 를 띄우고 그 사이에 앱을 시작하거나 설정을 바꿉니다.
   - `ffmpeg -i x.mp4 -fps_mode passthrough f%03d.png` 로 바뀐 프레임만 뽑습니다.
   - 프레임 시각은 `ffprobe -show_entries frame=pts_time` 으로 봅니다.
-  - 디버그 콜드 스타트의 검은 화면은 Metro 팝업 탓이니(위 D-22) 앱 결함으로 보지 않습니다.
+  - 디버그 콜드 스타트의 검은 화면은 'Loading from Metro' 팝업 탓이라(1.1~1.4초) 판정할 수 없습니다. 스플래시·콜드 스타트는 아래 release 빌드로 봅니다.
+  - 녹화 폴더를 다시 쓸 때는 앞 녹화의 프레임을 먼저 지웁니다. ffmpeg 는 새 장 수만큼만 덮어써 옛 프레임이 섞입니다(12-17 한 번 섞여 다시 봄).
+- **staging release 빌드로 확인(D-22·D-36·D-55·D-56, 12-17)**:
+  - 만들기: 작업 트리에서 `source scripts/env.sh && cd app/android && ./gradlew assembleStagingRelease -PreactNativeArchitectures=arm64-v8a`(20초~2.5분). `app/env/staging.env` 는 저장소에 있어 작업 트리에서도 됩니다(#397 뒤). production release 빌드는 권한 목록에서 막혀 있고 하지 않습니다.
+  - 확인 전: `pm clear` 를 하면 디버그 앱의 개발 설정(Metro 주소)도 지워집니다. 먼저 `run-as` 로 `shared_prefs/com.bumojasik.app.staging_preferences.xml` 을 `/data/local/tmp/` 에 복사해 둡니다.
+  - 설치·조건: `adb install -r <release apk>`, 비행기 모드(`cmd connectivity airplane-mode enable`), `pm clear` 로 새 설치 상태.
+  - 콜드 스타트 녹화: `am force-stop` → `screenrecord` 시작 → `am start -W -n com.bumojasik.app.staging/com.bumojasik.app.MainActivity` → 위처럼 프레임 추출.
+  - 가르는 법: staging 아이콘의 파란 'T' 배지는 시스템 스플래시에만 있습니다. 배지가 보이면 시스템 스플래시, 없으면 JS 덮개입니다. 배지 프레임 사이에 첫 화면(글자)이 끼면 D-56 재발입니다. 배지가 한 장 사라졌다 돌아오는 것은 staging 만의 깜빡임입니다(production 은 같은 그림).
+  - 켜진 채 글자 크기 바꾸기·스플래시 도중 바꾸기(`am start` 뒤 0.8~1초에 `settings put system font_scale`)도 같은 방식으로 찍습니다. 다시 만들어졌는지는 `logcat -b events` 의 `wm_on_create_called`·`wm_on_destroy_called` 로 봅니다.
+  - 끝나면: 디버그 APK 를 `adb install -r -d`(낮은 판 허용)로 다시 깔고, 개발 설정 파일을 `run-as` 로 되돌리고, 비행기 모드를 끕니다. `dumpsys package` 의 flags 에 `DEBUGGABLE` 이 있는지 봅니다.
+- **에뮬레이터가 느릴 때(12-17)**:
+  - 부팅이 끝나고 30초는 기다린 뒤 녹화합니다. 그 전에는 4~20장만 잡히고 앱 ANR 이 나기도 했습니다.
+  - 'System UI isn't responding' 창은 BACK(= 기다리기)으로 닫습니다. 보고는 보내지 않습니다.
+  - 1분 부하 30 이상에서 찍은 녹화는 프레임이 빠져 판정에 쓰지 않습니다.
+  - `settings put global always_finish_activities 1`('활동 유지 안 함')은 바로 먹지 않았습니다(홈에서 돌아와도 onCreate 없음). 뒤에서 지워진 틀 경로는 다른 방법이 필요합니다.
 - **글자 크기를 앱이 켜진 채 바꾸면 액티비티가 다시 만들어집니다**(`configChanges` 에 `fontScale` 없음). 큰 글자 확인을 '앱 종료 → 글자 크기 → 다시 시작'으로만 하면 이 경로를 놓칩니다(D-50).
 - **모션 확인(D-17)은 글자 100%로** 봅니다. 200%는 P7 '본문 먼저' 배치라 도장이 처음부터 찍힌 채 나와 모션이 없습니다. 도장 색·글자 픽셀 수를 프레임마다 세면 시각이 나옵니다(`docs/team/qa/evidence/2026-12-17-d17-motion`).
 - **TalkBack 확인(D-13·D-15, 12-17)**:
