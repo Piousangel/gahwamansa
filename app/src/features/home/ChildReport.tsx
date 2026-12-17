@@ -14,6 +14,7 @@ import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {useAnswerHistory, useApi} from '../../shared/useChildData';
 import {PaidSheet} from './PaidSheet';
 import {track} from '../track';
+import {keepTail} from '../../lib/keepTail';
 
 const c = copy.child;
 const p = c.past;
@@ -136,7 +137,7 @@ function Row({item}: {item: HistoryItem}) {
   return (
     <View testID="child-past-item" style={styles.row} accessible accessibilityLabel={label}>
       <Text role="sub" tone="muted">
-        {`${date} · ${q}`}
+        {`${date} · ${keepTail(q)}`}
       </Text>
       <SignPair optionA={item.optionA} optionB={item.optionB} chosen={item.choiceLabel} readLabel={item.choiceLabel} testID="child-past-pair" />
     </View>

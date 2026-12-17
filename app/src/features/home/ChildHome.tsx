@@ -25,6 +25,9 @@ import {ChildHomeEmpty, useEmptyFold} from './ChildHomeEmpty';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {MonthList} from '../../shared/MonthList';
 
+/** 접힘 단위 이름: 카드는 어르신마다, 큰 글자 응원 버튼은 하나(N51) */
+const CHEER_UNIT = 'cheer';
+const cardUnit = (p: ChildParent) => `card-${p.parentId}`;
 /** 카드 묶음 안 간격(본문 간격과 같게) */
 const CARD_GAP = 16;
 /** 카드 테이프가 카드 위로 나온 만큼(styles.tape top −10, 카드 marginTop 8 을 빼고 여유 4) */
@@ -65,19 +68,23 @@ export function ChildHome() {
   const firstDay = !!info && info.parents.length > 0 && list.every(p => p.parentId && p.connected && p.shared && !p.latest);
   const emptyFold = useEmptyFold();
   const cardsFold = useFoldGap(1, CARD_GAP); // 첫 카드도 민다(호칭 겹침 안내 아래에서 걸칠 수 있음, #207 재캡처). 한 화면보다 큰 카드는 foldPush 가 밀지 않는다
-  const cardHs = useRef<number[]>([]);
-  const cardCount = firstDay ? 0 : list.length;
-  const onCardHeight = (i: number, h: number) => {
-    const hs = cardHs.current.slice(0, cardCount);
-    hs[i] = h;
-    cardHs.current = hs;
-    if (hs.length === cardCount && hs.every(x => x !== undefined)) {
-      cardsFold.onHeights(hs);
-    }
-  };
+  const unitHs = useRef<Record<string, number>>({});
   // N-10(전문가 리뷰 r2 H, 4:201): 200%에서 위 바 + 하단 응원 버튼 + 탭 바 = 화면 51%(R-12 40%). 큰 글자(150% 이상)에서는
   //   응원 버튼을 하단 고정에서 빼 카드 바로 아래 본문으로 둔다(R-12 단서·C3 '큰 글자 = Dock 주 하나' 결정 #83 ②와 같은 방식). 고정 틀 = 위 바 + 탭 바만
   const big = useWindowDimensions().fontScale >= 1.5;
+  const cheerInline = big && hasBottomContent(info, reachable.length);
+  // R-15 접힘 단위: 카드마다 하나, 큰 글자에서 첫 카드 다음 응원 버튼은 따로 하나(N51 — 카드와 한 단위였을 때는 둘을 합친 높이가
+  //   한 화면보다 커서 밀지 못했고, 버튼이 '더 있음' 띠에 반쯤 가려졌다: 320×640·200%, 답 + 이야기 꺼내기 카드).
+  //   따로 두면 카드가 첫 화면에 들 때 버튼만 접힘 밖으로 밀고, 카드가 걸치면 카드를 밀어 버튼이 바로 뒤를 따라간다.
+  //   높이는 단위 이름으로 모아 지금 순서대로 넘긴다(버튼이 생기거나 없어져도 카드 번호가 어긋나지 않게)
+  const unitKeys = firstDay ? [] : list.flatMap((p, i) => (i === 0 && cheerInline ? [cardUnit(p), CHEER_UNIT] : [cardUnit(p)]));
+  const onUnitHeight = (key: string, h: number) => {
+    unitHs.current[key] = h;
+    const hs = unitKeys.map(k => unitHs.current[k]);
+    if (hs.length && hs.every(x => x !== undefined)) {
+      cardsFold.onHeights(hs as number[]);
+    }
+  };
 
   // AC-05 전환 분모: 이 기기에서 답 카드를 처음 본 때 한 번(child_first_answer_viewed{days_since_connect}). 답 내용·날짜는 싣지 않는다
   const firstSeen = list.find(p => p.shared && p.latest);
@@ -149,7 +156,7 @@ export function ChildHome() {
   );
   const hasBottom = (!info || reachable.length > 0) && !big;
   // 큰 글자: 응원 버튼은 첫 카드(첫날이면 안내 한 줄) 바로 다음 — 어르신이 여럿이어도 버튼은 하나라 첫 카드 다음(#167 리뷰 M2)
-  const inline = big && hasBottomContent(info, reachable.length) ? <View testID="child-home-cheer-inline">{bottom}</View> : null;
+  const inline = cheerInline ? <View testID="child-home-cheer-inline">{bottom}</View> : null;
   // DsScreen 이행(#167 캡처 후속): 하단 고정 = ds Dock 주 버튼. '더 있음'은 겹쳐 그리는 흐림이 아니라 스크롤 영역 밖 띠(R-19)라
   //   둘째 카드 머리가 흐림 밑에 반쯤 비치던 것이 없어진다. 접힘 기준도 DsScreen onViewport(본문 영역 − 띠) 하나
   const dock: DockProps | undefined = !hasBottom
@@ -196,18 +203,26 @@ export function ChildHome() {
             {firstDay ? (
               <ChildHomeEmpty fold={emptyFold} action={inline} />
             ) : (
-              // R-15(#207 캡처): 200%·130%에서 둘째 카드 머리가 첫 화면 끝(더 있음 띠 위)에 반쯤 걸쳤다 → 카드(첫 카드는 응원 버튼과 한 덩어리)마다
+              // R-15(#207 캡처): 200%·130%에서 둘째 카드 머리가 첫 화면 끝(더 있음 띠 위)에 반쯤 걸쳤다 → 카드마다(큰 글자 응원 버튼도 따로, N51)
               //   접힘 밀기. 카드 수가 바뀌므로 높이를 한꺼번에 넘긴다(onHeights)
               <View style={styles.cards} onLayout={cardsFold.onBlock} testID="child-home-cards">
                 {list.map((p, i) => (
-                  <View
-                    key={`card-${p.parentId}`}
-                    style={[styles.cardItem, cardsFold.gapStyle(i)]}
-                    testID={`child-home-card-item-${i + 1}`}
-                    onLayout={e => onCardHeight(i, e.nativeEvent.layout.height)}>
-                    <AnswerCard parent={p} withHeader={many} />
-                    {i === 0 ? inline : null}
-                  </View>
+                  <React.Fragment key={cardUnit(p)}>
+                    <View
+                      style={[styles.cardItem, cardsFold.gapStyle(unitKeys.indexOf(cardUnit(p)))]}
+                      testID={`child-home-card-item-${i + 1}`}
+                      onLayout={e => onUnitHeight(cardUnit(p), e.nativeEvent.layout.height)}>
+                      <AnswerCard parent={p} withHeader={many} />
+                    </View>
+                    {i === 0 && inline ? (
+                      <View
+                        style={cardsFold.gapStyle(unitKeys.indexOf(CHEER_UNIT))}
+                        testID="child-home-cheer-unit"
+                        onLayout={e => onUnitHeight(CHEER_UNIT, e.nativeEvent.layout.height)}>
+                        {inline}
+                      </View>
+                    ) : null}
+                  </React.Fragment>
                 ))}
               </View>
             )}
@@ -252,7 +267,8 @@ function AnswerCard({parent: p, withHeader}: {parent: ChildParent; withHeader: b
         ) : (
           <BrandSymbol size={72} />
         )}
-        <Text role="bodyLg" style={styles.centerText}>
+        {/* 한 분이면 심볼 아래 가운데(상태 화면), 여럿이면 호칭 머리·다른 카드·지난 날 탭처럼 왼쪽(N51 — 머리는 왼쪽, 문구만 가운데였다) */}
+        <Text role="bodyLg" style={withHeader ? undefined : styles.centerText}>
           {!p.shared ? c.not_shared : c.no_answer}
         </Text>
       </View>

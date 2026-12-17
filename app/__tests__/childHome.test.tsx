@@ -96,31 +96,69 @@ test('C4 빈 상태 접힘 경계(R-15): 첫 화면 끝이 예시 카드를 가�
   expect(mt('child-home-example-2')).toBeUndefined();
 });
 
-test('#207 캡처(R-15): 어르신이 둘이면 둘째 카드가 첫 화면 끝에 걸칠 때 통째로 민다, 첫 카드도 걸치면 민다(응원 버튼과 한 덩어리)', async () => {
+test('#207 캡처(R-15): 어르신이 둘이면 둘째 카드가 첫 화면 끝에 걸칠 때 통째로 민다, 첫 카드도 걸치면 민다', async () => {
+  // jest 프리셋 글자 배율은 2(큰 글자) → 응원 버튼은 첫 카드 다음 본문에 따로 한 단위(N51)
   const latest = {prompt: null, choiceLabel: '가을', answeredDate: '2020-01-02'};
   render(<AppRoot api={createFakeApi({consented: true, parents: [{title: '엄마', latest}, {title: '아빠', latest}]})} role="child" />);
-  await waitFor(() => screen.getByTestId('child-home-cards'));
+  await waitFor(() => screen.getByTestId('child-home-cheer-unit'));
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
   const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
   await act(async () => {
     lay('screen-body-area', 0, 424); // 접힘 = 424 − 띠 24 = 400
     lay('child-home-cards', 10, 700);
-    lay('child-home-card-item-1', 0, 300); // 10~310(카드 + 응원 버튼)
-    lay('child-home-card-item-2', 0, 260); // 326~586 → 400 에 걸림
+    lay('child-home-card-item-1', 0, 244); // 10~254
+    lay('child-home-cheer-unit', 0, 56); // 270~326
+    lay('child-home-card-item-2', 0, 260); // 342~602 → 400 에 걸림
   });
-  expect(mt('child-home-card-item-2')).toBe(400 + 6 - 326 + 1); // 접힘 + 테이프 여유(6)
+  expect(mt('child-home-card-item-2')).toBe(400 + 6 - 342 + 1); // 접힘 + 테이프 여유(6)
   expect(mt('child-home-card-item-1')).toBeUndefined();
-  // 첫 카드도 걸치면 민다(호칭 겹침 안내 아래 — #207 재캡처)
+  expect(mt('child-home-cheer-unit')).toBeUndefined();
+  // 첫 카드도 걸치면 민다(호칭 겹침 안내 아래 — #207 재캡처). 버튼은 카드 바로 뒤를 따라간다
   await act(async () => {
     lay('child-home-cards', 250, 700);
-    lay('child-home-card-item-1', 0, 300); // 250~550 → 걸침
   });
   expect(mt('child-home-card-item-1')).toBe(400 + 6 - 250 + 1);
+  expect(mt('child-home-cheer-unit')).toBeUndefined();
   // 한 화면보다 큰 카드는 밀지 않는다(밀어도 또 잘림)
   await act(async () => {
     lay('child-home-card-item-1', 0, 450);
   });
   expect(mt('child-home-card-item-1')).toBeUndefined();
+});
+
+test('N51(R-15): 큰 글자에서 첫 카드 + 응원 버튼이 한 화면보다 크면 버튼만 민다(버튼 조각이 첫 화면 끝 띠에 걸리지 않게)', async () => {
+  // 320×640·200% 에뮬레이터: 답 + 이야기 꺼내기 카드 다음 응원 버튼이 '더 있음' 띠에 반쯤 가려졌다.
+  // 예전에는 카드와 버튼이 한 단위라 둘을 합친 높이가 한 화면보다 커서 밀지 않았다
+  const api = createFakeApi({consented: true, parentTitle: '엄마', latest: {prompt: null, choiceLabel: '봄', answeredDate: '2020-01-02'}, starter: '봄에 제일 좋았던 꽃이 뭐였어요?'});
+  render(<AppRoot api={api} role="child" />);
+  await waitFor(() => screen.getByTestId('child-home-cheer-unit'));
+  const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
+  const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
+  await act(async () => {
+    lay('screen-body-area', 0, 424); // 접힘 400
+    lay('child-home-cards', 10, 420);
+    lay('child-home-card-item-1', 0, 330); // 10~340 첫 화면 안
+    lay('child-home-cheer-unit', 0, 56); // 356~412 → 400 에 걸림. 카드 + 버튼 = 402 > 400
+  });
+  expect(mt('child-home-cheer-unit')).toBe(400 + 6 - 356 + 1);
+  expect(mt('child-home-card-item-1')).toBeUndefined();
+  // 버튼이 첫 화면 안에 들면 그대로
+  await act(async () => {
+    lay('child-home-card-item-1', 0, 300); // 버튼 326~382
+  });
+  expect(mt('child-home-cheer-unit')).toBeUndefined();
+});
+
+test('N51: 어르신이 여럿이면 나누지 않는 분 카드 문구는 호칭 머리처럼 왼쪽, 한 분이면 가운데(심볼 아래)', async () => {
+  const latest = {prompt: null, choiceLabel: '봄', answeredDate: '2020-01-02'};
+  const align = () => StyleSheet.flatten(screen.getByText('지금은 답이 보이지 않아요').props.style)?.textAlign;
+  render(<AppRoot api={createFakeApi({consented: true, parents: [{title: '엄마', latest}, {title: '아빠', shared: false}]})} role="child" />);
+  await waitFor(() => screen.getByText('지금은 답이 보이지 않아요'));
+  expect(align()).not.toBe('center');
+  screen.unmount();
+  render(<AppRoot api={createFakeApi({consented: false})} role="child" />);
+  await waitFor(() => screen.getByText('지금은 답이 보이지 않아요'));
+  expect(align()).toBe('center');
 });
 
 test('리뷰 L3 ①: 동의한 분(답 없음) + 나누지 않는 분이 섞이면 빈 상태 대신 기존 카드', async () => {

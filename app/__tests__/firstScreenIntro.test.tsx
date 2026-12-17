@@ -90,7 +90,7 @@ test('하단 고정 영역 아래 여백은 16 + inset 이상', async () => {
 });
 
 test('D-44: 소개 줄은 마지막 두 어절만 붙여, 꺾이면 뜻 단위로 앞뒤가 나뉜다', () => {
-  const {keepTail} = require('../src/features/link/RoleSelect');
+  const {keepTail} = require('../src/lib/keepTail');
   // 둘째 줄: "고르신 / 답으로 가족과 이야기해요"(한 낱말만 남음)가 아니라 "고르신 답으로 / 가족과 이야기해요"
   expect(keepTail('고르신 답으로 가족과 이야기해요')).toBe('고르신 답으로 가족과\u00A0이야기해요');
   // 좁은 화면에서도 "옛날 사진 보며 / 추억을 떠올려요", "사진 속 낱말을 / 자판으로 써요"
