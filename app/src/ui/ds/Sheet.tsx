@@ -48,9 +48,7 @@ const CLOSE_GUARD_MS = 120;
 /** 손잡이의 스크린리더 말(컴포넌트 계약의 고정 말 — ui 는 copy 를 모른다, ARCHITECTURE 2절·dismiss.ts 와 같은 방식) */
 export const SHEET_HANDLE_TEXT = {
   label: '시트 손잡이',
-  /** 멈출 칸이 하나: 두 번 누르기 = 닫기 */
-  hintClose: '두 번 누르면 닫혀요',
-  /** 멈출 칸이 여럿: 위아래로 쓸어 크기 조절(닫기는 X·뒤로 가기) */
+  /** 멈출 칸이 여럿: 위아래로 쓸어 크기 조절(닫기는 X·뒤로 가기). 칸이 하나면 손잡이는 화면 읽기에서 숨는다(D-54) */
   hintAdjust: '위아래로 쓸어 크기를 바꿔요',
   level: (now: number, max: number) => `${max}단계 중 ${now}단계`,
 } as const;
@@ -144,25 +142,32 @@ const SheetFooterContext = createContext<FooterCtx>({testID: '', canScroll: fals
 
 /**
  * 손잡이(gorhom handleComponent). gorhom 이 이 줄 전체에 끌기 제스처를 붙인다.
- * 스크린리더: 칸이 하나면 손잡이 = 닫기 버튼(두 번 누르기), 여럿이면 조절 막대(위아래 쓸기 = 한 칸, 닫기는 X·뒤로).
+ * 스크린리더:
+ * - 칸이 하나면 숨긴다(D-54). 손잡이는 위치상 맨 위라 TalkBack 이 새 창 첫 포커스를 여기에 두어, 앱이 보낸 제목 포커스(R12)를 덮었다
+ *   (그리는 순서는 맨 뒤여도 TalkBack 은 위치로 고른다, 12-17 에뮬레이터). 이때 손잡이가 하던 일(두 번 누르기 = 닫기)은 바로 뒤 X·뒤로와 같다.
+ * - 여럿이면 조절 막대(위아래 쓸기 = 한 칸, 닫기는 X·뒤로). 크기를 바꿀 길이 여기뿐이라 남긴다 — 지금 여러 칸 시트는 없다.
  * gorhom 은 그릴 때마다 새 컴포넌트를 받으면 손잡이를 다시 만들므로 모듈 상수로 두고 값은 문맥으로 받는다(배경·아래 줄도 같음).
  */
 function SheetHandle() {
   const {multi, level, max, onAction} = useContext(SheetHandleContext);
-  const a11y = multi
-    ? {
-        accessibilityRole: 'adjustable' as const,
-        accessibilityHint: SHEET_HANDLE_TEXT.hintAdjust,
-        accessibilityValue: {min: 1, max, now: level, text: SHEET_HANDLE_TEXT.level(level, max)},
-        accessibilityActions: [{name: 'increment' as const}, {name: 'decrement' as const}],
-      }
-    : {
-        accessibilityRole: 'button' as const,
-        accessibilityHint: SHEET_HANDLE_TEXT.hintClose,
-        accessibilityActions: [{name: 'activate' as const}],
-      };
+  if (!multi) {
+    return (
+      <View testID="sheet-handle" accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.handleRow}>
+        <View style={styles.handleBar} />
+      </View>
+    );
+  }
   return (
-    <View testID="sheet-handle" accessible accessibilityLabel={SHEET_HANDLE_TEXT.label} {...a11y} onAccessibilityAction={onAction} style={styles.handleRow}>
+    <View
+      testID="sheet-handle"
+      accessible // 없으면 iOS VoiceOver 가 조절 막대를 건너뛴다(QA-2 M1)
+      accessibilityLabel={SHEET_HANDLE_TEXT.label}
+      accessibilityRole="adjustable"
+      accessibilityHint={SHEET_HANDLE_TEXT.hintAdjust}
+      accessibilityValue={{min: 1, max, now: level, text: SHEET_HANDLE_TEXT.level(level, max)}}
+      accessibilityActions={[{name: 'increment'}, {name: 'decrement'}]}
+      onAccessibilityAction={onAction}
+      style={styles.handleRow}>
       <View style={styles.handleBar} />
     </View>
   );
@@ -221,7 +226,7 @@ function SheetFooter({animatedFooterPosition}: BottomSheetFooterProps) {
  *   스크롤이 맨 위면 내용을 아래로 끌어 닫는다 — 200%로 넘치는 시트도(#232 의 남은 한계 해소).
  * - 높이는 내용만큼(gorhom 동적 높이), 화면의 88%까지. 넘치면 시트 안에서만 스크롤 + 아래 '더 있음' 띠(R-19, 넘칠 때만).
  * - 글자는 역할 상한(선택지 bodyLg 2.0) — 150%로 묶지 않는다(V14 ③).
- * - 닫는 길: X · 밖 누르기 · 안드로이드 뒤로(Modal) · 끌어 내리기 · 스크린리더로 손잡이 두 번 누르기(칸이 하나일 때).
+ * - 닫는 길: X · 밖 누르기 · 안드로이드 뒤로(Modal) · 끌어 내리기. 스크린리더는 X · 뒤로(칸이 하나면 손잡이는 숨음, D-54).
  * - Modal(별도 창) 안에 GestureHandlerRootView 를 한 번 더 둔다(Android Modal 은 앱 뿌리의 제스처 뿌리 밖, 공식 안내).
  * - 열리면 포커스가 제목으로, 닫히면 연 버튼으로. 여는 모션은 불투명도만(공용 모션 규칙 §0-6 — gorhom 올라오기 끔),
  *   손가락을 따르는 이동·놓은 뒤 자리 잡기만 위치가 바뀐다. 모션 줄이기면 gorhom 이 시스템 설정을 따라 바로 그 자리.
@@ -336,9 +341,7 @@ function SheetInner({visible, title, sub, onClose, returnFocusRef, children, foo
   const onHandleAction = useCallback(
     (e: AccessibilityActionEvent) => {
       const name = e.nativeEvent.actionName;
-      if (name === 'activate' && !multi) {
-        live.current.onClose();
-      } else if ((name === 'increment' || name === 'decrement') && multi) {
+      if ((name === 'increment' || name === 'decrement') && multi) {
         // 조절로는 닫지 않는다(가장 낮은 칸에서 멈춤, 닫기는 X·뒤로)
         const next = Math.max(0, Math.min(last, idx + (name === 'increment' ? 1 : -1)));
         if (next !== idx) {

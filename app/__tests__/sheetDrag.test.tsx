@@ -35,7 +35,8 @@ function open(props: Props = {}, onClose = jest.fn()) {
   return onClose;
 }
 const last = () => gorhom.__last() as {props: Record<string, any>; api: Record<string, jest.Mock>; index: number};
-const handle = () => screen.getByTestId('sheet-handle');
+// 칸이 하나인 시트의 손잡이는 화면 읽기에서 숨는다(D-54) → 숨은 요소까지 찾는다
+const handle = () => screen.getByTestId('sheet-handle', {includeHiddenElements: true});
 const a11y = (actionName: string) => act(() => handle().props.onAccessibilityAction({nativeEvent: {actionName}}));
 /** 몸통(손잡이 아래)을 잰다 → 시트 높이 = 몸통 + 손잡이 48 */
 const measure = (sheetH: number) => fireEvent(screen.getByTestId('s-scroll'), 'contentSizeChange', 360, sheetH - SHEET_HANDLE_H);
@@ -241,17 +242,19 @@ describe('resolveSnapPoints', () => {
   });
 });
 
-test('칸이 하나면 손잡이는 화면 읽기에서 닫기 버튼(두 번 누르기 = activate)', () => {
+test('D-54: 칸이 하나면 손잡이는 화면 읽기에서 숨는다 — 위치상 맨 위라 TalkBack 이 새 창 첫 포커스를 손잡이에 두어 제목 포커스(R12)를 덮었다. 닫기는 X·뒤로', () => {
   const onClose = open();
-  // accessible 이 없으면 iOS VoiceOver 가 손잡이를 건너뛰어 '닫기 버튼·조절 막대' 계약이 통째로 사라진다(QA-2 M1)
-  expect(handle().props.accessible).toBe(true);
-  expect(handle().props.accessibilityRole).toBe('button');
-  expect(handle().props.accessibilityHint).toBe('두 번 누르면 닫혀요');
-  a11y('activate');
+  expect(handle().props.accessible).toBe(false);
+  expect(handle().props.importantForAccessibility).toBe('no-hide-descendants');
+  expect(handle().props.accessibilityElementsHidden).toBe(true);
+  expect(handle().props.accessibilityRole).toBeUndefined();
+  expect(screen.queryByTestId('sheet-handle')).toBeNull(); // 화면 읽기 트리에 없다
+  // 화면 읽기에서 닫는 길은 그대로: 제목 바로 뒤 X(닫기 버튼)
+  fireEvent.press(screen.getByRole('button', {name: '닫기'}));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test('화면 읽기 순서(실제 gorhom 과 같은 목): 제목·닫기·내용·아래 줄 → 손잡이가 맨 뒤(QA-2 M2, DECISIONS 기록, S25 TalkBack 확인 목록)', () => {
+test('그리는 순서(실제 gorhom 과 같은 목): 제목·닫기·내용·아래 줄 → 손잡이가 맨 뒤(QA-2 M2). TalkBack 은 이 순서가 아니라 위치로 첫 포커스를 고른다(D-54 에뮬레이터)', () => {
   open({footer: <RNText testID="foot">저장</RNText>});
   const order = screen.root
     .findAll(n => typeof n.type === 'string' && ['sheet-close', 's-scroll', 's-footer', 'sheet-handle'].includes(n.props.testID))

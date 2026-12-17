@@ -36,12 +36,10 @@ test('시트 머리: 손잡이(끌기, 오너 C-3 — V14 ① 바뀜) + 제목(�
   const st = StyleSheet.flatten(typeof close.props.style === 'function' ? close.props.style({pressed: false}) : close.props.style);
   expect(st.minWidth).toBeGreaterThanOrEqual(48);
   expect(st.minHeight).toBeGreaterThanOrEqual(48);
-  // 칸이 하나인 응원 시트: 손잡이는 화면 읽기에서 닫기 버튼(두 번 누르기)
-  const handle = screen.getByTestId('sheet-handle');
-  expect(handle.props.accessible).toBe(true); // 없으면 iOS 에서 손잡이가 접근성 요소가 아니다(QA-2 M1)
-  expect(handle.props.accessibilityRole).toBe('button');
-  expect(handle.props.accessibilityLabel).toBe('시트 손잡이');
-  expect(handle.props.accessibilityHint).toBe('두 번 누르면 닫혀요');
+  // 칸이 하나인 응원 시트: 손잡이는 화면 읽기에서 숨는다(D-54 — 열리면 TalkBack 첫 포커스가 손잡이로 가 제목을 덮었다). 닫기는 X·뒤로
+  expect(screen.queryByTestId('sheet-handle')).toBeNull();
+  const handle = screen.getByTestId('sheet-handle', {includeHiddenElements: true});
+  expect(handle.props.importantForAccessibility).toBe('no-hide-descendants');
   // 높이 상한 88%(손잡이 줄 포함): gorhom 동적 높이 상한(내용 + 손잡이 48 에 적용) = 88%. 200% 넘침은 에뮬레이터 증거 05·10·12
   expect(require('@gorhom/bottom-sheet').__last().props.maxDynamicContentSize).toBe(Math.floor(640 * SHEET_MAX_RATIO));
   expect(StyleSheet.flatten(handle.props.style).height).toBe(SHEET_HANDLE_H);
@@ -91,7 +89,7 @@ describe('ds Sheet(공용, PR #93 L4)', () => {
     );
     // 모달 표시는 손잡이·몸통을 함께 감싼 뿌리에(몸통에 두면 형제인 손잡이가 화면 읽기에서 빠진다, gorhom 이전 11-25)
     expect(screen.getByTestId('s').props.accessibilityViewIsModal).toBe(true);
-    expect(screen.getByTestId('sheet-handle')).toBeTruthy();
+    expect(screen.getByTestId('sheet-handle', {includeHiddenElements: true})).toBeTruthy();
     jest.useFakeTimers();
     try {
       act(() => screen.UNSAFE_getByType(RN.Modal).props.onShow?.());
