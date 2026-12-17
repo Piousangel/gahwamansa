@@ -1,6 +1,6 @@
 # 가화만사성 인계 문서
 
-> 기준: **2026-12-17 13:30 갱신본** (origin/main `610d2905`, #371 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
+> 기준: **2026-12-17 14:40 갱신본** (origin/main `ddc8350d`, #376 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
 > 오너 계획(참고): 12-19까지 Claude Code, 그 뒤 Codex. 12-20 이후 이 Claude 세션이 살아 있어야 하는 일은 없습니다(예약 작업은 세션 안에만 있고 12-18 23:47에 끝남).
 
 ## 0. 처음 30분에 할 일
@@ -14,7 +14,7 @@
 
 ### 앱
 - 저장소 `Piousangel/gahwamansa`, 로컬 `~/Desktop/bumo-jasik`. React Native(Android 먼저), 서버 Supabase.
-- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-17 13:30 기준 jest 190묶음 2197건 통과, tsc 오류 0.
+- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-17 14:40 기준 jest 190묶음 2198건 통과, tsc 오류 0.
 - 12-16 머지: #336~#341(첫 화면 낱말 꺾임 D-44·D-45, P1 '더 있음' 띠 D-42, 대기열 재확인 D-39·D-11·D-41, 연결 확인 번호 한 줄 D-46).
 - 12-16~17 머지:
   - 앱 고침: #343 다 마친 순간 코스 홈 맨 위로(D-47), #344 P1c Dock 넘침 시 큰 글자 배치(D-48), #348 모든 supabase 요청에 시간 제한(D-25), #355 자녀 '계정 지우기' 첫 누름 무반응 → 한 번에 지우기(마지막 자녀만 글자 확인).
@@ -40,6 +40,13 @@
     - 받아들인 대가: 분할 화면·알림창처럼 보이는 채 포커스만 잃어도 4초 안이면 되돌리기 없이 보냅니다.
   - #370 토스트 자리 통과(D-30). 함께 고침: 토스트 글이 Android 에서 낱말 가운데서 꺾이던 것.
   - #371 결정 모음 #274~#369(72건). 11-25 뒤로 모으지 않았던 것을 한 번에 붙였습니다.
+  - #372 이 문서 갱신.
+  - #373 연결 화면이 떠 있는 동안 새 링크(D-09): 코드·통합 시험 통과. 실제 링크는 도메인 빌드 뒤(D-31과 함께).
+  - #374 소리 스트림(D-40·D-19·D-33): 도장·배경 음악 모두 미디어 스트림, 볼륨 키는 미디어, 무음·진동이면 음악 일시정지.
+  - #375 **틀린 번호 오류를 TalkBack 이 읽지 않던 것 고침(D-08)**:
+    - 문제: 칸 묶음으로 옮기는 300ms 포커스가 칸 아래 오류 줄의 알림을 밀어냈습니다. 그래서 '연결 번호 6자리, 다 썼어요'만 읽었습니다.
+    - 고침: 포커스가 가는 칸 묶음이 오류 문장부터 읽습니다. 줄 알림은 대비로 둡니다.
+  - #376 낱말 쓰기 일치 알림(D-12) 통과: 포커스 이동이 알림을 끊지 않고 뒤에 섭니다.
 - 기기 확인은 에뮬레이터 `gahwa_parent`(320×640dp·글자 200%·제스처 내비가 기본 상태)에서 합니다. 절차는 §4.3.
 
 ### 출시
@@ -74,7 +81,7 @@
    - **D-49**: Dock '더 있음' 표시가 시스템 내비 자리에 그려지고, 아래 여백만 잘려도 켜집니다. 디자인 판단이 필요합니다(지금 가려지는 버튼은 없음).
    - **D-25**: 코스 중·세션이 있는 첫 실행의 끊김은 staging 로그인 세션이 있어야 봅니다(Supabase 잠금이라 남김).
    - 실기기·디자이너가 필요한 행:
-     - TalkBack 읽는 말: D-08·D-12
+     - TalkBack 읽는 말은 이제 에뮬레이터로 봅니다(§4.3 '음성 출력 표시'). D-08 고침, D-12 통과. 실기기에서는 다른 TalkBack 버전·삼성 TTS 만 보면 됩니다
      - TalkBack 손가락 경로: D-13·D-15. 특히 '연결된 가족 → 그만두기 → 닫기 → 행으로 돌아옴'. 에뮬레이터 주입 탭으로는 판정할 수 없습니다(§4.3)
      - D-10 키보드 3종, D-23 아이콘(Android 11 이하), D-36 성능, D-03 밝기, D-17·D-20 모션 체감
    - 에뮬레이터로 되는 것만 골라 확인하고, 고치면 PR.
@@ -127,6 +134,25 @@
   - 처음 켜면 알림 권한 창이 뜹니다. 초록 테두리가 TalkBack 포커스이고, 녹화 프레임에서 그 위치·시각을 잽니다.
   - **켠 뒤에는 `uiautomator dump`/`events` 를 쓰지 않습니다.** TalkBack 이 멈췄다 다시 켜져 권한 창이 다시 뜨고, 포커스가 창의 첫 요소로 갑니다(앱 결함처럼 보임). 누를 좌표는 켜기 전에 재 둡니다.
   - `input tap`(주입)은 TalkBack 터치 탐색을 거치지 않습니다. 한 번이 곧 '누르기'이고 포커스는 안 옮겨집니다. `input keycombination`(Alt+→)과 `sendevent` 로도 포커스를 못 옮겼습니다. 그래서 '연 버튼으로 포커스 복귀'처럼 손가락 경로가 필요한 판정은 실기기에서 합니다.
+- **TalkBack 읽는 말을 글자로 보기(D-08·D-12, 12-17)**: 소리를 못 들어도 읽는 말을 확인할 수 있습니다.
+  - 개발자 옵션 켜기: `settings put global development_settings_enabled 1`.
+  - TalkBack 설정 열기: `am start -n com.google.android.marvin.talkback/com.android.talkback.TalkBackPreferencesActivity`.
+  - Advanced settings → Developer settings → **Display speech output** 를 켭니다. 이 단계는 TalkBack 을 켜기 전에 `uiautomator` 로 눌러도 됩니다.
+  - 그러면 TalkBack 이 읽는 말이 화면 아래 띠로 뜹니다. `screenrecord` 로 찍고, `ffmpeg -vf fps=4,crop=…` 로 아래쪽만 잘라 바뀐 프레임을 봅니다.
+  - 말 시각: `dumpsys audio` 의 재생 기록에서 `usage=USAGE_ASSISTANCE_ACCESSIBILITY` 인 AudioTrack 의 started/stopped. 다음 말이 앞 말이 끝나고 수십 ms 안에 시작하면 줄 선 것이고, 앞 말이 원래 길이보다 짧으면 끊긴 것입니다.
+  - 말 속도: `settings put secure tts_default_rate 60`(느리게).
+  - 끝나면 되돌립니다: Display speech output 끄기, `settings delete global development_settings_enabled`, `settings delete secure tts_default_rate`.
+  - 한글은 `input text` 로 칠 수 없습니다. 확인할 때만 가짜 낱말을 영문으로 잠깐 바꾸고 커밋하지 않습니다(`fakeApi.ts`).
+  - 배운 것: polite live region 알림은 300ms 뒤 포커스 이동에 밀려 사라집니다(D-08). `announceForAccessibility` 는 포커스 읽기를 뒤에 세웁니다(D-12).
+- **소리 확인(D-40, 12-17)**:
+  - 무엇이 어느 스트림으로 나오는지: `dumpsys audio` 의 `AudioPlaybackConfiguration … usage=` 와 재생 기록(started/stopped 시각).
+  - 벨소리 모드: `cmd audio set-ringer-mode NORMAL|SILENT|VIBRATE`.
+  - 볼륨 키: `input keyevent KEYCODE_VOLUME_UP` 앞뒤로 `dumpsys audio` 의 STREAM_MUSIC 값을 비교합니다. 끝나면 되돌립니다.
+  - 배경 음악은 공개 전이라 숨겨져 있습니다. 개발자 메뉴 '배경 음악 미리 듣기'(설정의 버전 줄 여러 번 탭)나 확인용 임시 수정으로 켭니다.
+- **링크 인텐트(D-09)**: staging 디버그 빌드의 App Links 도메인은 자리표시 `applinks.invalid` 입니다. 그래서 `am start -d https://…/c#번호` 를 앱이 받지 않습니다. `pm set-app-links` 승인으로도 안 됐습니다. 실제 도메인 빌드에서 봅니다.
+- **최근 앱 화면과 앱 수명(D-29)**: Android 10+ 은 최근 앱 화면을 열어도 앱을 일시정지하지 않습니다(`wm_on_top_resumed_lost_called` 만, RN AppState 는 active). 그래서 RN 에서는 창 포커스 `blur` 를 봐야 합니다. 밀어 끄면 stop → background 뒤 수십 ms 안에 프로세스가 죽습니다. 볼 때는 `adb logcat -b main,events -v time` 에서 `wm_on_*_called`·`am_kill`·`ReactNativeJS` 를 봅니다.
+- **설정 바꾼 뒤 에뮬레이터를 끌 때**: `settings put` 직후 `adb emu kill` 하면 값이 저장되지 않아 다음 부팅에 글자 1.0 으로 뜬 적이 있습니다. 6~8초 기다리고 `adb shell sync` 뒤에 끕니다.
+- **동작 줄이기**: RN 은 `transition_animation_scale` 을 봅니다(`animator_duration_scale` 아님).
 - 무거운 일(에뮬레이터·전체 시험·헤드리스 브라우저) 전에 `uptime`을 봅니다. 1분 부하가 30을 넘으면 시작하지 않고, 팀당 한 번에 하나만 돌립니다. 끝나면 바로 끕니다(총괄 규칙).
 
 ### 4.4 총괄 정기 질문
