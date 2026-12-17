@@ -353,7 +353,8 @@ test('자녀: 예상 밖 범위(parent)는 마지막 자녀처럼 글자 확인 
 });
 
 // D-06(12-17 에뮬레이터 360×780 100%): 자판이 열리면 안드로이드는 커서 줄만 보이게 맞춰, 글자 칸 아래 1/3이 '더 있음' 띠 뒤로 갔다.
-//   자판이 열린 뒤 칸 아래 끝이 띠 위(간격 12)에 오게 스크롤한다. 자판이 열린 채 창이 바뀌거나 칸을 다시 눌러도 다시 맞춘다(리뷰 medium 1·2)
+//   자판이 열린 뒤 칸 아래 끝이 띠 위(간격 12)에 오게 스크롤한다. 자판이 열린 직후·칸을 탭한 직후의 창 변화는 따라가고,
+//   사용자가 끌어 스크롤하거나 한참 뒤 창이 바뀌면 움직이지 않는다(리뷰 medium r1·r2)
 describe('D-06: 마지막 자녀 글자 칸이 자판·띠에 가리지 않는다', () => {
   const {Keyboard, ScrollView} = require('react-native');
   let handlers: Record<string, ((e?: unknown) => void)[]> = {};
@@ -372,12 +373,20 @@ describe('D-06: 마지막 자녀 글자 칸이 자판·띠에 가리지 않는�
   const scrollTo = () => ScrollView.prototype.scrollTo as jest.Mock;
   const body = () => screen.getAllByTestId('screen-body').at(-1)!; // 맨 위(지우기) 화면의 본문 스크롤
   const layoutBody = (h: number) => act(() => fireEvent(body(), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: h}}}));
+  const layoutArea = (h: number) =>
+    act(() => fireEvent(screen.getAllByTestId('screen-body-area').at(-1)!, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: h}}}));
   const advance = (ms: number) =>
     act(() => {
       jest.advanceTimersByTime(ms);
     });
-  // 2단계까지 열고 창 200·내용 700·칸(400~520)을 잰 뒤 자판을 연다
-  async function openTypingWithKeyboard() {
+  const keyboard = (name: 'keyboardDidShow' | 'keyboardDidHide') => act(() => (handlers[name] ?? []).forEach(f => f({endCoordinates: {height: 300}})));
+  const tap = (fromY: number, toY: number) =>
+    act(() => {
+      fireEvent(screen.getByTestId('delete-type'), 'pressIn', {nativeEvent: {pageY: fromY}});
+      fireEvent(screen.getByTestId('delete-type'), 'pressOut', {nativeEvent: {pageY: toY}});
+    });
+  // 2단계까지 열고 창 200·내용 700(띠 보이는 중)·칸(400~520)을 잰다
+  async function openTyping() {
     await openChildDelete(createFakeApi({deleteScope: 'family'}));
     await press('계정 지우기'); // 2단계: 글자 칸이 나온다
     layoutBody(200);
@@ -387,38 +396,79 @@ describe('D-06: 마지막 자녀 글자 칸이 자판·띠에 가리지 않는�
     });
     scrollTo().mockClear();
     jest.useFakeTimers();
-    act(() => (handlers.keyboardDidShow ?? []).forEach(f => f({endCoordinates: {height: 300}})));
-    advance(1000);
   }
+  // 칸 아래 끝(520) + 간격 12 가 창 끝에 오게
+  const fitY = (view: number) => ({y: 520 - view + 12, animated: true});
 
   test('자판이 열리면 칸 아래 끝이 창 끝(간격 12)에 오게 스크롤한다', async () => {
-    await openTypingWithKeyboard();
-    // 칸 아래 끝(520) + 간격 12 가 창(200) 끝에 오게: 520 − 200 + 12
-    expect(scrollTo()).toHaveBeenLastCalledWith({y: 332, animated: true});
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(1000);
+    expect(scrollTo()).toHaveBeenLastCalledWith(fitY(200));
   });
 
-  test('느린 기기: 자판 이벤트 뒤 한참 지나 창이 줄어도(본문 영역이 바뀌면) 다시 맞춘다', async () => {
-    await openTypingWithKeyboard();
+  test('자판 직후 본문 영역이 바뀌어도 자판 열림 일정(900ms까지)은 지워지지 않는다(리뷰 r2 1)', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    layoutArea(400); // 자판에 맞춰 본문 영역이 곧바로 바뀐다
+    advance(600);
+    layoutBody(150); // 그 뒤(600ms) 창이 또 줄었다 — 영역 변화 계기는 없다
+    advance(400);
+    expect(scrollTo()).toHaveBeenLastCalledWith(fitY(150)); // 900ms 맞춤이 살아 있다
+  });
+
+  test('느린 기기: 자판 이벤트 뒤 1초가 지나 창이 줄어도(본문 영역이 바뀌면) 따라 맞춘다', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(1000);
     scrollTo().mockClear();
-    layoutBody(150); // 뒤늦게 창이 줄었다
-    act(() => fireEvent(screen.getAllByTestId('screen-body-area').at(-1)!, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 174}}}));
+    layoutBody(150);
+    layoutArea(174);
     advance(500);
-    expect(scrollTo()).toHaveBeenLastCalledWith({y: 520 - 150 + 12, animated: true});
+    expect(scrollTo()).toHaveBeenLastCalledWith(fitY(150));
   });
 
-  test('자판이 열린 채 위로 스크롤했다가 칸을 다시 누르면(자판·포커스 이벤트 없음) 다시 맞춘다', async () => {
-    await openTypingWithKeyboard();
+  test('자판이 열린 지 한참 뒤의 본문 영역 변화(사용자가 위 글을 읽는 중)에는 움직이지 않는다(리뷰 r2 3)', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(3000);
     scrollTo().mockClear();
-    act(() => fireEvent(screen.getByTestId('delete-type'), 'pressIn'));
+    layoutBody(150);
+    layoutArea(174);
     advance(500);
-    expect(scrollTo()).toHaveBeenLastCalledWith({y: 332, animated: true});
+    expect(scrollTo()).not.toHaveBeenCalled();
   });
 
-  test('자판이 닫혀 있으면 칸을 눌러도 바로 맞추지 않는다(자판 이벤트를 기다린다)', async () => {
-    await openTypingWithKeyboard();
-    act(() => (handlers.keyboardDidHide ?? []).forEach(f => f()));
+  test('자판이 열린 채 칸을 다시 탭하면(자판·포커스 이벤트 없음) 다시 맞춘다', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(3000);
+    layoutBody(150); // 그 사이 창이 줄어 칸이 띠에 걸렸다
     scrollTo().mockClear();
-    act(() => fireEvent(screen.getByTestId('delete-type'), 'pressIn'));
+    tap(300, 303);
+    advance(500);
+    expect(scrollTo()).toHaveBeenLastCalledWith(fitY(150));
+  });
+
+  test('칸 위에서 끌어 스크롤하면(손가락이 움직임) 맞추지 않는다(리뷰 r2 2)', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(3000);
+    layoutBody(150);
+    scrollTo().mockClear();
+    tap(300, 380);
+    advance(500);
+    expect(scrollTo()).not.toHaveBeenCalled();
+  });
+
+  test('자판이 닫혀 있으면 칸을 탭해도 바로 맞추지 않는다(자판 이벤트를 기다린다)', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(1000);
+    keyboard('keyboardDidHide');
+    layoutBody(150);
+    scrollTo().mockClear();
+    tap(300, 303);
     advance(500);
     expect(scrollTo()).not.toHaveBeenCalled();
   });

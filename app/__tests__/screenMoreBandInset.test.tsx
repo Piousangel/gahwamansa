@@ -71,6 +71,26 @@ test('L1: 끝까지 내려 띠가 숨은 상태에서 연 칸은 띠가 다시 �
   expect(scrollTo).toHaveBeenLastCalledWith({y: 1150 - (300 - MORE_BAND_H - 48) + 12, animated: true});
 });
 
+// D-06 리뷰 r2: 띠를 한 번도 그리지 않았으면 잰 높이가 0이라, 넘쳐서 곧 나올 띠 자리를 빼지 못해 칸 끝이 띠 뒤로 갔다(자판이 열리며 처음 넘칠 때).
+//   잰 값이 없으면 띠 자리를 MORE_BAND_H + 여백으로 본다(DsScreen onViewport 와 같은 셈)
+test('D-06 r2: 띠를 한 번도 그리지 않은 채 넘친 칸도 앞으로 나올 띠 자리(띠 + 여백)를 빼고 맞춘다', () => {
+  const ref = React.createRef<ScreenScroll>();
+  render(<Screen moreBand={<MoreBand />} scrollRef={ref}><Text>본문</Text></Screen>);
+  const body = screen.getByTestId('screen-body');
+  act(() => {
+    fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 300}}});
+    fireEvent(body, 'contentSizeChange', 320, 280); // 다 들어간다 — 띠 없음
+  });
+  expect(screen.queryByTestId('screen-more-band', H)).toBeNull();
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  act(() => {
+    fireEvent(body, 'contentSizeChange', 320, 460); // 넘쳤다 — 띠는 다음 그리기에서야 나온다(잰 높이 없음)
+    ref.current?.showRange(440, 450);
+  });
+  expect(scrollTo).toHaveBeenLastCalledWith({y: 450 - (300 - MORE_BAND_H - 48) + 12, animated: true});
+});
+
 test('moreBand 없는 옛 화면(페이드)·띠 보이는 중 showRange 는 그대로', () => {
   const ref = React.createRef<ScreenScroll>();
   render(<Screen scrollRef={ref}><Text>본문</Text></Screen>);

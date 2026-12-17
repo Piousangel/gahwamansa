@@ -47,6 +47,8 @@ async function layHome(top: number, rowH: number) {
   await act(async () => {
     lay('screen-body-area', 0, 324); // 접힘 기준 = 324 − '더 있음' 띠 24 = 300
     lay('screen-body', 0, 300); // 스크롤 창
+    // 창 300 은 띠(24)를 그린 뒤의 크기 — 기기에서는 내용이 넘쳐 띠가 그려져야 창이 준다. 내용 크기를 함께 보내 Screen 도 띠를 그린 상태로 둔다(D-06 r2: 띠를 그린 적 없으면 showRange 가 띠 자리를 뺀다)
+    fireEvent(screen.getByTestId('screen-body'), 'contentSizeChange', 360, 2000);
     lay('course-steps', top, 0);
     for (const id of items) {
       lay(id, 0, rowH);
