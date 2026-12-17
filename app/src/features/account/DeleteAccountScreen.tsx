@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {Keyboard, StyleSheet, View} from 'react-native';
 import {CommonActions, useNavigation} from '@react-navigation/native';
 import {useSession} from '../../app/session';
 import {useBackAction, useBackDestination} from '../../app/BackBar';
@@ -23,6 +23,8 @@ import {announce} from '../../ui/a11y';
 export const DELETE_TIMEOUT_MS = 50000;
 /** 지우기 전 확인(사전 조회·계정 표)도 화면을 오래 붙잡지 않게 */
 const PREP_TIMEOUT_MS = 5000;
+/** D-06: 자판이 열린 뒤 글자 칸을 다시 맞추는 때(ms). 자판 이벤트 직후에는 본문 창 크기가 아직 옛 값이고, 내용이 넘쳐 '더 있음' 띠가 나오면 창이 한 번 더 준다(에뮬레이터 실측: 150ms 194dp → 450ms 170dp). 그래서 세 번 맞춘다(이미 보이면 움직이지 않음) */
+const TYPE_KEEP_MS = [150, 450, 900] as const;
 
 type Props = {role: 'parent' | 'child'};
 
@@ -121,6 +123,34 @@ export function DeleteAccountScreen({role}: Props) {
       scrollRef.current?.showRange(0, 1);
     }
   }, [failed]);
+  // D-06(12-17 에뮬레이터 360×780 100%): 자판이 열리면 안드로이드는 커서 줄만 보이게 맞춰, 마지막 자녀 '지우기' 글자 칸 아래가 '더 있음' 띠 뒤로 갔다.
+  //   이 화면의 입력은 그 칸 하나라, 자판이 열리면 칸 아래 끝이 띠 위(간격 12)에 오게 맞춘다. 칸 위치는 본문 스크롤 내용 기준(직접 자식).
+  //   범위를 라벨까지 넣지 않는다: 200%에서는 라벨 두 줄 + 칸이 창보다 커서 showRange 가 위쪽(라벨)에 맞춰 칸 아래가 잘렸다(에뮬레이터 실측) — 입력 칸이 먼저
+  const typeBox = useRef<{bottom: number} | null>(null);
+  const typing = stage === 2 && strong;
+  useEffect(() => {
+    if (!typing) {
+      return;
+    }
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      timers.splice(0).forEach(clearTimeout);
+      for (const ms of TYPE_KEEP_MS) {
+        timers.push(
+          setTimeout(() => {
+            const b = typeBox.current;
+            if (b) {
+              scrollRef.current?.showRange(b.bottom - 1, b.bottom);
+            }
+          }, ms),
+        );
+      }
+    });
+    return () => {
+      sub.remove();
+      timers.forEach(clearTimeout);
+    };
+  }, [typing]);
   // 앞선 시도가 응답 없이 실패했다(서버에서는 지워졌을 수 있음) — 그 뒤의 scope none 은 '이미 지워진 뒤'일 수 있다
   const unsure = useRef(false);
   const succeeded = useRef<DeleteScope | null>(null); // 앞선 지우기 요청이 늦게라도 성공한 결과(있으면 지운 것)
@@ -321,7 +351,16 @@ export function DeleteAccountScreen({role}: Props) {
         </>
       )}
 
-      {stage === 2 && strong ? <Field label={dc.type_hint} value={typed} onChangeText={setTyped} testID="delete-type" /> : null}
+      {stage === 2 && strong ? (
+        <View
+          testID="delete-type-box"
+          onLayout={e => {
+            const {y, height} = e.nativeEvent.layout;
+            typeBox.current = {bottom: y + height};
+          }}>
+          <Field label={dc.type_hint} value={typed} onChangeText={setTyped} testID="delete-type" />
+        </View>
+      ) : null}
       {child ? null : (
         <Dialog
           visible={confirm2}

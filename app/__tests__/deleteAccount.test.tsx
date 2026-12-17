@@ -352,6 +352,40 @@ test('자녀: 예상 밖 범위(parent)는 마지막 자녀처럼 글자 확인 
   expect(del).toHaveBeenCalledTimes(1);
 });
 
+// D-06(12-17 에뮬레이터 360×780 100%): 자판이 열리면 안드로이드는 커서 줄만 보이게 맞춰, 글자 칸 아래 1/3이 '더 있음' 띠 뒤로 갔다.
+//   자판이 열린 뒤 칸 전체(위 끝~아래 끝)가 보이게 스크롤한다
+test('D-06: 마지막 자녀 글자 칸 — 자판이 열리면 칸 전체가 보이게 스크롤한다', async () => {
+  const {Keyboard, ScrollView} = require('react-native');
+  const handlers: Record<string, ((e?: unknown) => void)[]> = {};
+  const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, cb: (e?: unknown) => void) => {
+    (handlers[name] ??= []).push(cb);
+    return {remove: () => (handlers[name] = (handlers[name] ?? []).filter(f => f !== cb))};
+  }) as never);
+  try {
+    const api = createFakeApi({deleteScope: 'family'});
+    await openChildDelete(api);
+    await press('계정 지우기'); // 2단계: 글자 칸이 나온다
+    const body = screen.getAllByTestId('screen-body').at(-1)!; // 맨 위(지우기) 화면의 본문 스크롤
+    act(() => {
+      fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 200}}});
+      fireEvent(body, 'contentSizeChange', 360, 700);
+      fireEvent(screen.getByTestId('delete-type-box'), 'layout', {nativeEvent: {layout: {x: 0, y: 400, width: 320, height: 120}}});
+    });
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    jest.useFakeTimers();
+    act(() => (handlers.keyboardDidShow ?? []).forEach(f => f({endCoordinates: {height: 300}})));
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    // 칸 아래 끝(520) + 간격 12 가 창(200) 끝에 오게: 520 − 200 + 12
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 332, animated: true});
+  } finally {
+    jest.useRealTimers();
+    spy.mockRestore();
+  }
+});
+
 test('PR1 리뷰 M2: scope none 이면 호칭(가족 요약)을 묻지 않는다, 가족이 있으면 묻는다', async () => {
   const none = createFakeApi({deleteScope: 'none'});
   const sumNone = jest.spyOn(none, 'fetchChildSummary');
