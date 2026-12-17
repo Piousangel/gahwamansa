@@ -84,7 +84,8 @@ describe('D-48 리뷰(high) 반영', () => {
   test('I2: 작은 글자 배치에서도 본문 창 높이를 접힘 계산에 넘긴다(넘침으로 큰 글자 배치가 된 뒤 Dock 이 그대로면 창 높이가 다시 오지 않는다)', async () => {
     await p1c(320, 1.3);
     const {Screen: S} = require('../src/ui/Screen');
-    expect(screen.UNSAFE_getByType(S).props.onViewport).toEqual(expect.any(Function));
+    // D-05 후속(12-17): 창은 본문 영역(띠 자리 포함)에서 잰다 — 띠가 나오고 사라져도 기준이 흔들리지 않게
+    expect(screen.UNSAFE_getByType(S).props.onBodyArea).toEqual(expect.any(Function));
   });
 
   test('I3: 연결 중(redeeming)에 잠깐 넘친 값으로는 배치를 바꾸지 않는다', async () => {
@@ -123,5 +124,65 @@ describe('Screen onDockOverflow', () => {
     dockSize(244, 310); // I1: 창이 바뀌면(회전·글자 크기) 넘침이 그대로여도 다시 알린다
     dockSize(244, 250);
     expect(seen).toEqual([false, false, true, true, false]);
+  });
+});
+
+// D-05 후속(12-17 에뮬레이터 3버튼 내비 확인 중 발견): P1c 320×640·200% 첫 화면은 번호 카드 아래가 빈칸(R-15 로 민 자리)인데,
+// 옛 흐림(28)은 빈칸 위라 보이지 않아 아래에 단서 줄·안심 줄·'다른 번호 쓰기'가 더 있는 줄 알 수 없었다(D-42 의 P1 과 같은 문제).
+// → P1 처럼 ds '더 있음' 띠. 접힘 기준은 본문 영역 − 띠(Dock 이 있어 띠 아래 여백 0) — 띠가 나오고 사라져도 그대로
+describe('D-05 후속 P1c: 옛 흐림 대신 ds 띠, 접힘 기준은 본문 영역 − 띠', () => {
+  const {layout} = require('../src/ui/tokens');
+  const {MORE_BAND_H} = require('../src/ui/ds/MoreBand');
+  const G = layout.bodyPadding.gap;
+  const lay = (id: string, y: number, h: number) =>
+    act(() => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}}));
+  const items = () => ['title', 'card', 'from', 'safe', 'rest'].filter(k => screen.queryByTestId(`confirm-item-${k}`));
+  const marginTop = (k: string) => (require('react-native').StyleSheet.flatten(screen.getByTestId(`confirm-item-${k}`).props.style)?.marginTop ?? 0) as number;
+
+  test('큰 글자 배치(200%): 본문이 넘치면 아래 \'더 있음\' 띠, 옛 흐림 없음', async () => {
+    await p1c(320, 2);
+    const body = screen.getByTestId('screen-body');
+    act(() => {
+      fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 300}}});
+      fireEvent(body, 'contentSizeChange', 320, 700);
+    });
+    expect(screen.getByTestId('screen-more-band')).toBeTruthy();
+    expect(screen.queryByTestId('screen-more')).toBeNull();
+  });
+
+  test('작은 글자 배치(360·100%)는 예전 흐림 그대로 — 접힘 규칙이 없어 띠만큼 창이 줄면 번호 카드가 띠에 걸린다', async () => {
+    await p1c(360, 1);
+    const body = screen.getByTestId('screen-body');
+    act(() => {
+      fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 300}}});
+      fireEvent(body, 'contentSizeChange', 360, 700);
+    });
+    expect(screen.queryByTestId('screen-more-band')).toBeNull();
+    expect(screen.getByTestId('screen-more', {includeHiddenElements: true})).toBeTruthy();
+  });
+
+  test('Dock 넘침 표시는 띠가 아니라 흐림 — 띠는 Dock 창을 줄여 D-48 넘침 판정을 다시 켰다(320×640 3버튼 130% 실측)', async () => {
+    await p1c(320, 1.3);
+    dockSize(256, 310);
+    await waitFor(() => expect(otherInBody()).toBe(true));
+    expect(screen.queryByTestId('screen-dock-more-band')).toBeNull();
+  });
+
+  test('첫 화면 끝 띠 자리(24)에 걸친 요소는 민다 — 띠가 나와 스크롤 창이 줄어도 간격은 그대로', async () => {
+    await p1c(320, 2);
+    const keys = items();
+    const target = keys[2]; // 셋째 요소부터 민다(제목·카드는 밀지 않음)
+    const hs = keys.map(() => 100);
+    const tops = hs.map((_, i) => hs.slice(0, i).reduce((a, h) => a + h, 0) + i * G);
+    const area = tops[2] + hs[2] + 10; // 셋째 요소 아래 끝이 본문 영역 끝보다 10 위 = 띠 자리(24) 안
+    lay('screen-body-area', 0, area);
+    lay('screen-body', 0, area); // 띠가 아직 없다(스크롤 창 = 본문 영역)
+    lay('confirm-block', 0, 900);
+    keys.forEach((k, i) => lay(`confirm-item-${k}`, tops[i], hs[i]));
+    await waitFor(() => expect(marginTop(target)).toBeGreaterThan(0));
+    const pushed = marginTop(target);
+    expect(tops[2] + pushed).toBeGreaterThanOrEqual(area - MORE_BAND_H); // 민 요소의 위 끝(묶음 간격은 그대로 + 민 간격)이 접힘 기준(본문 영역 − 띠) 밖으로
+    lay('screen-body', 0, area - MORE_BAND_H); // 띠가 나와 스크롤 창이 줄었다
+    expect(marginTop(target)).toBe(pushed);
   });
 });
