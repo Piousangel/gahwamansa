@@ -21,18 +21,20 @@ if (googleServicesFlavors) {
     }
     logger.lifecycle("Firebase: google-services.json 있는 flavor = ${googleServicesFlavors.join(', ')}")
 }
-// 출시 게이트(US-10 뒤): production release 는 Firebase 설정 없이 만들지 않는다(알림이 조용히 안 오는 출시 방지)
-android.applicationVariants.configureEach { variant ->
-    if (variant.flavorName == "production" && !variant.buildType.debuggable) {
-        variant.preBuildProvider.configure {
-            doFirst {
-                if (!file("src/production/google-services.json").exists()) {
-                    throw new GradleException("app/android/app/src/production/google-services.json 이 없어요. production release 는 Firebase 설정이 있어야 해요(US-10, 저장소 밖에서 받아 복사 — 커밋 금지).")
-                }
-            }
+// 출시 게이트(US-10 뒤): production release 는 Firebase 설정 없이 만들지 않는다(알림이 조용히 안 오는 출시 방지).
+// production release 산출(APK·AAB·install)이 모두 지나는 JS 번들 작업에 건다(아래 verifyOssLicenses 와 같은 자리, PR #44 M1).
+// preProductionReleaseBuild 에 걸면 CMake 공유 설정 때문에 assembleStagingRelease 도 끌어와(S25 INF-1),
+// production json 이 없는 작업 트리·새 복제에서 staging release 가 막혔다(12-17). 작업 이름으로 가르면 섞어 부를 때 빠진다(리뷰)
+def productionFirebaseJson = file("src/production/google-services.json")
+tasks.register("verifyProductionFirebase") {
+    description = "production release 빌드 전: src/production/google-services.json 이 있는지(US-10)"
+    doLast {
+        if (!productionFirebaseJson.exists()) {
+            throw new GradleException("app/android/app/src/production/google-services.json 이 없어요. production release 는 Firebase 설정이 있어야 해요(US-10, 저장소 밖에서 받아 복사 — 커밋 금지).")
         }
     }
 }
+tasks.matching { it.name == "createBundleProductionReleaseJsAndAssets" }.configureEach { dependsOn("verifyProductionFirebase") }
 
 /**
  * This is the configuration block to customize your React Native Android app.
