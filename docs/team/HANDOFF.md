@@ -1,6 +1,6 @@
 # 가화만사성 인계 문서
 
-> 기준: **2026-12-18 00:50 갱신본** (origin/main `50d09d36`, #401 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
+> 기준: **2026-12-18 01:20 갱신본** (origin/main `70742f70`, #403 까지). 12-19 18:00 전에 바뀐 것이 있으면 이 문서를 고쳐 둡니다. 다음 세션(Codex 포함)은 이 문서 한 장으로 이어서 일할 수 있게 씁니다.
 > 오너 계획(참고): 12-19까지 Claude Code, 그 뒤 Codex. 12-20 이후 이 Claude 세션이 살아 있어야 하는 일은 없습니다(예약 작업은 세션 안에만 있고 12-18 23:47에 끝남).
 
 ## 0. 처음 30분에 할 일
@@ -14,7 +14,7 @@
 
 ### 앱
 - 저장소 `Piousangel/gahwamansa`, 로컬 `~/Desktop/bumo-jasik`. React Native(Android 먼저), 서버 Supabase.
-- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-18 00:50 기준 jest 193묶음 2303건 통과, tsc 오류 0.
+- main은 CI(`app.yml` 타입체크·린트·jest, `deleted-files`)가 통과하는 상태입니다. 12-18 01:20 기준 jest 193묶음 2307건 통과, tsc 오류 0.
 - 12-16 머지: #336~#341(첫 화면 낱말 꺾임 D-44·D-45, P1 '더 있음' 띠 D-42, 대기열 재확인 D-39·D-11·D-41, 연결 확인 번호 한 줄 D-46).
 - 12-16~17 머지:
   - 앱 고침: #343 다 마친 순간 코스 홈 맨 위로(D-47), #344 P1c Dock 넘침 시 큰 글자 배치(D-48), #348 모든 supabase 요청에 시간 제한(D-25), #355 자녀 '계정 지우기' 첫 누름 무반응 → 한 번에 지우기(마지막 자녀만 글자 확인).
@@ -88,6 +88,12 @@
     - 알려진 한계 둘: 뒤에서 지워진 틀로 런처에서 돌아올 때(이 PR 전 동작), 첫 스플래시가 걷히는 바로 그 순간 설정이 바뀔 때(날아가기가 새 스플래시 밑에서 끝남).
     - 스플래시를 고칠 때 먼저 읽을 것: `app/src/app/splash.ts`·`SplashOverlay.tsx`·`AppRoot.tsx`, `MainActivity.kt`·`splash/SplashState.kt`·`SplashModule.kt`, 증거 `docs/team/qa/evidence/2026-12-17-d22-release-splash`·`-d55-offscreen-fade`·`-d56-splash-removed`.
   - #402 이 문서 갱신 + 결정 모음(#401).
+  - #403 **N51 자녀 앨범·지난 날 '답이 쌓인 상태' 첫 기기 확인**(그 전에는 빈 상태만 봄). 찾아서 고친 것:
+    - 320×640·200% 에서 첫 카드 다음 '응원 보내기'가 '더 있음' 띠에 반쯤 가려졌습니다. 카드 + 버튼을 한 접힘 단위로 봐서, 둘을 합친 높이가 한 화면보다 크면 밀지 않았습니다. 이제 버튼은 따로 한 단위입니다.
+    - 끝 낱말 하나만 다음 줄로 떨어지던 것("… 고르신 / 것", "… 보기 / 중"). `lib/keepTail`(끝 두 어절을 줄바꿈 없는 빈칸으로 붙임)을 한 달 목록·지난 날 날짜 줄과 제목에 씁니다.
+    - 어르신이 여럿일 때 '지금은 답이 보이지 않아요'는 왼쪽 정렬입니다.
+    - 지난 날 탭(C5)의 접힘 맞춤은 C5 리뷰 L3 대로 list 틀이 생길 때 합니다.
+  - #404 이 문서 갱신 + 결정 모음(#403).
 - 기기 확인은 에뮬레이터 `gahwa_parent`(320×640dp·글자 200%·제스처 내비가 기본 상태)에서 합니다. 절차는 §4.3.
 
 ### 출시
@@ -156,7 +162,7 @@
 
 ### 4.2 결정 기록
 - 작업 PR은 `DECISIONS.md`를 고치지 않습니다. PR 본문 `## 결정` → 머지 뒤 `scripts/collect-decisions.sh <PR번호…>`로 결정 모음 PR(한 번에 하나).
-  - 마지막 모음: #402(12-18, #401 까지). #400 은 PR 안에서 DECISIONS.md 에 직접 넣었으니 다시 모으지 않습니다. 그 뒤 `## 결정` 이 있는 PR 을 모읍니다.
+  - 마지막 모음: #404(12-18, #403 까지). #400 은 PR 안에서 DECISIONS.md 에 직접 넣었으니 다시 모으지 않습니다. 그 뒤 `## 결정` 이 있는 PR 을 모읍니다.
   - 찾는 법: `gh pr list --state merged --search "merged:>=2026-12-17" --json number,body --jq '.[] | select(.body|test("(?m)^## 결정")) | .number'`. `--dry-run` 을 먼저 돌립니다.
 - 진행 기록은 `.claude/progress.md`(gitignore, 로컬에만 있음 — 이 문서가 그 요약입니다).
 
@@ -185,6 +191,12 @@
   - 가르는 법: staging 아이콘의 파란 'T' 배지는 시스템 스플래시에만 있습니다. 배지가 보이면 시스템 스플래시, 없으면 JS 덮개입니다. 배지 프레임 사이에 첫 화면(글자)이 끼면 D-56 재발입니다. 배지가 한 장 사라졌다 돌아오는 것은 staging 만의 깜빡임입니다(production 은 같은 그림).
   - 켜진 채 글자 크기 바꾸기·스플래시 도중 바꾸기(`am start` 뒤 0.8~1초에 `settings put system font_scale`)도 같은 방식으로 찍습니다. 다시 만들어졌는지는 `logcat -b events` 의 `wm_on_create_called`·`wm_on_destroy_called` 로 봅니다.
   - 끝나면: 디버그 APK 를 `adb install -r -d`(낮은 판 허용)로 다시 깔고, 개발 설정 파일을 `run-as` 로 되돌리고, 비행기 모드를 끕니다. `dumpsys package` 의 flags 에 `DEBUGGABLE` 이 있는지 봅니다.
+- **가짜 API 로 '답이 쌓인' 자녀·어르신 화면 보기(12-18 N51)**: 확인용 작업 트리에서만 `selectApi.ts` 의 `createFakeApi()` 에 옵션을 넣습니다(커밋 금지).
+  - 자녀: `{who: 'child', childLinked: true, consented: true, consentVersion: 'v6', parentTitle, latest, starter, history, month}`. 역할 고르기에서 '자녀 휴대폰이에요'를 누르면 로그인 없이 바로 앨범입니다.
+  - 어르신 여럿·나누지 않음·연결 풀림은 `parents: [{title, latest, history, month, shared, connected}]` 로 만듭니다.
+  - 상태를 바꾸면 앱을 `am force-stop` 뒤 다시 엽니다(가짜 API 는 앱을 시작할 때 만들어짐).
+  - 에뮬레이터의 디버그 앱이 옛 네이티브면 새 JS 와 맞지 않습니다(12-18: #398 전 앱 + 새 JS → `hide` 인자 수 오류). 그때는 작업 트리에서 `source scripts/env.sh && cd app/android && ./gradlew assembleStagingDebug -PreactNativeArchitectures=arm64-v8a` 로 만들어 `adb install -r` 합니다(개발 설정은 남음).
+- **디스크(12-18)**: 에뮬레이터는 디스크 여유가 모자라면 켜지지 않습니다(`Your device does not have enough disk space`). 빌드한 작업 트리는 휴지통으로 옮겨도 각 1.2~1.7GB 가 그대로 남으니, 휴지통 비우기는 오너께 부탁합니다.
 - **에뮬레이터가 느릴 때(12-17)**:
   - 부팅이 끝나고 30초는 기다린 뒤 녹화합니다. 그 전에는 4~20장만 잡히고 앱 ANR 이 나기도 했습니다.
   - 'System UI isn't responding' 창은 BACK(= 기다리기)으로 닫습니다. 보고는 보내지 않습니다.
