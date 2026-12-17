@@ -40,7 +40,7 @@ test('안드로이드: core-splashscreen 1.2.0 고정, 스플래시 테마(종�
 // 사이에 심볼 없는 빈 종이색 프레임(진하기 0%)이 끼었다. 아래 JS 화면에 같은 심볼이 이미 그려져 있으니 바로 뗀다
 test('안드로이드: 스플래시를 걷을 때 시스템 퇴장 애니메이션 없이 바로 뗀다', () => {
   const main = fs.readFileSync(android('src/main/java/com/bumojasik/app/MainActivity.kt'), 'utf8');
-  expect(main).toMatch(/setOnExitAnimationListener\s*\{\s*it\.remove\(\)\s*\}/);
+  expect(main).toMatch(/setOnExitAnimationListener\s*\{\s*it\.remove\(\)/); // 뗀 뒤 알림은 splashRemoved.test(D-56)
 });
 
 // 리뷰(high): 3초 안전장치는 프로세스 전역 ready 를 켠다. 화면 틀이 다시 만들어지면(글자 크기 변경) 앞 틀의 것이 새 틀의 대기를 일찍 풀었다
@@ -469,7 +469,8 @@ test('안드로이드: 대기 번호가 지금 것과 같을 때만 걷고, 번�
   expect(main).toMatch(/SplashState\.begin\(splashWaitId\)/);
 });
 
-test('심볼 그림이 불러와지기 전에 심볼이 사라지면(오프라인 화면) 그때 걷는다', async () => {
+// D-56 리뷰: 걷힘 전에는 오프라인 화면도 대기 덮개(같은 심볼 그림)로 덮는다 → 심볼이 사라지지 않으니 그 그림을 기다려 걷는다
+test('시작 대기 중 오프라인 화면으로 바뀌어도 덮개 심볼 그림이 불러와진 뒤에 걷는다', async () => {
   const hide = (NativeModules as {SplashModule: {hide: jest.Mock}}).SplashModule.hide;
   const api = createFakeApi();
   jest.spyOn(api, 'whoAmI').mockRejectedValue(new (require('../src/features/types').OfflineError)('x'));
@@ -478,7 +479,10 @@ test('심볼 그림이 불러와지기 전에 심볼이 사라지면(오프라�
     layRoot();
   });
   expect(hide).not.toHaveBeenCalled();
-  await waitFor(() => screen.getByText('인터넷이 잠깐 끊겼어요'));
+  await waitFor(() => screen.getByText('인터넷이 잠깐 끊겼어요', {includeHiddenElements: true}));
+  await act(async () => {
+    symbolEvent('load');
+  });
   expect(hide).toHaveBeenCalledTimes(1);
 });
 

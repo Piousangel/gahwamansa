@@ -1,5 +1,5 @@
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {NativeModules} from 'react-native';
+import {DeviceEventEmitter, NativeModules, Platform} from 'react-native';
 
 // 스플래시 이어가기(SPL_A, docs/design/v3/splash/NOTES-splash.md).
 // 1) 네이티브 스플래시: 화면 틀(AppRoot)이 마운트될 때마다 한 번 걷는다 — 루트가 그려지고, 가운데 164 심볼이 떠 있으면 그 그림까지
@@ -23,7 +23,7 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(l => l());
 
 // 언제 부를지는 useNativeSplashHandOff 가 정한다. 네이티브 hide 는 몇 번 불러도 같다(ready = true)
-type SplashNative = {hide?: (id: number) => void; waitId?: unknown; safetyLeftMs?: unknown};
+type SplashNative = {hide?: (id: number) => void; waitId?: unknown; safetyLeftMs?: unknown; removedId?: unknown};
 const splashNative = () => (NativeModules as {SplashModule?: SplashNative}).SplashModule;
 
 // 지금 화면 틀의 대기 번호(마운트 때 한 번). 옛 틀 JS 의 늦은 hide 가 새 틀의 대기를 풀지 않게 hide 에 함께 보낸다(리뷰 5차).
@@ -33,6 +33,22 @@ function readWaitId() {
   const id = typeof ask === 'function' ? (ask as () => unknown)() : undefined;
   return typeof id === 'number' && Number.isFinite(id) ? id : -1;
 }
+
+// 이 화면 틀의 스플래시 복사본을 네이티브가 이미 뗐는지(같은 틀에서 다시 마운트). null = 뗌 추적을 쓰지 않음:
+// 메서드가 없거나(옛 빌드·다른 환경), Android 11 이하(라이브러리가 스플래시 뷰를 앱 창 안에 그려 '복사본이 붙기 전 앱 프레임' 경합이
+// 없다 — 덮개·심볼 대기를 붙이면 다시 만든 틀이 늦게 걷힐 뿐이라 이 PR 전 동작, 리뷰 4차)
+function readRemovedId(): number | null {
+  const ask = splashNative()?.removedId;
+  if (typeof ask !== 'function' || (Platform.OS === 'android' && Number(Platform.Version) < 31)) {
+    return null;
+  }
+  const id = (ask as () => unknown)();
+  return typeof id === 'number' && Number.isFinite(id) ? id : -1;
+}
+// 걷기를 부른 뒤 뗌 알림(SplashRemoved)을 기다리는 상한 — 안전망. 알림은 에뮬레이터에서 걷기 뒤 약 0.1초지만 느린 기기·높은 부하에서는
+// 수백 ms 일 수 있다(리뷰 high 1차: 짧으면 같은 깜빡임이 다시 난다). 스플래시가 없는 틀(글자 크기 변경으로 다시 만듦)은
+// 네이티브가 onCreate 에서 바로 '뗌' 으로 적어 기다리지 않는다. 기다리는 동안 덮개는 스플래시와 같은 그림이다
+export const SPLASH_REMOVE_WAIT_MS = 1500;
 
 export function hideNativeSplash(waitId: number) {
   splashNative()?.hide?.(waitId);
@@ -68,12 +84,25 @@ export const SplashHandOffContext = createContext(true);
 // hidden: 걷었는지. 날아가는 심볼과 첫 화면 등장 모션은 걷은 뒤에 움직인다(스플래시 밑에서 먼저 움직이지 않게).
 // 네이티브 스플래시 모듈이 없으면(iOS 는 시스템 LaunchScreen 이 첫 프레임에 걷힘, 다른 화면 시험) 처음부터 걷힌 것으로 본다
 export function useNativeSplashHandOff(symbolUp: boolean) {
-  const [hidden, setHidden] = useState(() => typeof splashNative()?.hide !== 'function');
-  const done = useRef(hidden);
+  const [waitId] = useState(readWaitId); // 이 마운트(화면 틀)의 대기 번호
+  const noNative = typeof splashNative()?.hide !== 'function';
+  // 이 틀이 이미 '뗌' 이면(스플래시 없이 다시 만든 틀·네이티브 안전장치가 먼저 걷음) 처음부터 걷힘 — 덮개를 한 프레임도 그리지 않는다.
+  // 그래도 걷기(hide)는 부른다(done 은 따로): 대기 조건이 그리기를 막고 있다(D-50)
+  const [hidden, setHidden] = useState(() => noNative || readRemovedId() === waitId);
+  const [tracking] = useState(() => !noNative && readRemovedId() !== null); // 뗌 추적(걷힘 = 복사본 뗌 뒤)
+  // 걷힘 전 덮개: 뗌 추적 중에만 앱이 스플래시와 같은 종이·심볼로 화면을 덮는다(AppRoot cover)
+  const covering = tracking && !hidden;
+  const done = useRef(noNative);
   const laid = useRef(false);
   const loaded = useRef(false);
-  const shown = useRef(symbolUp); // 커밋된 값(그리는 중에는 쓰지 않는다)
-  const [waitId] = useState(readWaitId); // 이 마운트(화면 틀)의 대기 번호
+  // 걷힘 전 덮개는 시작 대기·날아가기가 아니어도 164 심볼을 그린다(AppRoot cover — 다시 만든 틀·오프라인). 그 그림이 불러와지기 전에
+  // 걷으면 D-22 의 심볼 없는 빈 종이 프레임이 다시 나므로, 덮개가 있는 동안은 심볼이 떠 있는 것으로 본다(D-56 리뷰 2차)
+  const up = symbolUp || covering;
+  const shown = useRef(up); // 커밋된 값(그리는 중에는 쓰지 않는다)
+  // 걷힘(hidden) = 네이티브가 스플래시 복사본까지 뗀 뒤(D-56). 바로 떼기라도 시스템이 복사본을 앱 창에 붙이기 전에 앱 프레임이
+  // 한 번 보일 수 있어, 그때까지 종이 덮개를 유지하고 날아가기·첫 화면 모션도 미룬다(스플래시 밑에서 끝나 버리지 않게).
+  // 뗌 알림을 쓰지 않는 네이티브(removedId 없음 — 옛 빌드·시험)는 걷기를 부르면 바로 걷힌 것으로 본다
+  const removeWait = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tryHide = useCallback((force = false) => {
     if (done.current) {
       return;
@@ -83,17 +112,51 @@ export function useNativeSplashHandOff(symbolUp: boolean) {
     }
     done.current = true;
     hideNativeSplash(waitId);
-    setHidden(true);
+    const removed = readRemovedId();
+    if (removed === null || removed === waitId) {
+      setHidden(true);
+      return;
+    }
+    removeWait.current = setTimeout(() => setHidden(true), SPLASH_REMOVE_WAIT_MS);
+  }, [waitId]);
+  // 뗌 알림: 이 틀의 번호만. 네이티브 안전장치가 JS 보다 먼저 걷은 경우도 여기로 온다
+  useEffect(() => {
+    if (readRemovedId() === null) {
+      return;
+    }
+    // 걷힘만 켠다. 걷기(hide)는 그래도 부른다(done 은 그대로) — 스플래시 없는 틀은 '뗌' 이어도 대기 조건이 그리기를 막고 있다(D-50)
+    const removedNow = () => {
+      if (removeWait.current) {
+        clearTimeout(removeWait.current); // 알림이 왔으면 상한 타이머는 필요 없다
+        removeWait.current = null;
+      }
+      setHidden(true);
+    };
+    const sub = DeviceEventEmitter.addListener('SplashRemoved', (id: unknown) => {
+      if (id === waitId) {
+        removedNow();
+      }
+    });
+    // 구독은 그린 뒤에 걸린다 — 그 사이에 지나간 알림은 버려졌으므로 뗀 번호를 한 번 더 본다(네이티브는 번호를 적은 뒤 알림, 리뷰 3차)
+    if (readRemovedId() === waitId) {
+      removedNow();
+    }
+    return () => {
+      sub.remove();
+      if (removeWait.current) {
+        clearTimeout(removeWait.current);
+      }
+    };
   }, [waitId]);
   useLayoutEffect(() => {
-    if (shown.current !== symbolUp) {
-      shown.current = symbolUp;
-      if (symbolUp) {
+    if (shown.current !== up) {
+      shown.current = up;
+      if (up) {
         loaded.current = false; // 심볼이 새로 붙으면(새 Image) 다시 기다린다
       }
     }
     tryHide();
-  }, [symbolUp, tryHide]);
+  }, [up, tryHide]);
   useEffect(() => {
     const t = setTimeout(() => tryHide(true), jsSafetyMs());
     return () => clearTimeout(t);
@@ -115,7 +178,7 @@ export function useNativeSplashHandOff(symbolUp: boolean) {
     loaded.current = true;
     tryHide();
   }, [tryHide]);
-  return {hidden, onRootLayout, onSymbolLoad};
+  return {hidden, covering, onRootLayout, onSymbolLoad};
 }
 
 export function flightPending() {

@@ -161,7 +161,8 @@ export function SplashOverlay({
       pointerEvents={hold || !active ? 'auto' : 'none'}
       style={StyleSheet.absoluteFill}
       {...a11y}>
-      {hold ? <View style={[StyleSheet.absoluteFill, styles.paper]} /> : null}
+      {/* 넘겨받기 전(!active)에도 종이로 덮는다 — 시스템이 스플래시 복사본을 붙이기 전 앱 프레임이 스플래시와 같게(D-56) */}
+      {hold || !active ? <View style={[StyleSheet.absoluteFill, styles.paper]} /> : null}
       <Animated.View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"

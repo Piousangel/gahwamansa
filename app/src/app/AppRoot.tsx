@@ -236,7 +236,10 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   // 네이티브 스플래시 걷기: 이 마운트(= 액티비티 하나)에 한 번. 글자 크기 변경으로 액티비티가 다시 만들어지면
   //   네이티브가 대기를 다시 거는데, 모듈 전역으로 한 번만 보내면 새 액티비티가 3초 안전장치까지 그려지지 않았다(D-22 후속 에뮬레이터).
   //   가운데 164 심볼(대기·이동)이 떠 있으면 그 그림이 불러와진 뒤에(D-22 release 녹화). 날아가기는 걷은 뒤에 시작
-  const {hidden: splashHidden, onRootLayout, onSymbolLoad} = useNativeSplashHandOff(hold || showFlight);
+  const {hidden: splashHidden, covering, onRootLayout, onSymbolLoad} = useNativeSplashHandOff(hold || showFlight);
+  // 걷힘(복사본 뗌) 전에는 어떤 화면이든 스플래시와 같은 종이·심볼로 덮는다 — 오프라인 화면처럼 날아가기 덮개가 없는 화면이
+  // 복사본이 붙기 전 앱 프레임에 비치지 않게(D-56 리뷰 high 2차). 대기 덮개 그대로라 심볼 그림도 이어 붙어 있다
+  const cover = covering && !hold && !showFlight;
   // 첫 화면(역할 선택)으로 갈 때만 자리 이동, 바로 홈으로 가면 페이드(목표 없음 → 동작 줄이기와 같은 300ms)
   const flightMode = who === null ? motion : motion === null ? null : motion === 'none' ? 'none' : 'reduce';
 
@@ -301,10 +304,10 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
           </SplashHandOffContext.Provider>
         </View>
         {/* 시작 대기 → 날아가기를 한 자리·한 컴포넌트가 맡는다(심볼 그림이 그대로 붙어 있게, D-22 리뷰) */}
-        {hold || showFlight ? (
+        {hold || showFlight || cover ? (
           <SplashOverlay
             win={win}
-            hold={hold}
+            hold={hold || cover}
             slowText={
               slow ? (
                 <Text20 accessibilityLiveRegion="polite" maxFontSizeMultiplier={2} style={styles.slow}>

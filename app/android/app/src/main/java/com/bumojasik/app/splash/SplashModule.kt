@@ -27,6 +27,28 @@ class SplashModule(context: ReactApplicationContext) : ReactContextBaseJavaModul
     SplashState.release(id.toLong())
   }
 
+  // 스플래시 복사본을 뗀 화면 틀의 대기 번호(-1 = 아직). 같은 틀에서 다시 마운트된 JS 가 걷기 때 묻는다(뗌 알림은 이미 지나감)
+  @ReactMethod(isBlockingSynchronousMethod = true)
+  fun removedId(): Double = SplashState.removedAt.get().toDouble()
+
+  // 뗌 알림(D-56): JS 는 hide 뒤 이 알림까지 종이 덮개를 유지한다(app/splash.ts useNativeSplashHandOff)
+  private val notifyRemoved: (Long) -> Unit = { id ->
+    if (reactApplicationContext.hasActiveReactInstance()) {
+      reactApplicationContext.emitDeviceEvent("SplashRemoved", id.toDouble())
+    }
+  }
+
+  init {
+    SplashState.onRemoved = notifyRemoved
+  }
+
+  override fun invalidate() {
+    if (SplashState.onRemoved === notifyRemoved) {
+      SplashState.onRemoved = null
+    }
+    super.invalidate()
+  }
+
   companion object {
     const val NAME = "SplashModule"
   }
