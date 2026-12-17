@@ -1,8 +1,9 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {Animated, PixelRatio, Pressable, StyleSheet, Text as RNText, View} from 'react-native';
+import {Animated, PixelRatio, Platform, Pressable, StyleSheet, Text as RNText, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Icon} from '../assets/icons';
 import {announce, useScreenReader} from '../a11y';
+import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {focusLater, FOCUS_DELAY_MS} from '../screenTitle';
 import {ToastPlacementContext, toastBottom, type ToastPlacement} from '../toastPlacement';
 import {fadeMs, useReduceMotion} from '../motion';
@@ -218,8 +219,13 @@ export function ToastProvider({children, bottomOffset = 0}: {children: React.Rea
             ) : null}
             {/* focusing: 문구는 버튼 라벨에 들어 있어 따로 읽히지 않게(같은 말 두 번, #158 리뷰 L) */}
             <View style={styles.text} importantForAccessibility={focusing ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={focusing}>
-              <RNText style={msgText(error).style} maxFontSizeMultiplier={msgText(error).maxFontSizeMultiplier}>
-                {toast.text}
+              {/* D-30: ds Text 와 같은 줄바꿈 규칙(Android WJ — 낱말 가운데서 꺾이지 않게), 화면 읽기에는 원문 */}
+              <RNText
+                {...koreanTextProps}
+                accessibilityLabel={Platform.OS === 'android' ? toast.text : undefined}
+                style={msgText(error).style}
+                maxFontSizeMultiplier={msgText(error).maxFontSizeMultiplier}>
+                {keepAllChildren(toast.text)}
               </RNText>
             </View>
             {toast.action ? (
@@ -232,8 +238,8 @@ export function ToastProvider({children, bottomOffset = 0}: {children: React.Rea
                 accessibilityState={{disabled: leaving === toast.id}}
                 onPress={() => act(toast)}
                 style={({pressed}) => [styles.action, pressed ? styles.actionPressed : null]}>
-                <RNText style={[actText(error).style, styles.actionText]} maxFontSizeMultiplier={actText(error).maxFontSizeMultiplier}>
-                  {toast.action.label}
+                <RNText {...koreanTextProps} style={[actText(error).style, styles.actionText]} maxFontSizeMultiplier={actText(error).maxFontSizeMultiplier}>
+                  {keepAllChildren(toast.action.label)}
                 </RNText>
               </Pressable>
             ) : null}

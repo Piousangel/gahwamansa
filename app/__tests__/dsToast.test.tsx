@@ -71,3 +71,20 @@ test('ds/Toast 소스는 v3 tokens·Text20 을 가져오지 않는다', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/ui/ds/Toast.tsx'), 'utf8');
   expect(src).not.toMatch(/from '\.\.\/tokens'|Text20/);
 });
+
+// D-30(12-17 에뮬레이터 320×640·200%): 토스트가 RN Text 를 그대로 써 Android 에서 '새 번호를 만들었어 / 요'처럼 낱말 가운데서 꺾였다.
+//   ds Text 와 같은 규칙 — Android 는 한글 음절 사이 WJ(keepAll), 화면 읽기에는 원문 라벨
+test('D-30: Android 에서 토스트 문구·행동 글자도 낱말 가운데서 꺾이지 않고(WJ), 화면 읽기에는 원문', async () => {
+  const RN = require('react-native');
+  const prev = RN.Platform.OS;
+  Object.defineProperty(RN.Platform, 'OS', {value: 'android', configurable: true, writable: true});
+  try {
+    const {keepAll} = require('../src/ui/koreanText');
+    await act(async () => fireEvent.press(screen.getByTestId('info')));
+    expect(screen.getByText(keepAll('복사했어요'), H)).toBeTruthy();
+    expect(screen.getByText(keepAll('취소'), H)).toBeTruthy();
+    expect(screen.getByLabelText('복사했어요', H)).toBeTruthy();
+  } finally {
+    Object.defineProperty(RN.Platform, 'OS', {value: prev, configurable: true, writable: true});
+  }
+});
