@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Animated, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
@@ -60,6 +60,9 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 단계 체크 모션: 단계를 마치고 위 화면이 닫히는 전환이 끝난 뒤 그 행의 ✓ 만(처음 열 때는 움직이지 않는다)
   const [justDone, setJustDone] = useState<StepName | null>(null);
   const prevDone = useRef<StepName[] | null>(null);
+  // D-17(12-17 에뮬레이터 녹화): 기록은 위 화면이 닫히기 전에 바뀌므로 그 행 도장이 전환 중에 찍힌 채 보였다가, 모션이 시작되며 사라지고 다시 나타났다.
+  // 방금 마친 행은 체크 모션을 시작할 때까지 도장을 숨긴다(자리는 그대로). 그리기 전에 정해야 한 프레임도 안 보이므로 layout effect.
+  const [waiting, setWaiting] = useState<StepName | null>(null);
   const afterTransition = useAfterTransition(navigation);
   const {show: firstGreeting, decided: greetingDecided} = useFirstGreeting(linked === true, navigation);
   const {fontScale} = useWindowDimensions();
@@ -94,6 +97,12 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
     }
     setDecided({step: nowStep, scrolled: at.scroll});
   }, [nowStep, rowsAt, viewH, decided, greetKeep]);
+  useLayoutEffect(() => {
+    const prev = prevDone.current; // 아래 effect 가 바꾸기 전(layout effect 가 먼저 돈다)
+    if (content !== undefined && prev && done.length > prev.length) {
+      setWaiting(done.find(x => !prev.includes(x)) ?? null);
+    }
+  }, [done, content]);
   useEffect(() => {
     if (content === undefined) {
       return;
@@ -102,7 +111,10 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
     prevDone.current = done;
     if (prev && done.length > prev.length) {
       const step = done.find(x => !prev.includes(x)) ?? null;
-      afterTransition(() => setJustDone(step));
+      afterTransition(() => {
+        setJustDone(step);
+        setWaiting(null);
+      });
       // 12-16 에뮬레이터(320×640·200%): 다 마친 순간 지금 행은 없어지고 완료 머리글(제목 + 날짜 도장)이 맨 위에 생기는데,
       // 지금 행으로 내려 둔 스크롤이 남아 돌아온 홈에서 제목·도장이 위로 가려졌다 → 맨 위로. showRange(0, 0)은 마지막으로 받은 위치가 0이면
       // 움직이지 않는데, 덮인 동안 내린 위치는 onScroll 로 오지 않을 수 있어 toTop 으로 늘 보낸다(리뷰). 이미 맨 위면 보이는 변화가 없다.
@@ -319,7 +331,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
                     <Text role="bodyLg" style={styles.grow}>{name}</Text>
                     <View testID="done-status" style={styles.status}>
                       <Text testID="done-label" role="sub" tone="done">{c.status.done}</Text>
-                      {rowStamp ? <StampIn key={justDone === s.step ? 'anim' : 'still'} animate={justDone === s.step} label={stampLabel} /> : null}
+                      {rowStamp ? <StampIn key={justDone === s.step ? 'anim' : 'still'} animate={justDone === s.step} hidden={waiting === s.step} label={stampLabel} /> : null}
                       <Icon name="icon-chevron-right" size={ICON} color={ds.color.action} />
                     </View>
                   </View>
@@ -386,7 +398,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
 
 // 방금 마친 행의 날짜 도장: 전환이 끝난 뒤 280ms 페이드(시안 P7_motion 단계 체크, 동작 줄이기 200ms). 판정 전(null)에는 시작하지 않는다.
 // 진동·소리 없음(단계마다 울리면 남발)
-function StampIn({animate, label}: {animate: boolean; label: string}) {
+function StampIn({animate, hidden, label}: {animate: boolean; hidden: boolean; label: string}) {
   const mode = useMotionMode();
   const v = useRef(new Animated.Value(animate ? 0 : 1)).current;
   useEffect(() => {
@@ -398,10 +410,18 @@ function StampIn({animate, label}: {animate: boolean; label: string}) {
     return () => a.stop();
   }, [animate, mode, v]);
   const stamp = <DateStamp testID="done-stamp" label={label} />;
-  return animate ? (
-    <Animated.View testID="step-check-anim" style={{opacity: v}}>
+  if (animate) {
+    return (
+      <Animated.View testID="step-check-anim" style={{opacity: v}}>
+        {stamp}
+      </Animated.View>
+    );
+  }
+  // 체크 모션을 기다리는 동안(전환 중): 자리는 차지하되 보이지 않게(D-17)
+  return hidden ? (
+    <View testID="step-check-wait" style={styles.waitStamp}>
       {stamp}
-    </Animated.View>
+    </View>
   ) : (
     stamp
   );
@@ -467,6 +487,7 @@ const ICON = 24;
 const BODY_GAP = 12; // 시안 data-body gap 12
 const GREET_ICON = 36; // 시안 해님 36
 const styles = StyleSheet.create({
+  waitStamp: {opacity: 0},
   headRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: ds.space.group},
   headLinks: {flexDirection: 'row', alignItems: 'center', columnGap: ds.space.group},
   header: {flexShrink: 1},
