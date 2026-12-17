@@ -1,4 +1,4 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect} from 'react';
 import {announce} from '../a11y';
 import {StyleSheet, TextInput, View, type KeyboardTypeOptions, type TextInputProps} from 'react-native';
 import {Text} from './Text';
@@ -15,7 +15,7 @@ export type FieldProps = {
   value: string;
   onChangeText: (v: string) => void;
   onSubmitEditing?: () => void;
-  /** 칸을 탭했을 때(손가락이 거의 움직이지 않고 뗌). 끌어 스크롤하면 부르지 않는다. 이미 포커스가 있어도 온다(onFocus 는 다시 오지 않음) —
+  /** 칸을 탭했을 때(손을 뗄 때). 끌어 스크롤하면 부르지 않는다. 이미 포커스가 있어도 온다(onFocus 는 다시 오지 않음) —
    *  지우기 화면이 자판이 열린 채 다시 누르면 칸을 다시 맞춘다(D-06) */
   onTap?: () => void;
   autoFocus?: boolean;
@@ -36,12 +36,9 @@ const KIND: Record<FieldKind, {keyboardType: KeyboardTypeOptions; multiline: boo
 };
 
 const c = ds.color;
-/** 탭으로 보는 손가락 움직임 한도(dp). 안드로이드 터치 슬롭(8dp)보다 조금 넉넉하게 */
-const TAP_SLOP = 10;
 
 export function Field({label, hint, error, kind = 'text', value, onChangeText, onSubmitEditing, onTap, autoFocus, editable = true, maxLength, testID = 'field', inputRef, accessibilityLabel}: FieldProps) {
   const a = useAudience();
-  const pressY = useRef<number | null>(null);
   const k = KIND[kind];
   // 입력 글자는 fieldInput 역할(상한 1.5, 자판 열림과 상관없이). label·hint 는 각 역할 상한(2.0)
   const r = roleText('fieldInput', a);
@@ -76,25 +73,8 @@ export function Field({label, hint, error, kind = 'text', value, onChangeText, o
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmitEditing}
-        // 탭 판정: 누른 자리와 뗀 자리가 TAP_SLOP 안. 스크롤이 누름을 가져가면 onPressOut 이 움직인 자리로 와 탭이 아니다
-        onPressIn={
-          onTap
-            ? e => {
-                pressY.current = e.nativeEvent.pageY;
-              }
-            : undefined
-        }
-        onPressOut={
-          onTap
-            ? e => {
-                const from = pressY.current;
-                pressY.current = null;
-                if (from !== null && Math.abs(e.nativeEvent.pageY - from) < TAP_SLOP) {
-                  onTap();
-                }
-              }
-            : undefined
-        }
+        // 탭에만 온다: Pressability 는 손을 뗄 때만 onPress 를 부르고, 스크롤이 누름을 가져가면(끌기) 부르지 않는다(D-06 리뷰 high 1)
+        onPress={onTap}
         autoFocus={autoFocus}
         editable={editable}
         maxLength={maxLength}

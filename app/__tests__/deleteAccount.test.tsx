@@ -380,10 +380,17 @@ describe('D-06: 마지막 자녀 글자 칸이 자판·띠에 가리지 않는�
       jest.advanceTimersByTime(ms);
     });
   const keyboard = (name: 'keyboardDidShow' | 'keyboardDidHide') => act(() => (handlers[name] ?? []).forEach(f => f({endCoordinates: {height: 300}})));
-  const tap = (fromY: number, toY: number) =>
+  // 탭 = 누름·뗌·press. 끌기 = 스크롤이 누름을 가져가 press 없이 pressOut 만 온다(Pressability 종료 — 8dp 남짓 움직인 자리)
+  const tap = () =>
     act(() => {
-      fireEvent(screen.getByTestId('delete-type'), 'pressIn', {nativeEvent: {pageY: fromY}});
-      fireEvent(screen.getByTestId('delete-type'), 'pressOut', {nativeEvent: {pageY: toY}});
+      fireEvent(screen.getByTestId('delete-type'), 'pressIn', {nativeEvent: {pageY: 300}});
+      fireEvent(screen.getByTestId('delete-type'), 'pressOut', {nativeEvent: {pageY: 302}});
+      fireEvent(screen.getByTestId('delete-type'), 'press', {nativeEvent: {pageY: 302}});
+    });
+  const dragFromField = () =>
+    act(() => {
+      fireEvent(screen.getByTestId('delete-type'), 'pressIn', {nativeEvent: {pageY: 300}});
+      fireEvent(screen.getByTestId('delete-type'), 'pressOut', {nativeEvent: {pageY: 308.5}});
     });
   // 2단계까지 열고 창 200·내용 700(띠 보이는 중)·칸(400~520)을 잰다
   async function openTyping() {
@@ -445,18 +452,18 @@ describe('D-06: 마지막 자녀 글자 칸이 자판·띠에 가리지 않는�
     advance(3000);
     layoutBody(150); // 그 사이 창이 줄어 칸이 띠에 걸렸다
     scrollTo().mockClear();
-    tap(300, 303);
+    tap();
     advance(500);
     expect(scrollTo()).toHaveBeenLastCalledWith(fitY(150));
   });
 
-  test('칸 위에서 끌어 스크롤하면(손가락이 움직임) 맞추지 않는다(리뷰 r2 2)', async () => {
+  test('칸 위에서 천천히 끌어 스크롤하면(스크롤이 누름을 가져감 — press 없음) 맞추지 않는다(리뷰 r2 2·high 1)', async () => {
     await openTyping();
     keyboard('keyboardDidShow');
     advance(3000);
     layoutBody(150);
     scrollTo().mockClear();
-    tap(300, 380);
+    dragFromField();
     advance(500);
     expect(scrollTo()).not.toHaveBeenCalled();
   });
@@ -468,9 +475,33 @@ describe('D-06: 마지막 자녀 글자 칸이 자판·띠에 가리지 않는�
     keyboard('keyboardDidHide');
     layoutBody(150);
     scrollTo().mockClear();
-    tap(300, 303);
+    tap();
     advance(500);
     expect(scrollTo()).not.toHaveBeenCalled();
+  });
+
+  test('자판이 열린 채 높이만 바뀌어 자판 알림이 다시 와도(한영 전환·추천 줄), 위 글을 읽는 중이면 움직이지 않는다(리뷰 high 2)', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(3000);
+    layoutBody(150);
+    scrollTo().mockClear();
+    keyboard('keyboardDidShow'); // 닫힘 → 열림이 아니다
+    layoutArea(380);
+    advance(1500);
+    expect(scrollTo()).not.toHaveBeenCalled();
+  });
+
+  test('자판을 닫았다 다시 열면 다시 맞춘다', async () => {
+    await openTyping();
+    keyboard('keyboardDidShow');
+    advance(1000);
+    keyboard('keyboardDidHide');
+    layoutBody(150);
+    scrollTo().mockClear();
+    keyboard('keyboardDidShow');
+    advance(1000);
+    expect(scrollTo()).toHaveBeenLastCalledWith(fitY(150));
   });
 });
 

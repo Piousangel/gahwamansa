@@ -160,6 +160,11 @@ export function DeleteAccountScreen({role}: Props) {
     const refit = refitTimers.current;
     kbOpen.current = Keyboard.isVisible?.() ?? false;
     const show = Keyboard.addListener('keyboardDidShow', () => {
+      // 자판이 열린 채 높이만 바뀌어도(한영 전환·추천 줄) 안드로이드는 다시 알린다 — 닫힘 → 열림일 때만 맞춘다(리뷰 high 2).
+      //   열린 직후 높이가 자리 잡는 중(따라 맞추는 창 안)이면 영역 변화 계기가 따라간다
+      if (kbOpen.current) {
+        return;
+      }
       kbOpen.current = true;
       followUntil.current = Date.now() + TYPE_FOLLOW_MS;
       schedule(keep, TYPE_KEEP_MS);
