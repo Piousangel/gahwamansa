@@ -7,7 +7,7 @@ import {CommonActions} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
-import {Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
+import {MORE_SLACK, Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
 import {MoreBand, MORE_BAND_H} from '../../ui/ds/MoreBand';
 import {color, layout, radius} from '../../ui/tokens';
 import {Text20} from '../../ui/Text20';
@@ -455,7 +455,15 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
     <Screen
       top={<BackBar onBack={busy ? noop : onOther} to={copy.nav.to.Connect} />}
       // 작은 글자 배치에서도 창 높이를 받아 둔다(쓰지는 않음): 넘침으로 큰 글자 배치가 된 뒤 Dock 이 상한 그대로면 본문 창이 다시 재지지 않는다(D-48 리뷰 I2)
-      onViewport={fold.onViewport}
+      // D-05 후속(12-17): 큰 글자 배치는 옛 흐림 대신 ds '더 있음' 띠(D-42 의 P1 과 같이). 320×640·200% 첫 화면은 번호 카드 아래가 민 빈칸이라 흐림이 보이지 않았다.
+      //   접힘 기준은 본문 영역 − 띠(Dock 이 있어 띠 아래 여백 0). 스크롤 창으로 재면 띠가 나오고 사라질 때 기준이 흔들린다.
+      //   접힘은 큰 글자 배치에서만 쓰므로 늘 띠 자리를 뺀다(D-48 로 배치가 바뀌어도 본문 영역은 다시 재지지 않는다 — 리뷰 I2).
+      //   작은 글자 배치는 예전 흐림: 접힘 규칙이 없어 띠(24)만큼 창이 줄면 320×640 100%에서 번호 카드 아래 끝이 띠에 걸렸다(에뮬레이터 실측)
+      //   묶음이 본문 영역에 들어가면(내용 = 묶음 끝 + 아래 여백이 넘침 판정 안) 띠가 안 나오므로 밀지 않는다(리뷰 high I1)
+      onBodyArea={h => fold.onViewport(Math.max(0, h - MORE_BAND_H), undefined, h - layout.bodyPadding.bottom + MORE_SLACK)}
+      moreBand={big ? <MoreBand /> : undefined}
+      // Dock 은 예전 흐림 그대로(띠는 Dock 창을 줄여 D-48 넘침 판정이 다시 켜지고 연결하기 버튼이 띠에 가렸다 — 320×640 3버튼 130%·100% 실측)
+      dockMoreBand={false}
       onDockOverflow={over => {
         // 연결 중(로딩 문구)에 잠깐 넘친 값으로는 바꾸지 않는다 — 고정되면 확인 화면으로 돌아와도 풀리지 않는다(D-48 리뷰 I3)
         if (over && !big && !busy) {
