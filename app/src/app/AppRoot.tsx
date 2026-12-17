@@ -210,6 +210,15 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
     const t = setTimeout(() => setSlow(true), 2000);
     return () => clearTimeout(t);
   }, [hold]);
+  // 네이티브 스플래시 걷기: 이 마운트(= 액티비티 하나)의 첫 onLayout 에 한 번. 글자 크기 변경으로 액티비티가 다시 만들어지면
+  //   네이티브가 대기를 다시 거는데, 모듈 전역으로 한 번만 보내면 새 액티비티가 3초 안전장치까지 그려지지 않았다(D-22 후속 에뮬레이터)
+  const splashHidden = useRef(false);
+  const onRootLayout = () => {
+    if (!splashHidden.current) {
+      splashHidden.current = true;
+      hideNativeSplash();
+    }
+  };
   const motion = useMotionMode();
   const target = useSplashTarget();
   const landed = useSplashLanded();
@@ -263,7 +272,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       {/* 종이색 배경 위라 시계·배터리 아이콘을 어둡게(앱 전체 라이트) */}
       <StatusBar barStyle="dark-content" />
-      <View testID="app-root" style={styles.root} onLayout={hideNativeSplash}>
+      <View testID="app-root" style={styles.root} onLayout={onRootLayout}>
         {/* 시작 대기 중에는 뒤 화면을 화면 읽기에서 숨긴다(덮개만 읽힘) */}
         <View style={styles.root} importantForAccessibility={hold ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={hold}>
           <SessionContext.Provider value={value}>
