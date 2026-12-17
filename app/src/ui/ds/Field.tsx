@@ -15,6 +15,8 @@ export type FieldProps = {
   value: string;
   onChangeText: (v: string) => void;
   onSubmitEditing?: () => void;
+  /** 칸을 누를 때마다(이미 포커스가 있어도 — onFocus 는 다시 오지 않는다). 지우기 화면이 자판이 열린 채 다시 누르면 칸을 다시 맞춘다(D-06) */
+  onPressIn?: () => void;
   autoFocus?: boolean;
   editable?: boolean;
   maxLength?: number;
@@ -34,7 +36,7 @@ const KIND: Record<FieldKind, {keyboardType: KeyboardTypeOptions; multiline: boo
 
 const c = ds.color;
 
-export function Field({label, hint, error, kind = 'text', value, onChangeText, onSubmitEditing, autoFocus, editable = true, maxLength, testID = 'field', inputRef, accessibilityLabel}: FieldProps) {
+export function Field({label, hint, error, kind = 'text', value, onChangeText, onSubmitEditing, onPressIn, autoFocus, editable = true, maxLength, testID = 'field', inputRef, accessibilityLabel}: FieldProps) {
   const a = useAudience();
   const k = KIND[kind];
   // 입력 글자는 fieldInput 역할(상한 1.5, 자판 열림과 상관없이). label·hint 는 각 역할 상한(2.0)
@@ -70,6 +72,7 @@ export function Field({label, hint, error, kind = 'text', value, onChangeText, o
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmitEditing}
+        onPressIn={onPressIn}
         autoFocus={autoFocus}
         editable={editable}
         maxLength={maxLength}

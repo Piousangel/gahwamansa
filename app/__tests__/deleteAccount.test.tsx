@@ -353,37 +353,75 @@ test('자녀: 예상 밖 범위(parent)는 마지막 자녀처럼 글자 확인 
 });
 
 // D-06(12-17 에뮬레이터 360×780 100%): 자판이 열리면 안드로이드는 커서 줄만 보이게 맞춰, 글자 칸 아래 1/3이 '더 있음' 띠 뒤로 갔다.
-//   자판이 열린 뒤 칸 전체(위 끝~아래 끝)가 보이게 스크롤한다
-test('D-06: 마지막 자녀 글자 칸 — 자판이 열리면 칸 전체가 보이게 스크롤한다', async () => {
+//   자판이 열린 뒤 칸 아래 끝이 띠 위(간격 12)에 오게 스크롤한다. 자판이 열린 채 창이 바뀌거나 칸을 다시 눌러도 다시 맞춘다(리뷰 medium 1·2)
+describe('D-06: 마지막 자녀 글자 칸이 자판·띠에 가리지 않는다', () => {
   const {Keyboard, ScrollView} = require('react-native');
-  const handlers: Record<string, ((e?: unknown) => void)[]> = {};
-  const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, cb: (e?: unknown) => void) => {
-    (handlers[name] ??= []).push(cb);
-    return {remove: () => (handlers[name] = (handlers[name] ?? []).filter(f => f !== cb))};
-  }) as never);
-  try {
-    const api = createFakeApi({deleteScope: 'family'});
-    await openChildDelete(api);
-    await press('계정 지우기'); // 2단계: 글자 칸이 나온다
-    const body = screen.getAllByTestId('screen-body').at(-1)!; // 맨 위(지우기) 화면의 본문 스크롤
-    act(() => {
-      fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 200}}});
-      fireEvent(body, 'contentSizeChange', 360, 700);
-      fireEvent(screen.getByTestId('delete-type-box'), 'layout', {nativeEvent: {layout: {x: 0, y: 400, width: 320, height: 120}}});
-    });
-    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
-    scrollTo.mockClear();
-    jest.useFakeTimers();
-    act(() => (handlers.keyboardDidShow ?? []).forEach(f => f({endCoordinates: {height: 300}})));
-    act(() => {
-      jest.advanceTimersByTime(1000);
-    });
-    // 칸 아래 끝(520) + 간격 12 가 창(200) 끝에 오게: 520 − 200 + 12
-    expect(scrollTo).toHaveBeenLastCalledWith({y: 332, animated: true});
-  } finally {
+  let handlers: Record<string, ((e?: unknown) => void)[]> = {};
+  let spy: jest.SpyInstance;
+  beforeEach(() => {
+    handlers = {};
+    spy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, cb: (e?: unknown) => void) => {
+      (handlers[name] ??= []).push(cb);
+      return {remove: () => (handlers[name] = (handlers[name] ?? []).filter(f => f !== cb))};
+    }) as never);
+  });
+  afterEach(() => {
     jest.useRealTimers();
     spy.mockRestore();
+  });
+  const scrollTo = () => ScrollView.prototype.scrollTo as jest.Mock;
+  const body = () => screen.getAllByTestId('screen-body').at(-1)!; // 맨 위(지우기) 화면의 본문 스크롤
+  const layoutBody = (h: number) => act(() => fireEvent(body(), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: h}}}));
+  const advance = (ms: number) =>
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+  // 2단계까지 열고 창 200·내용 700·칸(400~520)을 잰 뒤 자판을 연다
+  async function openTypingWithKeyboard() {
+    await openChildDelete(createFakeApi({deleteScope: 'family'}));
+    await press('계정 지우기'); // 2단계: 글자 칸이 나온다
+    layoutBody(200);
+    act(() => {
+      fireEvent(body(), 'contentSizeChange', 360, 700);
+      fireEvent(screen.getByTestId('delete-type-box'), 'layout', {nativeEvent: {layout: {x: 0, y: 400, width: 320, height: 120}}});
+    });
+    scrollTo().mockClear();
+    jest.useFakeTimers();
+    act(() => (handlers.keyboardDidShow ?? []).forEach(f => f({endCoordinates: {height: 300}})));
+    advance(1000);
   }
+
+  test('자판이 열리면 칸 아래 끝이 창 끝(간격 12)에 오게 스크롤한다', async () => {
+    await openTypingWithKeyboard();
+    // 칸 아래 끝(520) + 간격 12 가 창(200) 끝에 오게: 520 − 200 + 12
+    expect(scrollTo()).toHaveBeenLastCalledWith({y: 332, animated: true});
+  });
+
+  test('느린 기기: 자판 이벤트 뒤 한참 지나 창이 줄어도(본문 영역이 바뀌면) 다시 맞춘다', async () => {
+    await openTypingWithKeyboard();
+    scrollTo().mockClear();
+    layoutBody(150); // 뒤늦게 창이 줄었다
+    act(() => fireEvent(screen.getAllByTestId('screen-body-area').at(-1)!, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 174}}}));
+    advance(500);
+    expect(scrollTo()).toHaveBeenLastCalledWith({y: 520 - 150 + 12, animated: true});
+  });
+
+  test('자판이 열린 채 위로 스크롤했다가 칸을 다시 누르면(자판·포커스 이벤트 없음) 다시 맞춘다', async () => {
+    await openTypingWithKeyboard();
+    scrollTo().mockClear();
+    act(() => fireEvent(screen.getByTestId('delete-type'), 'pressIn'));
+    advance(500);
+    expect(scrollTo()).toHaveBeenLastCalledWith({y: 332, animated: true});
+  });
+
+  test('자판이 닫혀 있으면 칸을 눌러도 바로 맞추지 않는다(자판 이벤트를 기다린다)', async () => {
+    await openTypingWithKeyboard();
+    act(() => (handlers.keyboardDidHide ?? []).forEach(f => f()));
+    scrollTo().mockClear();
+    act(() => fireEvent(screen.getByTestId('delete-type'), 'pressIn'));
+    advance(500);
+    expect(scrollTo()).not.toHaveBeenCalled();
+  });
 });
 
 test('PR1 리뷰 M2: scope none 이면 호칭(가족 요약)을 묻지 않는다, 가족이 있으면 묻는다', async () => {

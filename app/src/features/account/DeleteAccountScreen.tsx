@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard, StyleSheet, View} from 'react-native';
 import {CommonActions, useNavigation} from '@react-navigation/native';
 import {useSession} from '../../app/session';
@@ -25,6 +25,8 @@ export const DELETE_TIMEOUT_MS = 50000;
 const PREP_TIMEOUT_MS = 5000;
 /** D-06: 자판이 열린 뒤 글자 칸을 다시 맞추는 때(ms). 자판 이벤트 직후에는 본문 창 크기가 아직 옛 값이고, 내용이 넘쳐 '더 있음' 띠가 나오면 창이 한 번 더 준다(에뮬레이터 실측: 150ms 194dp → 450ms 170dp). 그래서 세 번 맞춘다(이미 보이면 움직이지 않음) */
 const TYPE_KEEP_MS = [150, 450, 900] as const;
+/** 자판이 열린 채 본문 영역이 바뀌거나 칸을 다시 눌렀을 때 맞추는 때(ms): 배치가 끝난 뒤, 띠가 새로 나온 뒤 */
+const TYPE_REFIT_MS = [50, 300] as const;
 
 type Props = {role: 'parent' | 'child'};
 
@@ -126,31 +128,49 @@ export function DeleteAccountScreen({role}: Props) {
   // D-06(12-17 에뮬레이터 360×780 100%): 자판이 열리면 안드로이드는 커서 줄만 보이게 맞춰, 마지막 자녀 '지우기' 글자 칸 아래가 '더 있음' 띠 뒤로 갔다.
   //   이 화면의 입력은 그 칸 하나라, 자판이 열리면 칸 아래 끝이 띠 위(간격 12)에 오게 맞춘다. 칸 위치는 본문 스크롤 내용 기준(직접 자식).
   //   범위를 라벨까지 넣지 않는다: 200%에서는 라벨 두 줄 + 칸이 창보다 커서 showRange 가 위쪽(라벨)에 맞춰 칸 아래가 잘렸다(에뮬레이터 실측) — 입력 칸이 먼저
+  //   자판 이벤트 뒤 시간만 믿지 않는다(리뷰 medium): 자판이 열린 채 본문 영역이 바뀌거나(느린 기기에서 뒤늦은 줄어듦) 칸을 다시 누르면(자판 이벤트도 포커스 이벤트도 없음 — 누름으로 잡는다) 다시 맞춘다.
+  //   사용자가 자판을 연 채 위로 스크롤한 것만으로는 움직이지 않는다(영역 크기·포커스가 그대로)
   const typeBox = useRef<{bottom: number} | null>(null);
   const typing = stage === 2 && strong;
+  const kbOpen = useRef(false);
+  const keepTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const keepType = useCallback((delays: readonly number[]) => {
+    keepTimers.current.splice(0).forEach(clearTimeout);
+    for (const ms of delays) {
+      keepTimers.current.push(
+        setTimeout(() => {
+          const b = typeBox.current;
+          if (b) {
+            scrollRef.current?.showRange(b.bottom - 1, b.bottom);
+          }
+        }, ms),
+      );
+    }
+  }, []);
   useEffect(() => {
     if (!typing) {
       return;
     }
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const sub = Keyboard.addListener('keyboardDidShow', () => {
-      timers.splice(0).forEach(clearTimeout);
-      for (const ms of TYPE_KEEP_MS) {
-        timers.push(
-          setTimeout(() => {
-            const b = typeBox.current;
-            if (b) {
-              scrollRef.current?.showRange(b.bottom - 1, b.bottom);
-            }
-          }, ms),
-        );
-      }
+    kbOpen.current = Keyboard.isVisible?.() ?? false;
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      kbOpen.current = true;
+      keepType(TYPE_KEEP_MS);
     });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      kbOpen.current = false;
+    });
+    const timers = keepTimers.current;
     return () => {
-      sub.remove();
-      timers.forEach(clearTimeout);
+      show.remove();
+      hide.remove();
+      timers.splice(0).forEach(clearTimeout);
     };
-  }, [typing]);
+  }, [typing, keepType]);
+  const refitType = () => {
+    if (typing && kbOpen.current) {
+      keepType(TYPE_REFIT_MS);
+    }
+  };
   // 앞선 시도가 응답 없이 실패했다(서버에서는 지워졌을 수 있음) — 그 뒤의 scope none 은 '이미 지워진 뒤'일 수 있다
   const unsure = useRef(false);
   const succeeded = useRef<DeleteScope | null>(null); // 앞선 지우기 요청이 늦게라도 성공한 결과(있으면 지운 것)
@@ -291,6 +311,7 @@ export function DeleteAccountScreen({role}: Props) {
     <DsScreen
       variant="form"
       scrollRef={scrollRef}
+      onViewport={typing ? refitType : undefined}
       // 뒤로 = ds BackLink(R-14 알약, 목적지 문구 '설정으로' 등 — #194 캡처 뒤 이행, N-01). 돌아갈 화면이 없으면 숨김(옛 BackBar 와 같은 규칙)
       // #206: 지우는 중에는 '사용 안 함'(비활성 모양·읽기). 왜 못 누르는지는 위험 버튼의 진행 글자 '지우고 있어요'가 말한다
       back={backTo ? {to: backTo, onPress: leave, disabled: busy} : undefined}
@@ -358,7 +379,7 @@ export function DeleteAccountScreen({role}: Props) {
             const {y, height} = e.nativeEvent.layout;
             typeBox.current = {bottom: y + height};
           }}>
-          <Field label={dc.type_hint} value={typed} onChangeText={setTyped} testID="delete-type" />
+          <Field label={dc.type_hint} value={typed} onChangeText={setTyped} onPressIn={refitType} testID="delete-type" />
         </View>
       ) : null}
       {child ? null : (
