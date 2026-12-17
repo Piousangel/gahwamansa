@@ -124,6 +124,32 @@ describe('단계 체크 시점: 실제 흐름(리뷰 M1 증명)', () => {
   });
 });
 
+// D-17(12-17 에뮬레이터 녹화): 전환 중에 방금 마친 행의 도장이 이미 찍힌 채 보였다가(1.28~1.61초) 사라지고(~1.88초) 다시 페이드인했다.
+// 체크 모션은 '돌아온 뒤 한 번' — 그 전에는 그 행의 도장이 보이지 않아야 한다(투명, 자리는 그대로).
+const shownOpacity = (el: {props: {style?: unknown}; parent: unknown}) => {
+  let o = 1;
+  for (let n = el as {props?: {style?: unknown}; parent?: unknown} | null; n; n = (n.parent ?? null) as typeof n) {
+    const st = StyleSheet.flatten(n.props?.style as never) as {opacity?: unknown} | undefined;
+    if (st && typeof st.opacity === 'number') {
+      o *= st.opacity;
+    }
+  }
+  return o;
+};
+describe('D-17 방금 마친 행 도장: 전환 중에는 숨김', () => {
+  test('사진 보기를 마치고 돌아온 직후(전환 중) 그 행 도장은 투명, 전환이 끝나면 체크 모션으로 나타난다', async () => {
+    await toHomeConsented(createFakeApi({linked: true, consented: true}));
+    await pressCourseNext();
+    await waitFor(() => screen.getByRole('button', {name: '다 봤어요'}));
+    await press('다 봤어요');
+    const row = await waitFor(() => screen.getByLabelText(/^사진 보기, 했어요, \d+일$/));
+    const stamp = within(row).getByTestId('done-stamp', {includeHiddenElements: true});
+    expect(screen.queryByTestId('step-check-anim', {includeHiddenElements: true})).toBeNull(); // 아직 모션 전
+    expect(shownOpacity(stamp as never)).toBe(0); // 고치기 전: 1(찍힌 도장이 먼저 보임)
+    await waitFor(() => screen.getByTestId('step-check-anim', {includeHiddenElements: true}));
+  });
+});
+
 describe('P7 후속', () => {
   async function finish() {
     await toHomeConsented(createFakeApi({linked: true, consented: true, completedSteps: ['photo', 'question']}));
