@@ -94,7 +94,6 @@ test('자녀: 계정 지우는 중 연결 알림을 눌러도 지우기 화면�
   await press('내 계정 지우기');
   await waitFor(() => screen.getByText('내 계정 지우기'));
   await press('계정 지우기');
-  await press('계정 지우기');
   await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
   await act(async () => {
     src.emitOpen({kind: 'parent_connected'});
@@ -128,7 +127,6 @@ test('자녀: 지우는 중 초대 링크(App Link)를 받아도 화면을 옮�
   await press('설정');
   await press('내 계정 지우기');
   await waitFor(() => screen.getByText('내 계정 지우기'));
-  await press('계정 지우기');
   await press('계정 지우기');
   await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
   await sendAppLink();

@@ -107,7 +107,8 @@ export function DeleteAccountScreen({role}: Props) {
       alive = false;
     };
   }, [api, child]);
-  const strong = child && scope === 'family';
+  // 자녀에게 'parent' 범위는 오지 않아야 한다 — 오면 모르는 범위로 보고 조회 실패처럼 가장 강한 경고·글자 확인(12-17 리뷰)
+  const strong = child && (scope === 'family' || scope === 'parent');
 
   // 서버에서 지워졌는데 응답만 끊긴 경우는 세션이 남아 있어, 다시 하기에 0049 가 {scope:'none'} 성공을 준다(따로 처리할 것 없음).
   // 'no_profile'(0049: auth.uid() 없음 = 로그인 정보가 없음)은 지우지 못한 것 — '지웠어요'로 보이면 거짓 안내(#146 리뷰 H1).
@@ -240,9 +241,11 @@ export function DeleteAccountScreen({role}: Props) {
     ? {label: failed.button, onPress: run, loading: busy, loadingLabel: dl, buttonRef: child ? undefined : yesRef} // L1: 다시 하기도 같은 자리라 포커스 되돌림 ref 유지
     : !child
       ? {label: dp.yes, onPress: () => setConfirm2(true), loading: busy, loadingLabel: dl, buttonRef: yesRef}
-      : stage === 1
-        ? {label: dc.danger, onPress: () => setStage(2), disabled: scope === null}
-        : {label: dc.danger, onPress: run, disabled: !confirmEnabled, loading: busy, loadingLabel: dl};
+      : // 12-17: 2단계는 '지우기' 글자 칸이 나오는 마지막 자녀(strong)만. 자녀가 남거나(child) 가족 전(none)이면 바뀌는 것 없는
+        //   2단계가 '안 눌린 것'처럼 보여(에뮬레이터 150%·200%) 시안 C8 대로 한 번에 지운다. 범위 조회 중(null)에는 누를 수 없다
+        strong && stage === 1
+        ? {label: dc.danger, onPress: () => setStage(2)}
+        : {label: dc.danger, onPress: run, disabled: scope === null || !confirmEnabled, loading: busy, loadingLabel: dl};
 
   const heading = !child
     ? dp.title
