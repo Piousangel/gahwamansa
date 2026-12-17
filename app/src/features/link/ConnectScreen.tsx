@@ -59,9 +59,13 @@ const CODE_ONE_LINE_CAP = 1.2;
 const CODE_ONE_LINE_BELOW_W = 360;
 
 // 번호 칸 묶음 읽기(라이터 확정 11-2 #12)
-function groupA11y(code: string): string {
+// D-08: 맞지 않음이면 오류 문장을 앞에 붙인다. 이때 포커스가 이 묶음으로 오므로(talkback-spec P1) 오류는 여기서 읽힌다.
+// 칸 아래 polite 줄에만 맡기면 TalkBack 15 에서 300ms 뒤 포커스 이동에 밀려 한 번도 읽히지 않았다(12-17 에뮬레이터).
+// 줄 알림은 끄지 않는다(리뷰 12-17): 포커스가 이미 묶음에 있거나 옮겨지지 않으면 그 줄이 대신 읽는다. 옮겨지면 TalkBack 이 줄 알림을 밀어내 한 번만 읽힌다(에뮬레이터 확인)
+function groupA11y(code: string, invalid: boolean): string {
   const g = copy.connect.code_group_a11y;
-  return code.length === 0 ? g.empty : code.length >= 6 ? g.full : g.partial.split('{n}').join(String(code.length));
+  const count = code.length === 0 ? g.empty : code.length >= 6 ? g.full : g.partial.split('{n}').join(String(code.length));
+  return invalid ? `${copy.connect.invalid_inline}. ${count}` : count;
 }
 
 // 약관 한 줄(11-1 #1). 감사 M7: 두 낱말은 링크 모양(주소가 정해지면, ⑥a 방침 호스팅)
@@ -363,7 +367,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
         <View testID="keypad-area" style={overflow ? null : styles.area} onLayout={onArea}>
           {/* 키패드 내용 높이(늘어나지 않는 감싸개)로 넘침을 잰다(재확인 5 M9) */}
           <View testID="keypad-content" onLayout={onPad}>
-            <CodeEntry value={state.code} onChange={edit} keyHeight={keyH} groupLabel={groupA11y(state.code)} belowCells={below} groupRef={groupRef} foldGap={foldGap} onRowLayout={onRowLayout} keysGap={keysGap} />
+            <CodeEntry value={state.code} onChange={edit} keyHeight={keyH} groupLabel={groupA11y(state.code, invalid)} belowCells={below} groupRef={groupRef} foldGap={foldGap} onRowLayout={onRowLayout} keysGap={keysGap} />
           </View>
         </View>
       </View>
