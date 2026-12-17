@@ -76,6 +76,9 @@ export type ScreenScroll = {
   toTop(): void;
 };
 
+/** 본문·Dock '더 있음' 판정 여유: 내용이 창보다 이만큼 넘게 길 때만 넘침으로 본다(접힘 맞춤이 같은 기준을 쓴다 — P1c 리뷰 I1) */
+export const MORE_SLACK = 4;
+
 // 표준 화면 틀(design-system/components/README.md §15): TopSafe → Top(고정) → Body(스크롤, flex 1) → Dock(고정).
 // 글자를 크게 하면 Body 만 스크롤되고 Dock 은 그대로 화면 안에 남는다. top·bottom 없이 쓰면 예전처럼 한 겹 스크롤.
 export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRatio, fill, dense, fillScrollable, initialFocusRef, scrollRef, onViewport, onBodyArea, moreBand, moreBandInset, dockMoreBand = true, onDockOverflow}: Props) {
@@ -92,7 +95,7 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   const [more, setMore] = useState(false);
   const measure = (next: Partial<typeof box.current>) => {
     const b = (box.current = {...box.current, ...next});
-    const m = b.view > 0 && b.content - b.view - b.y > 4;
+    const m = b.view > 0 && b.content - b.view - b.y > MORE_SLACK;
     setMore(prev => (prev === m ? prev : m));
   };
   const dockBox = useRef({view: 0, content: 0, y: 0});
@@ -101,11 +104,11 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   const dockPadBottom = Math.max(layout.dock.paddingBottomMin, 16 + insets.bottom); // Dock 내용 아래 여백(제스처 바 위)
   const measureDock = (next: Partial<typeof dockBox.current>) => {
     const b = (dockBox.current = {...dockBox.current, ...next});
-    const m = b.view > 0 && b.content - b.view - b.y > 4;
+    const m = b.view > 0 && b.content - b.view - b.y > MORE_SLACK;
     setDockMore(prev => (prev === m ? prev : m));
     if (onDockOverflow && b.view > 0 && (b.view !== dockSeen.current.view || b.content !== dockSeen.current.content)) {
       dockSeen.current = {view: b.view, content: b.content};
-      onDockOverflow(b.content - dockPadBottom - b.view > 4);
+      onDockOverflow(b.content - dockPadBottom - b.view > MORE_SLACK);
     }
   };
   const bodyScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);

@@ -20,6 +20,7 @@ import {foldPush} from './foldPush';
 export function useFoldGap(count: number, between: number, from = 0, glue: readonly number[] = []) {
   const [viewH, setViewH] = useState(0);
   const [pushAt, setPushAt] = useState(0); // 민 요소의 위 끝이 갈 곳(기본 = viewH). 겹쳐 그리는 흐림이 있으면 흐림 아래 끝(창 끝)
+  const [fitAt, setFitAt] = useState<number | null>(null); // 묶음(자연 높이) 아래 끝이 여기 이하면 밀지 않는다(넘치지 않아 띠가 안 나옴)
   const [blockY, setBlockY] = useState<number | null>(null);
   const [hs, setHs] = useState<Record<number, number>>({});
   const [n, setN] = useState(count); // onHeights 로 받으면 받은 줄 수(Choice 2열은 줄 수가 열 수에 따라 바뀜)
@@ -38,18 +39,23 @@ export function useFoldGap(count: number, between: number, from = 0, glue: reado
     if (heights.some(h => h === undefined)) {
       return; // 다 잰 뒤에
     }
+    // 자연 높이(넣은 간격 제외)로 쌓은 묶음 끝 — 간격이 판정을 흔들지 않는다
+    const naturalBottom = blockY + heights.reduce((a, h) => a + (h as number), 0) + between * Math.max(0, n - 1);
     // 계산은 foldPush 하나(어르신 FoldStack 과 같은 것, PR #91 리뷰 L1). 묶음 첫 요소도 민다(allowFirst = 묶음째)
-    const found = foldPush(viewH, blockY, heights, between, {allowFirst: true, from, glue, pushTo: pushAt});
+    const found = fitAt !== null && naturalBottom <= fitAt ? null : foldPush(viewH, blockY, heights, between, {allowFirst: true, from, glue, pushTo: pushAt});
     const next = found ? {before: found.index, h: found.space} : null;
     if ((next?.before ?? -1) !== (gap?.before ?? -1) || Math.abs((next?.h ?? 0) - (gap?.h ?? 0)) > 1) {
       setGap(next);
     }
-  }, [viewH, pushAt, blockY, hs, gap, n, between, from, glue]);
+  }, [viewH, pushAt, fitAt, blockY, hs, gap, n, between, from, glue]);
   return {
-    /** h = 접힘 기준(여기서 걸치면 민다), pushTo = 민 요소가 갈 위치(겹쳐 그리는 흐림이 있으면 그 아래 끝, 없으면 생략) */
-    onViewport: (h: number, pushTo?: number) => {
+    /** h = 접힘 기준(여기서 걸치면 민다), pushTo = 민 요소가 갈 위치(겹쳐 그리는 흐림이 있으면 그 아래 끝, 없으면 생략).
+     *  fitBottom = 묶음(자연 높이) 아래 끝이 이 값 이하면 밀지 않는다 — 기준을 늘 '본문 영역 − 띠'로 줄 때, 넘치지 않아 띠가 안 나오는
+     *  화면에서 띠 자리에 걸친 요소를 밀어 없던 넘침을 만들지 않게(P1c 리뷰 I1). 생략하면 예전처럼 기준만 본다 */
+    onViewport: (h: number, pushTo?: number, fitBottom?: number) => {
       setViewH(h);
       setPushAt(pushTo ?? h);
+      setFitAt(fitBottom ?? null);
     },
     onBlock: (e: LayoutChangeEvent) => setBlockY(e.nativeEvent.layout.y),
     onItem: (i: number) => (e: LayoutChangeEvent) => {
