@@ -107,7 +107,8 @@ export function DeleteAccountScreen({role}: Props) {
       alive = false;
     };
   }, [api, child]);
-  const strong = child && scope === 'family';
+  // 자녀에게 'parent' 범위는 오지 않아야 한다 — 오면 모르는 범위로 보고 조회 실패처럼 가장 강한 경고·글자 확인(12-17 리뷰)
+  const strong = child && (scope === 'family' || scope === 'parent');
 
   // 서버에서 지워졌는데 응답만 끊긴 경우는 세션이 남아 있어, 다시 하기에 0049 가 {scope:'none'} 성공을 준다(따로 처리할 것 없음).
   // 'no_profile'(0049: auth.uid() 없음 = 로그인 정보가 없음)은 지우지 못한 것 — '지웠어요'로 보이면 거짓 안내(#146 리뷰 H1).

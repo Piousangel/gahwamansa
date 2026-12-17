@@ -326,6 +326,32 @@ describe.each([
   });
 });
 
+// 한 번에 지우게 되면서(위) 범위 조회 중 비활성이 누름과 지우기 사이의 유일한 막이 됐다(리뷰 high 1)
+test('자녀: 범위 조회가 끝나기 전에는 계정 지우기를 눌러도 지우지 않는다', async () => {
+  const api = createFakeApi({deleteScope: 'child'});
+  jest.spyOn(api, 'deleteScopePreview').mockImplementation(() => new Promise(() => {})); // 끝나지 않는 조회
+  const del = jest.spyOn(api, 'deleteMyAccount');
+  await renderChildScreen({api, ready: () => screen.getByRole('button', {name: '내 계정 지우기'})});
+  await press('내 계정 지우기');
+  const danger = await waitFor(() => screen.getByRole('button', {name: '계정 지우기'}));
+  expect(danger).toBeDisabled();
+  await press('계정 지우기');
+  expect(del).not.toHaveBeenCalled();
+});
+
+// 자녀에게 'parent' 범위는 오지 않아야 하지만, 오면 모르는 범위로 보고 가장 강한 경고·글자 확인(조회 실패와 같게, 리뷰 high 2)
+test('자녀: 예상 밖 범위(parent)는 마지막 자녀처럼 글자 확인 뒤에만 지운다', async () => {
+  const api = createFakeApi({deleteScope: 'parent'});
+  const del = jest.spyOn(api, 'deleteMyAccount');
+  await openChildDelete(api);
+  await press('계정 지우기');
+  expect(del).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', {name: '계정 지우기'})).toBeDisabled();
+  fireEvent.changeText(screen.getByLabelText('아래 칸에 지우기 두 글자를 써 주세요'), '지우기');
+  await press('계정 지우기');
+  expect(del).toHaveBeenCalledTimes(1);
+});
+
 test('PR1 리뷰 M2: scope none 이면 호칭(가족 요약)을 묻지 않는다, 가족이 있으면 묻는다', async () => {
   const none = createFakeApi({deleteScope: 'none'});
   const sumNone = jest.spyOn(none, 'fetchChildSummary');
