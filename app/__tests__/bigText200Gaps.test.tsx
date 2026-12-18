@@ -2,7 +2,6 @@
 // 문턱은 공용 ui/bigText(1.6, #263 리드 결정). 1.5 이하는 예전 배치 그대로인지도 함께 본다.
 // jest 에는 레이아웃이 없어 배치는 트리 순서·어느 영역(screen-top·screen-body·screen-dock)에 있는지로, 접힘(R-15)은 onLayout 을 손으로 보내 본다.
 import React from 'react';
-import {StyleSheet} from 'react-native';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
@@ -164,24 +163,7 @@ describe('M3 C1: 1열(1.5 이상)이면 기본값 부모님을 맨 위로, 1.6 �
 });
 
 describe('M4 C7: 묶음(제목 + 카드) 단위 접힘', () => {
-  test('200%: 첫 화면 끝이 계정 묶음(제목 + 가족 연결 카드)을 가르면 묶음째 접힘 아래로, 첫 묶음은 그대로', async () => {
-    mockFontScale = 2;
-    await renderChildScreen({api: createFakeApi({consented: true, parentTitle: '엄마', childFamily: true, childLinked: true})}); // C7 만(대기열 71)
-    await waitFor(() => screen.getByTestId('c7-item-account'));
-    const ids = screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && /^c7-item-/.test(n.props?.testID ?? '')).map(n => n.props.testID as string);
-    // 큰 글자: 계정 묶음(접힘 창보다 길다)을 '가족 연결' 카드 묶음과 나머지 카드로 나눠 각각 접힘 단위
-    expect(ids.slice(-4)).toEqual(['c7-item-account', 'c7-item-account-rest', 'c7-item-app', 'c7-item-foot']);
-    const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 272, height: h}}});
-    const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop ?? 0;
-    // 접힘 = 본문 영역 470 − 띠 24 = 446, 계정 묶음 253~468 이 446 에 걸림
-    await act(async () => {
-      lay('screen-body-area', 0, 470);
-      lay('c7-block', 0, 0);
-      ids.forEach(id => lay(id, 0, id === ids[0] ? 237 : id === 'c7-item-account' ? 215 : 100)); // 에뮬레이터 실측(첫 묶음 237 · 계정 215)
-    });
-    expect(mt(ids[0])).toBe(0);
-    expect(mt('c7-item-account')).toBeGreaterThan(0);
-  });
+  // 접힘 맞춤(200% 계정 머리 밀기 포함)은 N57 에서 행 단위·모든 배율로 바꿔 __tests__/childSettingsFold.test.tsx 로 옮겼다
 
   test('L2: 알림 스위치 읽기 이름에 무엇을 켜는지까지', async () => {
     const RN = require('react-native');
@@ -198,22 +180,4 @@ describe('M4 C7: 묶음(제목 + 카드) 단위 접힘', () => {
   });
 });
 
-test('C7 100%: 계정 묶음은 예전처럼 한 카드(나누지 않음)', async () => {
-  await renderChildScreen({api: createFakeApi({consented: true, parentTitle: '엄마', childFamily: true, childLinked: true})}); // C7 만(대기열 71)
-  await waitFor(() => screen.getByTestId('c7-item-account'));
-  expect(screen.queryByTestId('c7-item-account-rest')).toBeNull();
-});
-
-test('C7 100%: 첫 화면 끝이 계정 묶음을 갈라도 밀지 않는다(통째로 밀면 첫 화면 절반이 빈다, 에뮬레이터 실측)', async () => {
-  await renderChildScreen({api: createFakeApi({consented: true, parentTitle: '엄마', childFamily: true, childLinked: true})}); // C7 만(대기열 71)
-  await waitFor(() => screen.getByTestId('c7-item-account'));
-  const ids = screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && /^c7-item-/.test(n.props?.testID ?? '')).map(n => n.props.testID as string);
-  const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 312, height: h}}});
-  // 100%에서는 접힘 창을 넘기지 않는다(본문 영역에 onLayout 이 없음) → 접힘 계산 자체가 돌지 않는다
-  expect(screen.getByTestId('screen-body-area').props.onLayout).toBeUndefined();
-  await act(async () => {
-    lay('c7-block', 0, 0);
-    ids.forEach(id => lay(id, 0, id === ids[0] ? 166 : id === 'c7-item-account' ? 318 : 100)); // 에뮬레이터 실측 360×640 100%
-  });
-  ids.forEach(id => expect(StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop ?? 0).toBe(0));
-});
+// C7 100%: 예전 '한 카드'·'밀지 않음' 시험은 N57 에서 행 단위 접힘으로 바꿔 childSettingsFold.test.tsx('평소 모습은 예전 한 장 카드'·'카드 안 행이 걸치면 그 행만')로 옮겼다

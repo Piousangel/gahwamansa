@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {LayoutChangeEvent, Pressable, StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
@@ -20,7 +20,6 @@ import {defaultStore} from '../../lib/kvStore';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 import {track} from '../track';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
-import {isBigText} from '../../ui/bigText';
 
 const s = copy.child.settings;
 const rel = copy.relation;
@@ -31,6 +30,26 @@ type Target = {parentId: string; title: string}; // parentId '' = 가족 기본 
 // 묶음 사이 = 옛 Screen 본문 간격 16(묶음으로 감싸도 배치가 같게) = 자녀 요소 간격 토큰
 const BLOCK_GAP = ds.space.between.child;
 
+type CardRow = {key: string; node: React.ReactNode; hidden?: boolean};
+type CardGroup = {key: string; title: string; rows: CardRow[]};
+/** 접힘 단위 = 카드 행 하나. first = 묶음의 첫 보이는 행(제목을 함께 그림), last = 끝 보이는 행 */
+type CardUnit = {key: string; title: string; node: React.ReactNode; hidden: boolean; first: boolean; last: boolean};
+
+/** 묶음(제목 + 카드 행들)을 행 하나씩의 접힘 단위로 편다. 숨은 행(안 그리는 행)은 첫·끝 판정에서 뺀다 */
+export function cardUnits(groups: readonly CardGroup[]): CardUnit[] {
+  return groups.flatMap(g => {
+    const seen = g.rows.filter(r => !r.hidden);
+    return g.rows.map(r => ({
+      key: `${g.key}-${r.key}`,
+      title: g.title,
+      node: r.node,
+      hidden: !!r.hidden,
+      first: !r.hidden && seen[0] === r,
+      last: !r.hidden && seen[seen.length - 1] === r,
+    }));
+  });
+}
+
 export function ChildSettings() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
   const {api, resetRole} = useSession();
@@ -38,8 +57,8 @@ export function ChildSettings() {
   const [method, setMethod] = useState<LoginMethod | null>(null);
   const [editing, setEditing] = useState<Target | null>(null);
   const [picked, setPicked] = useState('부모님');
-  const fold = useFoldGap(0, BLOCK_GAP, 1);
-  const big = isBigText(useWindowDimensions().fontScale);
+  const fold = useFoldGap(0, 0, 1); // 단위 사이 간격은 단위 위 안쪽 여백(groupTop)으로 — 같은 카드 행 사이는 0
+  const [pushShown, setPushShown] = useState(false);
   const [saving, setSaving] = useState(false);
   const [logout, setLogout] = useState(false);
   const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
@@ -134,28 +153,16 @@ export function ChildSettings() {
     ? s.logout_body.split('{수단}').join(s.method[method])
     : s.logout_body.replace('({수단})', '');
 
-  // '가족 연결' 알림: 앱 안 토글(켬·끔 = set_push_enabled, 리드 결정 11-18), 휴대폰에서 꺼져 있으면 켜는 길
-  const pushRow = <FamilyPushRow api={api} />;
-  const accountRows = (
-    <>
-      {method ? <Row label={s.login_row} sub={s.login_via.split('{수단}').join(s.via[method])} /> : null}
-      <Row
-        label={s.logout}
-        onPress={() => {
-          setModalError(null);
-          setLogout(true);
-        }}
-      />
-      <Row label={copy.child.delete_link} danger onPress={() => navigation.navigate('DeleteAccount')} />
-    </>
-  );
-  const items: {key: string; node: React.ReactNode}[] = [
+  // '가족 연결' 알림: 앱 안 토글(켬·끔 = set_push_enabled, 리드 결정 11-18), 휴대폰에서 꺼져 있으면 켜는 길.
+  // 상태를 모르거나 연결 전이면 행을 안 그린다 → 접힘 단위에서 뺀다(빈 카드 조각이 단위가 되지 않게)
+  const groups: CardGroup[] = [
     ...targets.map(t => ({
       key: `parent-${t.parentId || 'family'}`,
-      node: (
-        <View style={styles.group}>
-          <GroupTitle>{t.title}</GroupTitle>
-          <View style={styles.section}>
+      title: t.title,
+      rows: [
+        {
+          key: 'name',
+          node: (
             <Row
               label={s.name_row}
               value={t.title}
@@ -164,60 +171,46 @@ export function ChildSettings() {
                 nameRows.current[t.parentId || 'family'] = r;
               }}
             />
-            {t.linked ? <Row label={s.newphone_row} sub={withTitle(s.newphone_sub, t.title)} onPress={() => newPhoneCode(t)} /> : null}
-          </View>
-        </View>
-      ),
+          ),
+        },
+        ...(t.linked ? [{key: 'newphone', node: <Row label={s.newphone_row} sub={withTitle(s.newphone_sub, t.title)} onPress={() => newPhoneCode(t)} />}] : []),
+      ],
     })),
-    // 큰 글자: 계정 묶음(약 460)이 접힘 창(약 440)보다 길어 묶음째 밀 수 없다 → '가족 연결' 카드와 나머지 카드로 나눠 각각 접힘 단위로(에뮬레이터 실측)
-    ...(big
-      ? [
-          {
-            key: 'account',
-            node: (
-              <View style={styles.group}>
-                <GroupTitle>{s.account}</GroupTitle>
-                <View style={styles.section}>{pushRow}</View>
-              </View>
-            ),
-          },
-          {key: 'account-rest', node: <View style={styles.section}>{accountRows}</View>},
-        ]
-      : [
-          {
-            key: 'account',
-            node: (
-              <View style={styles.group}>
-                <GroupTitle>{s.account}</GroupTitle>
-                <View style={styles.section}>
-                  {pushRow}
-                  {accountRows}
-                </View>
-              </View>
-            ),
-          },
-        ]),
+    {
+      key: 'account',
+      title: s.account,
+      rows: [
+        {key: 'push', node: <FamilyPushRow api={api} onShown={setPushShown} />, hidden: !pushShown},
+        ...(method ? [{key: 'login', node: <Row label={s.login_row} sub={s.login_via.split('{수단}').join(s.via[method])} />}] : []),
+        {
+          key: 'logout',
+          node: (
+            <Row
+              label={s.logout}
+              onPress={() => {
+                setModalError(null);
+                setLogout(true);
+              }}
+            />
+          ),
+        },
+        {key: 'delete', node: <Row label={copy.child.delete_link} danger onPress={() => navigation.navigate('DeleteAccount')} />},
+      ],
+    },
     {
       key: 'app',
-      node: (
-        <View style={styles.group}>
-          <GroupTitle>{s.app}</GroupTitle>
-          <View style={styles.section}>
-            <Row label={s.app_info} sub={s.version.split('{버전}').join(APP_VERSION)} onPress={() => navigation.navigate('AppInfo')} />
-          </View>
-        </View>
-      ),
-    },
-    {
-      key: 'foot',
-      node: (
-        <Text role="sub" tone="muted" style={styles.foot}>
-          {s.not_safety}
-        </Text>
-      ),
+      title: s.app,
+      rows: [{key: 'info', node: <Row label={s.app_info} sub={s.version.split('{버전}').join(APP_VERSION)} onPress={() => navigation.navigate('AppInfo')} />}],
     },
   ];
-  const itemKeys = items.map(it => it.key).join('|');
+  const foot = (
+    <Text role="sub" tone="muted" style={styles.foot}>
+      {s.not_safety}
+    </Text>
+  );
+  const units = cardUnits(groups);
+  const shown = units.filter(u => !u.hidden);
+  const itemKeys = [...shown.map(u => u.key), 'foot'].join('|');
   const [heights, setHeights] = useState<Record<string, number>>({});
   const onItem = (key: string) => (e: LayoutChangeEvent) => {
     const h = e.nativeEvent.layout.height;
@@ -232,13 +225,18 @@ export function ChildSettings() {
     // onHeights 는 같은 값이면 상태를 바꾸지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemKeys, heights]);
+  // 민 단위가 카드 중간 행이면 카드가 그 자리에서 갈린다 → 위 조각 아래·민 조각 위 모서리를 둥글게(모서리만: 높이를 바꾸면 판정이 흔들린다)
+  const pushedAt = fold.push ? fold.push.index : -1;
+  const cutBelow = pushedAt > 0 && shown[pushedAt] && !shown[pushedAt].first ? shown[pushedAt - 1].key : null;
+  const cutAbove = cutBelow ? shown[pushedAt].key : null;
 
   return (
     <AudienceProvider value="child">
       <DsScreen
         variant="step"
-        // 접힘 맞춤은 큰 글자(1.6 이상)에서만: 100%·150%는 계정 묶음을 통째로 밀면 첫 화면 절반이 비어(에뮬레이터 실측) 예전 배치가 낫다(L3 은 목록만)
-        onViewport={big ? fold.onViewport : undefined}
+        // 모든 배율에서 행 하나씩 접힘 맞춤(N57). Dock 이 없는 화면은 본문 아래 여백(space.bottom + insets.bottom)이 넘침 판정에 들어가
+        // 접힘 창(영역 − 띠 − insets.bottom) = 넘치지 않는 한계다(띠 24 = 여백 28 − 여유 4, childSettingsFold '불변' 시험) → 들어맞는 화면에서는 밀지 않아 fitBottom 이 필요 없다
+        onViewport={fold.onViewport}
         header={
           <>
             <BackBar />
@@ -247,14 +245,36 @@ export function ChildSettings() {
         }>
         {!info && !error ? <StateView kind="loading" title={appCopy.loading} /> : null}
         {error && !info ? <StateView kind="error" title={error.title} action={{label: error.button, onPress: load}} /> : null}
-        {/* R-15(대기열 44 M4): 묶음(묶음 제목 + 카드) 단위로 접힘을 맞춘다 — 200%에서 '가족 연결' 행이 첫 화면 끝에 걸쳐 설명이 잘렸다(#272 c7-1).
-            묶음 제목만 첫 화면 끝에 남지 않게 묶음째 민다. 첫 묶음은 밀지 않는다(from 1) */}
-        <View testID="c7-block" onLayout={fold.onBlock} style={styles.block}>
-          {items.map((it, i) => (
-            <View key={it.key} testID={`c7-item-${it.key}`} onLayout={onItem(it.key)} style={fold.gapStyle(i)}>
-              {it.node}
-            </View>
-          ))}
+        {/* R-15(대기열 44 M4 → N57): 접힘 단위 = 카드 행 하나씩. 묶음 제목은 그 묶음 첫 행 단위 안이라 제목만 첫 화면 끝에 남지 않는다.
+            예전 묶음 단위는 계정 묶음을 통째로 밀어 첫 화면 절반이 비어 큰 글자에서만 켰다 → 100~150%에서 '앱' 제목만 남거나 행이 띠에 잘렸다(N57 실측).
+            첫 단위는 밀지 않는다(from 1) */}
+        <View testID="c7-block" onLayout={fold.onBlock}>
+          {units.map(u => {
+            // 숨은 행도 같은 모양(단위 View > 제목 자리 > 조각 View > 행)으로 그린다 — 모양이 바뀌면 행이 새로 그려져
+            // FamilyPushRow 가 상태를 잃고 다시 숨는 것을 되풀이한다(N57 시험에서 잡음)
+            const i = u.hidden ? -1 : shown.indexOf(u);
+            return (
+              <View
+                key={u.key}
+                testID={u.hidden ? `c7-hidden-${u.key}` : `c7-unit-${u.key}`}
+                onLayout={u.hidden ? undefined : onItem(u.key)}
+                style={u.hidden ? undefined : [i > 0 && u.first ? styles.groupTop : null, u.first ? styles.group : null, fold.gapStyle(i)]}>
+                {u.first ? <GroupTitle>{u.title}</GroupTitle> : null}
+                <View
+                  testID={u.hidden ? undefined : `c7-seg-${u.key}`}
+                  style={
+                    u.hidden
+                      ? undefined
+                      : [styles.seg, u.first ? styles.segFirst : null, u.last ? styles.segLast : null, u.key === cutAbove ? styles.roundTop : null, u.key === cutBelow ? styles.roundBottom : null]
+                  }>
+                  {u.node}
+                </View>
+              </View>
+            );
+          })}
+          <View testID="c7-unit-foot" onLayout={onItem('foot')} style={[styles.groupTop, fold.gapStyle(shown.length)]}>
+            {foot}
+          </View>
         </View>
       </DsScreen>
       <Sheet
@@ -383,8 +403,13 @@ function Row({
 const styles = StyleSheet.create({
   flex: {flex: 1},
   group: {gap: 6, alignSelf: 'stretch'},
-  block: {gap: BLOCK_GAP},
-  section: {backgroundColor: ds.color.card, borderRadius: ds.radius.card, paddingHorizontal: 16, paddingVertical: 4},
+  groupTop: {paddingTop: BLOCK_GAP}, // 묶음 사이 간격(예전 묶음 View gap)을 단위 높이에 넣는다 — 쌓기 계산이 맞게
+  // 카드 = 행 조각을 이어 붙인 것(행 사이 구분선이 없어 평소엔 예전 한 장 카드와 같다). 위아래 안쪽 4 는 첫·끝 조각에만
+  seg: {backgroundColor: ds.color.card, paddingHorizontal: 16},
+  segFirst: {paddingTop: 4, borderTopLeftRadius: ds.radius.row, borderTopRightRadius: ds.radius.row},
+  segLast: {paddingBottom: 4, borderBottomLeftRadius: ds.radius.row, borderBottomRightRadius: ds.radius.row},
+  roundTop: {borderTopLeftRadius: ds.radius.row, borderTopRightRadius: ds.radius.row},
+  roundBottom: {borderBottomLeftRadius: ds.radius.row, borderBottomRightRadius: ds.radius.row},
   row: {flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: ds.touch.child.primary, paddingVertical: 10},
   pressed: {opacity: 0.6},
   foot: {textAlign: 'center', marginTop: 8},
