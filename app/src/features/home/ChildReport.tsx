@@ -1,11 +1,12 @@
-import React, {useCallback, useRef, useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
+import {LayoutChangeEvent, Pressable, StyleSheet, View, type ViewStyle} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
 import {TopBar} from '../../ui/TopBar';
 import {Screen} from '../../ui/Screen';
-import {AudienceProvider, Heading, SignPair, StateView, Text} from '../../ui/ds';
+import {AudienceProvider, Heading, MoreBand, SignPair, StateView, Text} from '../../ui/ds';
+import {useKeyedFold} from '../../ui/useKeyedFold';
 import {ds} from '../../ui/ds/roles';
 import {appCopy, copy, withTitle} from '../../copy/copy';
 import type {HistoryItem, ParentHistory} from '../types';
@@ -18,6 +19,35 @@ import {keepTail} from '../../lib/keepTail';
 
 const c = copy.child;
 const p = c.past;
+const UNIT_GAP = 16; // 예전 본문 간격(옛 Screen bodyPadding.gap) — 보조 줄·묶음·주제 행 사이
+const ROW_GAP = 8; // 예전 묶음 안 간격(머리글–목록, 카드 사이)
+
+/**
+ * N62 접힘 단위 이름(R-15): 보조 줄 · (어르신이 여럿이면) 호칭 머리글 · 카드 하나씩(나누지 않음·답 없음이면 안내 한 줄) · 이야기 주제 행.
+ * 머리글은 다음 단위와 붙여 민다(glue). 첫 카드(또는 안내)는 밀지 않는다(from — 밀면 첫 화면에 보조 줄만 남는다).
+ */
+export function pastFoldPlan(list: readonly ParentHistory[], many: boolean, topic: boolean) {
+  const keys = ['sub'];
+  const glue: number[] = [];
+  let row = 0;
+  for (const h of list) {
+    if (many) {
+      glue.push(keys.length);
+      keys.push(`head-${h.parentId}`);
+    }
+    if (h.shared && h.items.length) {
+      h.items.forEach(() => keys.push(`row-${row++}`));
+    } else {
+      keys.push(`note-${h.parentId}`);
+    }
+  }
+  if (topic) {
+    keys.push('topic');
+  }
+  return {keys, glue, from: many ? 3 : 2};
+}
+
+type UnitApi = {on: (key: string, extra?: number) => (e: LayoutChangeEvent) => void; gap: (key: string) => ViewStyle | undefined; push: (key: string) => number};
 
 // C5 지난 답 v4(부품만 ui/ds): 어르신별 최근 30일 고른 답, 최신순. 날짜 카드 = 날짜 · 짧은 질문 한 줄 + 두 칸 나란히
 // (C-4 안 1, D-4 2026-11-24 — 시안 docs/design/2026-11-24-d2-d3-c4/c4-child-history.html): A 왼쪽·B 오른쪽, 고른 칸만 노랑 팻말.
@@ -43,6 +73,35 @@ export function ChildReport() {
     }, [loaded, api]),
   );
 
+  const showList = !(error && !info) && !(loading && !info) && !(!many && list[0] && !list[0].shared) && !(!many && !list[0]?.items.length);
+  const showTopic = !!info && anyShared && !error;
+  // N62: 옛 Screen 흐림이 첫 화면 끝 카드를 갈랐다(360×780 100%에서도 보기 칸이 탭 막대에 잘림). C5 리뷰 L3(11-20)는 v4 목록 틀까지 미뤘으나
+  // #418 결정(부모 지난 날 지금 적용)에 맞춰 카드 단위 접힘 + 공용 띠. 탭 안이라 띠 아래 여백은 0(useMoreBandInset 이 탭을 안다)
+  const plan = useMemo(() => pastFoldPlan(showList ? info ?? [] : [], many, showList && showTopic), [showList, info, many, showTopic]);
+  const {fold, onUnit, onBodyArea} = useKeyedFold(plan.keys, plan.from, false, plan.glue);
+  const unit: UnitApi = {
+    on: onUnit,
+    gap: key => fold.gapStyle(plan.keys.indexOf(key)),
+    push: key => (fold.push && fold.push.index === plan.keys.indexOf(key) ? fold.push.space : 0),
+  };
+  const topicRow =
+    info && anyShared && !error ? (
+      <Pressable
+        ref={topicRef}
+        testID="child-past-topic"
+        style={({pressed}) => [styles.topic, pressed ? styles.topicPressed : null]}
+        accessibilityRole="button"
+        accessibilityLabel={`${p.topic}, ${p.topic_badge}`}
+        onPress={() => setPaidOpen(true)}>
+        <Text role="bodyLg" style={styles.flex}>
+          {p.topic}
+        </Text>
+        <View style={styles.badge}>
+          <Text role="sub">{p.topic_badge}</Text>
+        </View>
+      </Pressable>
+    ) : null;
+
   let body: React.ReactNode;
   if (error && !info) {
     body = <StateView testID="child-past-error" kind="error" title={error.title} body={error.body || undefined} action={{label: error.button, onPress: load}} />;
@@ -53,20 +112,35 @@ export function ChildReport() {
   } else if (!many && !(list[0]?.items.length)) {
     body = <EmptyState text={c.no_answer} />;
   } else {
+    let row = 0;
     body = (
-      <>
-        <Text role="sub" tone="muted">
-          {p.sub}
-        </Text>
-        {list.map(x => (
-          <ParentSection key={x.parentId} history={x} header={many} />
-        ))}
-      </>
+      <View testID="child-past-fold" onLayout={fold.onBlock}>
+        <View testID="child-past-unit-sub" onLayout={onUnit('sub')} style={unit.gap('sub')}>
+          <Text role="sub" tone="muted">
+            {p.sub}
+          </Text>
+        </View>
+        {list.map(x => {
+          const start = row;
+          row += x.shared ? x.items.length : 0;
+          return <ParentSection key={x.parentId} history={x} header={many} start={start} unit={unit} />;
+        })}
+        {topicRow ? (
+          <View testID="child-past-unit-topic" onLayout={onUnit('topic')} style={[styles.unitGap, unit.gap('topic')]}>
+            {topicRow}
+          </View>
+        ) : null}
+      </View>
     );
   }
 
   return (
-    <Screen top={<TopBar title={title} settingsLabel={copy.settings.open} onSettings={() => navigation.navigate('Settings')} />}>
+    <Screen
+      // N62: 제목 끝 두 어절을 붙인다(360×780 200% "엄마의 지난 / 날" 방지)
+      top={<TopBar title={keepTail(title)} settingsLabel={copy.settings.open} onSettings={() => navigation.navigate('Settings')} />}
+      // 띠·본문 영역 재기는 늘 단다(리뷰): 본문 영역은 불러오는 중에 한 번 재지고 크기가 같으면 다시 안 온다 — 목록일 때만 달면 접힘 창을 못 받는다
+      moreBand={<MoreBand />}
+      onBodyArea={onBodyArea}>
       <AudienceProvider value="child">
         <View testID="child-past" />
         {error && info ? (
@@ -75,23 +149,8 @@ export function ChildReport() {
           </View>
         ) : null}
         {body}
-        {/* AC-01: 이야기 주제 추천 행('곧 유료' 배지, AC-09)을 누르면 C6 곧 유료 시트 */}
-        {info && anyShared && !error ? (
-          <Pressable
-            ref={topicRef}
-            testID="child-past-topic"
-            style={({pressed}) => [styles.topic, pressed ? styles.topicPressed : null]}
-            accessibilityRole="button"
-            accessibilityLabel={`${p.topic}, ${p.topic_badge}`}
-            onPress={() => setPaidOpen(true)}>
-            <Text role="bodyLg" style={styles.flex}>
-              {p.topic}
-            </Text>
-            <View style={styles.badge}>
-              <Text role="sub">{p.topic_badge}</Text>
-            </View>
-          </Pressable>
-        ) : null}
+        {/* AC-01: 이야기 주제 추천 행('곧 유료' 배지, AC-09)을 누르면 C6 곧 유료 시트. 목록이면 접힘 마지막 단위 안에 둔다 */}
+        {showList ? null : topicRow}
       </AudienceProvider>
       <PaidSheet api={api} visible={paidOpen} onClose={() => setPaidOpen(false)} returnFocusRef={topicRef} />
     </Screen>
@@ -110,32 +169,42 @@ function EmptyState({text}: {text: string}) {
   );
 }
 
-function ParentSection({history: h, header}: {history: ParentHistory; header: boolean}) {
+// 접힘 단위로 펼친 묶음(N62): 머리글·안내는 감싸는 단위, 카드는 목록(child-past-list)의 직계 그대로 두고 카드 자체를 잰다(R-22 예외 구조).
+// 예전 간격(묶음 위 16, 머리글–목록·카드 사이 8)은 단위 위 여백으로 — 카드는 marginTop(잴 때 extra 로 더함)
+function ParentSection({history: h, header, start, unit}: {history: ParentHistory; header: boolean; start: number; unit: UnitApi}) {
+  const head = `head-${h.parentId}`;
+  const note = `note-${h.parentId}`;
   return (
-    <View style={styles.section}>
-      {header ? <Heading level={2}>{h.title}</Heading> : null}
-      {!h.shared ? (
-        <Text role="body">{c.not_shared}</Text>
-      ) : h.items.length === 0 ? (
-        <Text role="body">{c.no_answer}</Text>
+    <>
+      {header ? (
+        <View testID={`child-past-unit-${head}`} onLayout={unit.on(head)} style={[styles.unitGap, unit.gap(head)]}>
+          <Heading level={2}>{h.title}</Heading>
+        </View>
+      ) : null}
+      {!h.shared || h.items.length === 0 ? (
+        <View testID={`child-past-unit-${note}`} onLayout={unit.on(note)} style={[header ? styles.rowGap : styles.unitGap, unit.gap(note)]}>
+          <Text role="body">{!h.shared ? c.not_shared : c.no_answer}</Text>
+        </View>
       ) : (
-        <View testID="child-past-list" style={styles.list}>
-          {h.items.map(it => (
-            <Row key={`${h.parentId}-${it.answeredDate}-${it.choiceLabel}`} item={it} />
-          ))}
+        <View testID="child-past-list">
+          {h.items.map((it, i) => {
+            const key = `row-${start + i}`;
+            const base = i === 0 && !header ? UNIT_GAP : ROW_GAP;
+            return <Row key={`${h.parentId}-${it.answeredDate}-${it.choiceLabel}`} item={it} top={base + unit.push(key)} onLayout={unit.on(key, base)} />;
+          })}
         </View>
       )}
-    </View>
+    </>
   );
 }
 
-function Row({item}: {item: HistoryItem}) {
+function Row({item, top, onLayout}: {item: HistoryItem; top: number; onLayout: (e: LayoutChangeEvent) => void}) {
   const date = formatAnswerDate(item.answeredDate);
   const q = item.promptShort;
   const label = p.row_a11y.split('{날짜}').join(date).split('{질문}').join(q).split('{답}').join(item.choiceLabel);
   // 카드 한 줄로 읽는다(날짜·질문·고른 답). 빈 날은 서버가 주지 않아 카드가 없다(11-18 U6)
   return (
-    <View testID="child-past-item" style={styles.row} accessible accessibilityLabel={label}>
+    <View testID="child-past-item" style={[styles.row, {marginTop: top}]} onLayout={onLayout} accessible accessibilityLabel={label}>
       <Text role="sub" tone="muted">
         {`${date}\u00A0· ${keepTail(q)}`}
       </Text>
@@ -150,8 +219,8 @@ const styles = StyleSheet.create({
   flex: {flex: 1},
   centerText: {textAlign: 'center'},
   empty: {alignItems: 'center', gap: 8, paddingVertical: 32},
-  section: {gap: 8},
-  list: {gap: 8},
+  unitGap: {paddingTop: UNIT_GAP},
+  rowGap: {paddingTop: ROW_GAP},
   row: {gap: 8, backgroundColor: ds.color.card, borderRadius: ds.radius.childCard, paddingTop: 14, paddingBottom: 16, paddingHorizontal: CARD_PAD_X},
   topic: {flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.card, padding: 16, marginTop: 8, minHeight: ds.touch.child.min},
   topicPressed: {backgroundColor: ds.color.actionSoft},
