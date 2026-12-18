@@ -1,12 +1,12 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {Image, LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {Image, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {BackBar} from '../../app/BackBar';
 import {useSession} from '../../app/session';
-import {Screen, useMoreBandInset} from '../../ui/Screen';
-import {MoreBand, MORE_BAND_H} from '../../ui/ds';
-import {useFoldGap} from '../../ui/ds/useFoldGap';
+import {Screen} from '../../ui/Screen';
+import {MoreBand} from '../../ui/ds';
+import {useKeyedFold} from '../../ui/useKeyedFold';
 import {keepTail} from '../../lib/keepTail';
 import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
@@ -26,33 +26,6 @@ const CARD_ROW_FIXED = 228;
 /** N60: 글 칸에 날짜 앞부분 "12월 18일"(약 4.5글자 폭, 22pt 굵게)이 한 줄로 안 들어가면 세로 카드(사진·화살표 줄 아래 글 온 폭).
  *  큰 글자 문턱(1.6)이 아니라 폭으로 정한다 — 360dp 200%에서 "12월/18일/금요일"·"고르신/답"으로 갈렸고(에뮬레이터 실측), 같은 계산으로 360dp 150%·320dp 100%도 글 칸이 모자란다 */
 export const stackDayCard = (width: number, fontScale: number) => width - CARD_ROW_FIXED < 4.5 * 22 * Math.min(fontScale, 2);
-
-/**
- * 이름 붙인 접힘 단위(R-15) — P15 목록·P16 한 날이 같이 쓴다(N60). keys 순서대로 잰 높이를 접힘 계산에 넘긴다.
- * 옛 ui/Screen 에 Dock 이 없으면 본문 아래 여백(space.bottom + inset)이 넘침 판정에 들어가 접힘 창 = 넘치지 않는 한계라 fitBottom 은 필요 없다(C7·FamilyPreview 와 같음).
- * 쓰는 쪽: <Screen moreBand onBodyArea={onBodyArea}> … <View onLayout={fold.onBlock}> 단위마다 onLayout={onUnit(key)} style={fold.gapStyle(i)}
- */
-export function useKeyedFold(keys: readonly string[], from: number, hasBottom: boolean) {
-  const fold = useFoldGap(0, 0, from);
-  const sig = keys.join('|');
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const onUnit = (key: string) => (e: LayoutChangeEvent) => {
-    const hh = e.nativeEvent.layout.height;
-    setHeights(cur => (cur[key] === hh ? cur : {...cur, [key]: hh}));
-  };
-  const onFoldHeights = fold.onHeights;
-  useEffect(() => {
-    const list = sig ? sig.split('|').map(k => heights[k]) : [];
-    if (list.length && list.every(v => v !== undefined)) {
-      onFoldHeights(list as number[]);
-    }
-    // onHeights 는 같은 값이면 상태를 바꾸지 않는다
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, heights]);
-  const bandInset = useMoreBandInset(hasBottom); // Screen 이 띠 아래에 두는 여백과 같은 값
-  const onBodyArea = (area: number) => fold.onViewport(Math.max(0, area - MORE_BAND_H - bandInset));
-  return {fold, onUnit, onBodyArea};
-}
 
 // "봄과 가을 중 고른 답"(11-7 #17c). 조사 와/과는 앞 선택지 받침으로
 export const historyQuestion = (day: HistoryDay) => h.question.split('{두 선택지}').join(pairShort(day.question.option_a, day.question.option_b));

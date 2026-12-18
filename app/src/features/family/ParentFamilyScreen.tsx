@@ -6,13 +6,15 @@ import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
 import {BackBar} from '../../app/BackBar';
 import {Screen} from '../../ui/Screen';
+import {MoreBand} from '../../ui/ds';
+import {useKeyedFold} from '../../ui/useKeyedFold';
 import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
 import {Banner} from '../../ui/Banner';
 import {BottomSheet} from '../../ui/BottomSheet';
 import {Icon} from '../../ui/assets/icons';
 import {appCopy, copy, Message} from '../../copy/copy';
-import {color, radius, size} from '../../ui/tokens';
+import {color, layout, radius, size} from '../../ui/tokens';
 import type {ParentFamily} from '../../api/contract/family';
 import {childErrorMessage} from '../../shared/childError';
 import {familyDateText} from './familyLogic';
@@ -40,6 +42,10 @@ export function ParentFamilyScreen() {
   // P9 로 넘어갈 때·그만 보여 주기가 된 때는 비운다: P9 제목 포커스(R2)·알림 띠 안내와 다투지 않게(돌려줄 때 읽는 값이라 비우면 아무 데도 안 보낸다).
   const stopRow = useRef<React.ComponentRef<typeof Pressable> | null>(null);
   const returnTo = useRef<React.ComponentRef<typeof Pressable> | null>(null);
+  // N61 접힘 단위(R-15): 요약(+ 알림 띠) · 가족 행 하나씩 · 더하기 안내 · 그만두기. 첫 가족 행은 밀지 않는다(from 2 — 밀면 요약 줄만 남는다).
+  // 예전 흐림은 360×780 200%에서 '그만두기' 설명 끝 "있어요"를 첫 화면 끝에서 갈랐다(D-63). 목록이 있을 때만 단위가 있다
+  const rows = data && data.family.length ? data.family : [];
+  const {fold, onUnit, onBodyArea} = useKeyedFold(rows.length ? ['summary', ...rows.map(m => `row-${m.seq}`), 'hint', 'stop'] : [], 2, false);
 
   const load = useCallback(async () => {
     const mine = ++seq.current;
@@ -117,45 +123,55 @@ export function ParentFamilyScreen() {
 
   return (
     <View style={styles.flex}>
-      <Screen top={top}>
-        {notice ? <Banner kind="success" text={notice} onHidden={() => setNotice(null)} /> : null}
-        <Text20 size={22} style={styles.title}>{f.summary.split('{n}').join(String(data.family.length))}</Text20>
-        <View style={styles.list}>
-          {data.family.map(m => {
+      {/* N61: 흐림 대신 공용 '더 있음' 띠(R-19) + 첫 화면 끝 단위 통째로 밀기(R-15) */}
+      <Screen top={top} moreBand={<MoreBand />} onBodyArea={onBodyArea}>
+        <View testID="family-fold" onLayout={fold.onBlock}>
+          <View testID="family-unit-summary" onLayout={onUnit('summary')} style={[styles.unitStack, fold.gapStyle(0)]}>
+            {notice ? <Banner kind="success" text={notice} onHidden={() => setNotice(null)} /> : null}
+            <Text20 size={22} style={styles.title}>{f.summary.split('{n}').join(String(data.family.length))}</Text20>
+          </View>
+          {data.family.map((m, i) => {
             const date = familyDateText(f.row_date, m.connectedDate);
+            // 예전 목록 간격(첫 행 위 본문 16, 행 사이 8)을 단위 위 안쪽 여백으로(높이에 들어가 쌓기 계산이 맞다)
             return (
-              <View key={m.seq} testID="family-row" style={styles.row} accessible accessibilityLabel={`${f.row}, ${date}`}>
-                <View style={styles.rowIcon}>
-                  <Icon name="icon-family" size={26} color={color.inkTitle} /* 누를 수 없는 행의 장식 아이콘 — 파랑은 누를 것에만(#179 M1) */ />
-                </View>
-                <View style={styles.flex}>
-                  <Text20 size={24} weight="bold" style={styles.title}>{f.row}</Text20>
-                  <Text20 style={styles.sub}>{date}</Text20>
+              <View key={m.seq} testID={`family-unit-row-${m.seq}`} onLayout={onUnit(`row-${m.seq}`)} style={[i === 0 ? styles.unitGap : styles.rowGap, fold.gapStyle(i + 1)]}>
+                <View testID="family-row" style={styles.row} accessible accessibilityLabel={`${f.row}, ${date}`}>
+                  <View style={styles.rowIcon}>
+                    <Icon name="icon-family" size={26} color={color.inkTitle} /* 누를 수 없는 행의 장식 아이콘 — 파랑은 누를 것에만(#179 M1) */ />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text20 size={24} weight="bold" style={styles.title}>{f.row}</Text20>
+                    <Text20 style={styles.sub}>{date}</Text20>
+                  </View>
                 </View>
               </View>
             );
           })}
-        </View>
-        <Text20 style={styles.sub}>{f.add_hint}</Text20>
-        {/* 시안: 위 구분선 + 아래 구분선 사이 한 줄, 앞 X 아이콘·뒤 화살표 */}
-        <View style={styles.stopWrap}>
-          <Pressable
-            ref={stopRow}
-            accessibilityRole="button"
-            accessibilityLabel={`${f.stop_row}, ${f.stop_sub}`}
-            onPress={() => {
-              returnTo.current = stopRow.current;
-              setSheetError(null);
-              setSheet(true);
-            }}
-            style={({pressed}) => [styles.stop, pressed ? styles.pressed : null]}>
-            <Icon name="icon-close" size={24} color={color.inkTitle} />
-            <View style={styles.flex}>
-              <Text20 weight="bold" style={styles.title}>{f.stop_row}</Text20>
-              <Text20 style={styles.sub}>{f.stop_sub}</Text20>
+          <View testID="family-unit-hint" onLayout={onUnit('hint')} style={[styles.unitGap, fold.gapStyle(data.family.length + 1)]}>
+            <Text20 style={styles.sub}>{f.add_hint}</Text20>
+          </View>
+          {/* 시안: 위 구분선 + 아래 구분선 사이 한 줄, 앞 X 아이콘·뒤 화살표 */}
+          <View testID="family-unit-stop" onLayout={onUnit('stop')} style={[styles.unitGap, fold.gapStyle(data.family.length + 2)]}>
+            <View style={styles.stopWrap}>
+              <Pressable
+                ref={stopRow}
+                accessibilityRole="button"
+                accessibilityLabel={`${f.stop_row}, ${f.stop_sub}`}
+                onPress={() => {
+                  returnTo.current = stopRow.current;
+                  setSheetError(null);
+                  setSheet(true);
+                }}
+                style={({pressed}) => [styles.stop, pressed ? styles.pressed : null]}>
+                <Icon name="icon-close" size={24} color={color.inkTitle} />
+                <View style={styles.flex}>
+                  <Text20 weight="bold" style={styles.title}>{f.stop_row}</Text20>
+                  <Text20 style={styles.sub}>{f.stop_sub}</Text20>
+                </View>
+                <Icon name="icon-chevron-right" size={22} color={color.inkSub} />
+              </Pressable>
             </View>
-            <Icon name="icon-chevron-right" size={22} color={color.inkSub} />
-          </Pressable>
+          </View>
         </View>
       </Screen>
       <BottomSheet
@@ -201,7 +217,9 @@ const styles = StyleSheet.create({
   title: {color: color.inkTitle},
   sub: {color: color.inkSub},
   // 시안 P16: 목록 간격 8, 행 최소 80·패딩 12/16·반경 22·흰 면, 아이콘 원 48(actionSoft)
-  list: {gap: 8},
+  unitStack: {gap: layout.bodyPadding.gap}, // 알림 띠와 요약 사이(예전 본문 간격 16)
+  unitGap: {paddingTop: layout.bodyPadding.gap},
+  rowGap: {paddingTop: 8}, // 예전 목록 간격 8
   row: {flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: color.card, borderRadius: radius.card},
   rowIcon: {width: 48, height: 48, borderRadius: 24, backgroundColor: color.actionSoft, alignItems: 'center', justifyContent: 'center'},
   stopWrap: {marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: color.lineSoft},
