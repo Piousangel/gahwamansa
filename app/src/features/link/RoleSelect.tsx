@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Animated, Easing, LayoutChangeEvent, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {Screen} from '../../ui/Screen';
 import {Text20} from '../../ui/Text20';
-import {color} from '../../ui/tokens';
+import {color, space} from '../../ui/tokens';
 import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {Icon, IconName} from '../../ui/assets/icons';
 import {copy} from '../../copy/copy';
@@ -12,7 +12,7 @@ import {PolaroidStack} from './PolaroidStack';
 import {MotionMode, useMotionMode} from './useReduceMotion';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {flightPending, setSplashTarget, useFirstScreenMotionReady, useSplashLanded} from '../../app/splash';
-import {isBigText} from '../../ui/bigText';
+import {isBigText, roundScale} from '../../ui/bigText';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {keepTail} from '../../lib/keepTail';
 
@@ -41,7 +41,8 @@ export const resetFirstScreenMotion = () => {
 
 // codeFound: 링크·설치 경로로 번호가 들어왔을 때만 질문 위 띠(시안 FS_link, ease-and-joy A③). 질문은 건너뛰지 않는다(자녀 폰일 수 있음)
 export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | 'child') => void; codeFound?: boolean}) {
-  const {height: winH, fontScale} = useWindowDimensions();
+  const {height: winH, fontScale: rawScale} = useWindowDimensions();
+  const fontScale = roundScale(rawScale); // N54: Android 130% = 1.2999999523… → 1.3 문턱과 비교하려면 맞춘 값으로
   const insets = useSafeAreaInsets();
   const showPhoto = fontScale < 1.3;
   const askFirst = isBigText(fontScale);
@@ -75,6 +76,13 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
   // 배치가 정해졌는지는 지금 글자 크기로 본다(글자 크기가 마운트 뒤 바뀌어도, 리뷰 7차).
   // 전체 스크롤은 되돌아가지 않고 아래 영역도 사라져 다시 잴 수 없으므로 정해진 것(리뷰 9차)
   const dockReady = fontScale < 1.3 || fullScroll || dockCheckedAt === fontScale;
+  // N54: 하단 영역(질문·두 버튼)은 이 화면의 목적이라 Dock 안에서 잘리지 않게 키운다. 내용이 크면 사진 영역이 줄고 기능 줄이 한 줄씩 숨는다(onArea).
+  //   예전 1.3 미만 상한 0.6 은 320×640 115% 에서 '자녀 휴대폰이에요' 카드를 화면 끝에 잘랐다.
+  //   1.3 미만은 넘침을 재 전체 스크롤로 바꾸지 않으므로(스플래시 심볼 목표가 그대로여야 함), 위 여백·워드마크 줄·소개 제목 자리(HEAD_KEEP)는 남긴다.
+  //   그보다 짧은 창(높이 480 등)은 예전처럼 0.6 에서 Dock 안이 스크롤되고 '더 있음' 흐림이 보인다(리뷰 N54).
+  //   1.3 이상은 예전대로 1 — 내용이 워드마크 줄 아래 남은 높이를 넘으면 onDockContent 가 전체 스크롤로 바꾼다.
+  const topPad = Math.max(space.topSafeMin, insets.top + space.md);
+  const dockMaxRatio = fontScale >= 1.3 ? 1 : Math.max(0.6, (winH - topPad - HEAD_KEEP) / winH);
   const offscreenLayout = askFirst && fullScroll;
   // 심볼 자리가 한 번 그려진 뒤에만 잰다(첫 그리기 직후 값은 인셋·배치가 덜 잡혀 뒤에 잰 값과 어긋남, 리뷰 5차).
   // 배치가 바뀌어 자리가 새로 마운트되면 새 자리가 그려질 때까지 다시 기다린다(리뷰 6차) — ref 콜백은 effect 보다 먼저 돈다
@@ -223,7 +231,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
   return (
     <Screen
       fill
-      dockMaxRatio={fontScale >= 1.3 ? 1 : 0.6}
+      dockMaxRatio={dockMaxRatio}
       bottom={
         <View testID="first-dock-content" onLayout={fontScale >= 1.3 ? onDockContent : undefined}>
           {ask}
@@ -265,6 +273,8 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
   );
 }
 
+// 1.3 미만에서 Dock 위에 남기는 높이: 워드마크 줄(위 4 + 40~49) + 간격 10 + 소개 제목(34~44) + 사진 영역 최소 + 여유. 1.29배에서 약 119
+const HEAD_KEEP = 120;
 // 사진 영역이 이보다 작으면 기능 줄이 넘친 것으로 본다(질문·버튼 하단 영역 밑으로 반쯤 잘림 방지)
 const AREA_MIN = 8;
 // 큰 글씨 질문·버튼 묶음과 그 뒤 워드마크·소개 사이

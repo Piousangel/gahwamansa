@@ -10,6 +10,8 @@ import {resetFeaturesForTest, setFeature} from '../src/lib/features';
 import {createPrefs, setPrefsForTest} from '../src/lib/prefs';
 import {memoryStore} from '../src/lib/kvStore';
 import {press, pressCourseNext} from '../testUtils/flow';
+import {AppState} from 'react-native';
+import {AFTER_FOCUS_FALLBACK_MS} from '../src/features/course/useAfterTransition';
 import {nowRowRange} from '../src/features/course/fiveSteps';
 
 let mockFontScale = 1;
@@ -149,6 +151,110 @@ describe('문제 1: 코스 홈 지금 행으로 스크롤', () => {
     expect(ids('course-steps:').slice(1).map(marginTop)).toEqual(ids('course-steps:').slice(1).map(() => 12));
   });
 
+
+  // N54(에뮬레이터 320×640·130%): 단계를 마치면 기록이 위 화면이 닫히기 전에 바뀌어 지금 행이 바뀌는데, 그 순간 잰 값은 옛 높이다
+  //   (마친 행은 도장 자리로 커지고 새 지금 행은 태그로 커진다, Dock 은 '여기까지' 링크로 커진다). 옛 값으로 정해 고정하면 덜 내려
+  //   지금 행 이름이 '더 있음' 띠 밑에 가렸다 → 바뀐 직후 판단은 임시, 그 뒤 처음 온 새 측정으로 한 번 다시 정하고 고정한다.
+  async function skipQuestion() {
+    await pressCourseNext();
+    await waitFor(() => screen.getByTestId('choice-group'));
+    await press('오늘은 넘어갈게요');
+    await waitFor(() => screen.getByTestId('step-now-row'));
+  }
+  test('N54: 단계를 마친 뒤 줄 높이가 새로 오면 다시 정해 지금 행 끝까지 내린다', async () => {
+    const {ScrollView} = require('react-native');
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    await home(true, {completedSteps: ['photo', 'recall']});
+    await layHome(10, 60); // ③ 154~214 첫 화면 안 → 내리지 않음
+    expect(scrollTo).not.toHaveBeenCalled();
+    await skipQuestion(); // 옛 높이(60)로는 ④ 226~286 이 첫 화면 안
+    await act(async () => {
+      for (const id of ids('course-steps:')) {
+        lay(id, 0, id === 'course-steps:question' ? 120 : id === 'course-steps:hangul' ? 100 : 60);
+      }
+    });
+    // ① 10~70, ② 82~142, ③ 154~274, ④ 286~386 → 끝 맞춤 386 − 300 + 12
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 98, animated: true});
+    // 위 화면 전환이 끝나면 고정(QA-2 M1): 그 뒤 높이가 또 바뀌어도 다시 내리지 않는다
+    await act(async () => {
+      await new Promise<void>(r => setTimeout(r, AFTER_FOCUS_FALLBACK_MS + 50));
+    });
+    const calls = scrollTo.mock.calls.length;
+    await act(async () => {
+      lay('course-steps:hangul', 0, 140);
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(calls);
+  });
+  test('N54: ③ 뒤처럼 행 높이가 먼저, Dock 이 커져 줄어든 창이 그다음에 와도 둘 다 반영해 내린다', async () => {
+    const {ScrollView} = require('react-native');
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    await home(true, {completedSteps: ['photo', 'recall']});
+    await layHome(10, 60);
+    await skipQuestion();
+    await act(async () => {
+      for (const id of ids('course-steps:')) {
+        lay(id, 0, id === 'course-steps:question' ? 120 : id === 'course-steps:hangul' ? 100 : 60);
+      }
+    });
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 386 - 300 + 12, animated: true});
+    await act(async () => {
+      lay('screen-body-area', 0, 284); // '여기까지' 링크로 Dock 이 커짐: 접힘 기준 284 − 24 = 260
+      lay('screen-body', 0, 260);
+    });
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 386 - 260 + 12, animated: true});
+  });
+  test('N54 리뷰: 전환 중(임시 판단) 위쪽 안내가 생겨 지금 행이 밀려도 내리지 않는다(막 뜬 안내가 화면에 남는다, QA-2 재확인 M)', async () => {
+    const {ScrollView} = require('react-native');
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    const handlers: ((st: string) => void)[] = [];
+    // 준비 설정의 AppState.addEventListener 는 이미 jest 흉내라 mockRestore 하면 구현까지 지워진다 → 원래 구현을 되돌려 놓는다
+    const prevImpl = jest.isMockFunction(AppState.addEventListener) ? (AppState.addEventListener as jest.Mock).getMockImplementation() : undefined;
+    const appState = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, h: (st: string) => void) => {
+      handlers.push(h);
+      return {remove: () => {}};
+    }) as never);
+    const api = await home(true, {completedSteps: ['photo', 'recall']});
+    await layHome(10, 60); // ③ 154~214 첫 화면 안
+    await skipQuestion(); // ③ 넘김 → 지금 행 ④, 옛 측정으로는 ④ 226~286 첫 화면 안 → 임시로 안 내림
+    expect(scrollTo).not.toHaveBeenCalled();
+    // 전환이 끝나기 전, 앱 복귀 다시 받기가 끊겨 맨 위에 동기화 안내가 생긴다
+    jest.spyOn(api, 'getTodayContent').mockRejectedValue(new Error('offline'));
+    await act(async () => {
+      handlers.forEach(h => h('background'));
+    });
+    await act(async () => {
+      handlers.forEach(h => h('active'));
+    });
+    await waitFor(() => expect(ids('course-steps:')).toContain('course-steps:sync'));
+    await act(async () => {
+      for (const id of ids('course-steps:')) {
+        lay(id, 0, id === 'course-steps:sync' ? 100 : 60); // 안내 10~110 → ④ 338~398 이 접힘 밖
+      }
+    });
+    expect(scrollTo).not.toHaveBeenCalled();
+    screen.unmount(); // 구독을 흉내 낸 AppState 로 푼 뒤 되돌린다
+    if (prevImpl) {
+      appState.mockImplementation(prevImpl);
+    } else {
+      appState.mockRestore();
+    }
+  });
+  test('N54: 처음 열 때는 예전처럼 첫 측정 묶음으로 고정 — 그 뒤 창이 줄어도 다시 내리지 않는다', async () => {
+    const {ScrollView} = require('react-native');
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    await home(true, {completedSteps: ['photo', 'recall', 'question']});
+    await layHome(10, 80); // ④ 286~366 → 내림
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      lay('screen-body-area', 0, 284);
+      lay('screen-body', 0, 260);
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
 
   test('지금 행이 첫 화면 안이면(①·② 차례) 내리지 않고 접힘 여백은 그대로(R-15)', async () => {
     const {ScrollView} = require('react-native');

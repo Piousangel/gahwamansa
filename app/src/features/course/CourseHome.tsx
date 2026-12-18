@@ -82,10 +82,46 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // - 내렸으면: 뒤에 높이가 바뀌어도 접힘 여백을 다시 켜지 않는다(켜면 내린 화면 안에 빈칸).
   // - 안 내렸으면: 뒤에 위쪽 안내(여기까지 실패·동기화 오류)가 끼어들어 행이 밀려도 내리지 않는다 — 막 뜬 실패 안내가 화면에 보여야 한다.
   //   그때는 접힘 여백 규칙(R-15) 그대로.
-  // 단계가 바뀌면(④ → ⑤) 새 지금 행으로 다시 정한다
-  const [decided, setDecided] = useState<{step: string; scrolled: boolean} | null>(null);
+  // 단계가 바뀌면(④ → ⑤) 새 지금 행으로 다시 정한다.
+  // N54(에뮬레이터 320×640·130%): 단계를 마치면 기록이 위 화면이 닫히기 전에 바뀌어, 지금 행이 바뀐 순간의 측정(행 높이·창)은 옛 값이다 —
+  //   마친 행은 도장 자리로, 새 지금 행은 태그로 커지고 Dock 은 '여기까지' 링크로 커진다. 그 값으로 정해 고정하면 덜 내려 지금 행 이름이
+  //   '더 있음' 띠 밑에 가렸다(③ 뒤에는 행 높이가 먼저, Dock 이 그다음에 와 측정이 두 번 바뀐다).
+  //   그래서 위 화면이 닫히는 전환이 끝날 때까지(useAfterTransition — 가려져 있지 않으면 바로)는 임시로 정하고, 측정이 바뀔 때마다 다시 정한다.
+  //   전환이 끝나면 고정한다(그 사이 바뀐 것이 없으면 다시 내리지 않는다). 처음 열 때는 가려져 있지 않아 예전처럼 첫 측정 묶음으로 고정.
+  //   옛 값은 지금 행 끝을 늘 작게 보므로, 임시로 내렸으면 내린 채 둔다
+  const [settled, setSettled] = useState<string | null>(null); // 지금 행이 바뀐 뒤 전환이 끝난 단계
   useEffect(() => {
-    if (!nowStep || !rowsAt || viewH <= 0 || decided?.step === nowStep) {
+    if (nowStep) {
+      afterTransition(() => setSettled(nowStep));
+    }
+  }, [nowStep, afterTransition]);
+  const [decided, setDecided] = useState<{
+    step: string;
+    scrolled: boolean;
+    final: boolean;
+    rows: typeof rowsAt;
+    view: number;
+    notice: boolean; // 이 단계 첫 판단 때 위쪽 안내가 있었나
+  } | null>(null);
+  useEffect(() => {
+    if (!nowStep || !rowsAt || viewH <= 0) {
+      return;
+    }
+    const mine = decided?.step === nowStep ? decided : null;
+    if (mine?.final) {
+      return;
+    }
+    const settledNow = settled === nowStep;
+    if (mine && mine.rows === rowsAt && mine.view === viewH) {
+      if (settledNow) {
+        setDecided({...mine, final: true}); // 전환이 끝났고 그 사이 바뀐 측정 없음 → 그대로 고정
+      }
+      return;
+    }
+    // 임시 판단 뒤 위쪽 안내(여기까지 실패·동기화 오류)가 새로 끼어들었으면 더 내리지 않고 그대로 고정한다 — 막 뜬 안내가 화면에 남는다(QA-2 재확인 M, 리뷰 N54)
+    const notice = order.current.some(k => NOTICE_KEYS.includes(k));
+    if (mine && notice && !mine.notice) {
+      setDecided({...mine, final: true});
       return;
     }
     const at = nowRowRange(order.current, rowsAt.top, rowsAt.heights, BODY_GAP, nowStep, viewH, greetKeep);
@@ -93,10 +129,10 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
       return; // 아직 다 재지 않음
     }
     if (at.scroll) {
-      scrollRef.current?.showRange(at.top, at.bottom);
+      scrollRef.current?.showRange(at.top, at.bottom); // 이미 다 보이면 움직이지 않는다
     }
-    setDecided({step: nowStep, scrolled: at.scroll});
-  }, [nowStep, rowsAt, viewH, decided, greetKeep]);
+    setDecided({step: nowStep, scrolled: at.scroll || !!mine?.scrolled, final: settledNow, rows: rowsAt, view: viewH, notice});
+  }, [nowStep, rowsAt, viewH, decided, greetKeep, settled]);
   useLayoutEffect(() => {
     const prev = prevDone.current; // 아래 effect 가 바꾸기 전(layout effect 가 먼저 돈다)
     if (content !== undefined && prev && done.length > prev.length) {
@@ -485,6 +521,7 @@ function Header({label, nodeRef, testID}: {label: string; nodeRef?: React.RefObj
 
 const ICON = 24;
 const BODY_GAP = 12; // 시안 data-body gap 12
+const NOTICE_KEYS = ['stop-error', 'sync']; // 묶음 맨 위에 끼어드는 오류 안내
 const GREET_ICON = 36; // 시안 해님 36
 const styles = StyleSheet.create({
   waitStamp: {opacity: 0},

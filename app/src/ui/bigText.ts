@@ -6,3 +6,9 @@
  */
 export const BIG_TEXT_SCALE = 1.6;
 export const isBigText = (fontScale: number) => fontScale >= BIG_TEXT_SCALE;
+
+/**
+ * N54: Android 는 글자 크기를 float 로 둔다 — 130% 가 JS 에 1.2999999523162842, 115% 가 1.149999976158142 로 온다(에뮬레이터 로그).
+ * 1.3 처럼 이진수로 딱 떨어지지 않는 문턱과 비교하기 전에 소수 둘째 자리로 맞춘다. 1.5·2.0 은 float 로도 같은 값이라 기존 비교는 그대로 맞다.
+ */
+export const roundScale = (fontScale: number) => Math.round(fontScale * 100) / 100;
