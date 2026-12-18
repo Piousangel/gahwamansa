@@ -8,23 +8,15 @@ import {focusNode, registerScreenTitleGetter, ScreenTitleContext} from './screen
 import {useReportDock} from './toastPlacement';
 import {MORE_BAND_H} from './ds/MoreBand';
 import {useKeyboardHeight} from './useKeyboardHeight';
+import {useMoreBandInset} from './moreBandInset';
 
 const FADE_H = 28; // §15: 본문이 넘치면 아래 28 높이 페이드로 "더 있음"
 /** 아래 '더 있음' 흐림 높이(첫 화면에 꼭 보여야 할 묶음이 이 밑에 깔리지 않게 빼는 데 쓴다, P1) */
 export const SCREEN_FADE_H = FADE_H;
 const TITLE_FOCUS_MS = 300; // talkback-spec R2: 화면 진입 300ms 뒤 제목에 접근성 포커스
 
-/**
- * '더 있음' 띠(moreBand) 아래 여백(#315 QA-2 M1): Dock 이 없으면 띠가 화면 맨 아래라 시스템 내비게이션(제스처 막대·3버튼) 밑에 깔린다 → insets.bottom.
- * Dock 이 있으면 Dock 이, 하단 탭 안(자녀 앨범 등)이면 탭 막대가 inset 을 이미 갖고 띠는 그 위라 0(기존 위치 그대로).
- * 옛 Screen 과 DsScreen(접힘 창 계산)이 같은 값을 쓴다
- */
-export function useMoreBandInset(hasBottom: boolean, keyboardOpen = false): number {
-  const insets = useSafeAreaInsets();
-  const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;
-  // #315 QA-2 r2 L3: 자판이 열려 있으면 내비게이션은 자판 밑이라 여백 0(Dock 여백 kb > 0 ? 0 : inset 과 같은 규칙)
-  return hasBottom || inTabs || keyboardOpen ? 0 : insets.bottom;
-}
+// useMoreBandInset 은 ui/moreBandInset 으로 옮겼다(N61: 접힘 훅 ui/useKeyedFold 가 옛 Screen 을 import 하지 않게, D-14 기준선). 예전 import 길은 그대로 둔다
+export {useMoreBandInset};
 
 type Props = {
   children: React.ReactNode;

@@ -10,7 +10,8 @@ import {Icon} from '../../ui/assets/icons';
 import {color, layout, shadow} from '../../ui/tokens';
 import {appCopy, copy} from '../../copy/copy';
 import {historyDateLabel} from './stamps';
-import {historyQuestion, Pair, useKeyedFold} from './HistoryScreen';
+import {historyQuestion, Pair} from './HistoryScreen';
+import {useKeyedFold} from '../../ui/useKeyedFold';
 
 // P15 한 날(동결 시안 P15_history '지난 날 · 한 날'): 날짜 제목 · 사진(캡션·AI가 만든 그림) · "봄과 가을 중 고른 답 / 가을" · 낱말.
 // 보기만(기록 호출 없음). 어르신이 친 글자는 저장하지 않으므로 없다. 동의 거부·철회 날은 고른 답 줄만 뺀다.
