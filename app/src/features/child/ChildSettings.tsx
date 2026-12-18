@@ -234,7 +234,8 @@ export function ChildSettings() {
     <AudienceProvider value="child">
       <DsScreen
         variant="step"
-        // 모든 배율에서 행 하나씩 접힘 맞춤(N57). Dock 이 없어 접힘 창(본문 영역 − 띠 − 아래 여백) = 넘치지 않는 한계라 들어맞는 화면에서는 밀지 않는다
+        // 모든 배율에서 행 하나씩 접힘 맞춤(N57). Dock 이 없는 화면은 본문 아래 여백(space.bottom + insets.bottom)이 넘침 판정에 들어가
+        // 접힘 창(영역 − 띠 − insets.bottom) = 넘치지 않는 한계다(띠 24 = 여백 28 − 여유 4, childSettingsFold '불변' 시험) → 들어맞는 화면에서는 밀지 않아 fitBottom 이 필요 없다
         onViewport={fold.onViewport}
         header={
           <>

@@ -7,6 +7,8 @@ import {act, fireEvent, screen, waitFor} from '@testing-library/react-native';
 import {createFakeApi} from '../src/features/fakeApi';
 import {renderChildScreen} from '../testUtils/childScreen';
 import {MORE_BAND_H} from '../src/ui/ds/MoreBand';
+import {MORE_SLACK} from '../src/ui/Screen';
+import {space} from '../src/ui/tokens';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -124,4 +126,33 @@ test('200%: 계정 제목 + \'가족 연결\' 행이 걸치면 제목째 민다(
   } finally {
     Object.defineProperty(Platform, 'OS', {value: prevOS, configurable: true, writable: true});
   }
+});
+
+// N57 리뷰(medium 1건, 동의 안 함 — 시험으로 고정): '들어맞는 화면에서 민다 → 없던 넘침'은 생기지 않는다.
+// Dock 없는 DsScreen 은 본문 아래 여백(space.bottom + insets.bottom)이 넘침 판정(content − view > MORE_SLACK)에 들어간다(옛 Screen.tsx:86 의
+// '아래 여백만 잘린 것은 넘침이 아니다'는 Dock 판정 dockHidesContent 만). 그래서 넘치지 않는 한계 = 영역 − (space.bottom − MORE_SLACK) − insets.bottom
+// = 접힘 창(영역 − 띠 − insets.bottom). 띠 높이·아래 여백·여유 중 하나가 바뀌면 이 시험이 먼저 깨진다 → C7 에 fitBottom 을 따로 넘겨야 한다.
+test('불변: 띠 높이 = 본문 아래 여백 − 넘침 여유(Dock 없는 화면의 접힘 창 = 넘치지 않는 한계)', () => {
+  expect(MORE_BAND_H).toBe(space.bottom - MORE_SLACK);
+});
+
+test('리뷰 예(영역 600·블록 끝 590): 밀기 전에도 이미 넘침(띠) — 미는 것이 넘침을 만들지 않는다. 블록 끝이 접힘 창 이하면 밀지도 띠도 없다', async () => {
+  await renderLinked();
+  await waitFor(() => screen.getByTestId('c7-unit-account-login'));
+  const body = screen.getByTestId('screen-body');
+  const contentFor = (blockBottom: number) => blockBottom + space.bottom; // jest insets.bottom 0
+  // ① 블록 끝 576(= 600 − 24): 넘침 없음 · 민 것 없음
+  await layFold(600, {'parent-parent-1-name': 100, 'parent-parent-1-newphone': 100, 'account-login': 100, 'account-logout': 76, 'account-delete': 60, 'app-info': 100, foot: 40});
+  await act(async () => {
+    fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 600}}});
+    fireEvent(body, 'contentSizeChange', 312, contentFor(576));
+  });
+  expect(screen.queryByTestId('screen-more-band', {includeHiddenElements: true})).toBeNull();
+  units().forEach(k => expect(mt(k)).toBe(0));
+  // ② 블록 끝 590(리뷰 예): 미는 것과 무관하게 내용 590 + 28 > 600 + 4 → 띠(넘침)
+  await act(async () => {
+    lay('c7-unit-foot', 54);
+    fireEvent(body, 'contentSizeChange', 312, contentFor(590));
+  });
+  expect(screen.getByTestId('screen-more-band', {includeHiddenElements: true})).toBeTruthy();
 });
