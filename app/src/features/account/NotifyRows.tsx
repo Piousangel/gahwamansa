@@ -27,8 +27,13 @@ const KINDS: {ch: Kind; title: string}[] = [
   {ch: 'cheer', title: p.channel.cheer},
 ];
 
-export function NotifyRows() {
+/** onShown: 행을 그리는지(읽기 전·받기 상태 모름이면 그리지 않는다) — 설정 접힘 단위에서 빈 칸을 빼려고(N55) */
+export function NotifyRows({onShown}: {onShown?: (shown: boolean) => void} = {}) {
   const [s, setS] = useState<State>(null);
+  const shown = !!s && s.enabled !== null;
+  useEffect(() => {
+    onShown?.(shown);
+  }, [shown, onShown]);
   const {busy, isBusy, begin, end} = useBusyLatch();
   // 앱 복귀(active) 때 다시 읽는 값이 진행 중인 토글을 덮지 않게(리뷰 L6): 읽기 시작 뒤 토글이 시작·끝났으면 그 결과를 버린다
   const toggles = useRef(0);

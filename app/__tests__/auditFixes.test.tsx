@@ -113,11 +113,14 @@ test('M3: 확인 패널이 열리면 패널 끝까지 보이게 본문을 스크
     fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 300}}});
   });
   await press('그만 보여 주기');
-  const panel = await waitFor(() => screen.getByTestId('settings-confirm'));
+  await waitFor(() => screen.getByTestId('settings-confirm'));
+  // N55: 칸은 접힘 단위 틀(위 간격 16) 안 — 틀의 레이아웃으로 잰다(묶음 위 끝 0 + 틀 484 + 간격 16 = 칸 위 끝 500)
+  const panel = screen.getByTestId('settings-unit-confirm');
   await act(async () => {
-    fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y: 500, width: 320, height: 260}}});
+    fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y: 500 - 16, width: 320, height: 260 + 16}}});
   });
-  expect(scrollTo).toHaveBeenLastCalledWith({y: 500 + 260 - 300 + 12, animated: true});
+  // N55: 설정도 '더 있음' 띠(R-19)를 쓴다 → 칸 끝은 띠 위(창 300 − 띠 24)까지 보이게
+  expect(scrollTo).toHaveBeenLastCalledWith({y: 500 + 260 - (300 - 24) + 12, animated: true});
 });
 
 // #298 QA-3 M1: '다시 보여 주기' 확인 칸은 v6 동의 글이 들어 있어 창보다 클 수 있다. 칸 아래(보여 줄게요)에 맞추면 제목·첫 줄이 화면 위로 밀린 채
@@ -133,16 +136,17 @@ test('#298 M1: 창보다 큰 확인 칸은 위쪽(제목)에 맞춘다, 창에 �
     fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 300}}});
   });
   await press('다시 보여 주기');
-  const panel = await waitFor(() => screen.getByTestId('settings-confirm'));
+  await waitFor(() => screen.getByTestId('settings-confirm'));
+  const panel = screen.getByTestId('settings-unit-confirm'); // N55: 접힘 단위 틀(위 간격 16)로 잰다
   await act(async () => {
-    fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y: 500, width: 320, height: 900}}});
+    fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y: 500 - 16, width: 320, height: 900 + 16}}});
   });
   expect(scrollTo).toHaveBeenLastCalledWith({y: 500 - 12, animated: true});
-  // 칸이 창에 들어가면(240 ≤ 300) 칸 끝(버튼)까지 보이게 — 이때 위쪽도 함께 보인다
+  // 칸이 창에 들어가면(240 ≤ 창 300 − 띠 24, N55) 칸 끝(버튼)까지 보이게 — 이때 위쪽도 함께 보인다
   await act(async () => {
-    fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y: 500, width: 320, height: 240}}});
+    fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y: 500 - 16, width: 320, height: 240 + 16}}});
   });
-  expect(scrollTo).toHaveBeenLastCalledWith({y: 500 + 240 - 300 + 12, animated: true});
+  expect(scrollTo).toHaveBeenLastCalledWith({y: 500 + 240 - (300 - 24) + 12, animated: true});
 });
 
 // #298 QA-1 L2: 칸이 창과 같거나 간격(12)만큼 모자랄 때(view-12 < 높이 ≤ view) 끝에 맞추면 위쪽이 최대 12 잘린다 → 이 구간도 위쪽에 맞춘다.
@@ -157,20 +161,22 @@ test('#298 L2: 높이가 창과 같거나 창-간격보다 크면 위쪽에 맞�
     fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 300}}});
   });
   await press('다시 보여 주기');
-  const panel = await waitFor(() => screen.getByTestId('settings-confirm'));
+  await waitFor(() => screen.getByTestId('settings-confirm'));
+  const panel = screen.getByTestId('settings-unit-confirm'); // N55: 접힘 단위 틀(위 간격 16)로 잰다 — 칸 위 끝 = 틀 위 끝 + 16
   const layout = async (y: number, height: number) => {
     scrollTo.mockClear();
     await act(async () => {
-      fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height}}});
+      fireEvent(panel, 'layout', {nativeEvent: {layout: {x: 0, y: y - 16, width: 320, height: height + 16}}});
     });
   };
-  await layout(500, 300); // 창과 같음
+  // N55: 설정도 '더 있음' 띠(R-19)를 써서 보이는 창 = 300 − 띠 24 = 276
+  await layout(500, 276); // 창과 같음
   expect(scrollTo).toHaveBeenLastCalledWith({y: 500 - 12, animated: true});
-  await layout(500, 289); // 289 + 12 > 300
+  await layout(500, 265); // 265 + 12 > 276
   expect(scrollTo).toHaveBeenLastCalledWith({y: 500 - 12, animated: true});
-  await layout(500, 288); // 288 + 12 = 300 → 지금처럼 끝(버튼)에 맞춤, 위쪽도 함께 보인다
-  expect(scrollTo).toHaveBeenLastCalledWith({y: 500 + 288 - 300 + 12, animated: true});
-  await layout(2, 295); // 큰 쪽 구간이지만 창(0~300) 안에 다 보임 → 움직이지 않음
+  await layout(500, 264); // 264 + 12 = 276 → 지금처럼 끝(버튼)에 맞춤, 위쪽도 함께 보인다
+  expect(scrollTo).toHaveBeenLastCalledWith({y: 500 + 264 - 276 + 12, animated: true});
+  await layout(2, 271); // 큰 쪽 구간이지만 창(0~276) 안에 다 보임 → 움직이지 않음
   expect(scrollTo).not.toHaveBeenCalled();
 });
 

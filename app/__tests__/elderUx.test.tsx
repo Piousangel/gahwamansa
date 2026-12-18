@@ -235,7 +235,8 @@ describe('U-8(사용자 결정 11-19): P4·P5 하단 "오늘 코스로" 링크 �
 describe('U8 설정 행 목록(시안 P13_more v2)', () => {
   test('구역 제목 가족·알림과 소리·앱, 안심 줄, 행 순서, 위험 행은 맨 아래', async () => {
     await renderLinkedSettings(createFakeApi({linked: true, consented: true})); // 설정만(대기열 71)
-    await waitFor(() => screen.getByText('고르신 답과 날짜가 한 달 동안 모여 가족에게 보여요. 답에 따라 여쭤볼 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도 보여요'));
+    // N55: 보이는 줄은 문장마다 접힘 단위로 나뉘고, 화면 읽기는 원문 한 덩어리
+    await waitFor(() => screen.getByLabelText('고르신 답과 날짜가 한 달 동안 모여 가족에게 보여요. 답에 따라 여쭤볼 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도 보여요'));
     for (const h of ['가족', '알림과 소리', '앱']) {
       expect(screen.getByRole('header', {name: h})).toBeTruthy();
     }
