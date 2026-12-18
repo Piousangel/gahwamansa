@@ -176,7 +176,7 @@ test('가로·세로 고정 상자는 height 로 세지 않는다(오탐 제외,
 // #179 리뷰 M1: v3 color.ink(= v5 action 파랑)는 누를 수 있는 것에만 — 쓰는 파일·횟수 화이트리스트(읽는 글은 inkBody·inkTitle)
 const V5_LEFTOVER: Record<string, number> = {
   deprecatedColor: 10, // tokens.ts 7(v3 별칭) + AlbumMount 1 + ChildHome 1 + CourseHome 해님 1(main 병합) — R-23 장식 걷어 내기
-  radiusAlias: 61, // main 병합 뒤 실측(N1 옛 화면 삭제 −1, ds Toast childCard → row −1). radius.card·select·chip·childCard·input(4단 별칭)
+  radiusAlias: 60, // main 병합 뒤 실측(N1 옛 화면 삭제 −1, ds Toast childCard → row −1, N57 C7 카드 조각 card → row −1). radius.card·select·chip·childCard·input(4단 별칭)
 };
 const INK_PRESSABLE: Record<string, number> = {
   'app/BackBar.tsx': 1, // 뒤로 바 글자(밑줄)

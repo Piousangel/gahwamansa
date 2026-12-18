@@ -16,7 +16,8 @@ const p = copy.push;
 // - 켬 = set_push_enabled(true): 앱 안에서 직접 켤 때만 받기 동의를 남긴다(권한 허용만으로는 기록하지 않음). 켜면 토큰도 등록
 // - 끔 = set_push_enabled(false): 앱 안에서 알림을 끌 수 있어야 한다
 // - 상태 = my_push_settings(서버 받기 상태) + 휴대폰의 'family' 채널 꺼짐 표시. 휴대폰 권한이 꺼져 있으면 켜는 길(시스템 창·설정)
-export function FamilyPushRow({api}: {api: Api}) {
+// onShown: 행을 그리는지(상태를 모르거나 연결 전이면 안 그림). C7 은 접힘 단위(행 하나씩)에서 안 그린 행을 빼려고 받는다(N57)
+export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boolean) => void}) {
   const notify = useNotifyPermission();
   const {show} = useToast();
   const [enabled, setEnabled] = useState<boolean | null | undefined>(undefined); // undefined 읽는 중, null 연결 전(프로필 없음)
@@ -40,7 +41,11 @@ export function FamilyPushRow({api}: {api: Api}) {
     return () => sub.remove();
   }, [load]);
 
-  if (notify.state === 'unknown' || enabled === undefined || enabled === null) {
+  const shown = !(notify.state === 'unknown' || enabled === undefined || enabled === null);
+  useEffect(() => {
+    onShown?.(shown);
+  }, [onShown, shown]);
+  if (!shown) {
     return null;
   }
   if (notify.state === 'denied' || channelOff) {
