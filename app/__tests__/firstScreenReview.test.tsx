@@ -107,6 +107,40 @@ test('글자 130%: 하단 영역 높이 상한을 없앤다', () => {
   expect(StyleSheet.flatten(dock.props.style).maxHeight).toBeGreaterThanOrEqual(780);
 });
 
+// N54(에뮬레이터 320×640): Android 는 글자 크기를 float 로 둬 130% 가 JS 에 1.2999999523162842, 115% 가 1.149999976158142 로 온다(로그 확인).
+//   그대로 1.3 과 비교하면 130% 가 115% 배치(사진 영역·Dock 상한 0.6)로 그려져 '자녀 휴대폰이에요' 카드가 Dock 안에서 화면 끝에 잘렸다.
+describe('N54: Android 글자 배율 float 값', () => {
+  test('130%(1.2999999523162842)도 130% 배치 — Dock 상한 없음·사진 묶음 숨김', async () => {
+    mockFontScale = 1.2999999523162842;
+    render(<AppRoot api={createFakeApi()} />);
+    expect(StyleSheet.flatten(screen.getByTestId('screen-dock').props.style).maxHeight).toBeGreaterThanOrEqual(780);
+    await measure(312, 300);
+    expect(screen.queryByTestId('polaroid-stack', {includeHiddenElements: true})).toBeNull();
+  });
+  test('130%(1.2999999523162842): 하단 영역이 넘치면 전체 스크롤(넘침 재기가 붙어 있다)', async () => {
+    mockFontScale = 1.2999999523162842;
+    render(<AppRoot api={createFakeApi()} />);
+    await act(async () => {
+      fireEvent(screen.getByTestId('first-dock-content'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 900}}});
+    });
+    expect(screen.queryByTestId('screen-dock')).toBeNull();
+  });
+  // 1.3 미만 Dock 상한 = 창 − 위 여백(52) − 머리 자리(워드마크·소개 제목 120), 단 예전 0.6 보다 작지 않게
+  test('115%(1.149999976158142)·320×640: Dock 상한이 0.6(384)보다 커 두 버튼이 Dock 안에서 잘리지 않는다(넘치면 사진 영역이 줄고 기능 줄이 숨는다)', () => {
+    mockFontScale = 1.149999976158142;
+    mockHeight = 640;
+    render(<AppRoot api={createFakeApi()} />);
+    const cap = StyleSheet.flatten(screen.getByTestId('screen-dock').props.style).maxHeight;
+    expect(cap).toBeGreaterThan(384);
+    expect(cap).toBeLessThanOrEqual(640 - 52 - 120);
+  });
+  test('리뷰: 짧은 창(100%·높이 480)에서도 Dock 이 머리 자리를 남긴다 — 넘치면 예전처럼 Dock 안 스크롤', () => {
+    mockHeight = 480;
+    render(<AppRoot api={createFakeApi()} />);
+    expect(StyleSheet.flatten(screen.getByTestId('screen-dock').props.style).maxHeight).toBeLessThanOrEqual(480 - 52 - 120);
+  });
+});
+
 test('글자 150%(감사 M4): 사진·기능 줄 숨김, 소개 한 줄 유지, 두 버튼은 하단 영역에 다 있다', async () => {
   mockFontScale = 1.5;
   render(<AppRoot api={createFakeApi()} />);
