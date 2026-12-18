@@ -24,7 +24,7 @@ import {keepTail} from '../../lib/keepTail';
 import {track, trackDaily, trackOnce} from '../track';
 import {ChildHomeEmpty, useEmptyFold} from './ChildHomeEmpty';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
-import {MonthList} from '../../shared/MonthList';
+import {MonthList, useMonthFold} from '../../shared/MonthList';
 
 /** 접힘 단위 이름: 카드는 어르신마다, 큰 글자 응원 버튼은 하나(N51) */
 const CHEER_UNIT = 'cheer';
@@ -70,6 +70,8 @@ export function ChildHome() {
   const emptyFold = useEmptyFold();
   const cardsFold = useFoldGap(1, CARD_GAP); // 첫 카드도 민다(호칭 겹침 안내 아래에서 걸칠 수 있음, #207 재캡처). 한 화면보다 큰 카드는 foldPush 가 밀지 않는다
   const unitHs = useRef<Record<string, number>>({});
+  // N53(R-15): 카드 아래 한 달 목록도 접힘 단위(제목·행·안내 줄). 첫날 빈 상태에는 목록이 없다
+  const monthFold = useMonthFold(firstDay ? [] : list);
   // N-10(전문가 리뷰 r2 H, 4:201): 200%에서 위 바 + 하단 응원 버튼 + 탭 바 = 화면 51%(R-12 40%). 큰 글자(150% 이상)에서는
   //   응원 버튼을 하단 고정에서 빼 카드 바로 아래 본문으로 둔다(R-12 단서·C3 '큰 글자 = Dock 주 하나' 결정 #83 ②와 같은 방식). 고정 틀 = 위 바 + 탭 바만
   const big = useWindowDimensions().fontScale >= 1.5;
@@ -178,6 +180,7 @@ export function ChildHome() {
         onViewport={h => {
           emptyFold.onViewport(h);
           cardsFold.onViewport(h, h + CARD_TAPE_OVER); // 카드 위 테이프가 카드 밖으로 나와 있어(−10), 민 카드의 테이프가 띠 위로 비치지 않게 그만큼 더
+          monthFold.onViewport(h);
         }}>
         {error ? (
           <View accessibilityLiveRegion="polite">
@@ -229,7 +232,7 @@ export function ChildHome() {
             )}
             {/* 기획 v2.1 Q2: 카드 아래 '최근 한 달 고르신 것'(서버 0068 month 가 있는 분만 — v5 면 그리지 않아 지금 화면 그대로).
                 첫날 빈 상태(예시 카드)와 겹치지 않게 그때는 그리지 않는다 */}
-            {firstDay ? null : <MonthList parents={list} />}
+            {firstDay ? null : <MonthList parents={list} fold={monthFold.fold} />}
           </>
         )}
         {/* 받기 전(로딩)·카드가 없을 때는 본문 끝 */}

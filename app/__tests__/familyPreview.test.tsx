@@ -1,5 +1,6 @@
 // AP-06 P13 '가족에게 이렇게 보여요'(시안 P13_more, 디자인 확인 11-19 두 상태). 자녀 화면에 실제로 보이는 것(호칭·고른 답·날짜)만.
 import React from 'react';
+import {StyleSheet} from 'react-native';
 import {act, fireEvent, getDefaultNormalizer, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
@@ -45,7 +46,15 @@ test('답 있음: 호칭의 최근 답 카드(고른 답·날짜) + 지난 답 2
   expect(older.map(o => o.props.accessibilityLabel)).toEqual(['2025년 11월 15일, 산과 바다 중, 바다', '2025년 11월 13일, 곶감과 홍시 중, 홍시']);
   expect(within(device).queryByText(/나무|사진/)).toBeNull();
   // N52: 끝 두 어절을 붙인다(360×780·100% "…주는 중인지도 / 보여요", "…보이지 / 않아요")
-  expect(screen.getByTestId('preview-sub').props.children).toBe('고르신 답과 날짜가 한 달 동안 모여 보여요. 답에 따라 여쭤볼 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도\u00A0보여요');
+  // N53: 소개문은 문장마다 접힘 단위(보이는 글은 문장별 끝 두 어절 붙임), 화면 읽기는 원문 한 덩어리
+  const sub = screen.getByTestId('preview-sub');
+  expect(sub.props.accessible).toBe(true);
+  expect(sub.props.accessibilityLabel).toBe('고르신 답과 날짜가 한 달 동안 모여 보여요. 답에 따라 여쭤볼 거리 한 줄이 함께 보여요. 연결된 날과 답을 보여 주는 중인지도 보여요');
+  expect([0, 1, 2].map(i => [screen.getByTestId(`preview-sub-text-${i}`).props.children].flat().join(''))).toEqual([
+    '고르신 답과 날짜가 한 달 동안 모여\u00A0보여요.',
+    '답에 따라 여쭤볼 거리 한 줄이 함께\u00A0보여요.',
+    '연결된 날과 답을 보여 주는 중인지도\u00A0보여요',
+  ]);
   expect(screen.getByText('• 사진과 자판으로 쓴 글자는 보이지 않아요')).toBeTruthy();
   const raw = {normalizer: getDefaultNormalizer({collapseWhitespace: false})};
   expect(screen.getByText('• 사진과 자판으로 쓴 글자는 보이지\u00A0않아요', raw)).toBeTruthy();
@@ -62,7 +71,11 @@ test('동의 거부·철회: "가족 휴대폰 화면" 윗줄 유지 + "엄마�
   expect(within(card).getByText('엄마의 최근 답')).toBeTruthy();
   expect(within(card).getByText('지금은 답이 보이지 않아요')).toBeTruthy();
   expect(within(device).queryByText('가을')).toBeNull();
-  expect(screen.getByTestId('preview-sub').props.children).toBe('지금은 고르신 답이 가족에게 보이지 않아요. 가족 화면에는 \'지금은 답이 보이지 않아요\'만\u00A0보여요'); // 라이터 sub_off(N52 끝 두 어절 붙임)
+  expect(screen.getByTestId('preview-sub').props.accessibilityLabel).toBe('지금은 고르신 답이 가족에게 보이지 않아요. 가족 화면에는 \'지금은 답이 보이지 않아요\'만 보여요'); // 라이터 sub_off
+  expect([0, 1].map(i => [screen.getByTestId(`preview-sub-text-${i}`).props.children].flat().join(''))).toEqual([
+    '지금은 고르신 답이 가족에게 보이지\u00A0않아요.',
+    '가족 화면에는 \'지금은 답이 보이지 않아요\'만\u00A0보여요',
+  ]);
   expect(within(card).getByText('엄마의 최근\u00A0답', {normalizer: getDefaultNormalizer({collapseWhitespace: false})})).toBeTruthy();
   expect(screen.queryByTestId('preview-notes')).toBeNull(); // 거부 상태에서는 '보이지 않아요' 두 줄 없음
 });
@@ -77,7 +90,90 @@ test('0050 호칭은 summary.parents[0].title — 가족 기본 호칭(parent_ti
 test('아직 고른 답 없음: "고른 답이 생기면 여기에 보여요", 소개문은 그대로', async () => {
   const device = await openPreview({consented: true, latest: null, history: []});
   expect(within(within(device).getByTestId('preview-empty')).getByText('고르신 답이 생기면 여기에 보여요')).toBeTruthy();
-  expect(screen.getByTestId('preview-sub').props.children).toMatch(/^고르신 답과 날짜가 한 달 동안 모여/);
+  expect(screen.getByTestId('preview-sub').props.accessibilityLabel).toMatch(/^고르신 답과 날짜가 한 달 동안 모여/);
+});
+
+describe('N53(R-15): 첫 화면 끝에 걸친 소개문 문장·기기 틀 머리를 통째로 민다', () => {
+  // 에뮬레이터 320×640·200%: 소개문 마지막 줄이 '더 있음' 띠에 반쯤 걸쳤다(문단 하나라 밀 수 없었음).
+  // 150%: '가족 휴대폰 화면' 아래 카드 윗변 조각이 띠 위에 비쳤다.
+  // 단위 = 소개문 문장들 + 기기 틀 머리(틀 위 간격 16 + 틀 안 첫 카드 아래 끝까지). 틀 전체는 한 화면보다 커도 머리만으로 판단한다
+  const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
+  const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
+  test('걸친 문장을 민다(200%)', async () => {
+    await openPreview({consented: true, ...DATA});
+    await act(async () => {
+      lay('screen-body-area', 0, 424); // 접힘 = 424 − 띠 24 (하단 [알겠어요]가 있어 띠 아래 여백 0)
+      lay('preview-fold', 60, 2000);
+      lay('preview-sub-0', 0, 120); // 60~180
+      lay('preview-sub-1', 0, 120); // 180~300
+      lay('preview-sub-2', 0, 120); // 300~420 → 400 에 걸림
+      lay('preview-head', 53, 200);
+    });
+    expect(mt('preview-sub-2')).toBe(400 - 300 + 1);
+    expect(mt('preview-sub-1')).toBeUndefined();
+    expect(mt('preview-device-unit')).toBeUndefined();
+  });
+  test('기기 틀 머리가 걸치면 틀째 민다(150%) — 틀 전체가 한 화면보다 커도', async () => {
+    await openPreview({consented: true, ...DATA});
+    await act(async () => {
+      lay('screen-body-area', 0, 424);
+      lay('preview-fold', 60, 2000);
+      lay('preview-sub-0', 0, 60);
+      lay('preview-sub-1', 0, 60);
+      lay('preview-sub-2', 0, 60); // 소개문 60~240
+      lay('preview-head', 53, 150); // 머리 = 16 + 53 + 150 = 219 → 240~459 걸림(틀 전체는 한 화면보다 커도 머리로만 판단)
+    });
+    expect(mt('preview-device-unit')).toBe(400 - 240 + 1);
+    expect(mt('preview-sub-2')).toBeUndefined();
+  });
+  // 2차(에뮬레이터 360×780·100%): 소개문을 문장마다 나누면 한 줄 길어져 틀 안 '최근 한 달 고르신 것' 제목이 띠에 걸쳤다 →
+  //   틀 안 한 달 목록 단위도 같은 묶음 뒤에 잇는다(첫 단위 높이 = 틀 머리 아래 끝 ~ 목록 위 끝 + 제목)
+  const MONTH = [
+    {answeredDate: '2025-11-16', promptShort: '봄과 가을 중', optionA: '봄', optionB: '가을', choiceLabel: '가을', care: '가을 산 같이 걷기'},
+    {answeredDate: '2025-11-15', promptShort: '산과 바다 중', optionA: '산', optionB: '바다', choiceLabel: '바다', care: null},
+  ];
+  async function monthLayout(titleH: number, rowH: number) {
+    await openPreview({consented: true, consentVersion: 'v6', latest: LATEST, month: MONTH});
+    await act(async () => {
+      lay('screen-body-area', 0, 424);
+      lay('preview-fold', 60, 2000);
+      lay('preview-sub-0', 0, 40);
+      lay('preview-sub-1', 0, 40);
+      lay('preview-sub-2', 0, 40); // 60~180
+      lay('preview-head', 53, 120); // 틀 단위 16 + 173 → 180~369
+      lay('month-list', 191, 600); // 틀 안 좌표: 머리 아래 끝 173 + 틀 gap 10 + 목록 위 여백 8
+      lay('month-unit-0', 0, titleH);
+      lay('month-unit-1', 0, rowH);
+      lay('month-unit-2', 0, 100);
+      lay('month-unit-3', 0, 40);
+    });
+  }
+  test('틀 안 한 달 목록 제목이 걸치면 제목을 민다', async () => {
+    await monthLayout(44, 100); // 제목 단위 18 + 44 → 369~431 걸림
+    expect(mt('month-unit-0')).toBe(400 - 369 + 1);
+    expect(mt('preview-device-unit')).toBeUndefined();
+  });
+  test('틀 안 첫 행이 걸치면 제목째 민다', async () => {
+    await monthLayout(10, 100); // 제목 369~397, 첫 행(위 여백 포함) 397~497 걸림
+    expect(mt('month-unit-0')).toBe(400 - 369 + 1);
+    expect(mt('month-unit-1')).toBeUndefined();
+  });
+  test('다 들어가면 밀지 않는다', async () => {
+    await openPreview({consented: true, ...DATA});
+    await act(async () => {
+      lay('screen-body-area', 0, 700);
+      lay('preview-fold', 60, 2000);
+      lay('preview-sub-0', 0, 60);
+      lay('preview-sub-1', 0, 60);
+      lay('preview-sub-2', 0, 60);
+      lay('preview-head', 53, 150); // 머리 240~459, 창 676 안
+    });
+    expect(['preview-sub-0', 'preview-sub-1', 'preview-sub-2', 'preview-device-unit'].map(mt)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+  test('틀 위 간격 16 은 단위(틀 감싸개) 위 여백 — 예전 본문 gap 과 같은 모양', async () => {
+    await openPreview({consented: true, ...DATA});
+    expect(StyleSheet.flatten(screen.getByTestId('preview-device-unit').props.style)?.paddingTop).toBe(16);
+  });
 });
 
 test('스와이프 뒤로 자리(iOS 감사 2.4): 지금은 두 플랫폼 모두 기본 동작 그대로(gestureEnabled 를 넣지 않음)', () => {

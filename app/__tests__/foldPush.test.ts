@@ -53,6 +53,16 @@ describe('경계 동작(리뷰 L1에서 고정)', () => {
     // 제목이 from 앞이면 걸친 요소만
     expect(foldPush(120, 0, [30, 100, 100], 10, {allowFirst: true, from: 1, glue: [0]})).toEqual({index: 1, space: 81});
   });
+  test('N53 리뷰: glue 가 이어지면 끝까지 거슬러 붙여 민다(목록 제목 · 호칭 머리 · 첫 행 — 제목만 남지 않게)', () => {
+    // 제목(0~30) · 호칭 머리(40~60) · 첫 행(70~170), 화면 120 → 첫 행 걸침, 앞 둘 다 glue → 제목째(0 위 여백 121)
+    expect(foldPush(120, 0, [30, 20, 100], 10, {allowFirst: true, glue: [0, 1]})).toEqual({index: 0, space: 121});
+    // 이어지지 않은 glue 는 넘지 않는다: 머리만 glue → 머리째(40 위 여백 81)
+    expect(foldPush(120, 0, [30, 20, 100], 10, {allowFirst: true, glue: [1]})).toEqual({index: 1, space: 81});
+    // from 에서 멈춘다: from 1 이면 제목(0)까지 가지 않고 머리째
+    expect(foldPush(120, 0, [30, 20, 100], 10, {allowFirst: true, from: 1, glue: [0, 1]})).toEqual({index: 1, space: 81});
+    // 거슬러 첫 요소가 되면 allowFirst 가 있어야 민다
+    expect(foldPush(120, 0, [30, 20, 100], 10, {glue: [0, 1]})).toBeNull();
+  });
   test('pushTo: 판정은 viewport(창 − 흐림), 민 요소는 pushTo(창 끝)로. 흐림 구간 안에서 시작하는 요소도 민다(C4 #87 L4·L6)', () => {
     // 판정 300, 창 끝 328: 둘째(150~270)는 들어가고 셋째(280~400)가 걸침 → 328-280+1
     expect(foldPush(300, 0, [140, 120, 120], 10, {allowFirst: true, pushTo: 328})).toEqual({index: 2, space: 49});

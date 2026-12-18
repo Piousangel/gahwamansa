@@ -163,6 +163,115 @@ test('N51(R-15): 큰 글자에서 첫 카드 + 응원 버튼이 한 화면보다
   expect(mt('child-home-cheer-unit')).toBeUndefined();
 });
 
+describe('N53(R-15): 한 달 목록도 접힘 단위 — 제목·행·안내 줄 중 첫 화면 끝에 걸친 것을 통째로 민다', () => {
+  // 에뮬레이터: 320×640·150% 는 '최근 한 달 고르신 것' 제목이, 360×780·150% 는 첫 행의 여쭤볼 거리 줄이 '더 있음' 띠에 반쯤 걸쳤다.
+  // 목록은 카드 묶음 다음 형제(month-list)이고, 단위는 제목(0) · 행 1..n · 안내 줄. 제목은 다음 단위와 붙여 민다(제목만 남지 않게)
+  const MONTH = [
+    {answeredDate: '2020-01-02', promptShort: '봄과 가을 중', optionA: '봄', optionB: '가을', choiceLabel: '봄', care: '봄꽃 길 같이 걷기'},
+    {answeredDate: '2020-01-01', promptShort: '산과 바다 중', optionA: '산', optionB: '바다', choiceLabel: '바다', care: null},
+  ];
+  const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
+  const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
+  async function open() {
+    render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: {prompt: null, choiceLabel: '봄', answeredDate: '2020-01-02'}, month: MONTH}]})} role="child" />);
+    await waitFor(() => screen.getByTestId('month-unit-3'));
+    await act(async () => {
+      lay('screen-body-area', 0, 424); // 접힘 400
+      lay('child-home-cards', 10, 260);
+      lay('child-home-card-item-1', 0, 180); // 10~190
+      lay('child-home-cheer-unit', 0, 56); // 206~262 첫 화면 안
+    });
+  }
+  test('제목이 걸치면 제목을 민다(320×640·150%)', async () => {
+    await open();
+    await act(async () => {
+      lay('month-list', 370, 600);
+      lay('month-unit-0', 0, 44); // 제목 370~414 → 400 에 걸림
+      lay('month-unit-1', 0, 160);
+      lay('month-unit-2', 0, 120);
+      lay('month-unit-3', 0, 40); // 안내 줄
+    });
+    expect(mt('month-unit-0')).toBe(400 - 370 + 1);
+    expect(mt('month-unit-1')).toBeUndefined();
+  });
+  test('첫 행이 걸치면 제목째 민다(360×780·150% — 제목만 첫 화면 끝에 남지 않게)', async () => {
+    await open();
+    await act(async () => {
+      lay('month-list', 290, 600);
+      lay('month-unit-0', 0, 44); // 290~334
+      lay('month-unit-1', 0, 140); // 334~474 → 걸림(단위 높이에 위 간격 12 포함)
+      lay('month-unit-2', 0, 120);
+      lay('month-unit-3', 0, 40);
+    });
+    expect(mt('month-unit-0')).toBe(400 - 290 + 1);
+    expect(mt('month-unit-1')).toBeUndefined();
+  });
+  test('둘째 행이 걸치면 그 행만 민다', async () => {
+    await open();
+    await act(async () => {
+      lay('month-list', 200, 600);
+      lay('month-unit-0', 0, 44); // 200~244
+      lay('month-unit-1', 0, 100); // 244~344
+      lay('month-unit-2', 0, 100); // 344~444 → 걸림
+      lay('month-unit-3', 0, 40);
+    });
+    expect(mt('month-unit-2')).toBe(400 - 344 + 1);
+    expect(mt('month-unit-0')).toBeUndefined();
+  });
+  test('목록이 첫 화면 밖에서 시작하면(위 카드·응원 버튼을 민 경우 등) 밀지 않는다, 한 화면보다 큰 행도 밀지 않는다', async () => {
+    await open();
+    await act(async () => {
+      lay('month-list', 420, 600);
+      lay('month-unit-0', 0, 44);
+      lay('month-unit-1', 0, 140);
+      lay('month-unit-2', 0, 120);
+      lay('month-unit-3', 0, 40);
+    });
+    expect([0, 1, 2, 3].map(i => mt(`month-unit-${i}`))).toEqual([undefined, undefined, undefined, undefined]);
+    await act(async () => {
+      lay('month-list', 100, 900);
+      lay('month-unit-0', 0, 44); // 100~144
+      lay('month-unit-1', 0, 500); // 144~644, 창(400)보다 큼
+    });
+    expect([0, 1].map(i => mt(`month-unit-${i}`))).toEqual([undefined, undefined]);
+  });
+  test('리뷰: 어르신이 여럿이면 첫 행이 걸칠 때 호칭 머리와 목록 제목까지 붙여 민다(제목만 남지 않게)', async () => {
+    const latest = {prompt: null, choiceLabel: '봄', answeredDate: '2020-01-02'};
+    render(
+      <AppRoot
+        api={createFakeApi({parents: [{title: '엄마', latest, month: MONTH}, {title: '아빠', latest, month: MONTH.slice(1)}]})}
+        role="child"
+      />,
+    );
+    // 단위: 제목(0) · 엄마 머리(1) · 행(2) · 행(3) · 아빠 머리(4) · 행(5) · 안내 줄(6)
+    await waitFor(() => screen.getByTestId('month-unit-6'));
+    const pt = (i: number) => StyleSheet.flatten(screen.getByTestId(`month-unit-${i}`).props.style)?.paddingTop ?? 0;
+    expect([0, 1, 2, 3, 4, 5, 6].map(pt)).toEqual([0, 12, 8, 8, 12, 8, 12]); // 분 묶음 첫 단위 12, 묶음 안 8
+    await act(async () => {
+      lay('screen-body-area', 0, 424);
+      lay('child-home-cards', 10, 200);
+      lay('child-home-card-item-1', 0, 80);
+      lay('child-home-cheer-unit', 0, 56);
+      lay('child-home-card-item-2', 0, 80);
+      lay('month-list', 300, 800);
+      lay('month-unit-0', 0, 44); // 300~344
+      lay('month-unit-1', 0, 36); // 344~380
+      lay('month-unit-2', 0, 140); // 380~520 → 걸림
+      lay('month-unit-3', 0, 100);
+      lay('month-unit-4', 0, 36);
+      lay('month-unit-5', 0, 100);
+      lay('month-unit-6', 0, 40);
+    });
+    expect(mt('month-unit-0')).toBe(400 - 300 + 1);
+    expect(mt('month-unit-1')).toBeUndefined();
+  });
+  test('간격은 단위 위 여백으로 — 제목 아래 12, 행 사이 8, 안내 줄 위 12(예전 gap 과 같은 모양)', async () => {
+    await open();
+    const pt = (i: number) => StyleSheet.flatten(screen.getByTestId(`month-unit-${i}`).props.style)?.paddingTop ?? 0;
+    expect([0, 1, 2, 3].map(pt)).toEqual([0, 12, 8, 12]);
+  });
+});
+
 test('N51: 어르신이 여럿이면 나누지 않는 분 카드 문구는 호칭 머리처럼 왼쪽, 한 분이면 가운데(심볼 아래)', async () => {
   const latest = {prompt: null, choiceLabel: '봄', answeredDate: '2020-01-02'};
   const align = () => StyleSheet.flatten(screen.getByText('지금은 답이 보이지 않아요').props.style)?.textAlign;
