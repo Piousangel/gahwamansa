@@ -44,8 +44,12 @@ export function foldPush(
       if (i < from || h >= viewport) {
         return null;
       }
-      // 제목째: 앞 요소가 glue 면 그 앞에 넣는다(제목도 밀 수 있는 번호일 때만)
-      const target = i - 1 >= from && glue.includes(i - 1) ? i - 1 : i;
+      // 제목째: 앞 요소가 glue 면 그 앞에 넣는다(제목도 밀 수 있는 번호일 때만). glue 가 이어지면 끝까지 거슬러 간다
+      //   (N53 리뷰: 한 달 목록 제목 · 호칭 머리 · 첫 행 — 머리만 밀면 제목이 첫 화면 끝에 홀로 남았다)
+      let target = i;
+      while (target - 1 >= from && glue.includes(target - 1)) {
+        target -= 1;
+      }
       if (target === 0 && !allowFirst) {
         return null;
       }
