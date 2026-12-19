@@ -171,6 +171,8 @@ export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentP
           ]}
           value={choice ?? undefined}
           selectedLabel={copy.question.chosen}
+          // 150% 이상은 '✓ 고르셨어요'를 답 아래 줄로(② 떠올리기와 같음). 옆에 두면 320×640·200% 에서 답 칸이 줄어 "봄"이 한 글자 조각으로 잘렸다(D-65, N64 Maestro)
+          tagBelow={large}
           disabled={saving}
           onSelect={k => setChoice(k as 'A' | 'B')}
         />

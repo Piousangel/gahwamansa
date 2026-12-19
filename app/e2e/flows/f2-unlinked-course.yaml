@@ -1,4 +1,4 @@
-# F2(AU-12 ②) 미연결 열람: 번호 없이 '코스 보기' → 세 단계 → P7 미연결(도장 + 둘째 줄) → P3 미연결 3/3. fake API.
+# F2(AU-12 ②) 미연결 열람: 번호 없이 '코스 보기' → 네 단계(떠올리기는 넘어가기) → P7 미연결(도장 + 둘째 줄) → P3 미연결 4/4. fake API.
 appId: com.bumojasik.app.staging
 name: F2 미연결 열람 → 코스 완료
 tags:
@@ -11,8 +11,14 @@ tags:
     file: ../common/wait-first-screen.yaml
 - tapOn: '부모님 휴대폰이에요.*'
 - extendedWaitUntil:
-    visible: '코스 보기'
+    visible:
+      id: 'connect-first'
     timeout: 10000
+# 320×640·200% 에서는 '코스 보기'가 자판 아래(접힘선 밖)라 끌어 올려 찾는다(N64)
+- runFlow:
+    file: ../common/edge-scroll.yaml
+    env:
+      TARGET: '코스 보기'
 - tapOn: '코스 보기'
 - extendedWaitUntil:
     # 문구는 copy.ko.json course.disconnected_banner(W-05 24a8eff6 에서 줄임)
@@ -24,13 +30,35 @@ tags:
     visible: '다 봤어요'
     timeout: 10000
 - tapOn: '다 봤어요'
+# ② 떠올려 보기 — 넘어가기 경로(F1 은 고르기 경로). 넘어가기 링크는 보기 카드 아래라 끌어 올려 찾는다
+- extendedWaitUntil:
+    visible: '떠올려 보기.*'
+    timeout: 10000
+- tapOn: '떠올려 보기.*'
+- extendedWaitUntil:
+    visible:
+      id: 'recall-question'
+    timeout: 10000
+- runFlow:
+    file: ../common/scroll-to-id.yaml
+    env:
+      TARGET_ID: 'five-skip'
+- takeScreenshot: f2-recall-skip
+- tapOn:
+    id: 'five-skip'
 - extendedWaitUntil:
     visible: '둘 중 고르기.*'
     timeout: 10000
 - tapOn: '둘 중 고르기.*'
 - extendedWaitUntil:
-    visible: '가을'
+    visible:
+      id: 'p5-question'
     timeout: 10000
+# 320×640·200% 에서는 보기 카드가 접힘선 밖으로 밀린다(R-15) → 끌어 올려 찾는다
+- runFlow:
+    file: ../common/edge-scroll.yaml
+    env:
+      TARGET: '가을'
 - tapOn: '가을'
 - tapOn:
     text: '정했어요'
@@ -40,10 +68,15 @@ tags:
     visible: '낱말 쓰기.*'
     timeout: 10000
 - tapOn: '낱말 쓰기.*'
-# 넘어가기 경로(F1 은 쓰기 경로)
+# 넘어가기 경로(F1 은 쓰기 경로). 320×640·200% 에서는 넘어가기 링크가 입력 칸 아래 접힘선 밖이다
 - extendedWaitUntil:
-    visible: '오늘은 넘어갈게요'
+    visible:
+      id: 'kb-model'
     timeout: 10000
+- runFlow:
+    file: ../common/edge-scroll.yaml
+    env:
+      TARGET: '오늘은 넘어갈게요'
 - tapOn: '오늘은 넘어갈게요'
 - extendedWaitUntil:
     visible:
@@ -55,6 +88,12 @@ tags:
 - takeScreenshot: f2-p7-unlinked
 - tapOn: '알겠어요'
 - extendedWaitUntil:
-    visible: '오늘 코스를 마쳤어요'
+    visible:
+      id: 'course-strip'
     timeout: 10000
+# 320×640·200% 에서는 번호 띠가 첫 화면을 차지하고 '마쳤어요' 줄은 접힘선 밖이다
+- runFlow:
+    file: ../common/edge-scroll.yaml
+    env:
+      TARGET: '오늘 코스를 마쳤어요.*'
 - takeScreenshot: f2-p3-3of3

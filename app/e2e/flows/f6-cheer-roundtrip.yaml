@@ -45,8 +45,14 @@ tags:
     env:
       ROLE_LABEL: '어르신으로'
 - extendedWaitUntil:
-    visible: '코스 보기'
+    visible:
+      id: 'connect-first'
     timeout: 15000
+# 320×640·200% 에서는 '코스 보기'가 자판 아래(접힘선 밖)다(N64, F2 와 같음)
+- runFlow:
+    file: ../common/edge-scroll.yaml
+    env:
+      TARGET: '코스 보기'
 - tapOn: '코스 보기'
 - extendedWaitUntil:
     visible: '가족이 보낸 응원이에요'
