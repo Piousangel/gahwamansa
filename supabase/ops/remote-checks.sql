@@ -48,6 +48,14 @@ with checks(check_name, ok, detail) as (
          (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind = 'r' and has_table_privilege('authenticated', c.oid, 'truncate')) = 0, null
   union all
+  select 'answers 직접 쓰기 불가(앱·anon, 0072)',
+         not exists (select 1 from unnest(array['authenticated', 'anon']) r(role),
+                                   unnest(array['insert', 'update', 'delete', 'truncate']) pr(priv)
+                      where has_table_privilege(r.role, 'public.answers', pr.priv))
+           and not exists (select 1 from pg_policies
+                            where schemaname = 'public' and tablename = 'answers' and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')),
+         'false면 save_answer(넘김 거부·31일 파기) 불변식을 표 직접 쓰기로 우회할 수 있음'
+  union all
   select '감사 표: 서비스 역할 수정·삭제 불가',
          not (has_table_privilege('service_role', 'public.admin_audit', 'update') or has_table_privilege('service_role', 'public.admin_audit', 'delete')), null
   union all

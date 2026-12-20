@@ -1,7 +1,7 @@
 -- RLS 격리 테스트 (pgTAP). 실행: npx supabase test db
 -- 보호하는 것: 다른 가족 데이터 비공개, 쓰기 권한 분리, 동의 거부 시 답변 저장 금지
 begin;
-select plan(17);
+select plan(18);
 select set_config('bumo.allow_content_delete', 'on', true); -- 테스트 픽스처: 게시 콘텐츠 삭제 금지(0024)의 명시적 예외
 delete from public.answers; delete from public.content_photos; delete from public.content_questions; -- 시드와 무관하게 동작(이 트랜잭션 안에서만, 마지막에 rollback)
 
@@ -69,12 +69,14 @@ select throws_ok($$ insert into public.content_photos (day_index, image_url, cap
 -- 7. 자녀는 가족 안 코드 목록을 볼 수 있고 시도 기록은 못 본다
 select is((select count(*)::int from public.redeem_attempts), 0, '시도 기록 테이블은 정책이 없어 0행이다'); -- rls:의도 RLS 확인(정책 없음)
 
--- 8~9. 동의한 어르신A: 자기 답변 보임, 새 답변 저장 가능
+-- 8~10. 동의한 어르신A: 자기 답변 보임, 직접 INSERT는 차단(0072), save_answer RPC로 새 답변 저장 가능
 select pg_temp.act_as('a0000000-0000-0000-0000-0000000000a1', true);
 select is((select count(*)::int from public.answers), 1, '어르신A는 자기 답변 1건만 본다'); -- rls:의도 RLS 확인: 본인 답 1행
-select lives_ok($$ insert into public.answers (family_id, parent_id, question_id, choice)
+select throws_ok($$ insert into public.answers (family_id, parent_id, question_id, choice)
   values ('fa000000-0000-0000-0000-000000000001', '1a000000-0000-0000-0000-0000000000a1', 'c0000000-0000-0000-0000-000000000002', 'B') $$,
-  '동의한 어르신은 답변을 저장할 수 있다');
+  '42501', null, '동의한 어르신도 answers에 직접 INSERT할 수 없다(0072, save_answer RPC 전용)');
+select lives_ok($$ select public.save_answer('c0000000-0000-0000-0000-000000000002', 'B') $$,
+  '동의한 어르신은 save_answer RPC로 답변을 저장할 수 있다');
 -- 10. 남의 parent_id로 쓰기 금지
 select throws_ok($$ insert into public.answers (family_id, parent_id, question_id, choice)
   values ('fb000000-0000-0000-0000-000000000001', '1b000000-0000-0000-0000-0000000000a1', 'c0000000-0000-0000-0000-000000000002', 'A') $$,
