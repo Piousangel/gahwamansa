@@ -1,0 +1,15 @@
+# 공용: id ${TARGET_ID}(정규식)가 보일 때까지 edge-scroll 과 같은 방법(왼쪽 9%, 600ms)으로 끌어 올린다(최대 14번 — 200% 설정 목록은 화면 서너 장). 320×640·200% 에서 접힘선 밖 카드·링크용(N64)
+appId: com.bumojasik.app.staging
+---
+- repeat:
+    times: 14
+    while:
+      notVisible:
+        id: ${TARGET_ID}
+    commands:
+      - swipe:
+          start: 9%, 62%
+          end: 9%, 22%
+          duration: 600
+- assertVisible:
+    id: ${TARGET_ID}

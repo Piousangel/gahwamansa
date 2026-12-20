@@ -10,14 +10,16 @@ tags:
     env:
       PREFIX: f9
 - tapOn: '설정'
+# P13 은 접힘 단위(N55)라 200% 첫 화면에는 '가족' 묶음 글만 보인다 → 화면 표지로 기다리고, 지우기 행까지 천천히 끌어 올린다
 - extendedWaitUntil:
-    visible: '가족에게 답 보여 주기.*'
+    visible:
+      id: 'settings-fold'
     timeout: 10000
 - takeScreenshot: f9-p13
-- scrollUntilVisible:
-    element:
-      id: 'settings-row-delete'
-    direction: DOWN
+- runFlow:
+    file: ../common/scroll-to-id.yaml
+    env:
+      TARGET_ID: 'settings-row-delete'
 - tapOn:
     id: 'settings-row-delete'
 - extendedWaitUntil:

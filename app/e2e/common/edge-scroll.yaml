@@ -1,4 +1,5 @@
 # 공용: ${TARGET}(정규식)이 보일 때까지 왼쪽 9%(제스처 내비 뒤로 영역 밖)에서 천천히(600ms) 끌어 올린다 — 효과는 느린 속도(행이 전체 폭이라 '누를 것 없는 자리'는 아님, 리뷰 M3)(최대 8번).
+# N64: 시작점 75% → 62%. 320×640·200% 낱말 쓰기는 Dock(안내 두 줄 + 단추)이 화면 아래 약 35%라 75%에서 끌면 Dock 을 끌어 본문이 안 움직였다
 # scrollUntilVisible 은 화면 가운데에서 빠르게 스와이프해 그 자리 행을 누른 것으로 잡힐 수 있다(2026-11-18 F6 안정화).
 appId: com.bumojasik.app.staging
 ---
@@ -8,7 +9,7 @@ appId: com.bumojasik.app.staging
       notVisible: ${TARGET}
     commands:
       - swipe:
-          start: 9%, 75%
-          end: 9%, 35%
+          start: 9%, 62%
+          end: 9%, 22%
           duration: 600
 - assertVisible: ${TARGET}

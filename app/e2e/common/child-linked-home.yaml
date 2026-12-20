@@ -45,14 +45,14 @@ appId: com.bumojasik.app.staging
 - takeScreenshot: ${PREFIX}-p1c-from-child
 - tapOn: '이 번호로 연결하기'
 - extendedWaitUntil:
-    visible: '고른 답을.*나눠요'
+    visible: '고르신 답을.*나눠요'
     timeout: 10000
-# 200%: '좋아요' 는 본문 끝
+# 200%: 동의 '보여 줄게요'(c.accept, 예전 '좋아요')는 본문 끝
 - runFlow:
     file: edge-scroll.yaml
     env:
-      TARGET: '좋아요'
-- tapOn: '좋아요'
+      TARGET: '보여 줄게요'
+- tapOn: '보여 줄게요'
 - extendedWaitUntil:
     visible: '설정'
     timeout: 10000

@@ -37,6 +37,7 @@ export type ChoiceProps = {
   /**
    * R-15 접힘 경계 맞춤(화면의 FoldStack split·useFoldGap.onHeights): 줄별 높이 알림 + 이 줄 앞에 넣을 여백.
    * 1열이면 줄 = 칸, 2열이면 줄 = 두 칸(높이는 큰 쪽, 여백은 그 줄 두 칸 모두에) — 첫 화면 끝이 칸을 반쯤 가르지 않게
+   * 처음 누른 순간의 push 를 그 뒤로 그대로 쓴다(D-66): 고른 칸이 커져('✓ 고르셨어요' 아래 줄) 화면이 다시 정하면 누른 칸이 첫 화면 밖으로 튄다
    */
   onItemHeights?: (heights: number[]) => void;
   push?: {index: number; space: number} | null;
@@ -96,6 +97,9 @@ export function Choice({items, mode, value, onSelect, accessibilityLabel, testID
   const onLines = two ? (n: number) => n > 1 && setWrapped(true) : undefined;
   const cellW = two ? (width - COL_GAP) / 2 : undefined;
   const per = two ? 2 : 1;
+  // D-66(N64 Maestro 320×640·200%): 누른 뒤에는 그 순간의 밀기를 그대로 둔다. 다시 정하면 방금 누른 카드가 통째로 접힘선 밖으로 밀려 사라졌다
+  const [held, setHeld] = useState<{index: number; space: number} | null | undefined>(undefined);
+  const shown = held !== undefined ? held : push;
   const hs = useRef<number[]>([]);
   const onItem = (i: number, h: number) => {
     if (!onItemHeights || hs.current[i] === h) {
@@ -131,7 +135,12 @@ export function Choice({items, mode, value, onSelect, accessibilityLabel, testID
             accessibilityHint={item.hint}
             accessibilityState={mode === 'radio' ? {checked: selected, selected, disabled: !!off} : off ? {disabled: true} : undefined}
             disabled={off}
-            onPress={() => onSelect(item.key)}
+            onPress={() => {
+              if (held === undefined) {
+                setHeld(push ?? null);
+              }
+              onSelect(item.key);
+            }}
             style={({pressed}) => [
               styles.item,
               a === 'child' && !answer ? styles.itemChild : null,
@@ -139,7 +148,7 @@ export function Choice({items, mode, value, onSelect, accessibilityLabel, testID
               answer ? styles.answer : null,
               pressed ? styles.pressed : null,
               selected ? (answer ? styles.answerSelected : styles.selected) : null,
-              push && push.index === Math.floor(i / per) ? {marginTop: push.space} : null,
+              shown && shown.index === Math.floor(i / per) ? {marginTop: shown.space} : null,
               cellW ? {width: cellW, paddingHorizontal: GRID_PAD_X, gap: GRID_GAP} : null,
               item.disabled ? styles.itemOff : null,
             ]}>

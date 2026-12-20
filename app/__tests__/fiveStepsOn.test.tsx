@@ -370,6 +370,26 @@ describe('200%', () => {
     const row = screen.getByTestId('recall-choice-2');
     expectTagBelow(row); // 낱말 칸이 한 줄을 다 차지하고 줄어들지 않음 → ✓ 골랐어요는 다음 줄
   });
+  test('② 고른 뒤 카드가 커져도(✓ 아래 줄) 접힘 밀기를 다시 정하지 않는다 — 누른 카드가 첫 화면 밖으로 튀지 않게(D-66, N64 Maestro 320×640 200%)', async () => {
+    await home({completedSteps: ['photo']});
+    await pressCourseNext();
+    await waitFor(() => screen.getByTestId('recall-question'));
+    const layout = (h: number) => ({nativeEvent: {layout: {x: 0, y: 0, width: 312, height: h}}});
+    const cards = () => screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && /^recall-choice-[^-]+$/.test(n.props?.testID ?? ''));
+    const top0 = () => StyleSheet.flatten(cards()[0].props.style)?.marginTop;
+    await act(async () => {
+      fireEvent(screen.getByTestId('screen-body-area'), 'layout', layout(600));
+      fireEvent(screen.getByTestId('recall-body'), 'layout', layout(0));
+      ['header', 'photo', 'question', 'hint'].forEach(k => fireEvent(screen.getByTestId(`recall-body:${k}`), 'layout', layout(45)));
+      cards().forEach(c => fireEvent(c, 'layout', layout(90)));
+    });
+    expect(top0()).toBeUndefined(); // 처음에는 첫 카드가 첫 화면 안
+    fireEvent.press(cards()[0]);
+    await act(async () => {
+      fireEvent(cards()[0], 'layout', layout(420)); // '✓ 고르셨어요'가 아래 줄로 붙어 커짐 → 다시 정하면 첫 화면 끝에 걸려 통째로 밀린다
+    });
+    expect(top0()).toBeUndefined();
+  });
   test('코스 홈: "오늘은 여기까지 할게요"는 단계 행 바로 아래 본문(Dock 아님)', async () => {
     await home({completedSteps: ['photo', 'recall', 'question']});
     expect(dock().queryByRole('button', {name: '오늘은 여기까지 할게요'})).toBeNull();
@@ -384,6 +404,17 @@ describe('200%', () => {
     await waitFor(() => screen.getByLabelText('둘 중 고르기, 4단계 중 3단계'));
     expect(dock().queryByRole('button', {name: '오늘은 넘어갈게요'})).toBeNull();
     expect(screen.getByTestId('five-skip-inline')).toBeTruthy();
+  });
+  test('③ "고르셨어요"도 답 아래 줄(②와 같음) — 옆에 두면 320×640 200% 에서 답 "봄"이 한 글자 조각으로 줄어든다(N64 Maestro 캡처)', async () => {
+    await home({completedSteps: ['photo', 'recall']});
+    await pressCourseNext();
+    await waitFor(() => screen.getByTestId('choice-group'));
+    const rows = () => screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && /^choice-group-[^-]+$/.test(n.props?.testID ?? ''));
+    expect(rows().length).toBe(2);
+    fireEvent.press(rows()[0]);
+    const picked = rows().find(n => n.props.accessibilityState?.checked === true || n.props.accessibilityState?.selected === true);
+    expect(picked).toBeTruthy();
+    expectTagBelow(picked!);
   });
   test('③ 단계 표시는 "3 / 4"만(P4와 같은 짧은 표시, #257), 읽기는 그대로', async () => {
     await home({completedSteps: ['photo', 'recall']});
