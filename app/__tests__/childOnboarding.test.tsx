@@ -141,9 +141,10 @@ test('어르신 번호 화면에서 not_parent_device 면 처음으로 -> 역할
 });
 
 test('realApi: 메일 인증번호 보내기·확인', async () => {
+  const getSession = jest.fn().mockResolvedValue({data: {session: null}, error: null});
   const signInWithOtp = jest.fn().mockResolvedValue({error: null});
   const verifyOtp = jest.fn().mockResolvedValue({data: {session: {}}, error: null});
-  const api = createRealApi({auth: {signInWithOtp, verifyOtp}} as never);
+  const api = createRealApi({auth: {getSession, signInWithOtp, verifyOtp}} as never);
   await api.sendEmailCode('kid@example.test');
   expect(signInWithOtp).toHaveBeenCalledWith({email: 'kid@example.test', options: {shouldCreateUser: true}});
   await api.verifyEmailCode('kid@example.test', '123456');
@@ -151,9 +152,10 @@ test('realApi: 메일 인증번호 보내기·확인', async () => {
 });
 
 test('realApi: 만료·틀린 인증번호는 otp_expired 로, 발송 제한은 rate_limited 로 구분한다', async () => {
+  const getSession = jest.fn().mockResolvedValue({data: {session: null}, error: null});
   const verifyOtp = jest.fn().mockResolvedValue({data: {session: null}, error: {code: 'otp_expired', status: 403, message: 'Token has expired or is invalid'}});
   const signInWithOtp = jest.fn().mockResolvedValue({error: {code: 'over_email_send_rate_limit', status: 429, message: 'rate'}});
-  const api = createRealApi({auth: {signInWithOtp, verifyOtp}} as never);
+  const api = createRealApi({auth: {getSession, signInWithOtp, verifyOtp}} as never);
   await expect(api.verifyEmailCode('a@b.c', '000000')).rejects.toMatchObject({reason: 'otp_expired'});
   await expect(api.sendEmailCode('a@b.c')).rejects.toMatchObject({reason: 'rate_limited'});
 });

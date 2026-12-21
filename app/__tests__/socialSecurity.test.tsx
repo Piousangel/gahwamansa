@@ -1,6 +1,7 @@
 // 보안 검토(2026-11-17 social-login-security) 후속 테스트
 import {createRealApi} from '../src/features/realApi';
 import type {SocialAuth} from '../src/features/socialAuth';
+import {OfflineError} from '../src/features/types';
 import {makeNonce, sha256Hex} from '../src/lib/sha256';
 
 const social = (over: Partial<SocialAuth> = {}): SocialAuth => ({
@@ -13,29 +14,52 @@ const social = (over: Partial<SocialAuth> = {}): SocialAuth => ({
 });
 
 type Sess = {user: {id: string; is_anonymous?: boolean; app_metadata?: Record<string, unknown>}} | null;
-function sb(opts: {session: Sess; parentProfile?: boolean; deleteError?: boolean}) {
+function sb(opts: {
+  session: Sess;
+  parentProfile?: boolean;
+  deleteError?: boolean;
+  sessionError?: {message: string};
+  profileError?: {message: string; code?: string};
+  discardReject?: boolean;
+  signOutReject?: boolean;
+}) {
   const calls: string[] = [];
   const builder: Record<string, unknown> = {};
   for (const m of ['select', 'eq']) {
     builder[m] = () => builder;
   }
-  builder.maybeSingle = async () => ({data: opts.parentProfile ? {id: 'p'} : null, error: null});
+  builder.maybeSingle = async () =>
+    opts.profileError ? {data: null, error: opts.profileError} : {data: opts.parentProfile ? {id: 'p'} : null, error: null};
   const client = {
     calls,
     auth: {
-      getSession: async () => ({data: {session: opts.session}, error: null}),
+      getSession: async () => (opts.sessionError ? {data: {session: null}, error: opts.sessionError} : {data: {session: opts.session}, error: null}),
       signOut: jest.fn(async (o?: {scope?: string}) => {
         calls.push(`signOut:${o?.scope ?? 'global'}`);
+        if (opts.signOutReject) {
+          throw new Error('signout_failed');
+        }
         return {error: null};
       }),
       signInWithIdToken: jest.fn(async (a: {provider: string}) => {
         calls.push(`idToken:${a.provider}`);
         return {data: {}, error: null};
       }),
+      signInWithOtp: jest.fn(async () => {
+        calls.push('otp:send');
+        return {error: null};
+      }),
+      verifyOtp: jest.fn(async () => {
+        calls.push('otp:verify');
+        return {data: {session: {}}, error: null};
+      }),
     },
     from: () => builder,
     rpc: jest.fn(async (name: string) => {
       calls.push(`rpc:${name}`);
+      if (name === 'discard_anonymous_session' && opts.discardReject) {
+        throw new Error('discard_failed');
+      }
       if (name === 'delete_my_account') {
         return opts.deleteError ? {data: null, error: {code: 'P0001', message: 'no_profile'}} : {data: {scope: 'child'}, error: null};
       }
@@ -54,10 +78,46 @@ test('연결된 어르신(익명+parent 프로필) 기기는 API 에서도 소�
   expect(c.calls).not.toContain('idToken:kakao');
 });
 
+test('연결된 어르신(익명+parent 프로필) 기기는 API 에서도 이메일 OTP 발송·검증을 막는다', async () => {
+  const c1 = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: true});
+  await expect(createRealApi(c1 as never).sendEmailCode('kid@example.test')).rejects.toMatchObject({reason: 'parent_device'});
+  expect(c1.calls).toEqual([]);
+
+  const c2 = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: true});
+  await expect(createRealApi(c2 as never).verifyEmailCode('kid@example.test', '123456')).rejects.toMatchObject({reason: 'parent_device'});
+  expect(c2.calls).toEqual([]);
+});
+
 test('프로필 없는 익명 세션이면 SDK 로그인 뒤 서버에서 정리하고(로컬 로그아웃) 교환한다', async () => {
   const c = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: false});
   await createRealApi(c as never, social()).signInWithSocial('google');
   expect(c.calls).toEqual(['rpc:discard_anonymous_session', 'signOut:local', 'idToken:google']);
+});
+
+test('프로필 없는 익명 세션이면 이메일 OTP 발송 때는 세션을 유지하고, 검증 직전에 서버 정리 + 로컬 로그아웃한다', async () => {
+  const c1 = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: false});
+  await createRealApi(c1 as never).sendEmailCode('kid@example.test');
+  expect(c1.calls).toEqual(['otp:send']);
+
+  const c2 = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: false});
+  await createRealApi(c2 as never).verifyEmailCode('kid@example.test', '123456');
+  expect(c2.calls).toEqual(['rpc:discard_anonymous_session', 'signOut:local', 'otp:verify']);
+});
+
+test('이메일 OTP 검증: 익명 정리나 로컬 로그아웃이 실패해도 로그인을 막지 않는다', async () => {
+  const c = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: false, discardReject: true, signOutReject: true});
+  await createRealApi(c as never).verifyEmailCode('kid@example.test', '123456');
+  expect(c.calls).toEqual(['rpc:discard_anonymous_session', 'signOut:local', 'otp:verify']);
+});
+
+test('이메일 OTP: 오프라인(세션·프로필 조회 끊김)이면 익명 세션을 지우지 않고 끊김 오류로 멈춘다', async () => {
+  const c1 = sb({session: null, sessionError: {message: 'Network request failed'}});
+  await expect(createRealApi(c1 as never).sendEmailCode('kid@example.test')).rejects.toBeInstanceOf(OfflineError);
+  expect(c1.calls).toEqual([]);
+
+  const c2 = sb({session: {user: {id: 'a', is_anonymous: true}}, profileError: {message: 'Network request failed'}});
+  await expect(createRealApi(c2 as never).verifyEmailCode('kid@example.test', '123456')).rejects.toBeInstanceOf(OfflineError);
+  expect(c2.calls).toEqual([]);
 });
 
 test('익명이 아닌 세션·세션 없음은 정리하지 않는다', async () => {
@@ -67,6 +127,15 @@ test('익명이 아닌 세션·세션 없음은 정리하지 않는다', async (
   const c2 = sb({session: {user: {id: 'c', is_anonymous: false}}});
   await createRealApi(c2 as never, social()).signInWithSocial('google');
   expect(c2.calls).toEqual(['idToken:google']);
+
+  const e1 = sb({session: null});
+  await createRealApi(e1 as never).sendEmailCode('kid@example.test');
+  await createRealApi(e1 as never).verifyEmailCode('kid@example.test', '123456');
+  expect(e1.calls).toEqual(['otp:send', 'otp:verify']);
+  const e2 = sb({session: {user: {id: 'c', is_anonymous: false}}});
+  await createRealApi(e2 as never).sendEmailCode('kid@example.test');
+  await createRealApi(e2 as never).verifyEmailCode('kid@example.test', '123456');
+  expect(e2.calls).toEqual(['otp:send', 'otp:verify']);
 });
 
 test('취소하면 고아 정리도 하지 않는다(세션 유지)', async () => {
@@ -158,7 +227,6 @@ test('#208 리드: 지우기 RPC 는 30초에 요청 자체를 끊는다(abortSi
       jest.advanceTimersByTime(1000);
       await flush();
     }
-    const {OfflineError} = require('../src/features/types');
     expect(err).toBeInstanceOf(OfflineError);
     expect(signal && (signal as AbortSignal).aborted).toBe(true);
     expect(s.unlinkKakao).not.toHaveBeenCalled();
