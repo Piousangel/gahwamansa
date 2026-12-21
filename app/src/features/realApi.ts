@@ -205,7 +205,7 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
   // 프로필 없는 익명 세션(미연결 열람)이면 그 사용자를 돌려줘 실제 로그인 직전에 정리할 수 있게 한다.
   const checkAnonBeforeChildLogin = async (what: 'social_login' | 'send_email_code' | 'verify_email_code') => {
     const {data: cur, error: se} = await sb.auth.getSession();
-    if (se) throw new OfflineError(`세션 확인: ${se.message}`);
+    if (se) fail('세션 확인', se);
     const anon = cur.session?.user.is_anonymous ? cur.session.user : null;
     if (anon) {
       const {data: p, error: pe} = await sb.from('profiles').select('id').eq('user_id', anon.id).eq('role', 'parent').maybeSingle();

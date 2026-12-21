@@ -4,7 +4,7 @@ import {render, screen, waitFor} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
 import {roleText} from '../src/ui/ds/roles';
-import {pressCourseNext} from '../testUtils/flow';
+import {press, pressCourseNext} from '../testUtils/flow';
 import {setupWarmAppRoot} from '../testUtils/warm';
 import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
 
@@ -88,4 +88,42 @@ test('[정했어요] 비활성 이유는 「한쪽을 고르면 눌려요」, �
   expect(btn.props.accessibilityHint).toBe('한쪽을 고르면 눌려요');
   expect(btn.props.accessibilityHint).not.toContain('하나를');
   expect(hint).toBe('정답은 없어요. 하나를 눌러 주세요');
+});
+
+describe('P5 보기 전용(ReviewChoice) 큰 글씨 200% 줄바꿈(flexWrap·tagBelow)', () => {
+  async function toQuestionReview(scale: number) {
+    mockFontScale = scale;
+    render(<AppRoot api={createFakeApi({linked: true, consented: true, completedSteps: ['photo', 'question', 'hangul'], answeredChoice: 'A'})} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+    await press(/^둘 중 고르기, 했어요, \d+일$/);
+    await waitFor(() => screen.getByTestId('review-choice-A'));
+  }
+
+  test('100%: flexWrap 으로 좁을 때 줄바꿈 허용, 기본은 flexBasis 120·flexShrink 1 로 옆 배치', async () => {
+    await toQuestionReview(1);
+    const card = StyleSheet.flatten(screen.getByTestId('review-choice-A').props.style);
+    const body = StyleSheet.flatten(screen.getByTestId('review-choice-A-body').props.style);
+    expect(card.flexWrap).toBe('wrap');
+    expect(card.alignContent).toBe('center');
+    expect(body.flexGrow).toBe(1);
+    expect(body.flexShrink).toBe(1);
+    expect(body.flexBasis).toBe(120);
+    expect(screen.getByTestId('review-choice-A-tag')).toBeTruthy();
+    expect(screen.getByLabelText('고르신 답, 봄')).toBeTruthy();
+  });
+
+  test.each([1.5, 2])('글자 %s배: tagBelow 로 보기 텍스트가 한 줄 전체(flexBasis 100%, flexShrink 0), 태그는 다음 줄로', async scale => {
+    await toQuestionReview(scale);
+    const cardA = StyleSheet.flatten(screen.getByTestId('review-choice-A').props.style);
+    const bodyA = StyleSheet.flatten(screen.getByTestId('review-choice-A-body').props.style);
+    const bodyB = StyleSheet.flatten(screen.getByTestId('review-choice-B-body').props.style);
+    expect(cardA.flexWrap).toBe('wrap');
+    expect(cardA.alignContent).toBe('center');
+    expect(bodyA.flexBasis).toBe('100%');
+    expect(bodyA.flexShrink).toBe(0);
+    expect(bodyB.flexBasis).toBe('100%');
+    expect(bodyB.flexShrink).toBe(0);
+    expect(screen.getByTestId('review-choice-A-tag')).toBeTruthy();
+    expect(screen.getByLabelText('고르신 답, 봄')).toBeTruthy();
+  });
 });

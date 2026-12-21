@@ -1,7 +1,10 @@
 import React from 'react';
-import {AccessibilityInfo, BackHandler} from 'react-native';
+import {AccessibilityInfo, BackHandler, ScrollView, StyleSheet} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
+import {PhotoZoom} from '../src/features/course/PhotoZoom';
+import {size, space} from '../src/ui/tokens';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
 import {createPrefs, setPrefsForTest, type Prefs} from '../src/lib/prefs';
 import {memoryStore} from '../src/lib/kvStore';
@@ -167,4 +170,61 @@ test('포커스: 열면 사진 라벨로, 닫으면 폴라로이드로. 읽기 �
   send.mockClear();
   await press('닫기');
   await waitFor(() => expect(focusedIds()).toContain('photo-polaroid'));
+});
+
+test('320×640 200% 장문 캡션: 상단 닫기는 고정되고 사진·캡션 본문은 세로 스크롤 가능(재오픈 시 맨 위로 복귀)', async () => {
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  const longCaption =
+    '봄바람이 살랑살랑 불어오는 오래된 마을 입구 커다란 느티나무 아래에서 이웃들과 함께 차를 마시며 옛이야기를 나누는 따뜻한 오후 풍경';
+  const metrics = {frame: {x: 0, y: 0, width: 320, height: 640}, insets: {top: 24, bottom: 24, left: 0, right: 0}};
+  const onClose = jest.fn();
+  const {rerender} = render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <PhotoZoom visible uri="https://example.test/photo.jpg" caption={longCaption} onClose={onClose} />
+    </SafeAreaProvider>,
+  );
+  await waitFor(() => screen.getByTestId('zoom-scroll'));
+
+  const root = screen.getByTestId('zoom-view');
+  const scroll = screen.getByTestId('zoom-scroll');
+  const closeBtn = screen.getByRole('button', {name: '닫기'});
+  const rootStyle = StyleSheet.flatten(root.props.style);
+  const scrollStyle = StyleSheet.flatten(scroll.props.style);
+  const contentStyle = StyleSheet.flatten(scroll.props.contentContainerStyle);
+  const closeStyle = StyleSheet.flatten(typeof closeBtn.props.style === 'function' ? closeBtn.props.style({pressed: false}) : closeBtn.props.style);
+
+  // 상단 닫기 버튼 영역을 비워 두고(고정) 본문은 ScrollView 로 스크롤한다
+  expect(rootStyle.paddingTop).toBeGreaterThanOrEqual(metrics.insets.top + space.sm + size.touchMin);
+  expect(closeStyle.position).toBe('absolute');
+  expect(closeStyle.top).toBe(metrics.insets.top + space.sm);
+  expect(closeStyle.minHeight).toBeGreaterThanOrEqual(size.touchMin);
+  expect(scrollStyle.flex).toBe(1);
+  expect(contentStyle.flexGrow).toBe(1);
+  expect(contentStyle.justifyContent).toBe('center');
+  expect(contentStyle.paddingBottom).toBeGreaterThanOrEqual(metrics.insets.bottom + space.lg);
+
+  // 사진·장문 캡션·AI 표기는 스크롤 본문 안에 있고, 닫기 버튼은 스크롤 밖(고정)에 있다
+  const insideScroll = scroll.findAll(n => n.props?.testID === 'zoom-photo');
+  expect(insideScroll.length).toBeGreaterThan(0);
+  expect(scroll.findAll(n => n.props?.accessibilityLabel === '닫기')).toHaveLength(0);
+  expect(screen.getByLabelText(`사진 크게 보기, ${longCaption}, AI가 만든 그림`)).toBeTruthy();
+
+  // 다시 열 때 스크롤 위치를 맨 위로 되돌린다
+  scrollTo.mockClear();
+  await act(async () => {
+    rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <PhotoZoom visible={false} uri="https://example.test/photo.jpg" caption={longCaption} onClose={onClose} />
+      </SafeAreaProvider>,
+    );
+  });
+  await act(async () => {
+    rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <PhotoZoom visible uri="https://example.test/photo.jpg" caption={longCaption} onClose={onClose} />
+      </SafeAreaProvider>,
+    );
+  });
+  expect(scrollTo).toHaveBeenCalledWith({y: 0, animated: false});
 });
