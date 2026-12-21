@@ -1,7 +1,7 @@
 // 보안 검토(2026-11-17 social-login-security) 후속 테스트
 import {createRealApi} from '../src/features/realApi';
 import type {SocialAuth} from '../src/features/socialAuth';
-import {OfflineError} from '../src/features/types';
+import {OfflineError, ServerError} from '../src/features/types';
 import {makeNonce, sha256Hex} from '../src/lib/sha256';
 
 const social = (over: Partial<SocialAuth> = {}): SocialAuth => ({
@@ -14,16 +14,20 @@ const social = (over: Partial<SocialAuth> = {}): SocialAuth => ({
 });
 
 type Sess = {user: {id: string; is_anonymous?: boolean; app_metadata?: Record<string, unknown>}} | null;
+type SbErr = {message: string; code?: string; status?: number; name?: string};
 function sb(opts: {
   session: Sess;
   parentProfile?: boolean;
   deleteError?: boolean;
-  sessionError?: {message: string};
-  profileError?: {message: string; code?: string};
+  sessionError?: SbErr;
+  profileError?: SbErr;
+  verifyOtpErrors?: (SbErr | null)[];
   discardReject?: boolean;
   signOutReject?: boolean;
 }) {
   const calls: string[] = [];
+  let currentSession: Sess = opts.session;
+  const verifyQueue = opts.verifyOtpErrors ? [...opts.verifyOtpErrors] : null;
   const builder: Record<string, unknown> = {};
   for (const m of ['select', 'eq']) {
     builder[m] = () => builder;
@@ -33,12 +37,13 @@ function sb(opts: {
   const client = {
     calls,
     auth: {
-      getSession: async () => (opts.sessionError ? {data: {session: null}, error: opts.sessionError} : {data: {session: opts.session}, error: null}),
+      getSession: async () => (opts.sessionError ? {data: {session: null}, error: opts.sessionError} : {data: {session: currentSession}, error: null}),
       signOut: jest.fn(async (o?: {scope?: string}) => {
         calls.push(`signOut:${o?.scope ?? 'global'}`);
         if (opts.signOutReject) {
           throw new Error('signout_failed');
         }
+        currentSession = null;
         return {error: null};
       }),
       signInWithIdToken: jest.fn(async (a: {provider: string}) => {
@@ -51,6 +56,12 @@ function sb(opts: {
       }),
       verifyOtp: jest.fn(async () => {
         calls.push('otp:verify');
+        if (verifyQueue && verifyQueue.length > 0) {
+          const err = verifyQueue.shift() ?? null;
+          if (err) {
+            return {data: {session: null}, error: err};
+          }
+        }
         return {data: {session: {}}, error: null};
       }),
     },
@@ -70,21 +81,21 @@ function sb(opts: {
 }
 
 // ---- #4 어르신 기기 차단을 API 에도, 고아 익명 정리
-test('연결된 어르신(익명+parent 프로필) 기기는 API 에서도 소셜 로그인을 막는다(SDK 호출 없음)', async () => {
+test('연결된 어르신(익명+parent 프로필) 기기는 API 에서도 소셜 로그인을 막는다(SDK 호출 없음, code SOCIAL)', async () => {
   const c = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: true});
   const s = social();
-  await expect(createRealApi(c as never, s).signInWithSocial('kakao')).rejects.toMatchObject({reason: 'parent_device'});
+  await expect(createRealApi(c as never, s).signInWithSocial('kakao')).rejects.toMatchObject({reason: 'parent_device', code: 'SOCIAL'});
   expect(s.kakao).not.toHaveBeenCalled();
   expect(c.calls).not.toContain('idToken:kakao');
 });
 
-test('연결된 어르신(익명+parent 프로필) 기기는 API 에서도 이메일 OTP 발송·검증을 막는다', async () => {
+test('연결된 어르신(익명+parent 프로필) 기기는 API 에서도 이메일 OTP 발송·검증을 막는다(code EMAIL)', async () => {
   const c1 = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: true});
-  await expect(createRealApi(c1 as never).sendEmailCode('kid@example.test')).rejects.toMatchObject({reason: 'parent_device'});
+  await expect(createRealApi(c1 as never).sendEmailCode('kid@example.test')).rejects.toMatchObject({reason: 'parent_device', code: 'EMAIL'});
   expect(c1.calls).toEqual([]);
 
   const c2 = sb({session: {user: {id: 'a', is_anonymous: true}}, parentProfile: true});
-  await expect(createRealApi(c2 as never).verifyEmailCode('kid@example.test', '123456')).rejects.toMatchObject({reason: 'parent_device'});
+  await expect(createRealApi(c2 as never).verifyEmailCode('kid@example.test', '123456')).rejects.toMatchObject({reason: 'parent_device', code: 'EMAIL'});
   expect(c2.calls).toEqual([]);
 });
 
@@ -115,9 +126,69 @@ test('이메일 OTP: 오프라인(세션·프로필 조회 끊김)이면 익명 
   await expect(createRealApi(c1 as never).sendEmailCode('kid@example.test')).rejects.toBeInstanceOf(OfflineError);
   expect(c1.calls).toEqual([]);
 
+  const c1b = sb({session: null, sessionError: {name: 'AuthRetryableFetchError', status: 0, message: 'fetch failed'}});
+  await expect(createRealApi(c1b as never).verifyEmailCode('kid@example.test', '123456')).rejects.toBeInstanceOf(OfflineError);
+  expect(c1b.calls).toEqual([]);
+
   const c2 = sb({session: {user: {id: 'a', is_anonymous: true}}, profileError: {message: 'Network request failed'}});
   await expect(createRealApi(c2 as never).verifyEmailCode('kid@example.test', '123456')).rejects.toBeInstanceOf(OfflineError);
   expect(c2.calls).toEqual([]);
+});
+
+test('세션 확인 비네트워크 AuthApiError(400 refresh_token_not_found·500)는 OfflineError 가 아니라 ServerError 로 분류한다', async () => {
+  const auth400 = {name: 'AuthApiError', status: 400, code: 'refresh_token_not_found', message: 'Invalid Refresh Token: Refresh Token Not Found'};
+  const c1 = sb({session: null, sessionError: auth400});
+  const s1 = social();
+  const e1 = await createRealApi(c1 as never, s1).signInWithSocial('kakao').catch(e => e);
+  expect(e1).toBeInstanceOf(ServerError);
+  expect(e1).not.toBeInstanceOf(OfflineError);
+  expect(e1).toMatchObject({code: 'refresh_token_not_found'});
+  expect(s1.kakao).not.toHaveBeenCalled();
+  expect(c1.calls).toEqual([]);
+
+  const c2 = sb({session: null, sessionError: auth400});
+  await expect(createRealApi(c2 as never).sendEmailCode('kid@example.test')).rejects.toBeInstanceOf(ServerError);
+  expect(c2.calls).toEqual([]);
+
+  const auth500 = {name: 'AuthApiError', status: 500, message: 'Internal server error'};
+  const c3 = sb({session: null, sessionError: auth500});
+  const e3 = await createRealApi(c3 as never).verifyEmailCode('kid@example.test', '123456').catch(e => e);
+  expect(e3).toBeInstanceOf(ServerError);
+  expect(e3).not.toBeInstanceOf(OfflineError);
+  expect(c3.calls).toEqual([]);
+});
+
+test('프로필 조회 PGRST301 오류는 ServerError 로 멈추고 익명 정리·로그인을 호출하지 않는다(calls=[])', async () => {
+  const pgrst = {code: 'PGRST301', message: 'JWT expired'};
+  const c1 = sb({session: {user: {id: 'a', is_anonymous: true}}, profileError: pgrst});
+  const s1 = social();
+  await expect(createRealApi(c1 as never, s1).signInWithSocial('kakao')).rejects.toMatchObject({code: 'PGRST301'});
+  await expect(createRealApi(c1 as never, s1).signInWithSocial('kakao')).rejects.toBeInstanceOf(ServerError);
+  expect(s1.kakao).not.toHaveBeenCalled();
+  expect(c1.calls).toEqual([]);
+
+  const c2 = sb({session: {user: {id: 'a', is_anonymous: true}}, profileError: pgrst});
+  await expect(createRealApi(c2 as never).sendEmailCode('kid@example.test')).rejects.toBeInstanceOf(ServerError);
+  expect(c2.calls).toEqual([]);
+
+  const c3 = sb({session: {user: {id: 'a', is_anonymous: true}}, profileError: pgrst});
+  await expect(createRealApi(c3 as never).verifyEmailCode('kid@example.test', '123456')).rejects.toBeInstanceOf(ServerError);
+  expect(c3.calls).toEqual([]);
+});
+
+test('verifyEmailCode: dropAnon 직후 otp_expired 로 실패하고 재시도하면 discard_anonymous_session 을 중복 호출하지 않는다', async () => {
+  const c = sb({
+    session: {user: {id: 'a', is_anonymous: true}},
+    parentProfile: false,
+    verifyOtpErrors: [{code: 'otp_expired', status: 403, message: 'Token has expired or is invalid'}, null],
+  });
+  const api = createRealApi(c as never);
+  await expect(api.verifyEmailCode('kid@example.test', '000000')).rejects.toMatchObject({reason: 'otp_expired', code: 'otp_expired'});
+  expect(c.calls).toEqual(['rpc:discard_anonymous_session', 'signOut:local', 'otp:verify']);
+
+  await api.verifyEmailCode('kid@example.test', '123456');
+  expect(c.calls).toEqual(['rpc:discard_anonymous_session', 'signOut:local', 'otp:verify', 'otp:verify']);
+  expect(c.calls.filter(x => x === 'rpc:discard_anonymous_session')).toHaveLength(1);
 });
 
 test('익명이 아닌 세션·세션 없음은 정리하지 않는다', async () => {

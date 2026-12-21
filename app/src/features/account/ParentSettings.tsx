@@ -80,6 +80,16 @@ export function ParentSettings() {
   const fromDeclined = route.params?.expand === 'resume' && !consented && linked;
   const [confirm, setConfirm] = useState<Confirm>(fromDeclined ? 'resume' : 'none');
   const resumeTitleRef = useRef<React.ComponentRef<typeof View>>(null);
+  // StopShareConfirm 과 대칭: fromDeclined 첫 진입은 Screen initialFocusRef 가 처리하고, 그 외 모든 경로에서 confirm === 'resume' 으로 펼쳐질 때 제목으로 포커스 이동
+  const prevConfirm = useRef<Confirm>(confirm);
+  useEffect(() => {
+    const prev = prevConfirm.current;
+    prevConfirm.current = confirm;
+    if (confirm === 'resume' && prev !== 'resume') {
+      return focusLater(() => resumeTitleRef.current);
+    }
+    return undefined;
+  }, [confirm]);
   // 감사 M3: 확인 패널이 열리면 패널 끝(실행 버튼)까지 보이게 본문을 스크롤한다(하단 고정 '돌아가기'에 가려지지 않게)
   const scroll = useRef<ScreenScroll>(null);
   const showPanel = (top: number, bottom: number) => {
@@ -141,7 +151,7 @@ export function ParentSettings() {
                     open: true,
                     node: (
                       <View testID="settings-confirm" style={styles.confirm}>
-                        <View ref={resumeTitleRef} accessible accessibilityRole="header" accessibilityLabel={t.resume_confirm}>
+                        <View ref={resumeTitleRef} testID="settings-confirm-title" accessible accessibilityRole="header" accessibilityLabel={t.resume_confirm}>
                           <Text20 size={26} weight="bold">{t.resume_confirm}</Text20>
                         </View>
                         {/* P2 v6 리뷰: '보여 줄게요'는 CONSENT_VERSION 으로 기록된다 → 그 버전 동의 화면과 같은 다섯 줄(같은 글자)을 버튼 앞에 보인다.

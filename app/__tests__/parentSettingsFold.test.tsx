@@ -4,8 +4,10 @@
  * 단위 = 묶음 제목 · 보여 주는 범위 문장마다 · 행 하나씩(알림 행 묶음·앱 정보 행 묶음은 한 단위). 묶음 제목은 다음 단위와 붙여 민다(glue).
  * 접힘 기준 = 본문 영역 − '더 있음' 띠 24(하단 [돌아가기]가 있어 띠 아래 여백 0). 단위 사이 16 은 단위 위 안쪽 여백(높이에 포함)이다.
  */
-import {StyleSheet} from 'react-native';
-import {act, fireEvent, screen, waitFor} from '@testing-library/react-native';
+import React from 'react';
+import {AccessibilityInfo, StyleSheet} from 'react-native';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {press} from '../testUtils/flow';
 import {copy} from '../src/copy/copy';
@@ -116,5 +118,50 @@ describe('리뷰 N55: 펼친 칸(확인·알림·오류 줄)은 접힘 단위가
     expect(mt('settings-unit-confirm')).toBeUndefined();
     expect(mt('settings-unit-preview')).toBeUndefined();
     expect(mt('settings-unit-group-sound')).toBe(400 - 332 + 1); // 펼친 동안은 쉬는 화면의 접힘 그대로
+  });
+});
+
+describe('다시 보여 주기(confirm === resume) 펼침 시 제목 포커스 이동 대칭화', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    (AccessibilityInfo.isScreenReaderEnabled as unknown as jest.Mock).mockImplementation(() => Promise.resolve(false));
+  });
+
+  const focusedTitleCalls = (send: jest.SpyInstance) =>
+    send.mock.calls.filter(
+      ([n, ev]) => ev === 'focus' && (n as {props?: {testID?: string; accessibilityLabel?: string}})?.props?.testID === 'settings-confirm-title',
+    );
+
+  test('일반 설정 진입에서 [다시 보여 주기]를 누르면 StopShareConfirm 과 대칭으로 확인 제목으로 초점이 이동한다', async () => {
+    await renderParentScreen({api: createFakeApi({linked: true, consented: false})});
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    await press('다시 보여 주기');
+    const title = await waitFor(() => screen.getByTestId('settings-confirm-title'));
+    expect(title.props.accessibilityRole).toBe('header');
+    expect(title.props.accessibilityLabel).toBe(copy.settings.resume_confirm);
+    await waitFor(() => expect(focusedTitleCalls(send)).toHaveLength(1));
+
+    // 닫고 다시 열어도 제목으로 초점이 다시 이동한다
+    send.mockClear();
+    await press(copy.settings.keep);
+    expect(screen.queryByTestId('settings-confirm')).toBeNull();
+    await press('다시 보여 주기');
+    await waitFor(() => expect(focusedTitleCalls(send)).toHaveLength(1));
+  });
+
+  test('fromDeclined(P3 다시 정하기) 진입은 첫 포커스 중복 없이 1회, 닫고 다시 펼치면 제목으로 초점이 이동한다', async () => {
+    (AccessibilityInfo.isScreenReaderEnabled as unknown as jest.Mock).mockImplementation(() => Promise.resolve(true));
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    render(<AppRoot api={createFakeApi({linked: true, consented: false})} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+    await press('다시 정하기');
+    await waitFor(() => screen.getByTestId('settings-confirm-title'));
+    await waitFor(() => expect(focusedTitleCalls(send)).toHaveLength(1));
+
+    send.mockClear();
+    await press(copy.settings.keep);
+    expect(screen.queryByTestId('settings-confirm')).toBeNull();
+    await press('다시 보여 주기');
+    await waitFor(() => expect(focusedTitleCalls(send)).toHaveLength(1));
   });
 });

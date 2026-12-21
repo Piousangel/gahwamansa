@@ -121,8 +121,8 @@ export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentP
         dock={{primary: {label: copy.review.back, accessibilityHint: copy.nav.back_course_a11y, onPress: toCourseHome}}}>
         {headline}
         <Text role="title">{title}</Text>
-        <ReviewChoice label={q.option_a} chosen={saved === 'A'} />
-        <ReviewChoice label={q.option_b} chosen={saved === 'B'} />
+        <ReviewChoice testID="review-choice-A" label={q.option_a} chosen={saved === 'A'} tagBelow={large} />
+        <ReviewChoice testID="review-choice-B" label={q.option_b} chosen={saved === 'B'} tagBelow={large} />
       </DsScreen>
     );
   }
@@ -186,15 +186,20 @@ export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentP
 }
 
 // 보기 전용 선택지 칸(누르지 않음). 고른 쪽은 '고른 답' + ✓(P5 고른 표시와 같은 모양: 테두리 5·면), 읽기 "고른 답, 봄"
-function ReviewChoice({label, chosen}: {label: string; chosen: boolean}) {
+// 일반 선택지(Choice look="answer")와 같은 flexWrap·tagBelow 규칙: 150% 이상에서는 글이 한 줄 전체(flexBasis 100%, flexShrink 0)를 차지해
+// '✓ 고르신 답'이 아래 줄로 내려가며 320×640·200%에서도 글이 가로로 잘리거나 한 글자씩 꺾이지 않는다.
+function ReviewChoice({label, chosen, tagBelow, testID}: {label: string; chosen: boolean; tagBelow?: boolean; testID?: string}) {
   return (
     <View
+      testID={testID}
       accessible
       accessibilityLabel={chosen ? copy.review.chosen_a11y.split('{값}').join(label) : label}
       style={[styles.card, chosen ? styles.chosen : null]}>
-      <Text role="title" style={styles.grow}>{label}</Text>
+      <View testID={testID ? `${testID}-body` : undefined} style={[styles.reviewBody, tagBelow ? styles.reviewBodyFull : null]}>
+        <Text role="title">{label}</Text>
+      </View>
       {chosen ? (
-        <View style={styles.tag}>
+        <View testID={testID ? `${testID}-tag` : undefined} style={styles.tag}>
           <Icon name="icon-check" size={28} color={ds.color.doneInk} />
           <Text role="bodyLg" tone="done">{copy.review.chosen}</Text>
         </View>
@@ -207,8 +212,9 @@ const styles = StyleSheet.create({
   // 읽어 주는 중 표시: 옅은 하늘 면(글 폭·줄바꿈이 움직이지 않게 면만, 리뷰). 글자 inkTitle·inkSub 는 infoSoft 위 허용 짝
   readBar: {borderRadius: 8},
   reading: {backgroundColor: ds.color.infoSoft},
-  card: {minHeight: 96, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: ds.radius.select, borderWidth: 1.5, borderColor: ds.color.line, backgroundColor: ds.color.card, paddingVertical: 14, paddingHorizontal: 20},
+  card: {minHeight: 96, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: 10, borderRadius: ds.radius.select, borderWidth: 1.5, borderColor: ds.color.line, backgroundColor: ds.color.card, paddingVertical: 14, paddingHorizontal: 20},
   chosen: {borderWidth: 5, borderColor: ds.color.action, backgroundColor: ds.color.actionSoft, paddingHorizontal: 16.5, paddingVertical: 10.5},
-  grow: {flex: 1},
+  reviewBody: {flexGrow: 1, flexShrink: 1, flexBasis: 120},
+  reviewBodyFull: {flexBasis: '100%', flexShrink: 0},
   tag: {flexDirection: 'row', alignItems: 'center', gap: 8},
 });
