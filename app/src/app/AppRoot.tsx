@@ -108,8 +108,9 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   }, [api, restore, role, tick]);
 
   // 포그라운드 복귀: 코스 상태(날짜가 바뀌었을 수도 있음)를 서버 기준으로 다시 맞춘다.
+  // role prop 은 개발자 메뉴·테스트에서만 주어지고 실제 실행(production/staging)은 who 상태가 결정한다.
   useEffect(() => {
-    if (role !== 'parent') {
+    if (who !== 'parent') {
       return;
     }
     const sub = AppState.addEventListener('change', s => {
@@ -118,7 +119,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       }
     });
     return () => sub.remove();
-  }, [role, sync]);
+  }, [who, sync]);
 
   const value = useMemo(
     () => ({
