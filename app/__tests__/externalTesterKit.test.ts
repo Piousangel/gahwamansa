@@ -76,16 +76,19 @@ test('대괄호 버튼 이름은 모두 앱 문구 또는 Play 화면 말 중 �
   // 빈 목록 헛통과 방지: 온보딩 메일·교환 모집글에 실제 앱 버튼 대조가 충분히 들어 있어야 한다
   expect(labels(BLOCKS['ext:solo-mail']).length).toBeGreaterThanOrEqual(15);
   expect(labels(BLOCKS['ext:exchange-post']).length).toBeGreaterThanOrEqual(8);
+  // 미연결 부모님 설정(!linked, ParentSettings.tsx)에는 [모두 지우기] 행이 렌더링되지 않으므로 solo-mail 에서 안내하면 안 된다
+  expect(labels(BLOCKS['ext:solo-mail'])).not.toContain('모두 지우기');
+  expect(BLOCKS['ext:solo-mail']).not.toContain('[모두 지우기]');
 });
 
-test('모든 문안 블록에 가드레일 금지어·앱 공통 금지어·미검증 시간 약속이 없다', () => {
+test('모든 문안 블록에 가드레일 금지어·앱 공통 금지어·판단어·미검증 시간 약속이 없고 AI 표기가 단일 기준과 맞는다', () => {
   // guardrails.md §1(=site/join/page.test.js · handoutButtons.test.ts 와 같은 목록)
   const bannedWords = [
     '효도', '불효', '후회하기 전에', '안부', '안심', '실시간', '지켜', '했는지 확인', '소식 없음', '연속',
     '치매', '두뇌', '뇌 건강', '인지 기능', '기억력', '노인', '깜빡', '잘하셨어요', '숙제', '귀여워',
     '무조건', '평생', '1위', '효과 보장', '돌봄', '실버', '케어',
   ];
-  // copyBan.test.ts BANNED_EVERYWHERE + 20번 12-13 결정(하루 몇 분 시간 약속 금지)
+  // copyBan.test.ts BANNED_EVERYWHERE + storeCopyJudge.test.ts 판단어 + 20번 12-13 결정(하루 몇 분 시간 약속 금지)
   const bannedPatterns = [
     /아직/,
     /못 ?했/,
@@ -93,6 +96,7 @@ test('모든 문안 블록에 가드레일 금지어·앱 공통 금지어·미�
     /\d+일째/,
     /틀렸/,
     /치매|치료|예방/,
+    /취향|좋아하시|알아서|마음 ?가는/,
     /하루\s*\d/,
     /하루\s*몇\s*분/,
   ];
@@ -101,6 +105,11 @@ test('모든 문안 블록에 가드레일 금지어·앱 공통 금지어·미�
     ...bannedPatterns.filter(re => re.test(t)).map(re => `${n}: 패턴 ${re}`),
   ]);
   expect(hits).toEqual([]);
+  // guardrails.md §3: AI 표기는 앱 안·밖 모두 'AI가 만든 그림' 하나로 통일한다
+  const badAi = BLOCK_ENTRIES.filter(([, t]) => /AI/.test(t.split('AI가 만든 그림').join(''))).map(([n]) => n);
+  expect(badAi).toEqual([]);
+  expect(BLOCKS['ext:cafe-dm']).toContain('AI가 만든 그림');
+  expect(BLOCKS['ext:community-post']).toContain('AI가 만든 그림');
 });
 
 test('외부 모집 문안(커뮤니티·교환·타팀 이중 동의)은 필수 법률·정책 고지를 모두 담는다', () => {
@@ -108,20 +117,23 @@ test('외부 모집 문안(커뮤니티·교환·타팀 이중 동의)은 필수
   for (const name of recruitment) {
     const t = BLOCKS[name];
     expect(t).toMatch(/만 19세 이상/);
+    expect(t).toMatch(/광고나 홍보에 쓰지 않아요/);
     expect(t).toMatch(/30일 안에 지워요/);
     expect(t).toMatch(/돈이나 선물은 따로 드리지 않아요/);
     expect(t).toMatch(/리뷰나 별점은 부탁드리지 않아요/);
     expect(t).toMatch(/Google 설문지/);
-    expect(t).toMatch(/미국 등 Google 데이터센터가 있는 나라/);
+    expect(t).toMatch(/신청서를 내면 답이 인터넷으로 미국 등 Google 데이터센터가 있는 나라의 서버에 옮겨져, 지우는 때까지 보관돼요/);
     expect(t).toMatch(/초대해 드릴 수 없어요/);
     expect(t).toContain('{모집 페이지 링크}');
   }
-  // 카페 운영진 쪽지에도 비상업·성인·무보상·파기 고지가 있어야 한다
+  // 카페 운영진 쪽지에도 비상업·성인·무보상·파기·국외 보관/미동의 안내가 있어야 한다
   const dm = BLOCKS['ext:cafe-dm'];
   expect(dm).toMatch(/만 19세 이상/);
   expect(dm).toMatch(/30일 안에 지워요/);
   expect(dm).toMatch(/돈이나 선물은 따로 드리지 않아요/);
   expect(dm).toMatch(/리뷰나 별점은 부탁드리지 않아요/);
+  expect(dm).toMatch(/미국 등 Google 서버 보관/);
+  expect(dm).toMatch(/미동의 시 미신청 가능/);
   // 타팀 공동 묶음·몽망이 후속은 명단 무단 이관 금지 및 별도 이중 동의를 명시해야 한다
   const cross = BLOCKS['ext:cross-team-optin'];
   expect(cross).toMatch(/명단을 옮겨 쓰는 것은 아니며/);
@@ -153,18 +165,26 @@ test('발송·게시 문안별 필수 자리표시와 사후 안내 고지가 �
 });
 
 test('문안 블록에 개인정보·하드코딩 주소·금지 채널이 들어 있지 않다', () => {
-  // 허용되는 유일한 고정 URL 은 Google 공식 개인정보 문의처뿐(15번 §3-1)
-  const ALLOWED_URL = 'support.google.com/policies/troubleshooter/2990837';
+  // 허용되는 유일한 고정 URL 은 Google 공식 개인정보 문의처뿐(15번 §3-1, 스킴 포함/미포함 모두 허용)
+  const ALLOWED_URL_RE = /(?:https?:\/\/)?support\.google\.com\/policies\/troubleshooter\/2990837/gi;
   const forbidden = [
     /010[-\s]?\d{3,4}[-\s]?\d{4}/,
     /[\w.+-]+@[\w-]+\.[\w.-]+/, // 실제 메일 주소 금지({문의 메일} 자리표시 사용)
-    /https?:\/\//i, // 실제 링크 하드코딩 금지({모집 페이지 링크}·{테스트 참여 링크} 등 자리표시 사용)
+    /https?:\/\//i, // 스킴 있는 하드코딩 주소 금지({모집 페이지 링크}·{테스트 참여 링크} 등 자리표시 사용)
+    /\b(?:[a-z0-9-]+\.)+(?:com|kr|net|org|gle|ly|me|io|app|co|gg)\b/i, // 스킴 없는 도메인·단축 URL 우회 차단
     /docs\.google\.com\/forms/i,
     /클리앙|유료\s*대행|크몽/,
   ];
-  const hits = BLOCK_ENTRIES.flatMap(([n, t]) => {
-    const cleaned = t.split(ALLOWED_URL).join('');
-    return forbidden.filter(re => re.test(cleaned)).map(re => `${n}: ${re}`);
-  });
+  const findForbidden = (t: string) => {
+    const cleaned = t.replace(ALLOWED_URL_RE, '');
+    return forbidden.filter(re => re.test(cleaned));
+  };
+  const hits = BLOCK_ENTRIES.flatMap(([n, t]) => findForbidden(t).map(re => `${n}: ${re}`));
   expect(hits).toEqual([]);
+  // 헛통과 방지: 스킴 없는 하드코딩 주소는 차단되고, 허용된 Google 문의처(스킴 유무)는 통과한다
+  expect(findForbidden('문의 support.google.com/policies/troubleshooter/2990837')).toEqual([]);
+  expect(findForbidden('문의 https://support.google.com/policies/troubleshooter/2990837')).toEqual([]);
+  for (const leaked of ['gahwamansa.com/join', 'forms.gle/abc123', 'play.google.com/store', 'open.kakao.com/o/test']) {
+    expect(findForbidden(`신청: ${leaked}`).length).toBeGreaterThan(0);
+  }
 });
