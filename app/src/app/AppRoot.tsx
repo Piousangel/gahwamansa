@@ -43,6 +43,8 @@ configureCoverQueue({load: () => prefs().coverDay(), save: day => prefs().setCov
 
 export type Role = 'parent' | 'child';
 type Start = 'loading' | 'Connect' | 'CourseHome' | 'offline';
+// 자정 경과 포그라운드 복귀 시 새 날 코스 홈으로 돌릴 코스 하위 화면(설정·번호 쓰기·동의·지난 날 등 비코스 화면은 유지)
+const COURSE_SUB_ROUTES = new Set(['PhotoStep', 'RecallStep', 'QuestionStep', 'KeyboardStep', 'CourseDone', 'TodayReview']);
 
 // 역할에 따라 어르신 스택 / 자녀 스택 분기. role 을 주지 않으면 첫 화면에서 역할을 고른다(P0·C0).
 // restore: 시작 시 서버에서 이 기기 상태(연결된 어르신 / 로그인한 자녀 / 없음)를 확인해 첫 화면을 정한다(real 모드).
@@ -53,23 +55,45 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const [tick, setTick] = useState(0);
   const contentRef = useRef(content);
   contentRef.current = content;
+  // loadSeqRef: 진행 중 조회보다 늦게 발생한 상태 변경(clear·resetRole·applyStep 등)을 옛 응답이 덮어쓰지 않게 하는 세대 번호
+  const loadSeqRef = useRef(0);
+  // syncingRef: 포그라운드 'active' 연속 이벤트에 의한 중복 sync() 재진입 차단
+  const syncingRef = useRef<Promise<unknown> | null>(null);
 
   // 서버에서 오늘 상태를 다시 불러오는 유일한 경로. 실패는 syncError 하나로 알리고(오프라인/서버 오류 구분),
   // 화면은 이전 값을 유지한다. 성공하면 새 값을, 실패하면 undefined 를 돌려준다.
   const [syncError, setSyncError] = useState<Message | null>(null);
   // first=true 는 코스 홈 진입(start_today, 0024: 날짜가 바뀐 첫 호출에만 콘텐츠 커서 전진). 나머지 다시 받기는 읽기 전용.
-  const load = useCallback(async (first: boolean): Promise<TodayContent | null | undefined> => {
+  const load = useCallback(async (first: boolean, opts?: {resetOnDayChange?: boolean}): Promise<TodayContent | null | undefined> => {
+    const seq = ++loadSeqRef.current;
     try {
       const next = await (first ? api.startToday() : api.getTodayContent());
-      // 미연결 열람은 단계를 서버에 기록하지 않으므로, 같은 날 다시 불러와도 화면에서 한 단계를 지우지 않는다.
-      setContent(prev =>
-        next && !next.linked && prev && !prev.linked && prev.day_index === next.day_index
-          ? {...next, completed_steps: prev.completed_steps}
+      if (seq !== loadSeqRef.current) {
+        return undefined;
+      }
+      const prev = contentRef.current;
+      // 미연결 열람은 단계·넘김을 서버에 기록하지 않으므로, 같은 날 다시 불러와도 화면에서 한 단계·넘긴 표시를 지우지 않는다.
+      setContent(cur =>
+        next && !next.linked && cur && !cur.linked && cur.day_index === next.day_index
+          ? {
+              ...next,
+              completed_steps: cur.completed_steps,
+              ...(cur.skipped_steps ? {skipped_steps: cur.skipped_steps} : {}),
+            }
           : next,
       );
       setSyncError(null);
+      if (opts?.resetOnDayChange && prev && next && prev.day_index !== next.day_index && navRef.isReady()) {
+        const routeName = navRef.getCurrentRoute()?.name;
+        if (routeName && COURSE_SUB_ROUTES.has(routeName)) {
+          navRef.reset({index: 0, routes: [{name: 'CourseHome'}]});
+        }
+      }
       return next;
     } catch (e) {
+      if (seq !== loadSeqRef.current) {
+        return undefined;
+      }
       setSyncError(errorMessage(e));
       return undefined;
     }
@@ -108,17 +132,24 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   }, [api, restore, role, tick]);
 
   // 포그라운드 복귀: 코스 상태(날짜가 바뀌었을 수도 있음)를 서버 기준으로 다시 맞춘다.
+  // role prop 은 개발자 메뉴·테스트에서만 주어지고 실제 실행(production/staging)은 who 상태가 결정한다.
   useEffect(() => {
-    if (role !== 'parent') {
+    if (who !== 'parent') {
       return;
     }
     const sub = AppState.addEventListener('change', s => {
-      if (s === 'active' && contentRef.current !== undefined) {
-        sync();
+      if (s === 'active' && contentRef.current !== undefined && !syncingRef.current) {
+        const pending = load(false, {resetOnDayChange: true});
+        syncingRef.current = pending;
+        pending.finally(() => {
+          if (syncingRef.current === pending) {
+            syncingRef.current = null;
+          }
+        });
       }
     });
     return () => sub.remove();
-  }, [role, sync]);
+  }, [who, load]);
 
   const value = useMemo(
     () => ({
@@ -129,8 +160,12 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       streak: content?.streak ?? 0,
       sync,
       startToday,
-      applyAnswer: (choice: 'A' | 'B') => setContent(c => (c ? {...c, answered_choice: choice} : c)),
-      applyStep: (step: StepName, streak: number, skipped?: boolean) =>
+      applyAnswer: (choice: 'A' | 'B') => {
+        loadSeqRef.current += 1;
+        setContent(c => (c ? {...c, answered_choice: choice} : c));
+      },
+      applyStep: (step: StepName, streak: number, skipped?: boolean) => {
+        loadSeqRef.current += 1;
         setContent(c =>
           c
             ? {
@@ -143,14 +178,16 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
                   : {skipped_steps: [...(c.skipped_steps ?? []).filter(x => x !== step), ...(skipped ? [step] : [])]}),
               }
             : c,
-        ),
+        );
+      },
       five,
       picks,
       setPicks: (patch: Partial<Omit<CoursePicks, 'day'>>) => {
         const day = contentRef.current?.day_index ?? null;
         setRawPicks(prev => ({...(prev.day === day ? prev : EMPTY_PICKS), ...patch, day}));
       },
-      applySaved: (patch: {picked_slot?: number | null; picked_key?: PassOnKey | null}) =>
+      applySaved: (patch: {picked_slot?: number | null; picked_key?: PassOnKey | null}) => {
+        loadSeqRef.current += 1;
         setContent(c =>
           c
             ? {
@@ -159,8 +196,10 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
                 ...(patch.picked_key !== undefined && c.pass_on ? {pass_on: {...c.pass_on, picked_key: patch.picked_key}} : {}),
               }
             : c,
-        ),
+        );
+      },
       setConsented: (v: boolean) => {
+        loadSeqRef.current += 1;
         if (contentRef.current) {
           setContent(c => {
             if (!c) {
@@ -178,6 +217,9 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       },
       syncError,
       clear: () => {
+        loadSeqRef.current += 1;
+        syncingRef.current = null;
+        contentRef.current = undefined;
         setContent(undefined);
         setRawPicks(EMPTY_PICKS);
         localStamps().clear(); // 모두 지우기: 기기 도장 목록(날짜만)도 지운다(기다리지 않음)
@@ -186,6 +228,9 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       resetRole: () => {
         // 처음 화면으로는 데이터를 지우지 않는다(PR #133 리뷰 M1: 뒤로가기로 닿는 길이라 기기 도장이 사라지면 안 된다).
         // 기기 도장을 지우는 것은 '모두 지우기'(clear)뿐
+        loadSeqRef.current += 1;
+        syncingRef.current = null;
+        contentRef.current = undefined;
         clearDevSessions(); // 로그아웃·처음으로: 개발자 메뉴 보관 세션도 지운다
         setContent(undefined);
         setRawPicks(EMPTY_PICKS);
