@@ -42,7 +42,7 @@ const STEPS: StepEntry[] = [
 //   다음 = 누르지 않는 행. 읽기 이름은 보이는 글과 같게(R-14), '다시 보기'는 힌트로.
 // - Dock: 지금 단계 이름(주). 다 마치면 보조 '오늘 코스 다시 보기' → '오늘 한 장'(TodayReviewScreen, D-3).
 export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'CourseHome'>) {
-  const {api, done, content, consented, syncError, sync, five} = useSession();
+  const {api, done, content, consented, syncError, sync, startToday, five} = useSession();
   // 5단계 스위치 경로(기본 켬 O-11, 기획 v2.1 Q7 로 4행): 4행 · A′(다음 행은 이름만) · ③ 뒤 '오늘은 여기까지' · 다 마치면 제목 옆 도장 1개 · 열릴 때 지금 행으로 스크롤.
   // 꺼져 있으면 아래 five 분기는 모두 지나가고 3단계 화면 그대로다
   const steps = five ? FIVE_STEP_ORDER : STEPS;
@@ -181,10 +181,10 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
     </View>
   );
 
-  // 아직 아무것도 못 받았는데 실패: 오류만 보여 준다(오프라인/서버 오류 문구가 다름)
+  // 아직 아무것도 못 받았는데 실패: 오류만 보여 준다(오프라인/서버 오류 문구가 다름). 첫 진입이 실패했으므로 다시 하기도 startToday(커서 전진)
   if (content === undefined && syncError) {
     return (
-      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {label: syncError.button, onPress: sync}}}>
+      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {label: syncError.button, onPress: startToday}}}>
         <View accessibilityLiveRegion="polite">
           <Text role="heading">{syncError.title}</Text>
         </View>
@@ -201,7 +201,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   }
   if (content === null || !content.photo || !content.question) {
     return (
-      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {kind: 'primary', label: appCopy.no_content.button, onPress: sync}}}>
+      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {kind: 'primary', label: appCopy.no_content.button, onPress: startToday}}}>
         <Text role="heading">{appCopy.no_content.title}</Text>
         <Text role="body">{appCopy.no_content.body}</Text>
       </DsScreen>

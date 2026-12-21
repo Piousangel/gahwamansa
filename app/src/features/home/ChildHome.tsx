@@ -25,6 +25,7 @@ import {track, trackDaily, trackOnce} from '../track';
 import {ChildHomeEmpty, useEmptyFold} from './ChildHomeEmpty';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {MonthList, useMonthFold} from '../../shared/MonthList';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 /** 접힘 단위 이름: 카드는 어르신마다, 큰 글자 응원 버튼은 하나(N51) */
 const CHEER_UNIT = 'cheer';
@@ -55,7 +56,7 @@ export function ChildHome() {
   const {info, error, loading, load} = useChildSummary();
   const [sheet, setSheet] = useState(false);
   const cheerButton = useRef<React.ComponentRef<typeof import('react-native').Pressable>>(null); // 시트가 닫히면 화면 읽기 포커스를 이 버튼으로(PR #93 M1)
-  const [making, setMaking] = useState(false);
+  const {busy: making, begin: beginMaking, end: endMaking} = useBusyLatch(); // 같은 틱 두 번 누름(중복 번호 발급·이전 번호 무효화) 차단(AP-14)
   const {show} = useToast();
   const {send, sending} = useSendCheer(api, load, cheerButton); // 토스트가 닫히면 초점을 응원 보내기로(#158 리뷰 M)
   useBootLoading(loading && !info && !error); // 앱 시작 중이면 스플래시 대기 화면이 덮는다
@@ -119,10 +120,9 @@ export function ChildHome() {
   );
 
   const makeCode = async (p: ChildParent) => {
-    if (making) {
+    if (!beginMaking()) {
       return;
     }
-    setMaking(true);
     try {
       const code = await api.issueInviteCode(p.parentId || null);
       track(api, 'invite_code_issued', {purpose: p.parentId ? 'reconnect' : 'parent_code'}); // AC-05
@@ -130,7 +130,7 @@ export function ChildHome() {
     } catch (e) {
       show({text: childErrorMessage(e, h.error).title, kind: 'error', action: {label: h.error.button, onPress: () => makeCode(p)}});
     } finally {
-      setMaking(false);
+      endMaking();
     }
   };
 

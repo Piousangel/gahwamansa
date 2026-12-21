@@ -56,7 +56,10 @@ export function useFocusLoad<T>(fetch: (api: Api) => Promise<T>, fallback: Messa
         load();
       }
     });
-    return () => sub.remove();
+    return () => {
+      seq.current += 1;
+      sub.remove();
+    };
   }, [load]);
 
   return {info, error, loading, load};

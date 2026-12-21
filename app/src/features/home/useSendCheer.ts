@@ -30,17 +30,29 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
   const {show, hide} = useToast();
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
+  const alive = useRef(true);
   const pending = useRef<{fire: () => void; toastId: number} | null>(null);
   const screenReader = useScreenReader();
   const hideRef = useRef(hide);
   hideRef.current = hide;
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
 
   // requestIds: 보내기 한 번(누름)에 어르신마다 하나. '다시 하기'는 같은 표를 넘겨 같은 id 로 다시 보낸다(서버 0059 — 응답만 끊긴 응원이 두 번 가지 않게).
   //   새로 누르면 새 표(send), 끝나면 표를 들고 있는 것은 '다시 하기' 버튼뿐이라 토스트가 사라지면 함께 버려진다
   const deliver = useCallback(
     async (key: CheerKey, targets: ChildParent[], requestIds: Map<string, string>, already: CheerResultRow[] = [], announced = false) => {
+      if (busy.current) {
+        return; // 같은 틱·진행 중 '다시 하기' 중복 전송 차단(AP-14)
+      }
       busy.current = true;
-      setSending(true);
+      if (alive.current) {
+        setSending(true);
+      }
       const rows: CheerResultRow[] = [...already];
       const skip = new Set(already.map(r => r.parentId));
       for (const p of targets.filter(x => !skip.has(x.parentId))) {
@@ -57,7 +69,9 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
         }
       }
       busy.current = false;
-      setSending(false);
+      if (alive.current) {
+        setSending(false);
+      }
       if (rows.length > already.length && rows.slice(already.length).some(r => r.outcome === 'ok')) {
         track(api, 'cheer_sent', {message_key: key}); // AC-05: 이번에 한 분이라도 받았을 때 한 번(받는 분·수는 싣지 않음)
       }
@@ -73,10 +87,14 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
         show({text: withTitle(c.partial, s.titles.join('·')), action: s.retry ? again : undefined});
       } else if (s.kind === 'daily_limit') {
         show({text: c.daily_limit});
-      } else {
+      } else if (s.kind === 'disconnected') {
+        show({text: withTitle(c.disconnected, s.titles.join('·'))});
+      } else if (s.retry) {
         show({text: s.kind === 'offline' ? copy.errors.offline.title : copy.errors.server.title, kind: 'error', action: again});
+      } else {
+        show({text: copy.errors.server.title});
       }
-      if (s.reload) {
+      if (s.reload && alive.current) {
         onReload(); // 연결 상태가 바뀌었다 → 배너·버튼을 서버 기준으로
       }
     },

@@ -9,6 +9,7 @@ import {isOffline, PARENT_TITLES} from '../types';
 import type {Api, ChildParent} from '../types';
 import type {TitleDup} from './titleDup';
 import {monthDayText} from '../../lib/childFormat';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const h = copy.child.home;
 const t = h.title_sheet;
@@ -20,17 +21,16 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
   const [open, setOpen] = useState(false);
   const opener = useRef(null); // 시트가 닫히면 '이름 고르기'로 포커스(ds Sheet returnFocusRef)
   const [picked, setPicked] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
   const [error, setError] = useState<string | null>(null);
   const {show} = useToast();
   const date = dup.target.connectedDate;
   const hint = date ? monthDayText(t.hint_date, date) : t.hint;
 
   const save = async () => {
-    if (!picked || saving) {
+    if (!picked || !beginSaving()) {
       return;
     }
-    setSaving(true);
     setError(null);
     try {
       const r = await api.setParentTitleFor(dup.target.parentId, picked);
@@ -44,7 +44,7 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
     } catch (e) {
       setError(isOffline(e) ? copy.errors.offline.title : copy.errors.server.title);
     } finally {
-      setSaving(false);
+      endSaving();
     }
   };
 

@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, Pressable, StyleSheet, Switch, View} from 'react-native';
 import {SWITCH_COLORS, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
@@ -9,6 +9,7 @@ import {registerToken} from '../../push/pushClient';
 import {pushDeps} from '../../push/runtime';
 import {isOffline, type Api} from '../types';
 import {useNotifyPermission} from './useNotifyPermission';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const p = copy.push;
 
@@ -22,15 +23,25 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
   const {show} = useToast();
   const [enabled, setEnabled] = useState<boolean | null | undefined>(undefined); // undefined 읽는 중, null 연결 전(프로필 없음)
   const [channelOff, setChannelOff] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const {busy, isBusy, begin, end} = useBusyLatch(); // 같은 틱 두 번 누름·복귀 재조회 덮어쓰기 차단(NotifyRows 와 같은 패턴)
+  const toggles = useRef(0);
 
   const load = useCallback(() => {
+    const at = toggles.current;
     api
       .myPushSettings()
-      .then(r => setEnabled(r.enabled))
-      .catch(() => setEnabled(undefined));
+      .then(r => {
+        if (!isBusy() && at === toggles.current) {
+          setEnabled(r.enabled);
+        }
+      })
+      .catch(() => {
+        if (!isBusy() && at === toggles.current) {
+          setEnabled(undefined);
+        }
+      });
     channelEnabled('family').then(v => setChannelOff(v === false));
-  }, [api]);
+  }, [api, isBusy]);
   useEffect(() => {
     load();
     const sub = AppState.addEventListener('change', s => {
@@ -72,11 +83,11 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
   }
 
   const toggle = async () => {
-    if (busy) {
+    if (!begin()) {
       return;
     }
+    toggles.current += 1;
     const next = !enabled;
-    setBusy(true);
     setEnabled(next); // 바로 바뀐 것처럼(실패하면 되돌림)
     try {
       const r = await api.setPushEnabled(next);
@@ -95,7 +106,8 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
       setEnabled(!next);
       show({text: isOffline(e) ? copy.errors.offline.title : copy.errors.server.title});
     } finally {
-      setBusy(false);
+      toggles.current += 1;
+      end();
     }
   };
 

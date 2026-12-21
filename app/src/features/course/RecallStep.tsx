@@ -11,6 +11,7 @@ import {StepErrorBanner, stepErrorDock, useErrorTop} from './StepError';
 import {errorMessage, useFinishStep, useStepStarted} from './useFinishStep';
 import {stepNumber} from './fiveSteps';
 import {FIVE_CARD_MIN_H, PhotoThumbRow, ReviewCards, SkipInline, saveAndFinish} from './FiveStepParts';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const r = copy.recall;
 
@@ -33,7 +34,7 @@ export function RecallStep({navigation, route}: {navigation: Nav; route: {params
   useStepStarted('recall', review);
   const {fontScale} = useWindowDimensions();
   const large = fontScale >= 1.5;
-  const [saving, setSaving] = useState(false);
+  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
   const [viewport, setViewport] = useState(0);
   const [choiceTop, setChoiceTop] = useState<number | null>(null);
   const [choiceHeights, setChoiceHeights] = useState<number[] | null>(null);
@@ -51,11 +52,10 @@ export function RecallStep({navigation, route}: {navigation: Nav; route: {params
 
   // picked = null 이면 넘어가기(p_skipped). 저장 실패(끊김)는 알리고 멈춘다 — 서버 거절은 저장 없이 진행, 지난 날이면 다시 불러 홈으로
   const proceed = async (picked: number | null) => {
-    if (saving) {
+    if (!beginSaving()) {
       return;
     }
     lastAction.current = picked != null ? 'confirm' : 'skip';
-    setSaving(true);
     setError(null);
     try {
       if (picked == null) {
@@ -82,7 +82,7 @@ export function RecallStep({navigation, route}: {navigation: Nav; route: {params
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setSaving(false);
+      endSaving();
     }
   };
   const skip = () => proceed(null);

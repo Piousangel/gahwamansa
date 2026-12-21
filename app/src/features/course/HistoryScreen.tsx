@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Image, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
@@ -17,6 +17,7 @@ import {pairShort} from '../../lib/childFormat';
 import {HISTORY_MAX_DAYS, type HistoryDay} from '../../api/contract/history';
 import {historyDateLabel} from './stamps';
 import {errorMessage} from './useFinishStep';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const h = copy.history;
 const UNIT_GAP = layout.bodyPadding.gap; // 예전 본문 간격(16)을 단위 위 안쪽 여백으로(높이에 들어가 쌓기 계산이 맞다)
@@ -37,18 +38,40 @@ export function HistoryScreen({navigation}: NativeStackScreenProps<ParentParams,
   const {api} = useSession();
   const [days, setDays] = useState<HistoryDay[] | null>(null);
   const [error, setError] = useState<Message | null>(null);
-  const load = useCallback(() => {
+  const {busy: loading, begin: beginLoad, end: endLoad} = useBusyLatch();
+  const alive = useRef(true);
+  const seq = useRef(0);
+  useEffect(
+    () => () => {
+      alive.current = false;
+      seq.current += 1;
+    },
+    [],
+  );
+  const load = useCallback(async () => {
+    if (!beginLoad()) {
+      return;
+    }
+    const mine = ++seq.current;
     setError(null);
-    let alive = true;
-    api
-      .parentHistory(HISTORY_MAX_DAYS)
-      .then(r => alive && setDays(r.days))
-      .catch(e => alive && setError(errorMessage(e)));
-    return () => {
-      alive = false;
-    };
-  }, [api]);
-  useEffect(() => load(), [load]);
+    try {
+      const r = await api.parentHistory(HISTORY_MAX_DAYS);
+      if (alive.current && mine === seq.current) {
+        setDays(r.days);
+      }
+    } catch (e) {
+      if (alive.current && mine === seq.current) {
+        setError(errorMessage(e));
+      }
+    } finally {
+      if (alive.current && mine === seq.current) {
+        endLoad();
+      }
+    }
+  }, [api, beginLoad, endLoad]);
+  useEffect(() => {
+    load();
+  }, [load]);
   const toHome = () => navigation.popTo('CourseHome');
   const win = useWindowDimensions();
   const stack = stackDayCard(win.width, win.fontScale);
@@ -64,7 +87,7 @@ export function HistoryScreen({navigation}: NativeStackScreenProps<ParentParams,
           <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.title}>{h.title}</Text20>
         </>
       }
-      bottom={error ? <BigButton label={error.button} onPress={load} /> : undefined}
+      bottom={error ? <BigButton label={error.button} loading={loading} onPress={load} /> : undefined}
       // N60: 흐림 대신 공용 '더 있음' 띠(R-19) + 첫 화면 끝 카드 통째로 밀기(R-15). 예전 흐림은 끝 카드를 가르고 비쳤다(D-60 과 같은 결함)
       moreBand={<MoreBand />}
       onBodyArea={onBodyArea}>

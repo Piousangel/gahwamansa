@@ -20,6 +20,7 @@ import {useNotifyPermission} from './useNotifyPermission';
 import {useChildNotifyAsk} from './ChildNotifyPrompt';
 import {useChildWaitState} from './useChildWaitState';
 import {track} from '../track';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const w = copy.child.wait;
 
@@ -42,7 +43,7 @@ function WaitHeader({onSettings}: {onSettings: () => void}) {
 export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams, 'Wait'>) {
   const {api} = useSession();
   const {state, error, setError, check} = useChildWaitState(api);
-  const [busy, setBusy] = useState(false);
+  const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름(중복 번호 발급·무효화) 차단(AP-14)
   const [renewed, setRenewed] = useState(false); // 이 화면에서 지난 번호 대신 새 번호를 만들었다
   // UX U12: 공유 창에서 돌아오면 안내 한 줄, 주 버튼은 '다시 보내기'로(새 번호를 또 만들지 않게)
   const [sent, setSent] = useState(false);
@@ -112,10 +113,9 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
 
   // 쓸 수 있는 번호가 없을 때만 새로 만든다(만료·받은 적 없음)
   const makeCode = async () => {
-    if (!state || code || busy) {
+    if (!state || code || !beginBusy()) {
       return;
     }
-    setBusy(true);
     try {
       await api.issueInviteCode();
       track(api, 'invite_code_issued', {purpose: 'parent_code'}); // AC-05
@@ -127,7 +127,7 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
     } catch (e) {
       setError(childErrorMessage(e, copy.errors.server));
     } finally {
-      setBusy(false);
+      endBusy();
     }
   };
   const send = () => {

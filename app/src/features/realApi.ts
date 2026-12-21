@@ -106,14 +106,23 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       Promise.resolve(sb.rpc('log_event', {p_name: x.name, p_props: x.props})).catch(() => {});
     }
   };
-  const ensureSession = async () => {
-    const {data, error} = await sb.auth.getSession();
-    if (error) throw new OfflineError(`세션 확인: ${error.message}`);
-    if (!data.session) {
-      const {error: e} = await sb.auth.signInAnonymously();
-      if (e) fail('익명 로그인', e);
+  let ensuring: Promise<void> | null = null;
+  const ensureSession = () => {
+    if (ensuring) {
+      return ensuring;
     }
-    flushWaiting();
+    ensuring = (async () => {
+      const {data, error} = await sb.auth.getSession();
+      if (error) fail('세션 확인', error);
+      if (!data.session) {
+        const {error: e} = await sb.auth.signInAnonymously();
+        if (e) fail('익명 로그인', e);
+      }
+      flushWaiting();
+    })().finally(() => {
+      ensuring = null;
+    });
+    return ensuring;
   };
   // 스위치 경로(0061·0067): 서버가 five_steps_supported·four_steps_supported 를 둘 다 준 뒤에만 true. 스위치(fiveSteps)와 함께 켜져 있으면
   // record_session_step 모든 호출에 p_course_len 4 를 붙인다(이 한 곳 — 리뷰 L-a). 옛 서버(키 없음)면 새 인자를 보내지 않는다

@@ -18,6 +18,7 @@ import {isServerError} from '../types';
 import {errorMessage, useFinishStep, useStepStarted} from './useFinishStep';
 import {stepNumber} from './fiveSteps';
 import {SkipInline} from './FiveStepParts';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 // review: 다 마친 뒤 보기 전용(동결 P5_P6_review). 고른 답은 바꿀 수 없고 기록 호출 0, 하단 '돌아가기'.
 export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentParams, 'QuestionStep'>) {
@@ -32,7 +33,7 @@ export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentP
   const {finish, error, setError} = useFinishStep();
   const errorTop = useErrorTop(error);
   useStepStarted('question', review); // AC-05
-  const [saving, setSaving] = useState(false);
+  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름·확정/넘김 동시 실행 차단(AP-14)
   const [reading, setReading] = useState(false); // 읽어 주는 중: 읽는 글에 옅은 하늘 면
   const [viewport, setViewport] = useState(0); // R-15 FoldStack
   // 선택지 2장은 카드마다 접힘 경계에 맞춘다(첫 장이 보이면 첫 장은 첫 화면, 걸치는 장만 아래로)
@@ -48,9 +49,8 @@ export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentP
   }
 
   const confirm = async () => {
-    if (!choice || saving) return;
+    if (!choice || !beginSaving()) return;
     lastAction.current = 'confirm';
-    setSaving(true);
     setError(null);
     try {
       // 5단계: 저장 먼저(②·⑤ saveAndFinish 와 같은 순서, 리드 결정 #254 L3). 넘긴 ③을 다시 하면 서버가 예외 'skipped' →
@@ -84,14 +84,13 @@ export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentP
         navigation.popTo('CourseHome'); // 쌓인 코스 홈으로 돌아간다(v7 navigate 는 새로 쌓을 수 있음)
       }
     } finally {
-      setSaving(false);
+      endSaving();
     }
   };
   // 5단계 넘어가기: 답을 저장하지 않고 p_skipped 로 '했어요'(서버가 그날 답·choice_like 를 지운다). 넘긴 날 자녀 카드는 '답 없는 날'(표시 없음)
   const skip = async () => {
-    if (saving) return;
+    if (!beginSaving()) return;
     lastAction.current = 'skip';
-    setSaving(true);
     setError(null);
     try {
       setPicks({question: null});
@@ -99,7 +98,7 @@ export function QuestionStep({navigation, route}: NativeStackScreenProps<ParentP
         navigation.popTo('CourseHome');
       }
     } finally {
-      setSaving(false);
+      endSaving();
     }
   };
 

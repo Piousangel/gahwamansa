@@ -10,4 +10,7 @@ test('응원 결과 정리: 모두 성공·부분 성공·하루 한도·오프�
   expect(summarizeCheer([row('엄마', 'daily_limit'), row('아빠', 'offline')])).toMatchObject({kind: 'offline', retry: true});
   expect(summarizeCheer([row('엄마', 'server')])).toMatchObject({kind: 'server', retry: true});
   expect(summarizeCheer([row('엄마', 'ok'), row('아빠', 'disconnected')])).toMatchObject({kind: 'partial', reload: true});
+  expect(summarizeCheer([row('엄마', 'disconnected')])).toEqual({kind: 'disconnected', titles: ['엄마'], retry: false, reload: true});
+  expect(summarizeCheer([row('엄마', 'invalid_target')])).toEqual({kind: 'server', titles: [], retry: false, reload: true});
+  expect(summarizeCheer([row('엄마', 'invalid_key')])).toEqual({kind: 'server', titles: [], retry: false, reload: false});
 });

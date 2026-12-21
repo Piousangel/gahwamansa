@@ -35,6 +35,9 @@ export function useConnectFlow(api: Api, rawPrefill?: Prefill) {
   const seq = useRef(0);
   const prefilledChecked = useRef(false);
   const alive = useRef(true);
+  // 같은 틱 두 번 누름(AP-14): state.kind 는 렌더 뒤에야 바뀌므로 ref 로 즉시 잠근다(연결·재시도 중복 RPC 및 첫 성공 폐기 방지)
+  const busyRef = useRef(false);
+  const peekingRef = useRef(false);
   useEffect(
     () => () => {
       alive.current = false;
@@ -64,6 +67,7 @@ export function useConnectFlow(api: Api, rawPrefill?: Prefill) {
     appliedKey.current = key;
     if (fresh) {
       seq.current += 1; // 진행 중 확인은 버린다
+      peekingRef.current = false;
       prefilledChecked.current = false; // 새 번호도 기다리지 않고 바로 확인
       dispatch({type: 'prefill', code: prefillCode});
     }
@@ -73,6 +77,10 @@ export function useConnectFlow(api: Api, rawPrefill?: Prefill) {
 
   const peek = useCallback(
     async (code: string) => {
+      if (peekingRef.current || busyRef.current) {
+        return;
+      }
+      peekingRef.current = true;
       const mine = ++seq.current;
       dispatch({type: 'peek'});
       try {
@@ -86,6 +94,10 @@ export function useConnectFlow(api: Api, rawPrefill?: Prefill) {
       } catch (e) {
         if (alive.current && mine === seq.current) {
           dispatch({type: 'error', offline: isOffline(e)});
+        }
+      } finally {
+        if (mine === seq.current) {
+          peekingRef.current = false;
         }
       }
     },
@@ -105,16 +117,22 @@ export function useConnectFlow(api: Api, rawPrefill?: Prefill) {
   }, [auto, code, peek, prefill]);
 
   const redeem = useCallback(async () => {
+    if (busyRef.current) {
+      return;
+    }
     if (state.kind !== 'confirm' && !(state.kind === 'failed' && state.step === 'redeem')) {
       return;
     }
+    busyRef.current = true;
     const mine = ++seq.current;
     dispatch({type: 'redeem'});
     const terms = recordTerms(api);
+    let ok = false;
     try {
       const result = await api.redeemInviteCode(state.code);
+      ok = result.ok;
       if (result.ok) {
-        terms.then(ok => (ok ? undefined : recordTerms(api))).catch(() => {});
+        terms.then(tOk => (tOk ? undefined : recordTerms(api))).catch(() => {});
       }
       if (alive.current && mine === seq.current) {
         dispatch({type: 'redeemed', result});
@@ -123,6 +141,10 @@ export function useConnectFlow(api: Api, rawPrefill?: Prefill) {
     } catch (e) {
       if (alive.current && mine === seq.current) {
         dispatch({type: 'error', offline: isOffline(e)});
+      }
+    } finally {
+      if (mine === seq.current && !ok) {
+        busyRef.current = false;
       }
     }
   }, [api, state]);
@@ -135,16 +157,16 @@ export function useConnectFlow(api: Api, rawPrefill?: Prefill) {
       return;
     }
     seq.current += 1; // 진행 중 확인은 버린다
+    peekingRef.current = false;
     dispatch({type: 'edit', code: next});
   }, []);
   // 연결 중에는 다른 번호 쓰기·이전을 받지 않는다(응답을 버리면 서버만 연결된다, 리뷰 M1)
-  const busyRef = useRef(false);
-  busyRef.current = state.kind === 'redeeming';
   const other = useCallback(() => {
     if (busyRef.current) {
       return;
     }
     seq.current += 1;
+    peekingRef.current = false;
     dispatch({type: 'other'});
   }, []);
   // 안내 패널 버튼: 인터넷·서버 문제면 같은 단계를 다시 부른다

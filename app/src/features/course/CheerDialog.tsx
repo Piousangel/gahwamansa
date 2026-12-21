@@ -1,5 +1,5 @@
-import React, {useEffect, useRef, useState, type RefObject} from 'react';
-import {AccessibilityInfo} from 'react-native';
+import React, {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
+import {AccessibilityInfo, AppState} from 'react-native';
 import {useIsFocused} from '@react-navigation/native';
 import {Dialog} from '../../ui/ds';
 import {audio} from '../../audio';
@@ -40,7 +40,9 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
   const [batch, setBatch] = useState<MyCheers['cheers']>([]);
   const [pending, setPending] = useState(false); // 받아 왔고 아직 띄우지 않음
   const [open, setOpen] = useState(false);
-  const asked = useRef(false);
+  const asked = useRef(false); // 성공적으로 받아 온 뒤에만 true (오프라인·끊김 실패 시 포커스·포그라운드 복귀에서 한 번 더 시도)
+  const inFlight = useRef(false);
+  const marked = useRef(false); // 같은 묶음에 대한 중복 읽음 처리(알겠어요·뒤로 같은 틱 두 번 누름) 차단
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -48,21 +50,42 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
     },
     [],
   );
-  useEffect(() => {
-    if (!enabled || asked.current) {
+  const fetchCheers = useCallback(() => {
+    if (!enabled || asked.current || inFlight.current) {
       return;
     }
-    asked.current = true; // 앱을 연 뒤 한 번만 묻는다. 받아 온 결과는 조건이 바뀌어도 버리지 않는다(띄우기는 아래 효과)
+    inFlight.current = true;
     api
       .getMyCheers()
       .then(r => {
+        asked.current = true;
         if (mounted.current) {
+          marked.current = false;
           setBatch(r.cheers);
           setPending(r.cheers.length > 0);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        inFlight.current = false;
+      });
   }, [api, enabled]);
+  useEffect(() => {
+    if (focused) {
+      fetchCheers();
+    }
+  }, [focused, fetchCheers]);
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active' && focused) {
+        fetchCheers();
+      }
+    });
+    return () => sub.remove();
+  }, [enabled, focused, fetchCheers]);
 
   useEffect(() => {
     if (!pending || !enabled || !focused) {
@@ -109,6 +132,10 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
   const extra = unknown === 0 ? [] : known.length === 0 ? [copy.cheer.unknown] : [copy.cheer.unknown_more.split('{n}').join(String(unknown))];
   const lines = [...known, ...extra];
   const close = () => {
+    if (marked.current) {
+      return;
+    }
+    marked.current = true;
     setOpen(false);
     if (audio().isSpeaking()) {
       audio().stopSpeaking(); // 대화상자를 닫으면 읽기도 멈춘다
