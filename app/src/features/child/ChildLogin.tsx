@@ -166,7 +166,15 @@ export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** 인증번호 보내기 실패 문구(이메일·인증번호 화면 공통) */
 export const sendError = (e: unknown) =>
-  hasReason(e, 'rate_limited') ? t.rate_limited : hasReason(e, 'invalid_email') ? t.bad_email : isOffline(e) ? offlineMessage.title : t.failed.title;
+  hasReason(e, 'parent_device')
+    ? t.blocked_parent_device.title
+    : hasReason(e, 'rate_limited')
+      ? t.rate_limited
+      : hasReason(e, 'invalid_email')
+        ? t.bad_email
+        : isOffline(e)
+          ? offlineMessage.title
+          : t.failed.title;
 
 // C0-b 이메일(시안 child/C0_login_ds4, form 틀). BackLink '로그인으로'(라이터 묶음 2). Field '이메일 주소'(placeholder 없음) + Dock 주 버튼.
 // 자판이 열리면 DsScreen 이 위 영역(제목·한 줄)을 접고 BackLink 한 줄만 남긴다.
@@ -264,7 +272,17 @@ export function ChildLoginCode() {
     } catch (e) {
       // 서버는 틀림과 만료를 같은 코드로 알려 준다. 보낸 지 10분이 지났으면 만료로 안내한다.
       const expired = Date.now() - sentAt.current > CODE_VALID_MS;
-      setNote(hasReason(e, 'otp_expired') ? (expired ? t.expired : t.bad_code) : isOffline(e) ? offlineMessage.title : t.failed.title);
+      setNote(
+        hasReason(e, 'parent_device')
+          ? t.blocked_parent_device.title
+          : hasReason(e, 'otp_expired')
+            ? expired
+              ? t.expired
+              : t.bad_code
+            : isOffline(e)
+              ? offlineMessage.title
+              : t.failed.title,
+      );
       setCode('');
     } finally {
       verifying.current = false;

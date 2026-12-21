@@ -137,6 +137,24 @@ test('발송 제한·오프라인 문구', async () => {
   await waitFor(() => screen.getByText('인터넷이 잠깐 끊겼어요'));
 });
 
+test('이메일 발송·인증번호 확인에서 parent_device 가 오면 어르신 기기 안내 문구를 보인다', async () => {
+  const api = createFakeApi();
+  jest.spyOn(api, 'sendEmailCode')
+    .mockRejectedValueOnce(new ServerError('send_email_code', 'parent_device', 'EMAIL'))
+    .mockResolvedValueOnce(undefined);
+  jest.spyOn(api, 'verifyEmailCode').mockRejectedValueOnce(new ServerError('verify_email_code', 'parent_device', 'EMAIL'));
+  render(<AppRoot api={api} />);
+  await press(/자녀 휴대폰이에요/);
+  await press('이메일로 시작하기');
+  fireEvent.changeText(screen.getByLabelText('이메일 주소'), 'kid@example.test');
+  await press('인증번호 받기');
+  await waitFor(() => screen.getByText('이 폰은 부모님 휴대폰으로 쓰고 있어요'));
+  await press('인증번호 받기');
+  await waitFor(() => screen.getByText('메일로 받은 인증번호 6자리를 써 주세요'));
+  fireEvent.changeText(screen.getByLabelText('인증번호 6자리'), '246810');
+  await waitFor(() => screen.getByText('이 폰은 부모님 휴대폰으로 쓰고 있어요'));
+});
+
 test('10분이 지나 틀리면 시간이 지났다고 알린다', async () => {
   jest.useFakeTimers();
   const api = createFakeApi();

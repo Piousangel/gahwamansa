@@ -201,6 +201,33 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       await removeLocal.call(sb.auth);
     }
   };
+  // 어르신 기기 차단을 API 에서도(보안 검토 #4): 익명 세션이 연결된 어르신이면 소셜·이메일 OTP 모두 막는다.
+  // 프로필 없는 익명 세션(미연결 열람)이면 그 사용자를 돌려줘 실제 로그인 직전에 정리할 수 있게 한다.
+  const checkAnonBeforeChildLogin = async (what: 'social_login' | 'send_email_code' | 'verify_email_code') => {
+    const {data: cur, error: se} = await sb.auth.getSession();
+    if (se) throw new OfflineError(`세션 확인: ${se.message}`);
+    const anon = cur.session?.user.is_anonymous ? cur.session.user : null;
+    if (anon) {
+      const {data: p, error: pe} = await sb.from('profiles').select('id').eq('user_id', anon.id).eq('role', 'parent').maybeSingle();
+      if (pe) fail('프로필 조회', pe);
+      if (p) {
+        throw new ServerError(what, 'parent_device', what === 'social_login' ? 'SOCIAL' : 'EMAIL');
+      }
+    }
+    return anon;
+  };
+  // 프로필 없는 익명 세션(미연결 열람)은 서버에서 정리하고 이 기기 세션도 지운 다음 교환·검증한다
+  // (덮어쓰면 고아 익명 사용자가 서버에 남기 때문). 정리 실패는 로그인을 막지 않는다.
+  const dropAnon = async (anon: {id: string} | null) => {
+    if (!anon) {
+      return;
+    }
+    await sb.rpc('discard_anonymous_session').then(
+      () => undefined,
+      () => undefined,
+    );
+    await sb.auth.signOut({scope: 'local'}).catch(() => undefined);
+  };
   return {
     async signUpChild(email, password) {
       const {error} = await sb.auth.signUp({email, password});
@@ -267,28 +294,7 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
     },
     async signInWithSocial(provider) {
       // 어르신 기기 차단을 API 에서도(보안 검토 #4): 익명 세션이 연결된 어르신이면 SDK 를 부르지 않는다.
-      const {data: cur, error: se} = await sb.auth.getSession();
-      if (se) throw new OfflineError(`세션 확인: ${se.message}`);
-      const anon = cur.session?.user.is_anonymous ? cur.session.user : null;
-      if (anon) {
-        const {data: p, error: pe} = await sb.from('profiles').select('id').eq('user_id', anon.id).eq('role', 'parent').maybeSingle();
-        if (pe) fail('프로필 조회', pe);
-        if (p) {
-          throw new ServerError('social_login', 'parent_device', 'SOCIAL');
-        }
-      }
-      // 소셜 토큰을 받은 뒤에만: 프로필 없는 익명 세션(미연결 열람)은 서버에서 정리하고 이 기기 세션도 지운 다음 교환한다
-      // (교환하면 익명 세션이 덮어써져 고아 익명 사용자가 서버에 남기 때문). 정리 실패는 로그인을 막지 않는다.
-      const dropAnon = async () => {
-        if (!anon) {
-          return;
-        }
-        await sb.rpc('discard_anonymous_session').then(
-          () => undefined,
-          () => undefined,
-        );
-        await sb.auth.signOut({scope: 'local'}).catch(() => undefined);
-      };
+      const anon = await checkAnonBeforeChildLogin('social_login');
       if (provider === 'kakao') {
         // nonce: 카카오에는 원문의 SHA-256 hex, Supabase 에는 원문(서버가 sha256(원문) 과 토큰 nonce 를 비교)
         let raw: string;
@@ -301,7 +307,7 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
         if (r === 'cancelled') {
           return 'cancelled';
         }
-        await dropAnon();
+        await dropAnon(anon);
         const {error} = await sb.auth.signInWithIdToken({provider: 'kakao', token: r.idToken, nonce: raw});
         if (error) fail('kakao_id_token', error);
         return 'ok';
@@ -311,12 +317,15 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       if (r === 'cancelled') {
         return 'cancelled';
       }
-      await dropAnon();
+      await dropAnon(anon);
       const {error} = await sb.auth.signInWithIdToken({provider: 'google', token: r.idToken});
       if (error) fail('google_id_token', error);
       return 'ok';
     },
     async sendEmailCode(email) {
+      // 어르신 기기 차단을 API 에서도(보안 검토 #4): 연결된 어르신이면 인증 메일을 보내지 않는다.
+      // 미연결 익명 세션은 아직 검증 전(취소 가능)이라 여기서는 정리하지 않는다.
+      await checkAnonBeforeChildLogin('send_email_code');
       const {error} = await sb.auth.signInWithOtp({email, options: {shouldCreateUser: true}});
       if (error) {
         if (error.status === 429 || error.code === 'over_email_send_rate_limit') {
@@ -329,6 +338,9 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       }
     },
     async verifyEmailCode(email, code) {
+      // 어르신 기기 차단(보안 검토 #4) + 미연결 익명 세션 정리: verifyOtp 가 세션을 덮어쓰기 전에 고아 익명 계정을 지운다.
+      const anon = await checkAnonBeforeChildLogin('verify_email_code');
+      await dropAnon(anon);
       const {error} = await sb.auth.verifyOtp({email, token: code, type: 'email'});
       if (error) {
         if (error.code === 'otp_expired' || error.status === 403) {
