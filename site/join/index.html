@@ -10,22 +10,28 @@
 <title>가화만사성 2주 테스트 — 부모님과 함께할 가족을 찾아요</title>
 <meta name="description" content="안드로이드 폰 · 14일 · 부모님과 함께. 광고도 점수도 없어요.">
 <style>
-  /* 색은 /c 페이지(동결 시안 C_page)와 같은 값. 글자는 rem 이라 폰 글자 크기 설정을 따라 커지고, 좌우 여백은 px 이라 글자가 커져도 줄 폭을 덜 먹는다 */
-  :root{--bg:#F6F3EE;--ink:#4E2F14;--sub:#85592F;--btn:#744821;--on-btn:#FFFFFF;--line:#E3D5C5;--card:#FFFFFF}
-  @media (prefers-color-scheme:dark){:root{--bg:#1c1a16;--ink:#f1ece0;--sub:#cdbfa6;--btn:#ffb069;--on-btn:#2b1a08;--line:#3c372e;--card:#26231d}}
+  /* 색은 /c 페이지(동결 시안 C_page) 계열을 유지하되 보조색은 라이트/다크 모두 WCAG AAA(7:1+) 대비를 맞춘다. 글자는 rem 이라 폰 글자 크기 설정을 따라 커지고, 좌우 여백은 px 이라 글자가 커져도 줄 폭을 덜 먹는다 */
+  :root{--bg:#F6F3EE;--ink:#4E2F14;--sub:#6B421D;--btn:#744821;--on-btn:#FFFFFF;--line:#E3D5C5;--card:#FFFFFF;--focus:#2B1706}
+  @media (prefers-color-scheme:dark){:root{--bg:#1c1a16;--ink:#f1ece0;--sub:#cdbfa6;--btn:#ffb069;--on-btn:#2b1a08;--line:#3c372e;--card:#26231d;--focus:#ffe0b2}}
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{margin:0;background:var(--bg);color:var(--ink);font:500 1.25rem/1.7 'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-  main{max-width:36rem;margin:0 auto;padding:16px 20px 48px}
+  .skip{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+  .skip:focus,.skip:focus-visible{position:fixed;left:12px;top:12px;width:auto;height:auto;max-width:calc(100vw - 24px);overflow:visible;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-weight:700;text-decoration:none;outline:3px solid var(--focus);outline-offset:3px}
+  .wrap{max-width:36rem;margin:0 auto;padding:16px 20px 48px}
   .brand{font-weight:700;font-size:1.25rem;padding:.25rem 0 .75rem;border-bottom:1px solid var(--line)}
+  main:focus{outline:none}
   h1{font-size:1.75rem;line-height:1.35;margin:1.25rem 0 .5rem}
   .tags{margin:0 0 1rem;color:var(--sub);font-weight:700}
   h2{font-size:1.375rem;line-height:1.4;margin:2.25rem 0 .5rem;padding-top:1rem;border-top:1px solid var(--line)}
   h3{font-size:1.25rem;margin:0 0 .25rem}
   p,li{margin:.5rem 0}
-  ul,ol{padding-left:28px;margin:.5rem 0}
-  a{color:var(--sub)}
-  .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:3.5rem;margin:1.25rem 0 .5rem;padding:8px 20px;border-radius:999px;background:var(--btn);color:var(--on-btn);font-weight:700;font-size:1.375rem;line-height:1.4;text-align:center;text-decoration:none}
+  ul,ol{padding-left:clamp(28px,1.25em,48px);margin:.5rem 0}
+  a{color:var(--sub);text-underline-offset:.2em;text-decoration-thickness:2px}
+  a:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:8px}
+  .touch-link{display:inline-block;min-height:48px;min-width:48px;max-width:100%;padding:10px 4px;line-height:1.4;vertical-align:baseline;overflow-wrap:anywhere}
+  .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:3.5rem;margin:1.25rem 0 .5rem;padding:12px 20px;border:2px solid transparent;border-radius:999px;background:var(--btn);color:var(--on-btn);font-weight:700;font-size:1.375rem;line-height:1.4;text-align:center;text-decoration:none}
+  .btn:focus-visible{outline:3px solid var(--focus);outline-offset:4px;border-radius:999px}
   .note{margin:0;color:var(--sub);font-size:1.0625rem;text-align:center}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:.75rem 0}
   .card ol{margin-bottom:0}
@@ -33,7 +39,8 @@
   .info{margin:.5rem 0;padding:0;list-style:none}
   .info li{margin:.75rem 0}
   .info b{display:block}
-  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--sub);font-size:1rem}
+  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--sub);font-size:1.0625rem;line-height:1.6}
+  @media (forced-colors:active){.btn,.ask{border:2px solid ButtonText}}
 </style>
 </head>
 <body>
@@ -48,8 +55,10 @@
     가족 사진 안 올림(사진 선택 기능 없음), AI가 만든 그림, '안 보여 줄게요', '오늘은 여기까지 할게요'(질문에 답한 뒤 나옴).
   - 문안 금지어: guardrails.md §1(효도·감시 오해·의료 효능·과장). page.test.js 가 일부를 막는다.
 -->
-<main>
-<div class="brand">가화만사성</div>
+<a class="skip" href="#main-content">본문으로 바로 가기</a>
+<div class="wrap">
+<header class="brand">가화만사성</header>
+<main id="main-content" tabindex="-1">
 
 <h1>부모님과 2주 동안 같이 써 볼 가족을 찾아요</h1>
 <p class="tags">안드로이드 폰 · 14일 · 10가족</p>
@@ -113,7 +122,7 @@
 <li><b>받지 않는 것</b>이름, 전화번호</li>
 <li><b>안 주셔도 돼요</b>신청하지 않으셔도 돼요. 다만 그러면 테스트에 초대해 드릴 수 없어요.</li>
 </ul>
-<p>앱이 다루는 정보는 <a href="../">개인정보처리방침</a>에 있어요.</p>
+<p>앱이 다루는 정보는 <a class="touch-link" href="../">개인정보처리방침</a>에 있어요.</p>
 
 <h2>감사의 뜻</h2>
 <p>{감사 방식}</p>
@@ -121,8 +130,9 @@
 
 <h2>받은 의견은</h2>
 <p>테스트가 끝나면 받은 의견과 고친 점을 이 페이지에 적어 둘게요.</p>
-
-<footer>문의 <a href="mailto:{문의 메일}">{문의 메일}</a> · {상호}</footer>
 </main>
+
+<footer>문의 <a class="touch-link" href="mailto:{문의 메일}">{문의 메일}</a> · {상호}</footer>
+</div>
 </body>
 </html>

@@ -24,15 +24,67 @@ const banned = [
 ];
 const hits = banned.filter((w) => visible.includes(w));
 a.deepStrictEqual(hits, [], '가드레일 금지어: ' + hits.join(', '));
+a.ok(!/치료|예방/.test(visible), '의료·효능 금지 표현(치료·예방) 금지');
 
 const buttons = [...html.matchAll(/<a class="btn" href="([^"]*)"/g)].map((m) => m[1]);
 a.ok(buttons.length >= 1, '신청 버튼이 있어야 함');
 a.ok(buttons.every((h) => h === '{신청서 링크}'), '신청 버튼은 모두 {신청서 링크}: ' + buttons.join(', '));
 
 a.ok(/<meta name="robots" content="noindex">/.test(html), '검색에 올리지 않음');
+a.ok(/<meta name="referrer" content="no-referrer">/.test(html), '리퍼러 비전송');
 a.ok(/만 19세 이상/.test(visible), '성인만 모집 고지(guardrails §4)');
 a.ok(/30일 안에 지워요/.test(visible), '지우는 때 고지(guardrails §4)');
 // 국외 이전·거부권 고지(개인정보 보호법 제28조의8 공개 항목, CHANGES.md LG-12 거부 문장): 보관 나라 빈칸이 비면 게시되지 않는다
 a.ok(html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}'), '받는 곳·나라 빈칸');
 a.ok(/테스트에 초대해 드릴 수 없어요/.test(visible), '안 주셔도 된다는 것과 그 결과');
+
+// 4) 시니어 200% 큰 글씨 · 모바일 접근성 · WCAG AAA 대비 · 랜드마크 구조 점검
+const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+a.ok(styleMatch, '내부 style 블록이 있어야 함');
+const css = styleMatch[1];
+a.ok(/word-break\s*:\s*keep-all/.test(css), '한국어 낱말 단위 줄바꿈(word-break: keep-all)');
+a.ok(/overflow-wrap\s*:\s*anywhere/.test(css), '긴 이메일·URL 가로 넘침 방지(overflow-wrap: anywhere)');
+a.ok(/:focus-visible/.test(css), '키보드·스위치 접근성 focus-visible 스타일');
+a.ok(/\.touch-link\{[^}]*min-height\s*:\s*48px/.test(css), '.touch-link 최소 터치 높이 48px 선언');
+a.ok(/\.skip:focus,\.skip:focus-visible\{[^}]*min-height\s*:\s*48px/.test(css), '.skip 포커스 시 최소 터치 높이 48px 선언');
+a.ok(/\.skip:focus,\.skip:focus-visible\{[^}]*max-width\s*:\s*calc\(100vw\s*-\s*24px\)/.test(css), '.skip 포커스 시 뷰포트 폭 제한(calc(100vw - 24px))');
+a.ok(/<a class="skip" href="#main-content">/.test(html) && /<main id="main-content"/.test(html), '본문 바로가기 스킵 링크와 대상 main 랜드마크');
+a.ok(/<header class="brand">/.test(html) && /<\/main>\s*<footer>/.test(html), '최상위 header/main/footer 랜드마크 분리');
+
+// 모든 링크가 CTA(.btn) · 스킵(.skip) · 48px 이상 터치 링크(.touch-link) 중 하나여야 함
+const linkTags = [...html.matchAll(/<a\s+([^>]+)>/g)].map((m) => m[1]);
+a.ok(linkTags.length >= 4, '신청 버튼·방침·문의·스킵 링크가 있어야 함');
+a.ok(
+  linkTags.every((attrs) => /\bclass="(?:btn|skip|touch-link)"/.test(attrs)),
+  '모든 링크는 48px 이상 터치 영역 클래스를 가져야 함: ' + linkTags.join(' | '),
+);
+
+function parseHex(hex) {
+  const clean = hex.replace('#', '');
+  const nums = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+  return nums.map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+}
+function contrastRatio(hexA, hexB) {
+  const lum = (hex) => {
+    const [r, g, b] = parseHex(hex);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const l1 = lum(hexA);
+  const l2 = lum(hexB);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+function extractTokens(block) {
+  return Object.fromEntries([...block.matchAll(/--([a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
+}
+const rootLightMatch = css.match(/:root\{([^}]+)\}/);
+const rootDarkMatch = css.match(/@media\s*\(prefers-color-scheme:dark\)\{:root\{([^}]+)\}\}/);
+a.ok(rootLightMatch && rootDarkMatch, '라이트·다크 토큰 블록이 있어야 함');
+for (const [mode, raw] of [['light', rootLightMatch[1]], ['dark', rootDarkMatch[1]]]) {
+  const t = extractTokens(raw);
+  a.ok(contrastRatio(t.ink, t.bg) >= 7.0, `${mode} ink/bg WCAG AAA(>=7): ${contrastRatio(t.ink, t.bg).toFixed(2)}`);
+  a.ok(contrastRatio(t.sub, t.bg) >= 7.0, `${mode} sub/bg WCAG AAA(>=7): ${contrastRatio(t.sub, t.bg).toFixed(2)}`);
+  a.ok(contrastRatio(t.sub, t.card) >= 7.0, `${mode} sub/card WCAG AAA(>=7): ${contrastRatio(t.sub, t.card).toFixed(2)}`);
+  a.ok(contrastRatio(t['on-btn'], t.btn) >= 7.0, `${mode} on-btn/btn WCAG AAA(>=7): ${contrastRatio(t['on-btn'], t.btn).toFixed(2)}`);
+}
+
 console.log('join page OK');
