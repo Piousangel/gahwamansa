@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fillPlaceholders, render, validateValues, PLACEHOLDER_KEYS } from './render-site.mjs';
+import { applyInviteConfig, fillPlaceholders, render, validateValues, PLACEHOLDER_KEYS } from './render-site.mjs';
 
 const THIS_FILE = fs.realpathSync(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(path.dirname(THIS_FILE), '..');
@@ -100,6 +100,7 @@ const JOIN_EXTERNAL_TAG_RE = /<(?!a[\s>])[a-z][^>]*?\b(?:src|srcset|href|action|
 const JOIN_EXTERNAL_CSS_RE = /@import|url\(\s*["']?\s*(?:https?:)?\/\//gi;
 const JOIN_SCRIPT_RE = /<script\b|http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b|new\s+Image\b/gi;
 const INVITE_NETWORK_RE = /http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b|new\s+Image\b/gi;
+const META_CSP_FORBIDDEN_DIRECTIVE_RE = /\b(frame-ancestors|report-uri|sandbox)\b/i;
 
 // 법률 문서(방침·약관)에서 법적 고지·면책을 위해 허용된 정확한 부정 문장(긍정 효능·감시 표현 및 '치매' 언급은 전면 금지)
 const LEGAL_ALLOWED_DISCLAIMER_CLAUSES = [
@@ -172,10 +173,50 @@ function checkRelativeLinks(pagePath, html, knownFiles) {
   return errors;
 }
 
+function extractMetaDescriptions(html) {
+  const out = [];
+  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = m[0];
+    if (!/\bname\s*=\s*(?:"description"|'description'|description(?=\s|>))/i.test(tag)) continue;
+    const cm = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (cm) out.push(cm[1] ?? cm[2] ?? '');
+  }
+  return out;
+}
+
+function checkMetaCsp(html, label) {
+  const errors = [];
+  const stripped = html.replace(SKIP_HTML_RE, '');
+  const policies = [];
+  for (const m of stripped.matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = m[0];
+    if (!/\bhttp-equiv\s*=\s*(?:"Content-Security-Policy"|'Content-Security-Policy'|Content-Security-Policy(?=\s|>))/i.test(tag)) {
+      continue;
+    }
+    const cm = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (cm) policies.push(cm[1] ?? cm[2] ?? '');
+  }
+  if (policies.length === 0) {
+    errors.push(`${label}: Content-Security-Policy 메타 태그 누락`);
+    return errors;
+  }
+  for (const policy of policies) {
+    if (!/(?:^|;)\s*default-src\s+'none'\s*(?:;|$)/.test(policy)) {
+      errors.push(`${label}: Content-Security-Policy에 default-src 'none' 누락`);
+    }
+    const forbidden = policy.match(META_CSP_FORBIDDEN_DIRECTIVE_RE);
+    if (forbidden) {
+      errors.push(`${label}: <meta> CSP에서 지원되지 않는 금지 지시어(${forbidden[1]}) 포함`);
+    }
+  }
+  return errors;
+}
+
 function visibleHtmlText(html) {
-  return html
-    .replace(SKIP_HTML_RE, '')
-    .replace(/<[^>]+>/g, ' ');
+  const stripped = html.replace(SKIP_HTML_RE, '');
+  const metaDescs = extractMetaDescriptions(stripped).join(' ');
+  const bodyText = stripped.replace(/<[^>]+>/g, ' ');
+  return `${metaDescs} ${bodyText}`;
 }
 
 function scanBanned(text, { includeKitExtra = false } = {}) {
@@ -444,9 +485,7 @@ function checkJoinHtmlInvariants(html, { isRendered = false } = {}) {
 
   if (!/<meta name="robots" content="noindex">/.test(html)) errors.push('noindex 메타 태그 누락');
   if (!/<meta name="referrer" content="no-referrer">/.test(html)) errors.push('no-referrer 메타 태그 누락');
-  if (!/<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*">/.test(html)) {
-    errors.push('Content-Security-Policy 메타 태그 누락');
-  }
+  errors.push(...checkMetaCsp(html, isRendered ? '렌더 후 /join' : 'site/join/index.html'));
   if (!/<link rel="icon" href="data:,">/.test(html)) errors.push('data:, favicon 링크 누락');
   if (!/만 19세 이상/.test(visible)) errors.push('만 19세 이상 고지 누락');
   if (!/30일 안에 지워요/.test(visible)) errors.push('30일 안에 지워요 파기 고지 누락');
@@ -602,9 +641,7 @@ function checkLegalHtmlInvariants(html, dest, { isRendered = false } = {}) {
   if (!/<meta name="referrer" content="no-referrer">/.test(html)) {
     errors.push(`${label}: no-referrer 메타 태그 누락`);
   }
-  if (!/<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*">/.test(html)) {
-    errors.push(`${label}: Content-Security-Policy 메타 태그 누락`);
-  }
+  errors.push(...checkMetaCsp(html, label));
   if (!/<link rel="icon" href="data:,">/.test(html)) {
     errors.push(`${label}: data:, favicon 링크 누락`);
   }
@@ -648,7 +685,7 @@ function checkLegalHtmlInvariants(html, dest, { isRendered = false } = {}) {
   return errors;
 }
 
-function checkInviteHtmlInvariants(html, { isRendered = false, expectedHost = '' } = {}) {
+function checkInviteHtmlInvariants(html, { isRendered = false, expectedHost = '', expectedPackage = 'com.bumojasik.app' } = {}) {
   const errors = [];
   const label = isRendered ? '렌더 후 c/index.html' : 'site/c/index.html';
   const externalFound = [
@@ -666,9 +703,7 @@ function checkInviteHtmlInvariants(html, { isRendered = false, expectedHost = ''
   if (!/<meta name="referrer" content="no-referrer">/.test(html)) {
     errors.push(`${label}: no-referrer 메타 태그 누락`);
   }
-  if (!/<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*">/.test(html)) {
-    errors.push(`${label}: Content-Security-Policy 메타 태그 누락`);
-  }
+  errors.push(...checkMetaCsp(html, label));
   if (!/<link rel="icon" href="data:,">/.test(html)) {
     errors.push(`${label}: data:, favicon 링크 누락`);
   }
@@ -733,12 +768,19 @@ function checkInviteHtmlInvariants(html, { isRendered = false, expectedHost = ''
     }
   }
 
-  if (isRendered && expectedHost) {
+  if (isRendered) {
+    if (!expectedHost) {
+      errors.push(`${label}: domain(호스트) 값이 비어 있어 배포 불가`);
+    }
     if (html.includes("'example.test'")) {
       errors.push(`${label}: 렌더 결과에 example.test 임시 호스트가 남아 있음`);
     }
-    if (!html.includes(`var HOST = '${expectedHost}';`)) {
+    if (expectedHost && !html.includes(`var HOST = '${expectedHost}';`)) {
       errors.push(`${label}: 렌더 결과 HOST가 도메인(${expectedHost})과 일치하지 않음`);
+    }
+    const pkg = expectedPackage || 'com.bumojasik.app';
+    if (!html.includes(`var PACKAGE = '${pkg}';`)) {
+      errors.push(`${label}: 렌더 결과 PACKAGE가 패키지명(${pkg})과 일치하지 않음`);
     }
   }
   return errors;
@@ -951,14 +993,11 @@ function simulateSiteRender(rootDir, values, target) {
       }
       const inviteSrcPath = path.join(rootDir, 'site/c/index.html');
       if (fs.existsSync(inviteSrcPath)) {
-        let inviteHtml = fs.readFileSync(inviteSrcPath, 'utf8');
-        if (values.domain && values.domain.trim()) {
-          inviteHtml = inviteHtml.replace(/var HOST = '[^']*';/, () => `var HOST = '${values.domain.trim()}';`);
+        const inviteRes = applyInviteConfig(fs.readFileSync(inviteSrcPath, 'utf8'), values);
+        renderedInviteHtml = inviteRes.html;
+        if (inviteRes.remaining.length > 0) {
+          remainingByPage['c/index.html'] = inviteRes.remaining;
         }
-        if (values.packageName && values.packageName.trim()) {
-          inviteHtml = inviteHtml.replace(/var PACKAGE = '[^']*';/, () => `var PACKAGE = '${values.packageName.trim()}';`);
-        }
-        renderedInviteHtml = inviteHtml;
       }
       const joinSrcPath = path.join(rootDir, 'site/join/index.html');
       if (!fs.existsSync(joinSrcPath)) {
@@ -976,7 +1015,11 @@ function simulateSiteRender(rootDir, values, target) {
       }
     }
 
-    for (const remList of Object.values(remainingByPage)) {
+    for (const [page, remList] of Object.entries(remainingByPage)) {
+      if (page === 'c/index.html') {
+        missingKeys.add('domain');
+        continue;
+      }
       for (const ph of remList) {
         const key = placeholderToKey(ph);
         if (key) missingKeys.add(key);
@@ -991,9 +1034,11 @@ function simulateSiteRender(rootDir, values, target) {
 
     if (renderedInviteHtml) {
       const expectedHost = (values.domain || '').trim();
+      const expectedPackage = (values.packageName || '').trim() || 'com.bumojasik.app';
       errors.push(...checkInviteHtmlInvariants(renderedInviteHtml, {
-        isRendered: target === 'launch' && Boolean(expectedHost),
+        isRendered: target === 'launch',
         expectedHost,
+        expectedPackage,
       }));
       errors.push(...checkRelativeLinks('c/index.html', renderedInviteHtml, PUBLISHED_STATIC_FILES));
     }
@@ -1058,6 +1103,7 @@ function checkDay0LaunchReadiness(values, kitBlocks, target) {
     ((values.domain || '').trim() ? `https://${values.domain.trim()}/join` : '');
 
   const requiredMap = [
+    ['domain', (values.domain || '').trim(), '공개 도메인(예: gahwamansa.com — /c 앱 링크 HOST 및 CNAME)'],
     ['bizName', (values.bizName || '').trim(), '상호(Play 개발자명과 동일)'],
     ['contactEmail', (values.contactEmail || '').trim(), '문의 메일'],
     ['joinPageUrl', effectiveJoinUrl, '/join 공개 URL (joinPageUrl 또는 domain)'],
@@ -1134,7 +1180,7 @@ function checkDay0LaunchReadiness(values, kitBlocks, target) {
     status,
     summary:
       status === 'pass'
-        ? `Day-0 필수 실값 8종 충족 + 9개 문안 치환 검증 완료${optionalPendingKeys.length ? ` (D7/D14 설문은 추후 입력: ${optionalPendingKeys.join(', ')})` : ''}`
+        ? `Day-0 필수 실값 ${requiredMap.length}종 충족 + 9개 문안 치환 검증 완료${optionalPendingKeys.length ? ` (D7/D14 설문은 추후 입력: ${optionalPendingKeys.join(', ')})` : ''}`
         : status === 'pending'
           ? `Day-0 발사 전 오너 입력 대기 ${missingDay0Keys.length}건: ${missingDay0Keys.join(', ')}`
           : errors[0],

@@ -86,20 +86,46 @@ const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])
 const PACKAGE_NAME_RE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i;
 const SHA256_RE = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i;
 const HTTPS_URL_RE = /^https:\/\/[^\s"'<>{}]+$/;
+const INVITE_HOST_RE = /var HOST = '[^']*';/;
+const INVITE_PACKAGE_RE = /var PACKAGE = '[^']*';/;
 
 export function validateValues(values) {
   const errs = [];
   for (const [k, v] of Object.entries(values)) {
     if (typeof v !== 'string') errs.push(`${k}: 문자열이어야 해요`);
   }
-  if (values.domain && !DOMAIN_RE.test(values.domain.trim())) errs.push('domain: 스킴·경로·공백 없이 도메인만(예: gahwamansa.com)');
-  if (values.packageName && !PACKAGE_NAME_RE.test(values.packageName.trim()))
+  if (typeof values.domain === 'string' && values.domain.trim() && !DOMAIN_RE.test(values.domain.trim()))
+    errs.push('domain: 스킴·경로·공백 없이 도메인만(예: gahwamansa.com)');
+  if (typeof values.packageName === 'string' && values.packageName.trim() && !PACKAGE_NAME_RE.test(values.packageName.trim()))
     errs.push('packageName: Android 패키지명 형식(예: com.bumojasik.app)');
-  if (values.playSigningSha256 && !SHA256_RE.test(values.playSigningSha256.trim()))
+  if (typeof values.playSigningSha256 === 'string' && values.playSigningSha256.trim() && !SHA256_RE.test(values.playSigningSha256.trim()))
     errs.push('playSigningSha256: AA:BB:… 형식 32바이트(콜론 31개)');
-  if (values.joinFormUrl && !HTTPS_URL_RE.test(values.joinFormUrl.trim()))
+  if (typeof values.joinFormUrl === 'string' && values.joinFormUrl.trim() && !HTTPS_URL_RE.test(values.joinFormUrl.trim()))
     errs.push('joinFormUrl: https:// 로 시작하는 주소만(공백·따옴표 없이)');
   return errs;
+}
+
+export function applyInviteConfig(html, values) {
+  let out = html;
+  const domain = typeof values.domain === 'string' ? values.domain.trim() : '';
+  const packageName = typeof values.packageName === 'string' ? values.packageName.trim() : '';
+  if (domain) {
+    if (!INVITE_HOST_RE.test(out)) {
+      throw new Error("c/index.html: HOST 치환 대상(var HOST = '...';)을 찾지 못했어요");
+    }
+    out = out.replace(INVITE_HOST_RE, () => `var HOST = '${domain}';`);
+  }
+  if (packageName) {
+    if (!INVITE_PACKAGE_RE.test(out)) {
+      throw new Error("c/index.html: PACKAGE 치환 대상(var PACKAGE = '...';)을 찾지 못했어요");
+    }
+    out = out.replace(INVITE_PACKAGE_RE, () => `var PACKAGE = '${packageName}';`);
+  }
+  const remaining = [];
+  if (out.includes("'example.test'")) {
+    remaining.push("var HOST = 'example.test' (domain 미입력)");
+  }
+  return { html: out, remaining };
 }
 
 // 출력 폴더는 지우고 다시 만든다. 저장소·홈·원본 폴더를 지우지 않도록 막고,
@@ -148,24 +174,17 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
   });
   const renderedInvitePath = path.join(outDir, 'c/index.html');
   if (fs.existsSync(renderedInvitePath)) {
-    let inviteHtml = fs.readFileSync(renderedInvitePath, 'utf8');
-    if (values.domain && values.domain.trim()) {
-      inviteHtml = inviteHtml.replace(
-        /var HOST = '[^']*';/,
-        () => `var HOST = '${values.domain.trim()}';`,
-      );
+    const inviteRes = applyInviteConfig(fs.readFileSync(renderedInvitePath, 'utf8'), values);
+    fs.writeFileSync(renderedInvitePath, inviteRes.html);
+    if (inviteRes.remaining.length > 0) {
+      report['c/index.html'] = inviteRes.remaining;
     }
-    if (values.packageName && values.packageName.trim()) {
-      inviteHtml = inviteHtml.replace(
-        /var PACKAGE = '[^']*';/,
-        () => `var PACKAGE = '${values.packageName.trim()}';`,
-      );
-    }
-    fs.writeFileSync(renderedInvitePath, inviteHtml);
   }
   fs.writeFileSync(path.join(outDir, '.nojekyll'), '');
-  if (values.domain) fs.writeFileSync(path.join(outDir, 'CNAME'), `${values.domain.trim()}\n`);
-  if (values.playSigningSha256) {
+  if (typeof values.domain === 'string' && values.domain.trim()) {
+    fs.writeFileSync(path.join(outDir, 'CNAME'), `${values.domain.trim()}\n`);
+  }
+  if (typeof values.playSigningSha256 === 'string' && values.playSigningSha256.trim()) {
     const dir = path.join(outDir, '.well-known');
     fs.mkdirSync(dir, { recursive: true });
     const links = [
@@ -173,7 +192,7 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
         relation: ['delegate_permission/common.handle_all_urls'],
         target: {
           namespace: 'android_app',
-          package_name: values.packageName || 'com.bumojasik.app',
+          package_name: (typeof values.packageName === 'string' && values.packageName.trim()) || 'com.bumojasik.app',
           sha256_cert_fingerprints: [values.playSigningSha256.trim()],
         },
       },

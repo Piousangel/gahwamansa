@@ -504,6 +504,38 @@ test('변이 7: 전체 공개 웹(privacy/terms/delete-account/c/style.css) 금�
         expectRe: /Content-Security-Policy/,
         checkId: 'join_source_guardrails',
       },
+      {
+        name: 'privacy.html meta description 치매 예방 우회 주입',
+        rel: 'docs/team/legal/publish-drafts/privacy.html',
+        transform: (s) => s.replace('content="가화만사성 앱의 개인정보처리방침"', 'content="치매 예방에 좋은 가화만사성"'),
+        expectRe: /치매|예방/,
+      },
+      {
+        name: 'site/join/index.html meta description 치매 치료 우회 주입',
+        rel: 'site/join/index.html',
+        transform: (s) => s.replace('content="안드로이드 폰 · 14일 · 부모님과 함께. 광고도 점수도 없어요."', 'content="치매 치료 효과 체험 모집"'),
+        expectRe: /치매|치료/,
+        checkId: 'join_source_guardrails',
+      },
+      {
+        name: 'privacy.html <meta> CSP 금지 지시어(frame-ancestors) 주입',
+        rel: 'docs/team/legal/publish-drafts/privacy.html',
+        transform: (s) => s.replace("form-action 'none'", "form-action 'none'; frame-ancestors 'none'"),
+        expectRe: /금지 지시어\(frame-ancestors\)/,
+      },
+      {
+        name: 'site/c/index.html <meta> CSP 금지 지시어(report-uri) 주입',
+        rel: 'site/c/index.html',
+        transform: (s) => s.replace("form-action 'none'", "form-action 'none'; report-uri /csp"),
+        expectRe: /금지 지시어\(report-uri\)/,
+      },
+      {
+        name: 'site/join/index.html <meta> CSP 금지 지시어(sandbox) 주입',
+        rel: 'site/join/index.html',
+        transform: (s) => s.replace("form-action 'none'", "form-action 'none'; sandbox"),
+        expectRe: /금지 지시어\(sandbox\)/,
+        checkId: 'join_source_guardrails',
+      },
     ];
 
     for (const tc of cases) {
@@ -519,6 +551,47 @@ test('변이 7: 전체 공개 웹(privacy/terms/delete-account/c/style.css) 금�
       } finally {
         fs.writeFileSync(targetPath, orig);
       }
+    }
+  });
+});
+
+test('변이 8: domain 빈값 + --join-page-url 조합 launch 차단, /c var PACKAGE 불일치 및 치환 패턴 미매칭 차단', () => {
+  withTempFixture((dir) => {
+    // 1) domain 비우고 --join-page-url만 넘겨도 launch 모드에서 /c example.test 잔존·domain 누락을 차단한다
+    const vpNoDomain = writeJson(dir, 'no-domain.json', makeFullLaunchValues({ domain: '' }));
+    const rNoDomain = runPreflight({
+      rootDir: dir,
+      target: 'launch',
+      valuesFile: vpNoDomain,
+      joinPageUrl: 'https://join.example.com/join',
+    });
+    assert.equal(rNoDomain.exitCode, 1);
+    assert.ok(rNoDomain.missingLaunchKeys.includes('domain'));
+    const renderErrs = rNoDomain.checks.find((x) => x.id === 'site_render_simulation').details.errors.join(' | ');
+    assert.match(renderErrs, /domain\(호스트\) 값이 비어|example\.test/);
+    const day0Errs = rNoDomain.checks.find((x) => x.id === 'day0_launch_readiness').details.errors.join(' | ');
+    assert.match(day0Errs, /domain/);
+
+    // 2) /c/index.html var PACKAGE 불일치 차단 (values.packageName 미지정 → 기본값 com.bumojasik.app 기대)
+    const invitePath = path.join(dir, 'site/c/index.html');
+    const origInvite = fs.readFileSync(invitePath, 'utf8');
+    try {
+      const vpDefaultPkg = writeJson(dir, 'default-pkg.json', makeFullLaunchValues({ packageName: '' }));
+      fs.writeFileSync(invitePath, origInvite.replace("var PACKAGE = 'com.bumojasik.app';", "var PACKAGE = 'com.wrong.app';"));
+      const rBadPkg = runPreflight({ rootDir: dir, target: 'launch', valuesFile: vpDefaultPkg });
+      assert.equal(rBadPkg.exitCode, 1);
+      const badPkgErrs = rBadPkg.checks.find((x) => x.id === 'site_render_simulation').details.errors.join(' | ');
+      assert.match(badPkgErrs, /PACKAGE가 패키지명\(com\.bumojasik\.app\)과 일치하지 않음/);
+
+      // 3) 치환 대상 패턴(var HOST) 미매칭 시 무음 통과 대신 명시적 오류로 실패
+      const vpFull = writeJson(dir, 'full.json', makeFullLaunchValues());
+      fs.writeFileSync(invitePath, origInvite.replace("var HOST = 'example.test';", "const INVITE_HOST = 'example.test';"));
+      const rPattern = runPreflight({ rootDir: dir, target: 'launch', valuesFile: vpFull });
+      assert.equal(rPattern.exitCode, 1);
+      const patErrs = rPattern.checks.find((x) => x.id === 'site_render_simulation').details.errors.join(' | ');
+      assert.match(patErrs, /HOST 치환 대상/);
+    } finally {
+      fs.writeFileSync(invitePath, origInvite);
     }
   });
 });
