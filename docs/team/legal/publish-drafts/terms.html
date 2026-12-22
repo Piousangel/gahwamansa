@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
 <title>이용약관 - 가화만사성</title>
 <meta name="description" content="가화만사성 앱 이용약관">
 <link rel="stylesheet" href="style.css">
@@ -13,9 +16,12 @@
 </style>
 </head>
 <body>
-<main>
+<a class="skip" href="#main-content">본문으로 바로 가기</a>
 <!-- 게시본 초안 v1.2 (LG-02, 2026-11-18 · 11-26 제6조 4항 P2 동의 v6 범위 — 한 달 모아 보기·여쭤볼 거리·풀이 안 함(#298 QA-3 M2)). 게시 위치: site/terms.html. 게시 전 조건·변경 내역: docs/team/legal/publish-drafts/CHANGES.md. 중괄호 {…} 0건이어야 게시. -->
-<nav><a href="terms.html" aria-current="page">이용약관</a><a href="index.html">개인정보처리방침</a><a href="delete-account.html">계정·데이터 지우기</a></nav>
+<header>
+<nav aria-label="안내 문서 이동"><a href="terms.html" aria-current="page">이용약관</a><a href="index.html">개인정보처리방침</a><a href="delete-account.html">계정·데이터 지우기</a></nav>
+</header>
+<main id="main-content" tabindex="-1">
 
 <h1>가화만사성 이용약관</h1>
 <p class="meta">시행일: <span class="todo">{시행일}</span> · 버전 1</p>
@@ -182,7 +188,7 @@
 <h2>부칙</h2>
 <p>이 약관은 <span class="todo">{시행일}</span>부터 시행합니다.</p>
 
-<footer>가화만사성 · <span class="todo">{상호}</span> · <a href="index.html">개인정보처리방침</a> · <a href="delete-account.html">계정·데이터 지우기</a></footer>
 </main>
+<footer>가화만사성 · <span class="todo">{상호}</span> · <a href="index.html">개인정보처리방침</a> · <a href="delete-account.html">계정·데이터 지우기</a></footer>
 </body>
 </html>

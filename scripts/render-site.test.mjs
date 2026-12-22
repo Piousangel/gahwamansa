@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fillPlaceholders, render, PLACEHOLDER_KEYS, validateValues, assertSafeOutDir } from './render-site.mjs';
+import { applyInviteConfig, fillPlaceholders, render, PLACEHOLDER_KEYS, validateValues, assertSafeOutDir } from './render-site.mjs';
 
 test('값이 있으면 채우고 HTML 특수문자는 이스케이프한다', () => {
   const r = fillPlaceholders('<p>{상호 — Play 개발자 이름과 같게}</p>', { bizName: 'A&B <주>' });
@@ -41,6 +41,9 @@ test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에
   assert.equal(fs.readFileSync(path.join(dir, 'CNAME'), 'utf8'), 'example.com\n');
   assert.ok(!fs.existsSync(path.join(dir, 'drafts')));
   assert.ok(!fs.existsSync(path.join(dir, 'c/platform.test.js')));
+  const invite = fs.readFileSync(path.join(dir, 'c/index.html'), 'utf8');
+  assert.ok(invite.includes("var HOST = 'example.com';"), '도메인 값이 렌더된 /c HOST 에 반영됨');
+  assert.ok(!invite.includes("'example.test'"), '렌더된 /c 에 example.test 가 남지 않음');
   const join = fs.readFileSync(path.join(dir, 'join/index.html'), 'utf8');
   assert.equal(join.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, '').match(/\{[^{}]*\}/g), null);
   assert.ok(join.includes('href="https://forms.example.com/abc?x=1&amp;y=2"'), '신청서 링크가 href 에 들어감');
@@ -91,12 +94,68 @@ test('script 안의 중괄호는 자리표시로 세지 않는다', () => {
   assert.deepEqual(r.remaining, []);
 });
 
-test('도메인·지문·형식이 틀린 값 파일은 막는다', () => {
+test('도메인·패키지명·지문·형식이 틀린 값 파일은 막고 비문자열에서도 크래시하지 않는다', () => {
   assert.ok(validateValues({ domain: 'https://a.com' }).length > 0);
   assert.ok(validateValues({ domain: 'gahwamansa.com' }).length === 0);
+  assert.ok(validateValues({ packageName: 'bad package;alert(1)' }).length > 0);
+  assert.ok(validateValues({ packageName: 'com.bumojasik.app' }).length === 0);
   assert.ok(validateValues({ playSigningSha256: 'abc' }).length > 0);
   assert.ok(validateValues({ bizName: 123 }).length > 0);
   assert.ok(validateValues({ playSigningSha256: Array(32).fill('AB').join(':') }).length === 0);
+  // 비문자열 입력 시 TypeError 크래시 없이 문자열 타입 오류 반환
+  assert.ok(validateValues({ domain: 123 }).some((e) => e.includes('domain: 문자열이어야 해요')));
+  assert.ok(validateValues({ packageName: 123 }).some((e) => e.includes('packageName: 문자열이어야 해요')));
+  assert.ok(validateValues({ playSigningSha256: ['AB'] }).some((e) => e.includes('playSigningSha256: 문자열이어야 해요')));
+  assert.ok(validateValues({ joinFormUrl: { href: 'https://a.com' } }).some((e) => e.includes('joinFormUrl: 문자열이어야 해요')));
+});
+
+test('공백 포함 커스텀 packageName 은 assetlinks.json 과 /c/index.html 양쪽에 트림되어 반영된다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-pkg-'));
+  try {
+    const sha = Array(32).fill('CD').join(':');
+    const res = render({
+      values: {
+        ...allValues(),
+        domain: '  gahwamansa.com  ',
+        packageName: '  com.example.gahwa  ',
+        playSigningSha256: `  ${sha}  `,
+      },
+      outDir: dir,
+    });
+    assert.equal(res.ok, true);
+    const assetlinks = JSON.parse(fs.readFileSync(path.join(dir, '.well-known/assetlinks.json'), 'utf8'));
+    assert.equal(assetlinks[0].target.package_name, 'com.example.gahwa');
+    assert.equal(assetlinks[0].target.sha256_cert_fingerprints[0], sha);
+    const invite = fs.readFileSync(path.join(dir, 'c/index.html'), 'utf8');
+    assert.ok(invite.includes("var HOST = 'gahwamansa.com';"));
+    assert.ok(invite.includes("var PACKAGE = 'com.example.gahwa';"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('domain 미입력 시 !allowRemaining 은 /c example.test 잔존으로 실패하고, 패턴 미매칭은 명시적 오류를 던진다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-nodomain-'));
+  try {
+    const values = allValues();
+    delete values.domain;
+    const res = render({ values, outDir: dir });
+    assert.equal(res.ok, false);
+    assert.ok(res.report['c/index.html']?.length > 0);
+    const preview = render({ values, outDir: dir, allowRemaining: true });
+    assert.equal(preview.ok, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  assert.throws(
+    () => applyInviteConfig("<script>var PACKAGE = 'com.bumojasik.app';</script>", { domain: 'gahwamansa.com' }),
+    /HOST 치환 대상/,
+  );
+  assert.throws(
+    () => applyInviteConfig("<script>var HOST = 'example.test';</script>", { packageName: 'com.example.custom' }),
+    /PACKAGE 치환 대상/,
+  );
 });
 
 test('--out 이 저장소·홈·원본 폴더면 거부하고, 모르는 비어 있지 않은 폴더도 거부한다', () => {
