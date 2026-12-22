@@ -17,7 +17,7 @@
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{margin:0;background:var(--bg);color:var(--ink);font:500 1.25rem/1.7 'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
   .skip{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
-  .skip:focus,.skip:focus-visible{position:fixed;left:12px;top:12px;width:auto;height:auto;overflow:visible;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-weight:700;text-decoration:none;outline:3px solid var(--focus);outline-offset:3px}
+  .skip:focus,.skip:focus-visible{position:fixed;left:12px;top:12px;width:auto;height:auto;max-width:calc(100vw - 24px);overflow:visible;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-weight:700;text-decoration:none;outline:3px solid var(--focus);outline-offset:3px}
   .wrap{max-width:36rem;margin:0 auto;padding:16px 20px 48px}
   .brand{font-weight:700;font-size:1.25rem;padding:.25rem 0 .75rem;border-bottom:1px solid var(--line)}
   main:focus{outline:none}

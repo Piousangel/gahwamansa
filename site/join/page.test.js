@@ -24,6 +24,7 @@ const banned = [
 ];
 const hits = banned.filter((w) => visible.includes(w));
 a.deepStrictEqual(hits, [], '가드레일 금지어: ' + hits.join(', '));
+a.ok(!/치료|예방/.test(visible), '의료·효능 금지 표현(치료·예방) 금지');
 
 const buttons = [...html.matchAll(/<a class="btn" href="([^"]*)"/g)].map((m) => m[1]);
 a.ok(buttons.length >= 1, '신청 버튼이 있어야 함');
@@ -44,6 +45,9 @@ const css = styleMatch[1];
 a.ok(/word-break\s*:\s*keep-all/.test(css), '한국어 낱말 단위 줄바꿈(word-break: keep-all)');
 a.ok(/overflow-wrap\s*:\s*anywhere/.test(css), '긴 이메일·URL 가로 넘침 방지(overflow-wrap: anywhere)');
 a.ok(/:focus-visible/.test(css), '키보드·스위치 접근성 focus-visible 스타일');
+a.ok(/\.touch-link\{[^}]*min-height\s*:\s*48px/.test(css), '.touch-link 최소 터치 높이 48px 선언');
+a.ok(/\.skip:focus,\.skip:focus-visible\{[^}]*min-height\s*:\s*48px/.test(css), '.skip 포커스 시 최소 터치 높이 48px 선언');
+a.ok(/\.skip:focus,\.skip:focus-visible\{[^}]*max-width\s*:\s*calc\(100vw\s*-\s*24px\)/.test(css), '.skip 포커스 시 뷰포트 폭 제한(calc(100vw - 24px))');
 a.ok(/<a class="skip" href="#main-content">/.test(html) && /<main id="main-content"/.test(html), '본문 바로가기 스킵 링크와 대상 main 랜드마크');
 a.ok(/<header class="brand">/.test(html) && /<\/main>\s*<footer>/.test(html), '최상위 header/main/footer 랜드마크 분리');
 

@@ -81,10 +81,19 @@ const LEGAL_PAGES = [
 
 const SKIP_HTML_RE = /<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g;
 const PLACEHOLDER_RE = /\{[^{}]*\}/g;
+const PLACEHOLDER_TEST_RE = /\{[^{}]*\}/;
 const HTTPS_URL_RE = /^https:\/\/[^\s"'<>{}]+$/;
 const EMAIL_RE = /^[^\s@<>"{}]+@[^\s@<>"{}]+\.[^\s@<>"{}]+$/;
 const PLAY_TESTING_URL_RE = /^https:\/\/play\.google\.com\/apps\/testing\/([A-Za-z0-9._-]+)(?:[/?#][^\s"'<>{}]*)?$/;
 const PHONE_PII_RE = /010[-\s]?\d{3,4}[-\s]?\d{4}/;
+const KIT_ALLOWED_URL_RE = /(?:https?:\/\/)?support\.google\.com\/policies\/troubleshooter\/2990837/gi;
+const KIT_RAW_FORBIDDEN_PATTERNS = [
+  { label: '개인 휴대전화 번호 패턴(010-...)', re: PHONE_PII_RE },
+  { label: '하드코딩 이메일 주소({문의 메일} 사용 필요)', re: /[\w.+-]+@[\w-]+\.[\w.-]+/ },
+  { label: '하드코딩 URL(https?:// — 자리표시 사용 필요)', re: /https?:\/\//i },
+  { label: '스킴 없는 하드코딩 도메인/단축 URL', re: /\b(?:[a-z0-9-]+\.)+(?:com|kr|net|org|gle|ly|me|io|app|co|gg)\b/i },
+  { label: '하드코딩 Google 설문 URL', re: /docs\.google\.com\/forms/i },
+];
 
 const JOIN_EXTERNAL_TAG_RE = /<(?!a[\s>])[a-z][^>]*?\b(?:src|srcset|href|action|poster|data|formaction)\s*=\s*["']?\s*(?:https?:)?\/\/[^\s"'>]*/gi;
 const JOIN_EXTERNAL_CSS_RE = /@import|url\(\s*["']?\s*(?:https?:)?\/\//gi;
@@ -263,6 +272,10 @@ function checkExternalTesterKit(rootDir) {
       for (const ph of KIT_REQUIRED_PLACEHOLDERS[name] || []) {
         if (!text.includes(ph)) errors.push(`${name}: 필수 자리표시 누락 ${ph}`);
       }
+      const cleanedUrls = text.replace(KIT_ALLOWED_URL_RE, '');
+      for (const { label, re } of KIT_RAW_FORBIDDEN_PATTERNS) {
+        if (re.test(cleanedUrls)) errors.push(`${name}: ${label}`);
+      }
     }
 
     for (const name of ['ext:community-post', 'ext:exchange-post', 'ext:cross-team-optin']) {
@@ -288,6 +301,8 @@ function checkExternalTesterKit(rootDir) {
       for (const [re, label] of [
         [/만 19세 이상/, '만 19세 이상'],
         [/30일 안에 지워요/, '30일 파기'],
+        [/돈이나 선물은 따로 드리지 않아요/, '무보상 고지'],
+        [/리뷰나 별점은 부탁드리지 않아요/, '리뷰·별점 요청 금지'],
         [/미국 등 Google 서버 보관/, '국외 보관'],
         [/미동의 시 미신청 가능/, '거부권'],
       ]) {
@@ -299,6 +314,30 @@ function checkExternalTesterKit(rootDir) {
       const cross = blocks['ext:cross-team-optin'];
       if (!/명단을 옮겨 쓰는 것은 아니며/.test(cross) || !/직접 동의/.test(cross)) {
         errors.push('ext:cross-team-optin: 타팀 명단 무단 이관 금지·직접 동의 고지 누락');
+      }
+    }
+
+    if (blocks['ext:solo-mail']) {
+      const solo = blocks['ext:solo-mail'];
+      if (!/리뷰나 별점은 부탁드리지 않아요/.test(solo)) {
+        errors.push('ext:solo-mail: 필수 고지 누락(리뷰·별점 요청 금지)');
+      }
+      if (!/30일 안에 지워요/.test(solo)) {
+        errors.push('ext:solo-mail: 필수 고지 누락(30일 파기)');
+      }
+    }
+    if (blocks['ext:survey-d7']) {
+      if (!/리뷰나 별점은 부탁드리지 않아요/.test(blocks['ext:survey-d7'])) {
+        errors.push('ext:survey-d7: 필수 고지 누락(리뷰·별점 요청 금지)');
+      }
+    }
+    if (blocks['ext:survey-d14']) {
+      const d14 = blocks['ext:survey-d14'];
+      if (!/리뷰나 별점은 부탁드리지 않아요/.test(d14)) {
+        errors.push('ext:survey-d14: 필수 고지 누락(리뷰·별점 요청 금지)');
+      }
+      if (!/30일 안에/.test(d14)) {
+        errors.push('ext:survey-d14: 필수 고지 누락(30일 파기)');
       }
     }
   }
@@ -416,7 +455,7 @@ function checkJoinSource(rootDir) {
 }
 
 function loadAndValidateValues(rootDir, { valuesFile, playTestingUrl, joinPageUrl, d7SurveyUrl, d14SurveyUrl }) {
-  const resolvedValuesPath = valuesFile
+  const resolvedValuesPath = valuesFile !== undefined
     ? path.resolve(valuesFile)
     : path.join(rootDir, 'docs/team/legal/publish-drafts/values.example.json');
 
@@ -444,26 +483,36 @@ function loadAndValidateValues(rootDir, { valuesFile, playTestingUrl, joinPageUr
   if (d14SurveyUrl !== undefined) values.d14SurveyUrl = d14SurveyUrl;
 
   if (errors.length === 0) {
-    errors.push(...validateValues(values));
-
+    // 비문자열 값을 render-site.mjs validateValues·.trim() 호출 전에 선차단한다(TypeError 방지)
+    const stringValues = {};
     for (const [k, v] of Object.entries(values)) {
-      if (typeof v !== 'string') continue;
+      if (typeof v !== 'string') {
+        const kind = v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+        errors.push(`${k}: 문자열이어야 해요 (현재 타입: ${kind})`);
+      } else {
+        stringValues[k] = v;
+      }
+    }
+
+    errors.push(...validateValues(stringValues));
+
+    for (const [k, v] of Object.entries(stringValues)) {
       const trimmed = v.trim();
       if (!trimmed) continue;
-      if (PLACEHOLDER_RE.test(trimmed)) {
+      if (PLACEHOLDER_TEST_RE.test(trimmed)) {
         errors.push(`${k}: 값 안에 미치환 자리표시({...})가 포함됨`);
       }
       const bannedHits = scanBanned(trimmed);
       for (const h of bannedHits) errors.push(`${k}: ${h}`);
     }
 
-    const email = (values.contactEmail || '').trim();
+    const email = (stringValues.contactEmail || '').trim();
     if (email && !EMAIL_RE.test(email)) {
       errors.push(`contactEmail: 올바른 이메일 형식이 아님 (${email})`);
     }
 
-    const expectedPkg = (values.packageName || 'com.bumojasik.app').trim();
-    const testing = (values.playTestingUrl || '').trim();
+    const expectedPkg = (stringValues.packageName || 'com.bumojasik.app').trim();
+    const testing = (stringValues.playTestingUrl || '').trim();
     if (testing) {
       const m = testing.match(PLAY_TESTING_URL_RE);
       if (!m) {
@@ -473,14 +522,14 @@ function loadAndValidateValues(rootDir, { valuesFile, playTestingUrl, joinPageUr
       }
     }
 
-    const effectiveJoinUrl = (values.joinPageUrl || '').trim() ||
-      ((values.domain || '').trim() ? `https://${values.domain.trim()}/join` : '');
+    const effectiveJoinUrl = (stringValues.joinPageUrl || '').trim() ||
+      ((stringValues.domain || '').trim() ? `https://${stringValues.domain.trim()}/join` : '');
     if (effectiveJoinUrl && !HTTPS_URL_RE.test(effectiveJoinUrl)) {
       errors.push(`joinPageUrl: 유효한 https:// 주소가 아님 (${effectiveJoinUrl})`);
     }
 
     for (const [k, label] of [['d7SurveyUrl', 'D7 중간 설문'], ['d14SurveyUrl', 'D14 종료 설문']]) {
-      const u = (values[k] || '').trim();
+      const u = (stringValues[k] || '').trim();
       if (u && !HTTPS_URL_RE.test(u)) {
         errors.push(`${k}: ${label} 링크는 https:// 주소여야 함 (${u})`);
       }
@@ -505,14 +554,18 @@ function simulateSiteRender(rootDir, values, target) {
   const errors = [];
   const remainingByPage = {};
   const missingKeys = new Set();
-  const resolvedRoot = fs.realpathSync(rootDir);
-  const useRealRender = resolvedRoot === DEFAULT_ROOT;
-  const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-day0-preflight-'));
+  let tmpOut = null;
 
   try {
+    if (!fs.existsSync(rootDir)) {
+      throw new Error(`저장소 루트를 찾지 못함: ${rootDir}`);
+    }
+    const resolvedRoot = fs.realpathSync(rootDir);
+    const useRealRender = resolvedRoot === DEFAULT_ROOT;
     let renderedJoinHtml = null;
 
     if (useRealRender) {
+      tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-day0-preflight-'));
       const res = render({ values, outDir: tmpOut, allowRemaining: target !== 'launch' });
       for (const [page, rem] of Object.entries(res.report)) {
         if (rem.length > 0) remainingByPage[page] = rem;
@@ -574,7 +627,9 @@ function simulateSiteRender(rootDir, values, target) {
   } catch (e) {
     errors.push(`render-site 실행 실패: ${e.message}`);
   } finally {
-    fs.rmSync(tmpOut, { recursive: true, force: true });
+    if (tmpOut) {
+      fs.rmSync(tmpOut, { recursive: true, force: true });
+    }
   }
 
   const remainingTotal = Object.values(remainingByPage).reduce((n, arr) => n + arr.length, 0);
@@ -707,9 +762,22 @@ function checkDay0LaunchReadiness(values, kitBlocks, target) {
   };
 }
 
+function assertNonEmptyOption(name, val) {
+  if (typeof val !== 'string' || val.trim() === '') {
+    throw new Error(`옵션 값이 비어 있음: ${name}`);
+  }
+}
+
 export function runPreflight(options = {}) {
-  const rootDir = path.resolve(options.rootDir || DEFAULT_ROOT);
-  const target = options.target || 'check';
+  if (options.rootDir !== undefined) assertNonEmptyOption('--root', options.rootDir);
+  if (options.valuesFile !== undefined) assertNonEmptyOption('--values-file', options.valuesFile);
+  if (options.playTestingUrl !== undefined) assertNonEmptyOption('--play-testing-url', options.playTestingUrl);
+  if (options.joinPageUrl !== undefined) assertNonEmptyOption('--join-page-url', options.joinPageUrl);
+  if (options.d7SurveyUrl !== undefined) assertNonEmptyOption('--d7-survey-url', options.d7SurveyUrl);
+  if (options.d14SurveyUrl !== undefined) assertNonEmptyOption('--d14-survey-url', options.d14SurveyUrl);
+
+  const rootDir = options.rootDir !== undefined ? path.resolve(options.rootDir) : DEFAULT_ROOT;
+  const target = options.target !== undefined ? options.target : 'check';
   if (target !== 'check' && target !== 'launch') {
     throw new Error(`지원하지 않는 --target 값: ${target} (check 또는 launch만 허용)`);
   }
@@ -783,22 +851,49 @@ export function parseArgs(argv) {
     json: false,
     help: false,
   };
+  const VALUE_FLAGS = {
+    '--target': 'target',
+    '--values-file': 'valuesFile',
+    '--values': 'valuesFile',
+    '--play-testing-url': 'playTestingUrl',
+    '--join-page-url': 'joinPageUrl',
+    '--d7-survey-url': 'd7SurveyUrl',
+    '--d14-survey-url': 'd14SurveyUrl',
+    '--root': 'rootDir',
+  };
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    const next = () => {
-      if (i + 1 >= argv.length) throw new Error(`옵션 값이 누락됨: ${arg}`);
-      return argv[++i];
-    };
-    if (arg === '--help' || arg === '-h') opts.help = true;
-    else if (arg === '--json') opts.json = true;
-    else if (arg === '--target') opts.target = next();
-    else if (arg === '--values-file' || arg === '--values') opts.valuesFile = next();
-    else if (arg === '--play-testing-url') opts.playTestingUrl = next();
-    else if (arg === '--join-page-url') opts.joinPageUrl = next();
-    else if (arg === '--d7-survey-url') opts.d7SurveyUrl = next();
-    else if (arg === '--d14-survey-url') opts.d14SurveyUrl = next();
-    else if (arg === '--root') opts.rootDir = next();
-    else throw new Error(`알 수 없는 옵션: ${arg}`);
+    const raw = argv[i];
+    if (raw === '--help' || raw === '-h') {
+      opts.help = true;
+      continue;
+    }
+    if (raw === '--json') {
+      opts.json = true;
+      continue;
+    }
+    const eqIdx = raw.indexOf('=');
+    const flag = eqIdx >= 0 ? raw.slice(0, eqIdx) : raw;
+    const inlineVal = eqIdx >= 0 ? raw.slice(eqIdx + 1) : undefined;
+    const key = VALUE_FLAGS[flag];
+    if (!key) {
+      throw new Error(`알 수 없는 옵션: ${raw}`);
+    }
+    let val;
+    if (inlineVal !== undefined) {
+      val = inlineVal;
+    } else {
+      if (i + 1 >= argv.length) {
+        throw new Error(`옵션 값이 누락됨: ${flag}`);
+      }
+      val = argv[++i];
+    }
+    if (typeof val !== 'string' || val.trim() === '') {
+      throw new Error(`옵션 값이 비어 있음: ${flag}`);
+    }
+    if (val.startsWith('-')) {
+      throw new Error(`옵션 값이 누락되었거나 다음 플래그로 시작함: ${flag} ${val}`);
+    }
+    opts[key] = val;
   }
   return opts;
 }

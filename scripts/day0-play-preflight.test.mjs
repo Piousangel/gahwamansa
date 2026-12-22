@@ -249,7 +249,7 @@ test('변이 6: launch 모드에서 핵심 실값(bizName/contactEmail/playTesti
   });
 });
 
-test('CLI 옵션 파싱 및 contrastRatio 유틸 단위 검증', () => {
+test('CLI 옵션 파싱(--opt=value 포함) 및 빈값·플래그 삼킴 종료 코드 2 거부 검증', () => {
   const opts = parseArgs([
     '--target', 'launch',
     '--values-file', '/tmp/v.json',
@@ -259,7 +259,179 @@ test('CLI 옵션 파싱 및 contrastRatio 유틸 단위 검증', () => {
   assert.equal(opts.target, 'launch');
   assert.equal(opts.valuesFile, '/tmp/v.json');
   assert.equal(opts.json, true);
+
+  const inlineOpts = parseArgs([
+    '--target=launch',
+    '--values-file=/tmp/v.json',
+    '--root=/tmp/r',
+  ]);
+  assert.equal(inlineOpts.target, 'launch');
+  assert.equal(inlineOpts.valuesFile, '/tmp/v.json');
+  assert.equal(inlineOpts.rootDir, '/tmp/r');
+
   assert.throws(() => parseArgs(['--unknown']));
+  assert.throws(() => runPreflight({ target: '' }));
+  assert.throws(() => runPreflight({ valuesFile: '' }));
+  assert.throws(() => runPreflight({ rootDir: '' }));
+  assert.throws(() => runPreflight({ playTestingUrl: '   ' }));
+
+  const badArgvs = [
+    ['--target', ''],
+    ['--target='],
+    ['--values-file', ''],
+    ['--values-file='],
+    ['--root', ''],
+    ['--values-file', '--json'],
+    ['--target', '--json'],
+    ['--play-testing-url', '   '],
+    ['--d7-survey-url', ''],
+    ['--join-page-url'],
+  ];
+  for (const argv of badArgvs) {
+    assert.throws(() => parseArgs(argv), `parseArgs는 거부해야 함: ${JSON.stringify(argv)}`);
+    let status = 0;
+    try {
+      execFileSync(process.execPath, [CLI_PATH, ...argv], { encoding: 'utf8', stdio: 'pipe' });
+    } catch (e) {
+      status = e.status;
+    }
+    assert.equal(status, 2, `CLI exit 2 기대: ${JSON.stringify(argv)}, 실제=${status}`);
+  }
+
   assert.ok(contrastRatio('#6B421D', '#F6F3EE') >= 7.0);
   assert.ok(contrastRatio('#85592F', '#F6F3EE') < 7.0);
+});
+
+test('회귀 H1: 다중 필드 자리표시 및 긴→짧은 자리표시 연속 호출에서 lastIndex 오염 없이 전부 탐지한다', () => {
+  withTempFixture((dir) => {
+    const vpMulti = writeJson(dir, 'multi-ph.json', makeFullLaunchValues({
+      bizName: '가화만사성 {미정}',
+      ceoName: '{대표}',
+    }));
+    const rMulti = runPreflight({ rootDir: dir, target: 'launch', valuesFile: vpMulti });
+    assert.equal(rMulti.exitCode, 1);
+    const multiErrs = rMulti.checks.find((x) => x.id === 'values_validation').details.errors.join(' | ');
+    assert.match(multiErrs, /bizName:.*미치환/);
+    assert.match(multiErrs, /ceoName:.*미치환/);
+
+    const vpLong = writeJson(dir, 'long-ph.json', makeFullLaunchValues({
+      bizName: '가화만사성 아주 긴 자리표시자 테스트 {매우긴자리표시자입니다}',
+    }));
+    const vpShort = writeJson(dir, 'short-ph.json', makeFullLaunchValues({
+      bizName: '{상}',
+    }));
+    const rLong = runPreflight({ rootDir: dir, target: 'launch', valuesFile: vpLong });
+    const rShort = runPreflight({ rootDir: dir, target: 'launch', valuesFile: vpShort });
+    assert.equal(rLong.exitCode, 1);
+    assert.equal(rShort.exitCode, 1);
+    assert.match(rShort.checks.find((x) => x.id === 'values_validation').details.errors.join(' | '), /bizName:.*미치환/);
+  });
+});
+
+test('회귀 M2: 비문자열 JSON 값·미존재 --root에서 크래시 없이 구조화 fail(--json)을 반환한다', () => {
+  withTempFixture((dir) => {
+    const vpBadTypes = writeJson(dir, 'bad-types.json', makeFullLaunchValues({
+      domain: 123,
+      joinFormUrl: ['https://forms.gle/abc'],
+      contactEmail: { addr: 'a@b.com' },
+      bizName: true,
+      ceoName: null,
+    }));
+    const rTypes = runPreflight({ rootDir: dir, target: 'launch', valuesFile: vpBadTypes });
+    assert.equal(rTypes.exitCode, 1);
+    assert.equal(rTypes.overall, 'fail');
+    const errs = rTypes.checks.find((x) => x.id === 'values_validation').details.errors.join(' | ');
+    assert.match(errs, /domain: 문자열이어야 해요/);
+    assert.match(errs, /joinFormUrl: 문자열이어야 해요/);
+    assert.match(errs, /contactEmail: 문자열이어야 해요/);
+
+    // CLI --json 으로 비문자열 값 전달 시 크래시(exit 2)가 아니라 구조화 fail JSON(exit 1)
+    let typeExit = 0;
+    let typeStdout = '';
+    try {
+      execFileSync(process.execPath, [CLI_PATH, '--root', dir, '--values-file', vpBadTypes, '--json'], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+    } catch (e) {
+      typeExit = e.status;
+      typeStdout = e.stdout;
+    }
+    assert.equal(typeExit, 1);
+    assert.equal(JSON.parse(typeStdout).overall, 'fail');
+  });
+
+  const nonexistentRoot = path.join(os.tmpdir(), `gahwa-nonexistent-root-${Date.now()}`);
+  const rMissing = runPreflight({ rootDir: nonexistentRoot, target: 'check' });
+  assert.equal(rMissing.exitCode, 1);
+  assert.equal(rMissing.overall, 'fail');
+  assert.equal(rMissing.checks.find((x) => x.id === 'site_render_simulation').status, 'fail');
+
+  let rootExit = 0;
+  let rootStdout = '';
+  try {
+    execFileSync(process.execPath, [CLI_PATH, '--root', nonexistentRoot, '--json'], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
+  } catch (e) {
+    rootExit = e.status;
+    rootStdout = e.stdout;
+  }
+  assert.equal(rootExit, 1);
+  const parsedRoot = JSON.parse(rootStdout);
+  assert.equal(parsedRoot.overall, 'fail');
+});
+
+test('회귀 L2: external-tester-kit의 cafe-dm·solo-mail·d7·d14 고지 및 원문 URL/이메일/전화번호 차단을 검증한다', () => {
+  withTempFixture((dir) => {
+    const kitPath = path.join(dir, 'docs/team/marketing/2026-12-21-external-tester-kit.md');
+    const orig = fs.readFileSync(kitPath, 'utf8');
+
+    const mutations = [
+      {
+        name: 'ext:cafe-dm 무보상 고지 삭제',
+        transform: (s) => s.replace('· 감사 표시: 돈이나 선물은 따로 드리지 않아요. 리뷰나 별점은 부탁드리지 않아요.', '· 감사 표시: 감사합니다.'),
+        expectRe: /ext:cafe-dm:.*무보상/,
+      },
+      {
+        name: 'ext:solo-mail 30일 파기 삭제',
+        transform: (s) => s.replace('· 신청 정보는 테스트가 끝나고 30일 안에 지워요.', '· 신청 정보는 보관합니다.'),
+        expectRe: /ext:solo-mail:.*30일 파기/,
+      },
+      {
+        name: 'ext:survey-d7 리뷰 금지 삭제',
+        transform: (s) => s.replace('설문에는 이름이나 개인 사정을 적지 않으셔도 돼요. 리뷰나 별점은 부탁드리지 않아요.', '설문에는 이름이나 개인 사정을 적지 않으셔도 돼요.'),
+        expectRe: /ext:survey-d7:.*리뷰·별점/,
+      },
+      {
+        name: 'ext:survey-d14 30일 파기 삭제',
+        transform: (s) => s.replace('· 신청서에 적어 주신 Gmail 주소와 폰 종류는 테스트 종료 뒤 30일 안에 모두 지울게요.', '· 신청서에 적어 주신 정보는 추후 처리할게요.'),
+        expectRe: /ext:survey-d14:.*30일 파기/,
+      },
+      {
+        name: '원문 블록 스킴 없는 하드코딩 도메인 유출',
+        transform: (s) => s.replace('문의: {문의 메일}', '안내: gahwamansa.com/join\n문의: {문의 메일}'),
+        expectRe: /하드코딩 도메인/,
+      },
+      {
+        name: '원문 블록 하드코딩 이메일 유출',
+        transform: (s) => s.replace('문의: {문의 메일}', '문의: owner@example.com ({문의 메일})'),
+        expectRe: /하드코딩 이메일/,
+      },
+      {
+        name: '원문 블록 010 전화번호 유출',
+        transform: (s) => s.replace('문의: {문의 메일}', '전화: 010-1234-5678\n문의: {문의 메일}'),
+        expectRe: /010/,
+      },
+    ];
+
+    for (const m of mutations) {
+      fs.writeFileSync(kitPath, m.transform(orig));
+      const report = runPreflight({ rootDir: dir, target: 'check' });
+      assert.equal(report.exitCode, 1, `${m.name} 는 FAIL이어야 함`);
+      const errs = report.checks.find((x) => x.id === 'external_tester_kit').details.errors.join(' | ');
+      assert.match(errs, m.expectRe, `${m.name}: ${errs}`);
+    }
+  });
 });
