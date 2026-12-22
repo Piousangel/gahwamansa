@@ -75,7 +75,10 @@ test('remote-checks.sql은 읽기 전용 역할로 실행할 수 없는 복호�
   assert.doesNotMatch(withoutStrings, /\bvault\.decrypted_secrets\b/i);
   assert.doesNotMatch(withoutStrings, /public\.(?:care_lines_visible|parent_month_scope|consent_versions|stale_anonymous_users)\s*\(/i);
   // server_flags 읽기는 모두 RLS 우회 여부(rolbypassrls or rolsuper)로 감싼다
-  const flagReads = [...sql.matchAll(/from\s+public\.server_flags\s+where\s+name\s*=\s*'([^']+)'/g)];
-  assert.ok(flagReads.length >= 3, 'server_flags 점검은 dev_reset·pass_on·care_lines 3종 이상이어야 한다');
+  const flagNames = new Set([...sql.matchAll(/from\s+public\.server_flags\s+where\s+name\s*=\s*'([^']+)'/g)].map((m) => m[1]));
+  assert.ok(flagNames.size >= 3, 'server_flags 점검은 고유 플래그 3종 이상이어야 한다');
+  for (const name of ['dev_reset_enabled', 'pass_on_store_enabled', 'care_lines_enabled']) {
+    assert.ok(flagNames.has(name), `server_flags 점검에 ${name}이 빠져 있다`);
+  }
   assert.ok((sql.match(/rolbypassrls\s+or\s+rolsuper/g) ?? []).length >= 4);
 });

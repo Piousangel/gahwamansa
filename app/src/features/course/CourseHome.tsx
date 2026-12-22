@@ -25,6 +25,7 @@ import type {StepName} from '../types';
 import {allStepsDone, FIVE_STEP_ORDER, nowRowRange, skippedOf, type StepEntry, type StepRoute} from './fiveSteps';
 import {stepA11y} from './StepHeader';
 import {useStopHere} from './useFinishStep';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const c = copy.course;
 // 3단계(기본). 기능 스위치 fiveSteps 가 켜지면 fiveSteps.FIVE_STEP_ORDER(4행 — 기획 v2.1 Q7 로 ⑤ 뺌)
@@ -47,6 +48,17 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 꺼져 있으면 아래 five 분기는 모두 지나가고 3단계 화면 그대로다
   const steps = five ? FIVE_STEP_ORDER : STEPS;
   const {stop, error: stopError, busy: stopping} = useStopHere();
+  const {busy: retryingStart, begin: beginRetryStart, end: endRetryStart} = useBusyLatch();
+  const retryStartToday = useCallback(async () => {
+    if (!beginRetryStart()) {
+      return;
+    }
+    try {
+      await startToday();
+    } finally {
+      endRetryStart();
+    }
+  }, [beginRetryStart, endRetryStart, startToday]);
   const scrollRef = useRef<{showRange(top: number, bottom: number): void; toTop(): void}>(null); // DsScreen scrollRef(ui/Screen ScreenScroll 과 같은 꼴 — 옛 Screen import 기준선을 늘리지 않게)
   const [rowsAt, setRowsAt] = useState<{top: number; heights: Readonly<Record<string, number>>} | null>(null);
   const onRows = useCallback((top: number, heights: Readonly<Record<string, number>>) => setRowsAt({top, heights}), []);
@@ -184,7 +196,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 아직 아무것도 못 받았는데 실패: 오류만 보여 준다(오프라인/서버 오류 문구가 다름). 첫 진입이 실패했으므로 다시 하기도 startToday(커서 전진)
   if (content === undefined && syncError) {
     return (
-      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {label: syncError.button, onPress: startToday}}}>
+      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {label: syncError.button, loading: retryingStart, onPress: retryStartToday}}}>
         <View accessibilityLiveRegion="polite">
           <Text role="heading">{syncError.title}</Text>
         </View>
@@ -201,7 +213,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   }
   if (content === null || !content.photo || !content.question) {
     return (
-      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {kind: 'primary', label: appCopy.no_content.button, onPress: startToday}}}>
+      <DsScreen variant="step" header={<Header label={c.title} />} dock={{primary: {kind: 'primary', label: appCopy.no_content.button, loading: retryingStart, onPress: retryStartToday}}}>
         <Text role="heading">{appCopy.no_content.title}</Text>
         <Text role="body">{appCopy.no_content.body}</Text>
       </DsScreen>

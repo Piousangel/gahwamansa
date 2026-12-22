@@ -120,15 +120,68 @@ describe('어르신 핵심 루프: 초대 연결·초기 재시도·질문/떠�
     await waitFor(() => screen.getByText('고르신 답을 가족과 나눠요'));
   });
 
-  test('CourseHome: 첫 진입 startToday 가 오프라인 실패 뒤 [다시 하기]도 startToday 를 호출해 커서를 전진한다', async () => {
+  test('Connect: [다른 번호 쓰기](other) 직후 같은 틱 [이 번호로 연결하기](redeem) 탭 시 redeemInviteCode 미호출 및 새 6자리 입력 시 peek 정상 동작', async () => {
+    const api = createFakeApi({consented: true});
+    const redeem = jest.spyOn(api, 'redeemInviteCode');
+    const peek = jest.spyOn(api, 'peekInviteCode');
+    render(<AppRoot api={api} role="parent" />);
+    await enterCode('123456', false);
+    const otherBtn = await waitFor(() => screen.getByRole('button', {name: '다른 번호 쓰기'}));
+    const yesBtn = screen.getByRole('button', {name: '이 번호로 연결하기'});
+    await act(async () => {
+      fireEvent.press(otherBtn);
+      fireEvent.press(yesBtn);
+    });
+    expect(redeem).not.toHaveBeenCalled();
+    await waitFor(() => screen.getByText('가족에게 받은 번호를 써 주세요'));
+    // busyRef 영구 잠금 없이 새 6자리 입력 시 peek 가 정상 동작한다
+    await enterCode('123456', false);
+    await waitFor(() => screen.getByRole('button', {name: '이 번호로 연결하기'}));
+    expect(peek).toHaveBeenCalledTimes(2);
+    expect(redeem).not.toHaveBeenCalled();
+  });
+
+  test('Connect: 연결 실패(step=redeem)에서 뒤로(other) 직후 같은 틱 [다시 하기](redeem) 탭 시 redeemInviteCode 미호출 및 새 6자리 입력 시 peek 정상 동작', async () => {
+    const api = createFakeApi({consented: true});
+    const redeem = jest.spyOn(api, 'redeemInviteCode').mockRejectedValueOnce(new OfflineError('net'));
+    const peek = jest.spyOn(api, 'peekInviteCode');
+    render(<AppRoot api={api} role="parent" />);
+    await enterCode('123456');
+    const retryBtn = await waitFor(() => screen.getByRole('button', {name: '다시 하기'}));
+    const backBtn = screen.getByRole('button', {name: '번호 쓰기로'});
+    expect(redeem).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.press(backBtn);
+      fireEvent.press(retryBtn);
+    });
+    expect(redeem).toHaveBeenCalledTimes(1); // other 뒤 같은 틱 redeem 차단
+    await waitFor(() => screen.getByText('가족에게 받은 번호를 써 주세요'));
+    await enterCode('123456', false);
+    await waitFor(() => screen.getByRole('button', {name: '이 번호로 연결하기'}));
+    expect(peek).toHaveBeenCalledTimes(2);
+  });
+
+  test('CourseHome: 첫 진입 startToday 가 오프라인 실패 뒤 [다시 하기] 같은 틱 두 번 누름은 startToday 를 한 번만 호출해 커서를 전진한다', async () => {
     const api = createFakeApi({linked: true, consented: true});
-    const start = jest.spyOn(api, 'startToday');
-    start.mockRejectedValueOnce(new OfflineError('net'));
+    const origStart = api.startToday.bind(api);
+    const retryDef = deferred<Awaited<ReturnType<typeof origStart>>>();
+    const start = jest
+      .spyOn(api, 'startToday')
+      .mockRejectedValueOnce(new OfflineError('net'))
+      .mockImplementation(() => retryDef.promise);
     render(<AppRoot api={api} role="parent" restore />);
-    await waitFor(() => screen.getByText('인터넷이 잠깐 끊겼어요'));
-    await press('다시 하기');
+    const retryBtn = await waitFor(() => screen.getByRole('button', {name: '다시 하기'}));
+    await act(async () => {
+      fireEvent.press(retryBtn);
+      fireEvent.press(retryBtn);
+    });
+    expect(start).toHaveBeenCalledTimes(2); // 최초 1 + 재시도 1(같은 틱 중복 0)
+    const content = await origStart();
+    await act(async () => {
+      retryDef.resolve(content);
+      await Promise.resolve();
+    });
     await waitFor(() => screen.getByTestId('date-line'));
-    expect(start).toHaveBeenCalledTimes(2);
   });
 
   test('RecallStep·QuestionStep: 같은 틱 두 번 누름은 saveRecall·saveAnswer 를 한 번만 호출한다', async () => {
