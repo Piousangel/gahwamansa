@@ -83,6 +83,7 @@ export function fillPlaceholders(html, values) {
 }
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i;
+const PACKAGE_NAME_RE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i;
 const SHA256_RE = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i;
 const HTTPS_URL_RE = /^https:\/\/[^\s"'<>{}]+$/;
 
@@ -92,6 +93,8 @@ export function validateValues(values) {
     if (typeof v !== 'string') errs.push(`${k}: 문자열이어야 해요`);
   }
   if (values.domain && !DOMAIN_RE.test(values.domain.trim())) errs.push('domain: 스킴·경로·공백 없이 도메인만(예: gahwamansa.com)');
+  if (values.packageName && !PACKAGE_NAME_RE.test(values.packageName.trim()))
+    errs.push('packageName: Android 패키지명 형식(예: com.bumojasik.app)');
   if (values.playSigningSha256 && !SHA256_RE.test(values.playSigningSha256.trim()))
     errs.push('playSigningSha256: AA:BB:… 형식 32바이트(콜론 31개)');
   if (values.joinFormUrl && !HTTPS_URL_RE.test(values.joinFormUrl.trim()))
@@ -143,6 +146,23 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     recursive: true,
     filter: (p) => !p.endsWith('.test.js'),
   });
+  const renderedInvitePath = path.join(outDir, 'c/index.html');
+  if (fs.existsSync(renderedInvitePath)) {
+    let inviteHtml = fs.readFileSync(renderedInvitePath, 'utf8');
+    if (values.domain && values.domain.trim()) {
+      inviteHtml = inviteHtml.replace(
+        /var HOST = '[^']*';/,
+        () => `var HOST = '${values.domain.trim()}';`,
+      );
+    }
+    if (values.packageName && values.packageName.trim()) {
+      inviteHtml = inviteHtml.replace(
+        /var PACKAGE = '[^']*';/,
+        () => `var PACKAGE = '${values.packageName.trim()}';`,
+      );
+    }
+    fs.writeFileSync(renderedInvitePath, inviteHtml);
+  }
   fs.writeFileSync(path.join(outDir, '.nojekyll'), '');
   if (values.domain) fs.writeFileSync(path.join(outDir, 'CNAME'), `${values.domain.trim()}\n`);
   if (values.playSigningSha256) {

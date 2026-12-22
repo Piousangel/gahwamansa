@@ -13,9 +13,10 @@
 //   2) remote_checks_sync: supabase/ops/remote-checks.sql 마이그레이션 하한 === supabase/migrations 최신 번호 + 핵심 보안 불변식
 //   3) external_tester_kit: 2026-12-21-external-tester-kit.md 9개 ext:* 블록 존재·금지어·치매 단정·유료 대행 차단·필수 법적 고지·자리표시 검증
 //   4) join_source_guardrails: site/join/index.html 외부 자원/스크립트 차단·금지어·법적 고지·시니어 200%/WCAG AAA/랜드마크 정적 불변식
-//   5) values_validation: 값 파일 형식(render-site.mjs 규칙)·이메일·Play 비공개 테스트 링크·설문 링크·금지어/치매/유료대행 주입 차단
-//   6) site_render_simulation: 임시 /tmp 폴더에 사이트 렌더 시뮬레이션 후 즉시 삭제, 미치환 {...}·렌더 후 금지어·고지 유지 검증
-//   7) day0_launch_readiness: Day-0 필수 실값 충족 여부 + external-tester-kit 치환 시뮬레이션(잔존 자리표시·금지어·PII 차단)
+//   5) public_web_pages_guardrails: 전체 공개 웹(privacy/terms/delete-account/c/join/style.css) 외부 자원·CSP·금지어(치매 단정 0)·WCAG AAA·200% rem·48px 터치·랜드마크·상호 링크 정적 검증
+//   6) values_validation: 값 파일 형식(render-site.mjs 규칙)·이메일·Play 비공개 테스트 링크·설문 링크·금지어/치매/유료대행 주입 차단
+//   7) site_render_simulation: 임시 /tmp 폴더에 사이트 렌더 시뮬레이션 후 즉시 삭제, 미치환 {...}·렌더 후 금지어·고지·/c HOST 치환·상호 링크 유지 검증
+//   8) day0_launch_readiness: Day-0 필수 실값 충족 여부 + external-tester-kit 치환 시뮬레이션(잔존 자리표시·금지어·PII 차단)
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -98,6 +99,78 @@ const KIT_RAW_FORBIDDEN_PATTERNS = [
 const JOIN_EXTERNAL_TAG_RE = /<(?!a[\s>])[a-z][^>]*?\b(?:src|srcset|href|action|poster|data|formaction)\s*=\s*["']?\s*(?:https?:)?\/\/[^\s"'>]*/gi;
 const JOIN_EXTERNAL_CSS_RE = /@import|url\(\s*["']?\s*(?:https?:)?\/\//gi;
 const JOIN_SCRIPT_RE = /<script\b|http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b|new\s+Image\b/gi;
+const INVITE_NETWORK_RE = /http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b|new\s+Image\b/gi;
+
+// 법률 문서(방침·약관)에서 법적 고지·면책을 위해 허용된 정확한 부정 문장(긍정 효능·감시 표현 및 '치매' 언급은 전면 금지)
+const LEGAL_ALLOWED_DISCLAIMER_CLAUSES = [
+  '이 앱은 의료기기가 아니며 질병을 진단하거나 치료하지 않습니다.',
+  '서비스는 의료기기가 아니며, 질병을 예방, 진단, 치료하거나 인지 기능을 검사·개선한다고 약속하지 않습니다.',
+  '서비스는 부모님의 안부나 안전을 확인하는 서비스가 아닙니다.',
+  '요청을 제대로 처리했는지 확인하고',
+];
+
+const LEGAL_REQUIRED_LINKS = {
+  'index.html': ['terms.html', 'delete-account.html'],
+  'terms.html': ['index.html', 'delete-account.html'],
+  'delete-account.html': ['index.html', 'terms.html'],
+};
+
+const PUBLISHED_STATIC_FILES = new Set([
+  'index.html',
+  'terms.html',
+  'delete-account.html',
+  'style.css',
+  'c/index.html',
+  'c/platform.js',
+  'join/index.html',
+]);
+
+function stripAllowedLegalDisclaimers(text) {
+  let out = text;
+  for (const clause of LEGAL_ALLOWED_DISCLAIMER_CLAUSES) {
+    out = out.split(clause).join(' ');
+  }
+  return out;
+}
+
+function extractCssTokens(block) {
+  return Object.fromEntries(
+    [...block.matchAll(/--([a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]),
+  );
+}
+
+function checkRelativeLinks(pagePath, html, knownFiles) {
+  const errors = [];
+  const dir = path.posix.dirname(pagePath);
+  for (const m of html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/gi)) {
+    const rawHref = m[1].trim();
+    if (
+      !rawHref ||
+      rawHref.startsWith('#') ||
+      rawHref.startsWith('mailto:') ||
+      rawHref.startsWith('https://') ||
+      rawHref.startsWith('http://') ||
+      rawHref.startsWith('intent:') ||
+      PLACEHOLDER_TEST_RE.test(rawHref)
+    ) {
+      continue;
+    }
+    const cleanHref = rawHref.split('#')[0].split('?')[0];
+    if (!cleanHref) continue;
+    let resolved = path.posix.normalize(path.posix.join(dir === '.' ? '' : dir, cleanHref));
+    if (resolved.endsWith('/') || resolved === '' || resolved === '.') {
+      resolved = path.posix.join(resolved === '.' ? '' : resolved, 'index.html');
+    }
+    if (resolved.startsWith('../')) {
+      errors.push(`${pagePath}: 루트 밖 상대 링크 '${rawHref}'`);
+      continue;
+    }
+    if (!knownFiles.has(resolved)) {
+      errors.push(`${pagePath}: 깨진 상대 링크 '${rawHref}' -> '${resolved}'`);
+    }
+  }
+  return errors;
+}
 
 function visibleHtmlText(html) {
   return html
@@ -371,6 +444,10 @@ function checkJoinHtmlInvariants(html, { isRendered = false } = {}) {
 
   if (!/<meta name="robots" content="noindex">/.test(html)) errors.push('noindex 메타 태그 누락');
   if (!/<meta name="referrer" content="no-referrer">/.test(html)) errors.push('no-referrer 메타 태그 누락');
+  if (!/<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*">/.test(html)) {
+    errors.push('Content-Security-Policy 메타 태그 누락');
+  }
+  if (!/<link rel="icon" href="data:,">/.test(html)) errors.push('data:, favicon 링크 누락');
   if (!/만 19세 이상/.test(visible)) errors.push('만 19세 이상 고지 누락');
   if (!/30일 안에 지워요/.test(visible)) errors.push('30일 안에 지워요 파기 고지 누락');
   if (!/테스트에 초대해 드릴 수 없어요/.test(visible)) errors.push('거부권·초대 불가 안내 누락');
@@ -451,6 +528,277 @@ function checkJoinSource(rootDir) {
       ? '외부 자원 0건 · 금지어 0건 · 법적 고지·WCAG AAA·랜드마크·48px 터치 규칙 충족'
       : `${errors.length}건 오류 — ${errors[0]}`,
     details: { errors },
+  };
+}
+
+function checkStyleCssInvariants(css) {
+  const errors = [];
+  const ext = css.match(JOIN_EXTERNAL_CSS_RE) || [];
+  if (ext.length > 0) errors.push(`site/style.css: 외부 CSS 자원 검출: ${ext.join(' | ')}`);
+  if (!/body\{[^}]*font\s*:\s*[^;]*rem/.test(css)) {
+    errors.push('site/style.css: body 글자 크기가 rem 단위가 아님(시니어 200% 확대 미대응)');
+  }
+  if (/body\{[^}]*font\s*:\s*\d+px/.test(css)) {
+    errors.push('site/style.css: body에 고정 px 글자 크기가 남아 있음');
+  }
+  if (!/word-break\s*:\s*keep-all/.test(css)) errors.push('site/style.css: word-break: keep-all 누락');
+  if (!/overflow-wrap\s*:\s*anywhere/.test(css)) errors.push('site/style.css: overflow-wrap: anywhere 누락');
+  if (!/:focus-visible/.test(css)) errors.push('site/style.css: :focus-visible 스타일 누락');
+  if (!/\.skip:focus,\.skip:focus-visible\{[^}]*min-height\s*:\s*48px/.test(css)) {
+    errors.push('site/style.css: .skip 포커스 48px 터치 높이 누락');
+  }
+  if (!/\.skip:focus,\.skip:focus-visible\{[^}]*max-width\s*:\s*calc\(100vw\s*-\s*24px\)/.test(css)) {
+    errors.push('site/style.css: .skip 포커스 폭 제한(calc(100vw - 24px)) 누락');
+  }
+  if (!/nav a\{[^}]*min-height\s*:\s*48px/.test(css)) errors.push('site/style.css: nav a 48px 터치 높이 누락');
+  if (!/main a,footer a\{[^}]*min-height\s*:\s*48px/.test(css)) errors.push('site/style.css: main/footer 링크 48px 터치 높이 누락');
+  if (!/table\{[^}]*max-width\s*:\s*100%/.test(css) || !/table\{[^}]*overflow-x\s*:\s*auto/.test(css)) {
+    errors.push('site/style.css: table 가로 넘침 방지(max-width:100%; overflow-x:auto) 누락');
+  }
+
+  const rootLight = css.match(/:root\{([^}]+)\}/);
+  const rootDark = css.match(/@media\s*\(prefers-color-scheme:dark\)\{:root\{([^}]+)\}\}/);
+  if (!rootLight || !rootDark) {
+    errors.push('site/style.css: 라이트/다크 색상 토큰 블록 누락');
+  } else {
+    for (const [mode, raw] of [['light', rootLight[1]], ['dark', rootDark[1]]]) {
+      const t = extractCssTokens(raw);
+      for (const [fgKey, bgKey] of [
+        ['fg', 'bg'],
+        ['fg', 'card'],
+        ['muted', 'bg'],
+        ['muted', 'card'],
+        ['accent', 'bg'],
+        ['accent', 'card'],
+        ['warn-fg', 'warn-bg'],
+        ['on-accent', 'accent'],
+      ]) {
+        if (!t[fgKey] || !t[bgKey]) {
+          errors.push(`site/style.css (${mode}): 색상 토큰 누락 --${fgKey} 또는 --${bgKey}`);
+        } else {
+          const ratio = contrastRatio(t[fgKey], t[bgKey]);
+          if (ratio < 7.0) {
+            errors.push(`site/style.css (${mode}): --${fgKey}/--${bgKey} 대비 ${ratio.toFixed(2)}:1 < WCAG AAA 7.0:1`);
+          }
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+function checkLegalHtmlInvariants(html, dest, { isRendered = false } = {}) {
+  const errors = [];
+  const label = isRendered ? `렌더 후 ${dest}` : dest;
+  const externalFound = [
+    ...(html.match(JOIN_EXTERNAL_TAG_RE) || []),
+    ...(html.match(JOIN_EXTERNAL_CSS_RE) || []),
+    ...(html.match(JOIN_SCRIPT_RE) || []),
+  ];
+  if (externalFound.length > 0) {
+    errors.push(`${label}: 외부 자원·스크립트 검출: ${externalFound.join(' | ')}`);
+  }
+
+  if (!/<meta name="referrer" content="no-referrer">/.test(html)) {
+    errors.push(`${label}: no-referrer 메타 태그 누락`);
+  }
+  if (!/<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*">/.test(html)) {
+    errors.push(`${label}: Content-Security-Policy 메타 태그 누락`);
+  }
+  if (!/<link rel="icon" href="data:,">/.test(html)) {
+    errors.push(`${label}: data:, favicon 링크 누락`);
+  }
+  if (!/<link rel="stylesheet" href="style\.css">/.test(html)) {
+    errors.push(`${label}: style.css 연결 누락`);
+  }
+  if (!/<a class="skip" href="#main-content">/.test(html) || !/<main id="main-content"/.test(html)) {
+    errors.push(`${label}: 본문 바로가기 스킵 링크 또는 main#main-content 누락`);
+  }
+  if (!/<header>[\s\S]*?<nav\b/.test(html)) {
+    errors.push(`${label}: 최상위 header/nav 랜드마크 누락`);
+  }
+  if (!/<\/main>\s*<footer>/.test(html)) {
+    errors.push(`${label}: footer가 main 바깥 최상위 랜드마크로 분리되어야 함`);
+  }
+
+  const visible = visibleHtmlText(html);
+  if (/\[운영자 입력 필요|이 문서는 초안입니다/.test(visible) || /class="check"/.test(html)) {
+    errors.push(`${label}: 게시본에 구 v1 초안 표식([운영자 입력 필요]/class="check") 잔존`);
+  }
+  if (visible.includes('치매')) {
+    errors.push(`${label}: 금지어 '치매' 포함`);
+  }
+  const normalizedVisible = stripAllowedLegalDisclaimers(visible);
+  for (const h of scanBanned(normalizedVisible)) {
+    errors.push(`${label}: 본문 ${h}`);
+  }
+
+  for (const reqHref of LEGAL_REQUIRED_LINKS[dest] || []) {
+    if (!html.includes(`href="${reqHref}"`)) {
+      errors.push(`${label}: 필수 상호 링크 누락(${reqHref})`);
+    }
+  }
+
+  if (isRendered) {
+    const left = html.replace(SKIP_HTML_RE, '').match(PLACEHOLDER_RE) || [];
+    if (left.length > 0) {
+      errors.push(`${label}: 미치환 자리표시 ${left.length}건 잔존`);
+    }
+  }
+  return errors;
+}
+
+function checkInviteHtmlInvariants(html, { isRendered = false, expectedHost = '' } = {}) {
+  const errors = [];
+  const label = isRendered ? '렌더 후 c/index.html' : 'site/c/index.html';
+  const externalFound = [
+    ...(html.match(JOIN_EXTERNAL_TAG_RE) || []),
+    ...(html.match(JOIN_EXTERNAL_CSS_RE) || []),
+    ...(html.match(INVITE_NETWORK_RE) || []),
+  ];
+  if (externalFound.length > 0) {
+    errors.push(`${label}: 외부 자원·네트워크 호출 검출: ${externalFound.join(' | ')}`);
+  }
+
+  if (!/<meta name="robots" content="noindex, nofollow">/.test(html)) {
+    errors.push(`${label}: noindex, nofollow 메타 태그 누락`);
+  }
+  if (!/<meta name="referrer" content="no-referrer">/.test(html)) {
+    errors.push(`${label}: no-referrer 메타 태그 누락`);
+  }
+  if (!/<meta http-equiv="Content-Security-Policy" content="default-src 'none';[^"]*">/.test(html)) {
+    errors.push(`${label}: Content-Security-Policy 메타 태그 누락`);
+  }
+  if (!/<link rel="icon" href="data:,">/.test(html)) {
+    errors.push(`${label}: data:, favicon 링크 누락`);
+  }
+  if (!/<a class="skip" href="#main-content">/.test(html) || !/<main id="main-content"/.test(html)) {
+    errors.push(`${label}: 본문 바로가기 스킵 링크 또는 main#main-content 누락`);
+  }
+  if (!/<header class="brand">/.test(html) || !/<\/main>\s*<footer class="foot">/.test(html)) {
+    errors.push(`${label}: 최상위 header/main/footer 랜드마크 분리 누락`);
+  }
+  if (!html.includes('href="../index.html"')) {
+    errors.push(`${label}: 개인정보처리방침 상호 링크(../index.html) 누락`);
+  }
+  if (/\?code=/.test(html)) errors.push(`${label}: 금지된 쿼리 파라미터(?code=) 포함`);
+  if (/innerHTML/.test(html)) errors.push(`${label}: 금지된 innerHTML 사용`);
+  if (!/S\.code=/.test(html) || !/textContent/.test(html)) {
+    errors.push(`${label}: intent S.code 또는 textContent 보안 규칙 누락`);
+  }
+
+  const visible = visibleHtmlText(html);
+  for (const h of scanBanned(visible)) {
+    errors.push(`${label}: 본문 ${h}`);
+  }
+  if (/7일/.test(visible)) {
+    errors.push(`${label}: 만료 기간 단정 문구(7일) 금지`);
+  }
+
+  const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+  if (!styleMatch) {
+    errors.push(`${label}: 내부 style 블록 누락`);
+  } else {
+    const css = styleMatch[1];
+    if (!/word-break\s*:\s*keep-all/.test(css)) errors.push(`${label}: word-break: keep-all 누락`);
+    if (!/overflow-wrap\s*:\s*anywhere/.test(css)) errors.push(`${label}: overflow-wrap: anywhere 누락`);
+    if (!/:focus-visible/.test(css)) errors.push(`${label}: :focus-visible 스타일 누락`);
+    if (!/\.skip:focus,\.skip:focus-visible\{[^}]*min-height\s*:\s*48px/.test(css)) {
+      errors.push(`${label}: .skip 포커스 48px 터치 높이 누락`);
+    }
+    if (!/\.note a\{[^}]*min-height\s*:\s*48px/.test(css) || !/\.foot a\{[^}]*min-height\s*:\s*48px/.test(css)) {
+      errors.push(`${label}: .note/.foot 링크 48px 터치 높이 누락`);
+    }
+    if (!/\.note\{[^}]*font-size\s*:\s*[^;]*rem/.test(css) || !/\.foot\{[^}]*font-size\s*:\s*[^;]*rem/.test(css)) {
+      errors.push(`${label}: 시니어 200% 확대 대응 rem 글자 크기 누락`);
+    }
+    const rootLight = css.match(/:root\{([^}]+)\}/);
+    const rootDark = css.match(/@media\s*\(prefers-color-scheme:dark\)\{:root\{([^}]+)\}\}/);
+    if (!rootLight || !rootDark) {
+      errors.push(`${label}: 라이트/다크 색상 토큰 블록 누락`);
+    } else {
+      for (const [mode, raw] of [['light', rootLight[1]], ['dark', rootDark[1]]]) {
+        const t = extractCssTokens(raw);
+        for (const [fgKey, bgKey] of [['ink', 'bg'], ['sub', 'bg'], ['on-btn', 'btn']]) {
+          if (!t[fgKey] || !t[bgKey]) {
+            errors.push(`${label} (${mode}): 색상 토큰 누락 --${fgKey} 또는 --${bgKey}`);
+          } else {
+            const ratio = contrastRatio(t[fgKey], t[bgKey]);
+            if (ratio < 7.0) {
+              errors.push(`${label} (${mode}): --${fgKey}/--${bgKey} 대비 ${ratio.toFixed(2)}:1 < WCAG AAA 7.0:1`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (isRendered && expectedHost) {
+    if (html.includes("'example.test'")) {
+      errors.push(`${label}: 렌더 결과에 example.test 임시 호스트가 남아 있음`);
+    }
+    if (!html.includes(`var HOST = '${expectedHost}';`)) {
+      errors.push(`${label}: 렌더 결과 HOST가 도메인(${expectedHost})과 일치하지 않음`);
+    }
+  }
+  return errors;
+}
+
+function checkPublicWebPages(rootDir) {
+  const errors = [];
+  const checkedPages = [];
+
+  const stylePath = path.join(rootDir, 'site/style.css');
+  if (!fs.existsSync(stylePath)) {
+    errors.push('site/style.css 없음');
+  } else {
+    checkedPages.push('style.css');
+    errors.push(...checkStyleCssInvariants(fs.readFileSync(stylePath, 'utf8')));
+  }
+
+  const draftsDir = path.join(rootDir, 'docs/team/legal/publish-drafts');
+  for (const [src, dest] of LEGAL_PAGES) {
+    const p = path.join(draftsDir, src);
+    if (!fs.existsSync(p)) {
+      errors.push(`법률 게시본 원본 없음: docs/team/legal/publish-drafts/${src}`);
+      continue;
+    }
+    checkedPages.push(dest);
+    const html = fs.readFileSync(p, 'utf8');
+    errors.push(...checkLegalHtmlInvariants(html, dest, { isRendered: false }));
+    errors.push(...checkRelativeLinks(dest, html, PUBLISHED_STATIC_FILES));
+  }
+
+  const invitePath = path.join(rootDir, 'site/c/index.html');
+  if (!fs.existsSync(invitePath)) {
+    errors.push('site/c/index.html 없음');
+  } else {
+    checkedPages.push('c/index.html');
+    const html = fs.readFileSync(invitePath, 'utf8');
+    errors.push(...checkInviteHtmlInvariants(html, { isRendered: false }));
+    errors.push(...checkRelativeLinks('c/index.html', html, PUBLISHED_STATIC_FILES));
+  }
+
+  const joinPath = path.join(rootDir, 'site/join/index.html');
+  if (fs.existsSync(joinPath)) {
+    checkedPages.push('join/index.html');
+    const html = fs.readFileSync(joinPath, 'utf8');
+    errors.push(...checkRelativeLinks('join/index.html', html, PUBLISHED_STATIC_FILES));
+    for (const reqHref of ['../', '../terms.html', '../delete-account.html']) {
+      if (!html.includes(`href="${reqHref}"`)) {
+        errors.push(`join/index.html: 필수 상호 링크 누락(${reqHref})`);
+      }
+    }
+  }
+
+  return {
+    id: 'public_web_pages_guardrails',
+    title: '전체 공개 웹(/·/terms·/delete-account·/c·/join·style.css) 심사·접근성·상호 링크 점검',
+    status: errors.length === 0 ? 'pass' : 'fail',
+    summary: errors.length === 0
+      ? `공개 웹 ${checkedPages.length}종 검증 완료(외부 자원·치매 단정·깨진 링크 0건, WCAG AAA·200% rem·48px·랜드마크·CSP 충족)`
+      : `${errors.length}건 오류 — ${errors[0]}`,
+    details: { checkedPages, errors },
   };
 }
 
@@ -563,6 +911,8 @@ function simulateSiteRender(rootDir, values, target) {
     const resolvedRoot = fs.realpathSync(rootDir);
     const useRealRender = resolvedRoot === DEFAULT_ROOT;
     let renderedJoinHtml = null;
+    const renderedLegalPages = {};
+    let renderedInviteHtml = null;
 
     if (useRealRender) {
       tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-day0-preflight-'));
@@ -572,6 +922,14 @@ function simulateSiteRender(rootDir, values, target) {
       }
       for (const [page, rem] of Object.entries(res.skipped)) {
         if (rem.length > 0) remainingByPage[page] = rem;
+      }
+      for (const [, dest] of LEGAL_PAGES) {
+        const p = path.join(tmpOut, dest);
+        if (fs.existsSync(p)) renderedLegalPages[dest] = fs.readFileSync(p, 'utf8');
+      }
+      const inviteOutPath = path.join(tmpOut, 'c/index.html');
+      if (fs.existsSync(inviteOutPath)) {
+        renderedInviteHtml = fs.readFileSync(inviteOutPath, 'utf8');
       }
       const joinOutPath = path.join(tmpOut, 'join/index.html');
       if (fs.existsSync(joinOutPath)) {
@@ -588,7 +946,19 @@ function simulateSiteRender(rootDir, values, target) {
           continue;
         }
         const r = fillPlaceholders(fs.readFileSync(srcPath, 'utf8'), values);
+        renderedLegalPages[dest] = r.html;
         if (r.remaining.length > 0) remainingByPage[dest] = r.remaining;
+      }
+      const inviteSrcPath = path.join(rootDir, 'site/c/index.html');
+      if (fs.existsSync(inviteSrcPath)) {
+        let inviteHtml = fs.readFileSync(inviteSrcPath, 'utf8');
+        if (values.domain && values.domain.trim()) {
+          inviteHtml = inviteHtml.replace(/var HOST = '[^']*';/, () => `var HOST = '${values.domain.trim()}';`);
+        }
+        if (values.packageName && values.packageName.trim()) {
+          inviteHtml = inviteHtml.replace(/var PACKAGE = '[^']*';/, () => `var PACKAGE = '${values.packageName.trim()}';`);
+        }
+        renderedInviteHtml = inviteHtml;
       }
       const joinSrcPath = path.join(rootDir, 'site/join/index.html');
       if (!fs.existsSync(joinSrcPath)) {
@@ -613,11 +983,27 @@ function simulateSiteRender(rootDir, values, target) {
       }
     }
 
+    for (const [dest, html] of Object.entries(renderedLegalPages)) {
+      const fullyFilled = !remainingByPage[dest];
+      errors.push(...checkLegalHtmlInvariants(html, dest, { isRendered: fullyFilled }));
+      errors.push(...checkRelativeLinks(dest, html, PUBLISHED_STATIC_FILES));
+    }
+
+    if (renderedInviteHtml) {
+      const expectedHost = (values.domain || '').trim();
+      errors.push(...checkInviteHtmlInvariants(renderedInviteHtml, {
+        isRendered: target === 'launch' && Boolean(expectedHost),
+        expectedHost,
+      }));
+      errors.push(...checkRelativeLinks('c/index.html', renderedInviteHtml, PUBLISHED_STATIC_FILES));
+    }
+
     if (renderedJoinHtml) {
       const joinFullyFilled = !remainingByPage['join/index.html'];
       if (joinFullyFilled) {
         const postErrors = checkJoinHtmlInvariants(renderedJoinHtml, { isRendered: true });
         errors.push(...postErrors.map((e) => `렌더 후 /join: ${e}`));
+        errors.push(...checkRelativeLinks('join/index.html', renderedJoinHtml, PUBLISHED_STATIC_FILES));
         const email = (values.contactEmail || '').trim();
         if (email && !renderedJoinHtml.includes(`mailto:${email}`)) {
           errors.push('렌더 후 /join 에 mailto:{문의 메일} 치환 결과가 반영되지 않음');
@@ -792,6 +1178,7 @@ export function runPreflight(options = {}) {
   checks.push(kitResult);
 
   checks.push(checkJoinSource(rootDir));
+  checks.push(checkPublicWebPages(rootDir));
 
   const { check: valuesCheck, values } = loadAndValidateValues(rootDir, options);
   checks.push(valuesCheck);

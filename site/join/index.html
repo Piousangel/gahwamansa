@@ -6,6 +6,7 @@
 <!-- 링크로만 찾아오는 모집 페이지라 검색에 올리지 않는다(아무나 신청해 인원이 흩어지는 것 방지). 신청서로 넘어갈 때 출처를 보내지 않는다 -->
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <title>가화만사성 2주 테스트 — 부모님과 함께할 가족을 찾아요</title>
 <meta name="description" content="안드로이드 폰 · 14일 · 부모님과 함께. 광고도 점수도 없어요.">
@@ -132,7 +133,7 @@
 <p>테스트가 끝나면 받은 의견과 고친 점을 이 페이지에 적어 둘게요.</p>
 </main>
 
-<footer>문의 <a class="touch-link" href="mailto:{문의 메일}">{문의 메일}</a> · {상호}</footer>
+<footer>문의 <a class="touch-link" href="mailto:{문의 메일}">{문의 메일}</a> · {상호} · <a class="touch-link" href="../terms.html">이용약관</a> · <a class="touch-link" href="../delete-account.html">계정·데이터 지우기</a></footer>
 </div>
 </body>
 </html>

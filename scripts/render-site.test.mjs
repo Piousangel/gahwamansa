@@ -41,6 +41,9 @@ test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에
   assert.equal(fs.readFileSync(path.join(dir, 'CNAME'), 'utf8'), 'example.com\n');
   assert.ok(!fs.existsSync(path.join(dir, 'drafts')));
   assert.ok(!fs.existsSync(path.join(dir, 'c/platform.test.js')));
+  const invite = fs.readFileSync(path.join(dir, 'c/index.html'), 'utf8');
+  assert.ok(invite.includes("var HOST = 'example.com';"), '도메인 값이 렌더된 /c HOST 에 반영됨');
+  assert.ok(!invite.includes("'example.test'"), '렌더된 /c 에 example.test 가 남지 않음');
   const join = fs.readFileSync(path.join(dir, 'join/index.html'), 'utf8');
   assert.equal(join.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, '').match(/\{[^{}]*\}/g), null);
   assert.ok(join.includes('href="https://forms.example.com/abc?x=1&amp;y=2"'), '신청서 링크가 href 에 들어감');
@@ -91,9 +94,11 @@ test('script 안의 중괄호는 자리표시로 세지 않는다', () => {
   assert.deepEqual(r.remaining, []);
 });
 
-test('도메인·지문·형식이 틀린 값 파일은 막는다', () => {
+test('도메인·패키지명·지문·형식이 틀린 값 파일은 막는다', () => {
   assert.ok(validateValues({ domain: 'https://a.com' }).length > 0);
   assert.ok(validateValues({ domain: 'gahwamansa.com' }).length === 0);
+  assert.ok(validateValues({ packageName: 'bad package;alert(1)' }).length > 0);
+  assert.ok(validateValues({ packageName: 'com.bumojasik.app' }).length === 0);
   assert.ok(validateValues({ playSigningSha256: 'abc' }).length > 0);
   assert.ok(validateValues({ bizName: 123 }).length > 0);
   assert.ok(validateValues({ playSigningSha256: Array(32).fill('AB').join(':') }).length === 0);

@@ -57,6 +57,9 @@ function withTempFixture(fn) {
     'docs/team/legal/publish-drafts/terms.html',
     'docs/team/legal/publish-drafts/delete-account.html',
     'docs/team/legal/publish-drafts/values.example.json',
+    'site/style.css',
+    'site/c/index.html',
+    'site/c/platform.js',
     'site/join/index.html',
   ];
   try {
@@ -97,6 +100,7 @@ test('기본 check 모드는 현재 저장소에서 불변식 PASS + 미입력 �
   assert.match(text, /\[PASS\] remote_checks_sync/);
   assert.match(text, /\[PASS\] external_tester_kit/);
   assert.match(text, /\[PASS\] join_source_guardrails/);
+  assert.match(text, /\[PASS\] public_web_pages_guardrails/);
   assert.match(text, /\[PENDING\] day0_launch_readiness/);
 });
 
@@ -432,6 +436,89 @@ test('회귀 L2: external-tester-kit의 cafe-dm·solo-mail·d7·d14 고지 및 �
       assert.equal(report.exitCode, 1, `${m.name} 는 FAIL이어야 함`);
       const errs = report.checks.find((x) => x.id === 'external_tester_kit').details.errors.join(' | ');
       assert.match(errs, m.expectRe, `${m.name}: ${errs}`);
+    }
+  });
+});
+
+test('변이 7: 전체 공개 웹(privacy/terms/delete-account/c/style.css) 금지어·WCAG AAA·200% rem·랜드마크·상호 링크·외부 자원 회귀를 차단한다', () => {
+  withTempFixture((dir) => {
+    const cases = [
+      {
+        name: 'style.css 라이트 accent 저대비(#b85000 < 7:1)',
+        rel: 'site/style.css',
+        transform: (s) => s.replace('--accent:#744821', '--accent:#b85000'),
+        expectRe: /WCAG AAA/,
+      },
+      {
+        name: 'style.css body 고정 px 회귀(200% 미확대)',
+        rel: 'site/style.css',
+        transform: (s) => s.replace('font:1.25rem/1.75', 'font:20px/1.75'),
+        expectRe: /rem|고정 px/,
+      },
+      {
+        name: 'style.css 외부 폰트 @import 주입',
+        rel: 'site/style.css',
+        transform: (s) => '@import url("https://fonts.googleapis.com/css2");\n' + s,
+        expectRe: /외부 CSS 자원/,
+      },
+      {
+        name: 'delete-account.html 치매 예방 단정 주입',
+        rel: 'docs/team/legal/publish-drafts/delete-account.html',
+        transform: (s) => s.replace('<h2>5. 궁금한 점</h2>', '<h2>5. 궁금한 점</h2><p>치매 예방에 좋습니다.</p>'),
+        expectRe: /치매|예방/,
+      },
+      {
+        name: 'privacy.html 깨진 상대 링크 주입',
+        rel: 'docs/team/legal/publish-drafts/privacy.html',
+        transform: (s) => s.replace('href="delete-account.html"', 'href="broken-delete.html"'),
+        expectRe: /깨진 상대 링크/,
+      },
+      {
+        name: 'terms.html footer를 main 내부로 회귀(랜드마크 위반)',
+        rel: 'docs/team/legal/publish-drafts/terms.html',
+        transform: (s) => s.replace('</main>\n<footer>', '<footer>').replace('</footer>\n</body>', '</footer>\n</main>\n</body>'),
+        expectRe: /footer가 main 바깥/,
+      },
+      {
+        name: 'site/c/index.html 저대비 --sub(#85592F < 7:1) 회귀',
+        rel: 'site/c/index.html',
+        transform: (s) => s.replace('--sub:#6B421D', '--sub:#85592F'),
+        expectRe: /WCAG AAA/,
+      },
+      {
+        name: 'site/c/index.html 스킵 링크 누락 회귀',
+        rel: 'site/c/index.html',
+        transform: (s) => s.replace('<a class="skip" href="#main-content">본문으로 바로 가기</a>', ''),
+        expectRe: /스킵 링크/,
+      },
+      {
+        name: 'site/c/index.html 금지어(치매) 주입',
+        rel: 'site/c/index.html',
+        transform: (s) => s.replace('가족이 보낸 연결 번호예요', '치매 예방 연결 번호예요'),
+        expectRe: /치매/,
+      },
+      {
+        name: 'site/join/index.html CSP 메타 누락',
+        rel: 'site/join/index.html',
+        transform: (s) => s.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/, ''),
+        expectRe: /Content-Security-Policy/,
+        checkId: 'join_source_guardrails',
+      },
+    ];
+
+    for (const tc of cases) {
+      const targetPath = path.join(dir, tc.rel);
+      const orig = fs.readFileSync(targetPath, 'utf8');
+      try {
+        fs.writeFileSync(targetPath, tc.transform(orig));
+        const report = runPreflight({ rootDir: dir, target: 'check' });
+        assert.equal(report.exitCode, 1, `${tc.name} 는 FAIL이어야 함`);
+        const cid = tc.checkId || 'public_web_pages_guardrails';
+        const errs = report.checks.find((x) => x.id === cid).details.errors.join(' | ');
+        assert.match(errs, tc.expectRe, `${tc.name}: ${errs}`);
+      } finally {
+        fs.writeFileSync(targetPath, orig);
+      }
     }
   });
 });
