@@ -6,7 +6,7 @@
 -- 반영 순서·명령: docs/team/dev-server-notes.md §18.
 with checks(check_name, ok, detail) as (
   -- 1. 마이그레이션 적용 범위
-  select '마이그레이션 최신 번호', max(version) >= '20261116000059', max(version)
+  select '마이그레이션 최신 번호', max(version) >= '20261116000072', max(version)
     from supabase_migrations.schema_migrations
   union all
   -- 2. 확장
@@ -55,6 +55,12 @@ with checks(check_name, ok, detail) as (
            and not exists (select 1 from pg_policies
                             where schemaname = 'public' and tablename = 'answers' and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')),
          'false면 save_answer(넘김 거부·31일 파기) 불변식을 표 직접 쓰기로 우회할 수 있음'
+  union all
+  select 'content_questions care 열 직접 읽기 불가(앱·anon, 0065)',
+         not exists (select 1 from unnest(array['authenticated', 'anon']) r(role),
+                                   unnest(array['care_a', 'care_b']) col(name)
+                      where has_column_privilege(r.role, 'public.content_questions', col.name, 'select')),
+         'false면 care_lines_visible(스위치·v6 게이트)을 표 직접 읽기로 우회할 수 있음'
   union all
   select '감사 표: 서비스 역할 수정·삭제 불가',
          not (has_table_privilege('service_role', 'public.admin_audit', 'update') or has_table_privilege('service_role', 'public.admin_audit', 'delete')), null
@@ -183,6 +189,16 @@ with checks(check_name, ok, detail) as (
               then '켜짐 — L-11 승인·리드 결정이 있으면 정상(false 허용). 없으면 끄기: update server_flags set enabled = false where name = ''pass_on_store_enabled'''
               else '꺼짐' end
   union all
+  -- 챙겨 드릴 거리 스위치(0065·0068): 출시 기본 꺼짐(행 없음 = 꺼짐). 켤 때는 오너 승인·콘텐츠 시드 확인 뒤.
+  select '챙겨 드릴 거리 스위치 꺼짐(care_lines_enabled, 0065) — 출시 기본 true',
+         case when (select rolbypassrls or rolsuper from pg_roles where rolname = current_user)
+              then not coalesce((select enabled from public.server_flags where name = 'care_lines_enabled'), false) end,
+         case when not (select rolbypassrls or rolsuper from pg_roles where rolname = current_user)
+              then '이 역할(' || current_user || ')은 RLS를 우회하지 못해 판정 불가 — SQL Editor(postgres)에서 다시 실행'
+              when coalesce((select enabled from public.server_flags where name = 'care_lines_enabled'), false)
+              then '켜짐 — 의도적 활성화가 있으면 정상(false 허용). 아니면 끄기: update server_flags set enabled = false where name = ''care_lines_enabled'''
+              else '꺼짐' end
+  union all
   select '프로필 없는 계정 삭제 경로(0049 P20)',
          has_function_privilege('service_role', 'public.admin_delete_user(uuid,text,text)', 'execute')
            and not has_function_privilege('authenticated', 'public.admin_delete_user(uuid,text,text)', 'execute'), null
@@ -192,6 +208,12 @@ with checks(check_name, ok, detail) as (
                             unnest(array['authenticated', 'anon', 'service_role']) r(role)
                       where has_function_privilege(r.role, f.fn, 'execute')),
          'false면 가족 id를 넘겨 다른 가족의 답을 읽을 수 있음(대시보드 grant 확인)'
+  union all
+  select '동의 게이트·목록 내부 함수 실행 권한 없음(앱·anon·서비스 역할, 0065·0068·0069)',
+         not exists (select 1 from unnest(array['public.care_lines_visible(uuid)', 'public.parent_month_scope(uuid)', 'public.consent_versions()']) f(fn),
+                            unnest(array['authenticated', 'anon', 'service_role']) r(role)
+                      where has_function_privilege(r.role, f.fn, 'execute')),
+         'false면 내부 전용 게이트 함수를 직접 호출할 수 있음(대시보드 grant 확인)'
   union all
   select '인증 감사 로그 최근 30일 쌓임(auth.audit_log_entries)',
          (select count(*) from auth.audit_log_entries where created_at > now() - interval '30 days') > 0,

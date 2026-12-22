@@ -59,7 +59,7 @@ export function ChildSettings() {
   const [picked, setPicked] = useState('부모님');
   const fold = useFoldGap(0, 0, 1); // 단위 사이 간격은 단위 위 안쪽 여백(groupTop)으로 — 같은 카드 행 사이는 0
   const [pushShown, setPushShown] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
   const [logout, setLogout] = useState(false);
   const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
   const [modalError, setModalError] = useState<string | null>(null); // 리뷰 M2: 시트·대화상자 안 오류 줄
@@ -96,10 +96,9 @@ export function ChildSettings() {
   const taken = new Set(targets.filter(t => editing && t.parentId !== editing.parentId).map(t => t.title));
   const pickedTaken = taken.has(picked);
   const saveName = async () => {
-    if (!editing || saving || pickedTaken) {
+    if (!editing || pickedTaken || !beginSaving()) {
       return;
     }
-    setSaving(true);
     setModalError(null);
     try {
       // 어르신이 있으면 set_parent_title_for(가족 기본 호칭 set_parent_title 은 폐기 예정, 연결 전에만)
@@ -116,7 +115,7 @@ export function ChildSettings() {
     } catch (e) {
       setModalError(failText(e)); // 시트가 열린 채라 시트 안에 알린다
     } finally {
-      setSaving(false);
+      endSaving();
     }
   };
   const newPhoneCode = async (t: Target) => {

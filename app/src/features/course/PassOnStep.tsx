@@ -12,6 +12,7 @@ import {StepErrorBanner, stepErrorDock, useErrorTop} from './StepError';
 import {errorMessage, useFinishStep, useStepStarted} from './useFinishStep';
 import {allStepsDone, passOnCards, questionLabelOf, recallWordOf, stepNumber} from './fiveSteps';
 import {FIVE_CARD_MIN_H, ReviewCards, SkipInline, saveAndFinish} from './FiveStepParts';
+import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const p = copy.pass_on;
 
@@ -32,7 +33,7 @@ export function PassOnStep({navigation, route}: {navigation: Nav; route: {params
   useStepStarted('pass_on', review);
   const {fontScale} = useWindowDimensions();
   const large = fontScale >= 1.5;
-  const [saving, setSaving] = useState(false);
+  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
   const [viewport, setViewport] = useState(0);
   const [choiceTop, setChoiceTop] = useState<number | null>(null);
   const [choiceHeights, setChoiceHeights] = useState<number[] | null>(null);
@@ -46,11 +47,10 @@ export function PassOnStep({navigation, route}: {navigation: Nav; route: {params
   const name = copy.course.step.pass_on;
 
   const proceed = async (key: PassOnKey | null) => {
-    if (saving) {
+    if (!beginSaving()) {
       return;
     }
     lastAction.current = key ? 'confirm' : 'skip';
-    setSaving(true);
     setError(null);
     // 다 마친 뒤 홈에서 다시 연 경우(넘긴 ⑤ 다시 하기): 끝나면 P7 이 아니라 코스 홈으로
     const wasAll = allStepsDone(done, five);
@@ -86,7 +86,7 @@ export function PassOnStep({navigation, route}: {navigation: Nav; route: {params
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setSaving(false);
+      endSaving();
     }
   };
   const skip = () => proceed(null);

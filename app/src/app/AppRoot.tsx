@@ -52,6 +52,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const [content, setContent] = useState<TodayContent | null | undefined>(undefined);
   const [who, setWho] = useState<Role | null | 'loading'>(role ?? (restore ? 'loading' : null));
   const [start, setStart] = useState<Start>(restore && role !== 'child' ? 'loading' : 'Connect');
+  const [startError, setStartError] = useState<Message | null>(null);
   const [tick, setTick] = useState(0);
   const contentRef = useRef(content);
   contentRef.current = content;
@@ -118,11 +119,13 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
           return;
         }
         // 역할이 지정돼 있으면(어르신 전용 실행) 그 역할을 유지하고 첫 화면만 정한다
+        setStartError(null);
         setWho(role ?? (w === 'none' ? null : w));
         setStart(w === 'parent' ? 'CourseHome' : 'Connect');
       })
-      .catch(() => {
+      .catch(e => {
         if (alive) {
+          setStartError(errorMessage(e));
           setStart('offline');
         }
       });
@@ -290,14 +293,16 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
 
   let body: React.ReactNode;
   if (start === 'offline') {
+    const bootError = startError ?? offlineMessage;
     body = (
       <Screen>
-        <Text20 size={24} weight="bold">{offlineMessage.title}</Text20>
-        <Text20>{offlineMessage.body}</Text20>
+        <Text20 size={24} weight="bold">{bootError.title}</Text20>
+        <Text20>{bootError.body}</Text20>
         <BigButton
           variant="secondary"
-          label={offlineMessage.button}
+          label={bootError.button}
           onPress={() => {
+            setStartError(null);
             setStart('loading');
             if (!role) {
               setWho('loading');

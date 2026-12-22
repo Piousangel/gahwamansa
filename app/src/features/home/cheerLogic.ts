@@ -2,8 +2,8 @@
 export type CheerOutcome = 'ok' | 'daily_limit' | 'disconnected' | 'invalid_target' | 'invalid_key' | 'offline' | 'server';
 export type CheerResultRow = {parentId: string; title: string; outcome: CheerOutcome};
 export type CheerSummary = {
-  kind: 'sent' | 'partial' | 'daily_limit' | 'offline' | 'server';
-  titles: string[]; // 보낸 분들 호칭(sent·partial)
+  kind: 'sent' | 'partial' | 'daily_limit' | 'disconnected' | 'offline' | 'server';
+  titles: string[]; // 보낸 분들 호칭(sent·partial) 또는 연결 풀린 분들 호칭(disconnected)
   retry: boolean; // 다시 보내면 될 수 있는 실패(인터넷·서버)가 있다
   reload: boolean; // 연결 상태가 바뀌었다(끊김·대상 아님) → 요약 다시 불러오기
 };
@@ -25,5 +25,8 @@ export function summarizeCheer(rows: CheerResultRow[]): CheerSummary {
   if (failed.length && failed.every(r => r.outcome === 'daily_limit')) {
     return {kind: 'daily_limit', titles: [], retry: false, reload};
   }
-  return {kind: failed.some(r => r.outcome === 'offline') ? 'offline' : 'server', titles: [], retry: true, reload};
+  if (failed.length && failed.every(r => r.outcome === 'disconnected')) {
+    return {kind: 'disconnected', titles: failed.map(r => r.title), retry: false, reload: true};
+  }
+  return {kind: failed.some(r => r.outcome === 'offline') ? 'offline' : 'server', titles: [], retry, reload};
 }
