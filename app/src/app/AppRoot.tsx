@@ -60,8 +60,9 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const loadSeqRef = useRef(0);
   // syncingRef: 포그라운드 'active' 연속 이벤트에 의한 중복 sync() 재진입 차단
   const syncingRef = useRef<Promise<unknown> | null>(null);
-  // startingRef: 코스 홈 진입·일일 알림 탭이 동시에 부르는 startToday() 중복 호출 병합 및 포그라운드 sync 경쟁 방지
-  const startingRef = useRef<Promise<TodayContent | null | undefined> | null>(null);
+  // startingRef: 코스 홈 진입·일일 알림 탭이 동시에 부르는 startToday() 중복 호출 병합 및 포그라운드 sync 경쟁 방지.
+  // loadSeqRef 로 무효화된(stale) 이전 프로미스는 재사용하거나 AppState active 동기화를 막지 않도록 seq 를 함께 기록한다.
+  const startingRef = useRef<{seq: number; promise: Promise<TodayContent | null | undefined>} | null>(null);
 
   // 서버에서 오늘 상태를 다시 불러오는 유일한 경로. 실패는 syncError 하나로 알리고(오프라인/서버 오류 구분),
   // 화면은 이전 값을 유지한다. 성공하면 새 값을, 실패하면 undefined 를 돌려준다.
@@ -107,13 +108,15 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   }, [api]);
   const sync = useCallback(() => load(false), [load]);
   const startToday = useCallback(() => {
-    if (startingRef.current) {
-      return startingRef.current;
+    const active = startingRef.current;
+    if (active && active.seq === loadSeqRef.current) {
+      return active.promise;
     }
     const pending = load(true);
-    startingRef.current = pending;
+    const entry = {seq: loadSeqRef.current, promise: pending};
+    startingRef.current = entry;
     pending.finally(() => {
-      if (startingRef.current === pending) {
+      if (startingRef.current === entry) {
         startingRef.current = null;
       }
     });
@@ -159,7 +162,8 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       return;
     }
     const sub = AppState.addEventListener('change', s => {
-      if (s === 'active' && contentRef.current !== undefined && !syncingRef.current && !startingRef.current) {
+      const hasActiveStart = !!startingRef.current && startingRef.current.seq === loadSeqRef.current;
+      if (s === 'active' && contentRef.current !== undefined && !syncingRef.current && !hasActiveStart) {
         const pending = load(false, {resetOnDayChange: true});
         syncingRef.current = pending;
         pending.finally(() => {

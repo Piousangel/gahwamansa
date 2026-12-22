@@ -131,9 +131,6 @@ export function PushHost({role, source: given, contentLoadSeq = 0}: {role: Role;
     if (!pending || role === 'loading' || !navRef.isReady() || pending.tag === undefined) {
       return;
     }
-    if (handlingPendingId.current === pending.id) {
-      return;
-    }
     if (Date.now() - pending.at > PENDING_TTL_MS) {
       setPending(null);
       return;
@@ -149,9 +146,15 @@ export function PushHost({role, source: given, contentLoadSeq = 0}: {role: Role;
       if (!toTabs && route !== 'Wait') {
         return;
       }
+      if (handlingPendingId.current === mine) {
+        return;
+      }
       handlingPendingId.current = mine;
       tagOf(api)
         .then(now => {
+          if (handlingPendingId.current === mine) {
+            handlingPendingId.current = null;
+          }
           if (!mountedRef.current || activePendingId.current !== mine || roleRef.current !== 'child') {
             return;
           }
@@ -176,9 +179,15 @@ export function PushHost({role, source: given, contentLoadSeq = 0}: {role: Role;
       if (!route || PARENT_BUSY_ROUTES.includes(route) || n1Open) {
         return;
       }
+      if (handlingPendingId.current === mine) {
+        return;
+      }
       handlingPendingId.current = mine;
       tagOf(api)
         .then(now => {
+          if (handlingPendingId.current === mine) {
+            handlingPendingId.current = null;
+          }
           if (!mountedRef.current || activePendingId.current !== mine || roleRef.current !== 'parent') {
             return;
           }

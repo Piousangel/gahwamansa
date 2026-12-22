@@ -4,7 +4,8 @@ import {AppState} from 'react-native';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
-import {OfflineError} from '../src/features/types';
+import {OfflineError, type TodayContent} from '../src/features/types';
+import type {MyCheers} from '../src/api/contract/cheers';
 import {createPrefs, setPrefsForTest} from '../src/lib/prefs';
 import {memoryStore} from '../src/lib/kvStore';
 import {navRef} from '../src/navigation/navRef';
@@ -140,6 +141,38 @@ describe('CheerDialog: 장기 체류 중 신규 응원·추가 응원·읽음 �
     });
   });
 
+  test('markCheersRead 성공 직후 직전 스냅샷을 받은 구 getMyCheers 응답이 늦게 도착해도 이미 닫은 응원을 재표시하지 않는다', async () => {
+    const sendState = captureAppState();
+    const api = createFakeApi({linked: true, consented: true, cheers: ['love_you']});
+    const origMark = api.markCheersRead.bind(api);
+    const markDef = deferred<number>();
+    const staleGetDef = deferred<MyCheers>();
+    jest.spyOn(api, 'markCheersRead').mockImplementation(ids => markDef.promise.then(() => origMark(ids)));
+
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByText('사랑해요, 오늘도 좋은 하루예요'));
+    await press('알겠어요');
+    await waitFor(() => expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull());
+
+    // markCheersRead 커밋 전 출발한 getMyCheers 가 서버 구 스냅샷([cheer-1])을 들고 지연 대기
+    jest.spyOn(api, 'getMyCheers').mockImplementationOnce(() => staleGetDef.promise);
+    await sendState('background');
+    await sendState('active');
+
+    // markCheersRead 가 먼저 성공(finally 로 markingIds 해제)한 뒤 구 getMyCheers 스냅샷 도착
+    await act(async () => {
+      markDef.resolve(1);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      staleGetDef.resolve({unread_count: 1, cheers: [{id: 'cheer-1', message_key: 'love_you', sent_at: '2026-12-22T00:00:00Z'}]});
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull();
+  });
+
   test('markCheersRead 가 오프라인 실패하면 즉시 재팝업 없이 닫히고, 다음 포그라운드 복귀에서 다시 보여 읽음 처리를 완료한다', async () => {
     const sendState = captureAppState();
     const api = createFakeApi({linked: true, consented: true, cheers: ['love_you']});
@@ -166,7 +199,7 @@ describe('CheerDialog: 장기 체류 중 신규 응원·추가 응원·읽음 �
 });
 
 describe('PushHost + AppRoot: 백그라운드 자정 경과 일일 알림·응원 알림·계정 일치 검증', () => {
-  test('어제 4단계를 다 마친 상태로 자정이 지난 뒤 daily 알림을 탭하면 구 content 가 아니라 새 날 사진 보기로 바로 연다', async () => {
+  test('어제 4단계를 다 마친 상태로 자정이 지난 뒤 daily 알림을 탭하면 startToday 진행 중 AppState active 경합에도 getTodayContent 를 중복 호출하지 않고 새 날 사진 보기로 바로 연다', async () => {
     const sendState = captureAppState();
     const src = createFakeTokenSource();
     setTokenSourceForTest(src);
@@ -175,23 +208,92 @@ describe('PushHost + AppRoot: 백그라운드 자정 경과 일일 알림·응�
       consented: true,
       completedSteps: ['photo', 'recall', 'question', 'hangul'],
     });
+    const origStart = api.startToday.bind(api);
     const startSpy = jest.spyOn(api, 'startToday');
+    const getSpy = jest.spyOn(api, 'getTodayContent');
 
     render(<AppRoot api={api} role="parent" restore />);
     await waitFor(() => screen.getByTestId('course-done-title'));
     const day1Calls = startSpy.mock.calls.length;
 
-    // 자정 경과: 서버는 새 날(2일차 '장날 아침', 미완료)로 넘어갔지만 화면 content 는 아직 1일차 완료 상태
+    // 자정 경과: 서버는 새 날(2일차 '장날 아침', 미완료)로 넘어갔지만 화면 content 는 아직 1일차 완료 상태.
+    // 새 날 startToday 를 deferred 로 지연시켜 AppState active 와 실제 동시 경합을 만든다.
     api.__dev.nextDay();
+    const day2Content = await origStart();
+    const getBefore = getSpy.mock.calls.length;
+    const day2Def = deferred<TodayContent | null>();
+    startSpy.mockImplementationOnce(() => day2Def.promise);
+
     await act(async () => {
       src.emitOpen({kind: 'daily'});
     });
-    // 포그라운드 active 와 겹쳐도 startToday 응답이 취소되지 않고 새 날 PhotoStep 으로 진입해야 한다
+    await waitFor(() => expect(startSpy.mock.calls.length).toBe(day1Calls + 1));
+
+    // startToday 가 아직 응답 대기 중인 상태에서 포그라운드 active 발생 → 중복 getTodayContent 미호출
     await sendState('active');
+    expect(getSpy.mock.calls.length).toBe(getBefore);
+    expect(navRef.getCurrentRoute()?.name).toBe('CourseHome');
+
+    // 지연된 startToday 응답 도착 → 새 날(2일차 '장날 아침') PhotoStep 으로 바로 진입
+    await act(async () => {
+      day2Def.resolve(day2Content);
+      await Promise.resolve();
+    });
 
     await waitFor(() => screen.getByTestId('photo-polaroid'));
     expect(screen.getByText('장날 아침')).toBeTruthy();
-    expect(startSpy.mock.calls.length).toBe(day1Calls + 1); // PushHost 와 CourseHome 재마운트의 동시 startToday 가 1회로 병합
+    expect(startSpy.mock.calls.length).toBe(day1Calls + 1);
+  });
+
+  test('진행 중 startToday 가 loadSeqRef 증가로 무효화되면 이후 daily 알림 재마운트 startToday 와 AppState active 가 죽은 프로미스를 재사용하거나 막지 않는다', async () => {
+    const sendState = captureAppState();
+    const src = createFakeTokenSource();
+    setTokenSourceForTest(src);
+    const api = createFakeApi({linked: true, consented: true});
+    const origStart = api.startToday.bind(api);
+    const startSpy = jest.spyOn(api, 'startToday');
+    const getSpy = jest.spyOn(api, 'getTodayContent');
+
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+
+    // 1) 재마운트 startToday(p1) 진행 중으로 둔다
+    const staleStartDef = deferred<TodayContent | null>();
+    startSpy.mockImplementationOnce(() => staleStartDef.promise);
+    await press('설정');
+    await waitFor(() => screen.getByTestId('settings-fold'));
+    await act(async () => {
+      navRef.reset({index: 0, routes: [{name: 'CourseHome'}]});
+    });
+    await waitFor(() => expect(startSpy).toHaveBeenCalledTimes(2));
+
+    // 2) p1 미완료 상태에서 단계 진행(applyStep)으로 loadSeqRef 증가 → p1 은 stale 무효화
+    await pressCourseNext();
+    await waitFor(() => screen.getByRole('button', {name: '다 봤어요'}));
+    await press('다 봤어요');
+    await waitFor(() => screen.getByLabelText(/^사진 보기, 했어요/));
+
+    // 2-a) stale p1 이 아직 끝나지 않았어도 AppState active 동기화가 차단되지 않는다
+    const getBefore = getSpy.mock.calls.length;
+    await sendState('active');
+    await waitFor(() => expect(getSpy.mock.calls.length).toBeGreaterThan(getBefore));
+
+    // 2-b) stale p1 이 아직 끝나지 않은 상태에서 자정 경과 + daily 알림 탭 → 죽은 p1 을 재사용하지 않고 새 startToday(p2) 호출해 새 날 PhotoStep 진입
+    api.__dev.nextDay();
+    startSpy.mockImplementation(origStart);
+    await act(async () => {
+      src.emitOpen({kind: 'daily'});
+    });
+    await waitFor(() => expect(startSpy).toHaveBeenCalledTimes(3));
+    await waitFor(() => screen.getByTestId('photo-polaroid'));
+    expect(screen.getByText('장날 아침')).toBeTruthy();
+
+    // 늦게 도착한 stale p1 응답은 현재 상태를 덮지 않고 안전하게 폐기된다
+    await act(async () => {
+      staleStartDef.resolve(null);
+      await Promise.resolve();
+    });
+    expect(screen.getByText('장날 아침')).toBeTruthy();
   });
 
   test('daily 알림 탭 시 startToday 가 오프라인 실패하면 어제 구 단계로 오진입하지 않고 코스 홈에 머문다', async () => {

@@ -45,8 +45,10 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
   const inFlight = useRef(false);
   const marked = useRef(false); // 같은 묶음에 대한 중복 읽음 처리(알겠어요·뒤로 같은 틱 두 번 누름) 차단
   // 읽음 처리 요청이 진행 중인 응원 id: 응답 전 포커스·포그라운드 복귀가 겹쳐도 방금 닫은 응원을 다시 띄우지 않는다.
-  // 요청이 실패하면 finally 에서 비워 다음 복귀 때 다시 보인다(주석 계약 이행).
+  // 요청이 실패하면 finally 에서 markingIds 만 비워 다음 복귀 때 다시 보인다(주석 계약 이행).
+  // markedReadIds: 서버 읽음 처리에 성공한 응원 id — markCheersRead 직전 출발한 구 getMyCheers 스냅샷이 늦게 도착해도 중복 재표시 차단.
   const markingIds = useRef(new Set<string>());
+  const markedReadIds = useRef(new Set<string>());
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -56,6 +58,7 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
   );
   useEffect(() => {
     markingIds.current.clear();
+    markedReadIds.current.clear();
   }, [api]);
   const fetchCheers = useCallback(() => {
     if (!enabled || inFlight.current || openRef.current || pendingRef.current) {
@@ -68,7 +71,7 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
         if (!mounted.current || openRef.current || pendingRef.current) {
           return;
         }
-        const fresh = r.cheers.filter(c => !markingIds.current.has(c.id));
+        const fresh = r.cheers.filter(c => !markingIds.current.has(c.id) && !markedReadIds.current.has(c.id));
         if (fresh.length === 0) {
           return; // 닫힌 뒤 returnFocusRef 복귀를 위해 기존 batch 의 visible=false Dialog 는 유지
         }
@@ -160,6 +163,9 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
     // 본 뒤에만 읽음 처리: 확인한 묶음 전체(모르는 키 포함). 그 사이 새로 온 응원은 다음에 보인다. 실패하면 다음에 다시 보인다
     api
       .markCheersRead(ids)
+      .then(() => {
+        ids.forEach(id => markedReadIds.current.add(id));
+      })
       .catch(() => {})
       .finally(() => {
         ids.forEach(id => markingIds.current.delete(id));
