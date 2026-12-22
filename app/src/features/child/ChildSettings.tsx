@@ -59,24 +59,32 @@ export function ChildSettings() {
   const [picked, setPicked] = useState('부모님');
   const fold = useFoldGap(0, 0, 1); // 단위 사이 간격은 단위 위 안쪽 여백(groupTop)으로 — 같은 카드 행 사이는 0
   const [pushShown, setPushShown] = useState(false);
-  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
+  const {busy: saving, isBusy: isSaving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
   const [logout, setLogout] = useState(false);
-  const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
+  const {busy, isBusy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
   const [modalError, setModalError] = useState<string | null>(null); // 리뷰 M2: 시트·대화상자 안 오류 줄
   const {show} = useToast();
-  // 부르는 이름 시트가 닫히면 연 행으로 포커스(ds Sheet returnFocusRef 필수, PR #93 M1)
+  // 부르는 이름 시트·로그아웃 대화상자가 닫히면 연 행으로 포커스(R12, PR #93 M1)
   const nameRows = useRef<Record<string, React.ComponentRef<typeof Pressable> | null>>({});
   const opener = useRef<React.ComponentRef<typeof Pressable> | null>(null);
+  const logoutRow = useRef<React.ComponentRef<typeof Pressable> | null>(null);
   const failText = (e: unknown) => (isOffline(e) ? copy.errors.offline.title : copy.errors.server.title);
 
+  const alive = useRef(true);
   useEffect(() => {
-    let alive = true;
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    let active = true;
     api
       .getLoginMethod()
-      .then(m => alive && setMethod(m))
+      .then(m => active && setMethod(m))
       .catch(() => {}); // 모르면 행 보조 글만 숨긴다
     return () => {
-      alive = false;
+      active = false;
     };
   }, [api]);
 
@@ -103,6 +111,9 @@ export function ChildSettings() {
     try {
       // 어르신이 있으면 set_parent_title_for(가족 기본 호칭 set_parent_title 은 폐기 예정, 연결 전에만)
       const r = editing.parentId ? await api.setParentTitleFor(editing.parentId, picked) : await api.setParentTitle(picked);
+      if (!alive.current) {
+        return;
+      }
       if (!r.ok) {
         // 서버도 같은 호칭을 막는다(0028 duplicate_title). 앱이 먼저 막지만 다른 기기에서 바뀐 경우 시트 안에 알린다
         setModalError(r.reason === 'duplicate_title' ? copy.relation.name_taken : copy.errors.server.title);
@@ -113,9 +124,13 @@ export function ChildSettings() {
       show({text: s.name_changed});
       load();
     } catch (e) {
-      setModalError(failText(e)); // 시트가 열린 채라 시트 안에 알린다
+      if (alive.current) {
+        setModalError(failText(e)); // 시트가 열린 채라 시트 안에 알린다
+      }
     } finally {
-      endSaving();
+      if (alive.current) {
+        endSaving();
+      }
     }
   };
   const newPhoneCode = async (t: Target) => {
@@ -136,14 +151,20 @@ export function ChildSettings() {
     if (!beginBusy()) {
       return;
     }
+    setModalError(null);
     const tag = await api.accountTag().catch(() => null); // 로그아웃 뒤에는 세션이 없어 먼저 받아 둔다
     try {
       await api.signOut();
+      if (!alive.current) {
+        return;
+      }
       setLogout(false);
       resetRole(); // 첫 화면(역할 선택)으로
     } catch (e) {
-      endBusy();
-      setModalError(failText(e)); // 대화상자 안에 알린다
+      if (alive.current) {
+        endBusy();
+        setModalError(failText(e)); // 대화상자 안에 알린다
+      }
     } finally {
       await clearAccountKeys(defaultStore(), tag); // 리뷰 M4·재검토 R2: signOut 이 실패해도 이 계정의 기기 기억값은 정리
     }
@@ -186,6 +207,9 @@ export function ChildSettings() {
           node: (
             <Row
               label={s.logout}
+              pressRef={r => {
+                logoutRow.current = r;
+              }}
               onPress={() => {
                 setModalError(null);
                 setLogout(true);
@@ -279,7 +303,11 @@ export function ChildSettings() {
       <Sheet
         testID="sheet"
         visible={!!editing}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          if (!isSaving()) {
+            setEditing(null);
+          }
+        }}
         title={rel.title}
         sub={rel.hint}
         returnFocusRef={opener}
@@ -310,7 +338,11 @@ export function ChildSettings() {
           accessibilityLabel={rel.title}
           items={PARENT_TITLES.map(p => ({key: p, label: p}))}
           value={picked}
-          onSelect={setPicked}
+          onSelect={v => {
+            if (!isSaving()) {
+              setPicked(v);
+            }
+          }}
         />
         <Text role="sub" tone="muted">
           {rel.fallback}
@@ -322,10 +354,24 @@ export function ChildSettings() {
         title={s.logout_title}
         body={logoutBody}
         error={modalError}
-        onBack={() => setLogout(false)}
+        returnFocusRef={logoutRow}
+        onBack={() => {
+          if (!isBusy()) {
+            setLogout(false);
+          }
+        }}
         actions={[
           {label: s.logout, onPress: doLogout, kind: 'primary', loading: busy},
-          {label: s.logout_cancel, onPress: () => setLogout(false), kind: 'secondary'},
+          {
+            label: s.logout_cancel,
+            onPress: () => {
+              if (!isBusy()) {
+                setLogout(false);
+              }
+            },
+            kind: 'secondary',
+            disabled: busy,
+          },
         ]}
       />
     </AudienceProvider>

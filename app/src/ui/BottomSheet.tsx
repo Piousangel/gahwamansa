@@ -1,12 +1,17 @@
-import React, {useRef, type RefObject} from 'react';
-import {Animated, Modal, Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import React, {useEffect, useRef, useState, type RefObject} from 'react';
+import {Animated, Modal, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {FONT_SCALE_MAX, color, font, radius, shadow, touch} from './tokens';
+import {FONT_SCALE_MAX, color, font, radius, shadow, size, touch} from './tokens';
 import {Text20} from './Text20';
 import {Icon} from './assets/icons';
+import {MoreBand} from './ds/MoreBand';
+import {useAudience} from './ds/audience';
 import {useModalFocus} from './a11y';
 import {useToastModalGuard} from './toastPlacement';
 import {useFadeIn} from './useFadeIn';
+
+/** 상태 표시줄 끝에서 시트까지 띄우는 최소 여백 */
+const TOP_SAFE_GAP = 12;
 
 type SheetAction = {
   label: string;
@@ -32,21 +37,50 @@ type Props = {
   returnFocusRef?: RefObject<unknown>;
   /** 모달 안 오류 한 줄(리뷰 M2: 모달 위 토스트는 Modal 창 밑에 그려져 안 보인다). 버튼 바로 위, 화면 읽기 polite */
   error?: string | null;
+  /** 진행 중(요청 처리 중)에는 X·밖 누르기·안드로이드 뒤로·버튼을 막아 취소 오인을 방지한다 */
+  busy?: boolean;
   testID?: string;
 };
 
 /**
- * 자녀 전용 아래 시트(README §12). 어르신에게는 쓰지 않는다(어르신은 Dialog). 겹쳐 열지 않는다.
- * 닫는 길: X(56 터치) · 보조 버튼 · 밖 누르기 · 안드로이드 뒤로. 열리면 포커스가 제목으로, 닫히면 연 버튼으로(R12).
+ * 아래 시트(README §12). 겹쳐 열지 않는다. audience 에 따라 터치 최솟값을 맞춘다(어르신 64 · 자녀 56).
+ * 닫는 길: X · 보조 버튼 · 밖 누르기 · 안드로이드 뒤로(busy 중에는 차단). 열리면 포커스가 제목으로, 닫히면 연 버튼으로(R12).
  * Android 는 Modal 이 별도 창이라 바깥 화면을 읽지 않는다(iOS 는 accessibilityViewIsModal).
  * 모션: 불투명도만 300ms(위치 이동 없음, 동작 줄이기면 바로).
  */
-export function BottomSheet({visible, title, body, children, primary, secondary, onClose, closeLabel, returnFocusRef, error, testID}: Props) {
+export function BottomSheet({visible, title, body, children, primary, secondary, onClose, closeLabel, returnFocusRef, error, busy = false, testID}: Props) {
   const titleRef = useRef<React.ComponentRef<typeof View>>(null);
   const openFocus = useModalFocus(visible, titleRef, returnFocusRef);
   useToastModalGuard(visible); // 열려 있는 동안 토스트를 띄우지 않는다(UX U2)
   const insets = useSafeAreaInsets();
   const {opacity, start} = useFadeIn(visible);
+  const elder = useAudience() === 'elder';
+  const closeMin = elder ? size.touchMin : touch.childRecommended;
+  const buttonMin = elder ? size.touchMin : touch.childButton;
+  const handleClose = () => {
+    if (!busy) {
+      onClose();
+    }
+  };
+
+  // 본문 넘침(R-19): 200%에서 선택 카드·안내가 넘치면 아래에 '더 있음' 띠, 끝까지 내리면 숨김
+  const m = useRef({view: 0, content: 0, y: 0});
+  const [more, setMore] = useState(false);
+  const measure = (next: Partial<{view: number; content: number; y: number}>) => {
+    m.current = {...m.current, ...next};
+    const {view, content, y} = m.current;
+    setMore(view > 0 && content > view + 1 && y + view < content - 4);
+  };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent;
+    measure({view: layoutMeasurement.height, content: contentSize.height, y: contentOffset.y});
+  };
+  useEffect(() => {
+    if (!visible) {
+      m.current = {view: 0, content: 0, y: 0};
+      setMore(false);
+    }
+  }, [visible]);
 
   return (
     <Modal
@@ -59,10 +93,10 @@ export function BottomSheet({visible, title, body, children, primary, secondary,
         start();
         openFocus();
       }}
-      onRequestClose={onClose}>
-      <Animated.View style={[styles.root, {opacity}]}>
+      onRequestClose={handleClose}>
+      <Animated.View testID="sheet-root" style={[styles.root, {opacity, paddingTop: Math.max(TOP_SAFE_GAP, insets.top + TOP_SAFE_GAP)}]}>
         {/* 밖 누르기 = 닫기. 화면 읽기에서는 X 버튼이 같은 일을 하므로 숨긴다 */}
-        <Pressable testID="sheet-scrim" style={styles.scrim} onPress={onClose} accessible={false} importantForAccessibility="no" />
+        <Pressable testID="sheet-scrim" style={styles.scrim} onPress={handleClose} accessible={false} importantForAccessibility="no" />
         <View
           testID={testID ?? 'sheet-panel'}
           accessibilityViewIsModal
@@ -77,30 +111,61 @@ export function BottomSheet({visible, title, body, children, primary, secondary,
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={closeLabel}
-              onPress={onClose}
-              style={({pressed}) => [styles.close, pressed ? styles.pressedSoft : null]}>
-              <Icon name="icon-close" size={28} color={color.inkTitle} />
+              accessibilityState={{disabled: busy}}
+              disabled={busy}
+              onPress={handleClose}
+              style={({pressed}) => [
+                styles.close,
+                {minWidth: closeMin, minHeight: closeMin},
+                pressed ? styles.pressedSoft : null,
+                busy ? styles.closeDisabled : null,
+              ]}>
+              <Icon name="icon-close" size={28} color={busy ? color.disabledInk : color.inkTitle} />
             </Pressable>
           </View>
-          <ScrollView style={styles.bodyScroll}>
+          <ScrollView
+            testID="sheet-scroll"
+            style={styles.bodyScroll}
+            contentContainerStyle={styles.bodyContent}
+            scrollEventThrottle={64}
+            onLayout={e => measure({view: e.nativeEvent.layout.height})}
+            onContentSizeChange={(_w, h) => measure({content: h})}
+            onScroll={onScroll}
+            onScrollEndDrag={onScroll}
+            onMomentumScrollEnd={onScroll}>
             {body ? <Text20 size={20}>{body}</Text20> : null}
             {children}
           </ScrollView>
-          {error ? (
-            <Text20 testID="sheet-error" size={20} weight="bold" accessibilityLiveRegion="polite" style={styles.error}>
-              {error}
-            </Text20>
-          ) : null}
-          {primary ? <SheetButton action={primary} kind="primary" /> : null}
-          {secondary ? <SheetButton action={secondary} kind="secondary" /> : null}
+          {more ? <MoreBand /> : null}
+          {/* 알림 영역(live region)은 항상 마운트해 두어 오류가 새로 나타날 때 화면 읽기가 놓치지 않게 한다 */}
+          <View testID="sheet-error-region" accessibilityLiveRegion="polite" style={error ? null : styles.none}>
+            {error ? (
+              <Text20 testID="sheet-error" size={20} weight="bold" style={styles.error}>
+                {error}
+              </Text20>
+            ) : null}
+          </View>
+          {primary ? <SheetButton action={primary} kind="primary" minHeight={buttonMin} forceDisabled={busy} /> : null}
+          {secondary ? <SheetButton action={secondary} kind="secondary" minHeight={buttonMin} forceDisabled={busy} /> : null}
         </View>
       </Animated.View>
     </Modal>
   );
 }
 
-function SheetButton({action, kind}: {action: SheetAction; kind: 'primary' | 'secondary'}) {
+function SheetButton({
+  action,
+  kind,
+  minHeight,
+  forceDisabled,
+}: {
+  action: SheetAction;
+  kind: 'primary' | 'secondary';
+  minHeight: number;
+  forceDisabled: boolean;
+}) {
   const {label, onPress, disabled, disabledReason} = action;
+  const blocked = !!disabled || forceDisabled;
   const primary = kind === 'primary';
   return (
     <View>
@@ -113,19 +178,20 @@ function SheetButton({action, kind}: {action: SheetAction; kind: 'primary' | 'se
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint={disabled ? disabledReason : undefined}
-        accessibilityState={{disabled: !!disabled}}
-        disabled={disabled}
+        accessibilityState={{disabled: blocked}}
+        disabled={blocked}
         onPress={onPress}
         style={({pressed}) => [
           styles.button,
+          {minHeight},
           primary ? (pressed ? styles.primaryPressed : styles.primary) : pressed ? styles.pressedSoft : null,
-          disabled ? styles.disabled : null,
+          blocked ? styles.disabled : null,
         ]}>
         <Text20
           size={20}
           weight="bold"
           maxFontSizeMultiplier={FONT_SCALE_MAX}
-          style={[primary ? styles.primaryText : styles.secondaryText, disabled ? styles.disabledText : null]}>
+          style={[primary ? styles.primaryText : styles.secondaryText, blocked ? styles.disabledText : null]}>
           {label}
         </Text20>
       </Pressable>
@@ -144,9 +210,12 @@ const styles = StyleSheet.create({
   head: {flexDirection: 'row', alignItems: 'flex-start', gap: 8},
   titleWrap: {flex: 1, paddingTop: 12},
   title: {fontFamily: font.title, color: color.inkTitle},
-  close: {minWidth: touch.childRecommended, minHeight: touch.childRecommended, alignItems: 'center', justifyContent: 'center', borderRadius: 28},
+  close: {alignItems: 'center', justifyContent: 'center', borderRadius: 32},
+  closeDisabled: {opacity: 0.45},
   bodyScroll: {flexGrow: 0, flexShrink: 1},
-  button: {minHeight: touch.childButton, borderRadius: radius.childCard, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16},
+  bodyContent: {paddingBottom: 4},
+  none: {display: 'none'},
+  button: {borderRadius: radius.childCard, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16},
   primary: {backgroundColor: color.action},
   primaryPressed: {backgroundColor: color.actionPressed},
   primaryText: {color: color.onAction, textAlign: 'center'},
