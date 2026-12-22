@@ -1,0 +1,268 @@
+// 어르신 기기 장기 체류(포그라운드·포커스·자정 경과·푸시 탭)에서 핵심 감정 루프(응원 수신·일일/응원 알림 진입) 단절 회귀 테스트
+import React from 'react';
+import {AppState} from 'react-native';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {AppRoot} from '../src/app/AppRoot';
+import {createFakeApi} from '../src/features/fakeApi';
+import {OfflineError} from '../src/features/types';
+import {createPrefs, setPrefsForTest} from '../src/lib/prefs';
+import {memoryStore} from '../src/lib/kvStore';
+import {navRef} from '../src/navigation/navRef';
+import {createFakeTokenSource, setTokenSourceForTest} from '../src/push/tokenSource';
+import {press, pressBackLink, pressCourseNext} from '../testUtils/flow';
+import {setupWarmAppRoot} from '../testUtils/warm';
+
+setupWarmAppRoot();
+
+function captureAppState() {
+  const handlers: ((s: string) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((type: string, h: (s: string) => void) => {
+    if (type !== 'change') {
+      return {remove: () => {}};
+    }
+    handlers.push(h);
+    return {
+      remove: () => {
+        const i = handlers.indexOf(h);
+        if (i >= 0) {
+          handlers.splice(i, 1);
+        }
+      },
+    };
+  }) as never);
+  return async (state: string) => {
+    await act(async () => {
+      [...handlers].forEach(h => h(state));
+    });
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return {promise, resolve, reject};
+}
+
+beforeEach(async () => {
+  const prefs = createPrefs(memoryStore());
+  await prefs.markFirstGreetingSeen();
+  setPrefsForTest(prefs);
+});
+
+afterEach(() => {
+  setPrefsForTest(null);
+  setTokenSourceForTest(null);
+  jest.restoreAllMocks();
+});
+
+describe('CheerDialog: 장기 체류 중 신규 응원·추가 응원·읽음 실패 복구', () => {
+  test('초기 진입에 응원이 0건이었어도 백그라운드 복귀(AppState active)로 새 응원을 받아 표시한다', async () => {
+    const sendState = captureAppState();
+    const api = createFakeApi({linked: true, consented: true});
+    const get = jest.spyOn(api, 'getMyCheers');
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull();
+
+    // 자녀가 뒤늦게 응원을 보낸 뒤 어르신이 앱으로 돌아옴
+    await api.sendCheer('parent-1', 'love_you');
+    await sendState('background');
+    await sendState('active');
+
+    await waitFor(() => screen.getByText('가족이 보낸 응원이에요'));
+    expect(screen.getByText('사랑해요, 오늘도 좋은 하루예요')).toBeTruthy();
+  });
+
+  test('초기 0건 조회 후 코스 단계 화면을 다녀와 포커스가 돌아오면 새로 온 응원을 표시한다', async () => {
+    const api = createFakeApi({linked: true, consented: true});
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+    expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull();
+
+    await pressCourseNext();
+    await waitFor(() => screen.getByRole('button', {name: '다 봤어요'}));
+    await api.sendCheer('parent-1', 'thanks_always');
+    await pressBackLink();
+
+    await waitFor(() => screen.getByText('가족이 보낸 응원이에요'));
+    expect(screen.getByText('늘 고마워요')).toBeTruthy();
+  });
+
+  test('첫 응원을 알겠어요로 닫은 뒤 두 번째 응원이 오면 다음 포그라운드 복귀에서 새 응원을 표시한다', async () => {
+    const sendState = captureAppState();
+    const api = createFakeApi({linked: true, consented: true, cheers: ['love_you']});
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByText('사랑해요, 오늘도 좋은 하루예요'));
+    await press('알겠어요');
+    await waitFor(() => expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull());
+
+    await api.sendCheer('parent-1', 'warm_day');
+    await sendState('background');
+    await sendState('active');
+
+    await waitFor(() => screen.getByText('덕분에 하루가 따뜻해요'));
+  });
+
+  test('markCheersRead 응답 대기 중 포그라운드 복귀가 겹쳐도 방금 닫은 응원은 중복 표시하지 않고 새 응원만 표시한다', async () => {
+    const sendState = captureAppState();
+    const api = createFakeApi({linked: true, consented: true, cheers: ['love_you']});
+    const origMark = api.markCheersRead.bind(api);
+    const markDef = deferred<number>();
+    jest.spyOn(api, 'markCheersRead').mockImplementation(ids => markDef.promise.then(() => origMark(ids)));
+
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByText('사랑해요, 오늘도 좋은 하루예요'));
+    await press('알겠어요');
+    await waitFor(() => expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull());
+
+    // 아직 서버에 cheer-1 읽음 반영 전 포그라운드 복귀 → cheer-1 이 다시 열리면 안 된다
+    await sendState('background');
+    await sendState('active');
+    await act(async () => {});
+    expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull();
+
+    // 읽음 진행 중 새 응원(warm_day) 도착 후 복귀 → 새 응원 1개만 표시(cheer-1 중복 제외)
+    await api.sendCheer('parent-1', 'warm_day');
+    await sendState('background');
+    await sendState('active');
+    await waitFor(() => screen.getByText('가족이 보낸 응원이에요'));
+    expect(screen.getByText('덕분에 하루가 따뜻해요')).toBeTruthy();
+    expect(screen.queryByText(/사랑해요/)).toBeNull();
+
+    await act(async () => {
+      markDef.resolve(1);
+      await Promise.resolve();
+    });
+  });
+
+  test('markCheersRead 가 오프라인 실패하면 즉시 재팝업 없이 닫히고, 다음 포그라운드 복귀에서 다시 보여 읽음 처리를 완료한다', async () => {
+    const sendState = captureAppState();
+    const api = createFakeApi({linked: true, consented: true, cheers: ['love_you']});
+    const origMark = api.markCheersRead.bind(api);
+    const mark = jest
+      .spyOn(api, 'markCheersRead')
+      .mockRejectedValueOnce(new OfflineError('net'))
+      .mockImplementation(origMark);
+
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByText('사랑해요, 오늘도 좋은 하루예요'));
+    await press('알겠어요');
+    await waitFor(() => expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull());
+    expect(mark).toHaveBeenCalledTimes(1);
+
+    // 온라인 복귀 후 포그라운드 전환 → 읽음 처리 안 된 응원을 다시 보여 준다
+    await sendState('background');
+    await sendState('active');
+    await waitFor(() => screen.getByText('사랑해요, 오늘도 좋은 하루예요'));
+    await press('알겠어요');
+    await waitFor(() => expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull());
+    expect(mark).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('PushHost + AppRoot: 백그라운드 자정 경과 일일 알림·응원 알림·계정 일치 검증', () => {
+  test('어제 4단계를 다 마친 상태로 자정이 지난 뒤 daily 알림을 탭하면 구 content 가 아니라 새 날 사진 보기로 바로 연다', async () => {
+    const sendState = captureAppState();
+    const src = createFakeTokenSource();
+    setTokenSourceForTest(src);
+    const api = createFakeApi({
+      linked: true,
+      consented: true,
+      completedSteps: ['photo', 'recall', 'question', 'hangul'],
+    });
+    const startSpy = jest.spyOn(api, 'startToday');
+
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('course-done-title'));
+    const day1Calls = startSpy.mock.calls.length;
+
+    // 자정 경과: 서버는 새 날(2일차 '장날 아침', 미완료)로 넘어갔지만 화면 content 는 아직 1일차 완료 상태
+    api.__dev.nextDay();
+    await act(async () => {
+      src.emitOpen({kind: 'daily'});
+    });
+    // 포그라운드 active 와 겹쳐도 startToday 응답이 취소되지 않고 새 날 PhotoStep 으로 진입해야 한다
+    await sendState('active');
+
+    await waitFor(() => screen.getByTestId('photo-polaroid'));
+    expect(screen.getByText('장날 아침')).toBeTruthy();
+    expect(startSpy.mock.calls.length).toBe(day1Calls + 1); // PushHost 와 CourseHome 재마운트의 동시 startToday 가 1회로 병합
+  });
+
+  test('daily 알림 탭 시 startToday 가 오프라인 실패하면 어제 구 단계로 오진입하지 않고 코스 홈에 머문다', async () => {
+    const src = createFakeTokenSource();
+    setTokenSourceForTest(src);
+    const api = createFakeApi({linked: true, consented: true, completedSteps: ['photo']});
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+
+    jest.spyOn(api, 'startToday').mockRejectedValueOnce(new OfflineError('net'));
+    await act(async () => {
+      src.emitOpen({kind: 'daily'});
+    });
+
+    await waitFor(() => screen.getByText('인터넷이 잠깐 끊겼어요'));
+    expect(navRef.getCurrentRoute()?.name).toBe('CourseHome');
+    expect(screen.queryByTestId('recall-question')).toBeNull();
+  });
+
+  test('cheer_arrived 알림을 설정 화면에서 탭하면 코스 홈으로 돌아와 새로 도착한 응원을 바로 보여 준다', async () => {
+    const src = createFakeTokenSource();
+    setTokenSourceForTest(src);
+    const api = createFakeApi({linked: true, consented: true});
+    const log = jest.spyOn(api, 'logEvent');
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+
+    await press('설정');
+    await waitFor(() => screen.getByTestId('settings-fold'));
+    await api.sendCheer('parent-1', 'peaceful_day');
+
+    await act(async () => {
+      src.emitOpen({kind: 'cheer_arrived'});
+    });
+
+    await waitFor(() => expect(log).toHaveBeenCalledWith('push_opened', {push_kind: 'cheer_arrived'}));
+    await waitFor(() => screen.getByText('오늘도 편안한 하루 보내세요'));
+    expect(navRef.getCurrentRoute()?.name).toBe('CourseHome');
+  });
+
+  test('어르신 분기 리뷰 L5: 알림 수신 시점과 처리 시점의 accountTag 가 다르면 알림을 버린다(push_opened 미기록·미이동)', async () => {
+    const src = createFakeTokenSource();
+    setTokenSourceForTest(src);
+    let currentTag = 'acct-A';
+    const api = createFakeApi({linked: true, consented: true});
+    jest.spyOn(api, 'accountTag').mockImplementation(async () => currentTag);
+    const log = jest.spyOn(api, 'logEvent');
+
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('date-line'));
+
+    // 진행 중 화면(DeleteAccount)에 있는 동안 acct-A 로 알림 수신 → acct-B 로 계정 전환 후 설정으로 복귀
+    await press('설정');
+    await waitFor(() => screen.getByTestId('settings-fold'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('settings-row-delete'));
+    });
+    await waitFor(() => screen.getByText('모두 지울까요?'));
+
+    await act(async () => {
+      src.emitOpen({kind: 'daily'});
+    });
+    await act(async () => {}); // pending.tag = 'acct-A' 확정
+
+    currentTag = 'acct-B';
+    await press('안 지울래요');
+    await waitFor(() => screen.getByTestId('settings-fold'));
+    await act(async () => {});
+
+    expect(navRef.getCurrentRoute()?.name).toBe('Settings');
+    expect(screen.queryByTestId('photo-polaroid')).toBeNull();
+    expect(log).not.toHaveBeenCalledWith('push_opened', expect.anything());
+  });
+});

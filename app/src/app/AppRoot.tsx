@@ -60,10 +60,14 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const loadSeqRef = useRef(0);
   // syncingRef: 포그라운드 'active' 연속 이벤트에 의한 중복 sync() 재진입 차단
   const syncingRef = useRef<Promise<unknown> | null>(null);
+  // startingRef: 코스 홈 진입·일일 알림 탭이 동시에 부르는 startToday() 중복 호출 병합 및 포그라운드 sync 경쟁 방지
+  const startingRef = useRef<Promise<TodayContent | null | undefined> | null>(null);
 
   // 서버에서 오늘 상태를 다시 불러오는 유일한 경로. 실패는 syncError 하나로 알리고(오프라인/서버 오류 구분),
   // 화면은 이전 값을 유지한다. 성공하면 새 값을, 실패하면 undefined 를 돌려준다.
   const [syncError, setSyncError] = useState<Message | null>(null);
+  // PushHost 가 일일 알림 탭 뒤 새로 마운트된 코스 홈의 startToday 완료(성공·실패 포함)를 구 content 와 구분하기 위한 완료 세대 번호
+  const [contentLoadSeq, setContentLoadSeq] = useState(0);
   // first=true 는 코스 홈 진입(start_today, 0024: 날짜가 바뀐 첫 호출에만 콘텐츠 커서 전진). 나머지 다시 받기는 읽기 전용.
   const load = useCallback(async (first: boolean, opts?: {resetOnDayChange?: boolean}): Promise<TodayContent | null | undefined> => {
     const seq = ++loadSeqRef.current;
@@ -84,6 +88,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
           : next,
       );
       setSyncError(null);
+      setContentLoadSeq(n => n + 1);
       if (opts?.resetOnDayChange && prev && next && prev.day_index !== next.day_index && navRef.isReady()) {
         const routeName = navRef.getCurrentRoute()?.name;
         if (routeName && COURSE_SUB_ROUTES.has(routeName)) {
@@ -96,11 +101,24 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         return undefined;
       }
       setSyncError(errorMessage(e));
+      setContentLoadSeq(n => n + 1);
       return undefined;
     }
   }, [api]);
   const sync = useCallback(() => load(false), [load]);
-  const startToday = useCallback(() => load(true), [load]);
+  const startToday = useCallback(() => {
+    if (startingRef.current) {
+      return startingRef.current;
+    }
+    const pending = load(true);
+    startingRef.current = pending;
+    pending.finally(() => {
+      if (startingRef.current === pending) {
+        startingRef.current = null;
+      }
+    });
+    return pending;
+  }, [load]);
   // 5단계 고른 값(이 기기 화면). 날(day_index)이 바뀌면 비운 값으로 본다
   const [rawPicks, setRawPicks] = useState<CoursePicks>(EMPTY_PICKS);
   const picks = content && rawPicks.day === content.day_index ? rawPicks : EMPTY_PICKS;
@@ -141,7 +159,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       return;
     }
     const sub = AppState.addEventListener('change', s => {
-      if (s === 'active' && contentRef.current !== undefined && !syncingRef.current) {
+      if (s === 'active' && contentRef.current !== undefined && !syncingRef.current && !startingRef.current) {
         const pending = load(false, {resetOnDayChange: true});
         syncingRef.current = pending;
         pending.finally(() => {
@@ -222,6 +240,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       clear: () => {
         loadSeqRef.current += 1;
         syncingRef.current = null;
+        startingRef.current = null;
         contentRef.current = undefined;
         setContent(undefined);
         setRawPicks(EMPTY_PICKS);
@@ -233,6 +252,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         // 기기 도장을 지우는 것은 '모두 지우기'(clear)뿐
         loadSeqRef.current += 1;
         syncingRef.current = null;
+        startingRef.current = null;
         contentRef.current = undefined;
         clearDevSessions(); // 로그아웃·처음으로: 개발자 메뉴 보관 세션도 지운다
         setContent(undefined);
@@ -349,7 +369,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
           <SplashHandOffContext.Provider value={splashHidden}>
             <SessionContext.Provider value={value}>
               <NavigationContainer ref={navRef} onReady={emitRouteChange} onStateChange={emitRouteChange}>{body}</NavigationContainer>
-              <PushHost role={who} />
+              <PushHost role={who} contentLoadSeq={contentLoadSeq} />
             </SessionContext.Provider>
           </SplashHandOffContext.Provider>
         </View>
