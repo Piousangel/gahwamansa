@@ -88,9 +88,11 @@ describe('BottomSheet(자녀 아래 시트)', () => {
 
   test('M2: 오류는 시트 안 버튼 위 한 줄(polite, 글자 20)로 보인다', () => {
     render(<BottomSheet visible title="부르는 이름" onClose={jest.fn()} closeLabel="닫기" primary={{label: '저장', onPress: jest.fn()}} error="인터넷이 잠깐 끊겼어요" />);
+    const region = screen.getByTestId('sheet-error-region');
+    expect(region.props.accessibilityLiveRegion).toBe('polite');
     const e = screen.getByTestId('sheet-error');
     expect(e).toHaveTextContent('인터넷이 잠깐 끊겼어요');
-    expect(e.props.accessibilityLiveRegion).toBe('polite');
+    expect(e.props.accessibilityLiveRegion).toBeUndefined(); // 외부 상시 마운트 컨테이너에만 두어 TalkBack 2중 읽기 방지
     expect(StyleSheet.flatten(e.props.style).fontSize).toBe(20);
   });
 

@@ -59,9 +59,9 @@ export function ChildSettings() {
   const [picked, setPicked] = useState('부모님');
   const fold = useFoldGap(0, 0, 1); // 단위 사이 간격은 단위 위 안쪽 여백(groupTop)으로 — 같은 카드 행 사이는 0
   const [pushShown, setPushShown] = useState(false);
-  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
+  const {busy: saving, isBusy: isSaving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
   const [logout, setLogout] = useState(false);
-  const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
+  const {busy, isBusy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
   const [modalError, setModalError] = useState<string | null>(null); // 리뷰 M2: 시트·대화상자 안 오류 줄
   const {show} = useToast();
   // 부르는 이름 시트·로그아웃 대화상자가 닫히면 연 행으로 포커스(R12, PR #93 M1)
@@ -111,6 +111,9 @@ export function ChildSettings() {
     try {
       // 어르신이 있으면 set_parent_title_for(가족 기본 호칭 set_parent_title 은 폐기 예정, 연결 전에만)
       const r = editing.parentId ? await api.setParentTitleFor(editing.parentId, picked) : await api.setParentTitle(picked);
+      if (!alive.current) {
+        return;
+      }
       if (!r.ok) {
         // 서버도 같은 호칭을 막는다(0028 duplicate_title). 앱이 먼저 막지만 다른 기기에서 바뀐 경우 시트 안에 알린다
         setModalError(r.reason === 'duplicate_title' ? copy.relation.name_taken : copy.errors.server.title);
@@ -121,9 +124,13 @@ export function ChildSettings() {
       show({text: s.name_changed});
       load();
     } catch (e) {
-      setModalError(failText(e)); // 시트가 열린 채라 시트 안에 알린다
+      if (alive.current) {
+        setModalError(failText(e)); // 시트가 열린 채라 시트 안에 알린다
+      }
     } finally {
-      endSaving();
+      if (alive.current) {
+        endSaving();
+      }
     }
   };
   const newPhoneCode = async (t: Target) => {
@@ -297,7 +304,7 @@ export function ChildSettings() {
         testID="sheet"
         visible={!!editing}
         onClose={() => {
-          if (!saving) {
+          if (!isSaving()) {
             setEditing(null);
           }
         }}
@@ -332,7 +339,7 @@ export function ChildSettings() {
           items={PARENT_TITLES.map(p => ({key: p, label: p}))}
           value={picked}
           onSelect={v => {
-            if (!saving) {
+            if (!isSaving()) {
               setPicked(v);
             }
           }}
@@ -349,7 +356,7 @@ export function ChildSettings() {
         error={modalError}
         returnFocusRef={logoutRow}
         onBack={() => {
-          if (!busy) {
+          if (!isBusy()) {
             setLogout(false);
           }
         }}
@@ -358,7 +365,7 @@ export function ChildSettings() {
           {
             label: s.logout_cancel,
             onPress: () => {
-              if (!busy) {
+              if (!isBusy()) {
                 setLogout(false);
               }
             },

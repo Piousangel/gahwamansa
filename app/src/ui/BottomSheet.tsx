@@ -140,7 +140,7 @@ export function BottomSheet({visible, title, body, children, primary, secondary,
           {/* 알림 영역(live region)은 항상 마운트해 두어 오류가 새로 나타날 때 화면 읽기가 놓치지 않게 한다 */}
           <View testID="sheet-error-region" accessibilityLiveRegion="polite" style={error ? null : styles.none}>
             {error ? (
-              <Text20 testID="sheet-error" size={20} weight="bold" accessibilityLiveRegion="polite" style={styles.error}>
+              <Text20 testID="sheet-error" size={20} weight="bold" style={styles.error}>
                 {error}
               </Text20>
             ) : null}

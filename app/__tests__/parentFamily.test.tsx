@@ -220,3 +220,38 @@ test('그만 보여 주기 처리 중(busy)에는 X·밖 누르기·뒤로·닫�
   fireEvent.press(closesAfter[closesAfter.length - 1]);
   expect(screen.queryByTestId('family-stop-sheet')).toBeNull();
 });
+
+test('동일 틱 경합: 그만 보여 주기 직후(리렌더 전) closeSheet·모두 지우기가 와도 동기 isBusy 로 모두 차단된다', async () => {
+  const {BottomSheet} = require('../src/ui/BottomSheet');
+  const api = createFakeApi({consented: true, familyDates: ['2026-11-12']});
+  let resolveWithdraw!: () => void;
+  const withdraw = jest.spyOn(api, 'withdrawConsent').mockImplementationOnce(
+    () =>
+      new Promise<void>(res => {
+        resolveWithdraw = res;
+      }),
+  );
+  await openFamily(api);
+  await press(STOP_ROW);
+  const sheet = screen.getByTestId('family-stop-sheet');
+  const shareBtn = within(sheet).getByRole('button', {name: '그만 보여 주기, 지난 답은 지워져요. 연결은 그대로예요'});
+  const delBtn = within(sheet).getByRole('button', {name: /모두 지우기/});
+  const closes = within(sheet).getAllByRole('button', {name: '닫기'});
+  const sheetComp = screen.UNSAFE_getByType(BottomSheet);
+
+  act(() => {
+    fireEvent.press(shareBtn);
+    fireEvent.press(delBtn);
+    fireEvent.press(closes[closes.length - 1]);
+    sheetComp.props.onClose();
+  });
+
+  expect(withdraw).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('family-stop-sheet')).toBeTruthy();
+  expect(screen.queryByText('모두 지울까요?')).toBeNull();
+
+  await act(async () => {
+    resolveWithdraw();
+  });
+  await waitFor(() => expect(screen.queryByTestId('family-stop-sheet')).toBeNull());
+});

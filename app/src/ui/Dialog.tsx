@@ -111,10 +111,11 @@ export function Dialog({visible, title, body, children, actions, warningLabel, o
       navigationBarTranslucent
       onShow={onShow}
       onRequestClose={() => {
-        if (anyLoading) {
+        if (anyLoading || fired.current) {
           return;
         }
         if (onBack) {
+          fired.current = true;
           onBack();
         } else {
           fire(actions[0]);
@@ -135,14 +136,14 @@ export function Dialog({visible, title, body, children, actions, warningLabel, o
             onScrollEndDrag={onScroll}
             onMomentumScrollEnd={onScroll}>
             {warningLabel ? (
-              <View testID="dialog-warning" style={styles.chip}>
+              <View testID="dialog-warning" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.chip}>
                 <Icon name="icon-warning" size={24} color={color.onAction} />
                 <Text20 testID="dialog-warning-text" weight="bold" style={styles.chipText}>
                   {warningLabel}
                 </Text20>
               </View>
             ) : null}
-            {/* warningLabel 이 있으면 열릴 때 포커스(제목)에서 경고 띠를 먼저 읽는다 */}
+            {/* warningLabel 이 있으면 열릴 때 포커스(제목)에서 경고 띠를 먼저 읽는다(칩은 화면 읽기에서 숨김) */}
             <View
               ref={titleRef}
               accessible
@@ -159,7 +160,7 @@ export function Dialog({visible, title, body, children, actions, warningLabel, o
           {/* 알림 영역(live region)은 항상 마운트해 두어 오류가 새로 나타날 때 화면 읽기가 놓치지 않게 한다 */}
           <View testID="dialog-error-region" accessibilityLiveRegion="polite" style={error ? null : styles.none}>
             {error ? (
-              <Text20 testID="dialog-error" weight="bold" accessibilityLiveRegion="polite" style={styles.error}>
+              <Text20 testID="dialog-error" weight="bold" style={styles.error}>
                 {error}
               </Text20>
             ) : null}

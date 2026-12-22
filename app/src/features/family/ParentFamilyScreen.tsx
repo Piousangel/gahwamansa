@@ -34,7 +34,7 @@ export function ParentFamilyScreen() {
   const [data, setData] = useState<ParentFamily | null>(null);
   const [error, setError] = useState<Message | null>(null);
   const [sheet, setSheet] = useState(false);
-  const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
+  const {busy, isBusy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const seq = useRef(0);
@@ -98,13 +98,13 @@ export function ParentFamilyScreen() {
     }
   };
   const closeSheet = () => {
-    if (busy) {
+    if (isBusy()) {
       return;
     }
     setSheet(false);
   };
   const toDelete = () => {
-    if (busy) {
+    if (isBusy()) {
       return;
     }
     returnTo.current = null;

@@ -30,11 +30,11 @@ describe('Dialog(어르신 대화상자)', () => {
 
   test('#194: 경고 띠는 카드 폭을 넘지 않고(maxWidth 100%) 글자가 줄어 줄바꿈된다 — 200%에서 오른쪽 안쪽 여백을 넘던 문제', () => {
     render(<Dialog visible title="정말 모두 지울까요?" warningLabel="되돌릴 수 없어요" actions={actions()} />);
-    const band = StyleSheet.flatten(screen.getByTestId('dialog-warning').props.style);
+    const band = StyleSheet.flatten(screen.getByTestId('dialog-warning', {includeHiddenElements: true}).props.style);
     expect(band).toMatchObject({maxWidth: '100%', alignSelf: 'flex-start', flexDirection: 'row'});
-    const text = StyleSheet.flatten(screen.getByTestId('dialog-warning-text').props.style);
+    const text = StyleSheet.flatten(screen.getByTestId('dialog-warning-text', {includeHiddenElements: true}).props.style);
     expect(text.flexShrink).toBe(1);
-    expect(screen.getByTestId('dialog-warning-text').props.numberOfLines ?? 0).toBe(0); // 자르지 않고 줄바꿈
+    expect(screen.getByTestId('dialog-warning-text', {includeHiddenElements: true}).props.numberOfLines ?? 0).toBe(0); // 자르지 않고 줄바꿈
   });
 
   test('children: 제목과 본문 사이에 내용(예: P6 음절 칸)을 넣고, 본문 스크롤 안에 같이 둔다', () => {
@@ -59,10 +59,13 @@ describe('Dialog(어르신 대화상자)', () => {
   test('M2: 오류는 대화상자 안 버튼 위 한 줄(polite)로 보인다', () => {
     const {rerender} = render(<Dialog visible title="로그아웃할까요?" actions={actions()} />);
     expect(screen.queryByTestId('dialog-error')).toBeNull();
+    expect(screen.getByTestId('dialog-error-region', {includeHiddenElements: true}).props.accessibilityLiveRegion).toBe('polite');
     rerender(<Dialog visible title="로그아웃할까요?" actions={actions()} error="잠깐 문제가 생겼어요" />);
+    const region = screen.getByTestId('dialog-error-region');
+    expect(region.props.accessibilityLiveRegion).toBe('polite');
     const e = screen.getByTestId('dialog-error');
     expect(e).toHaveTextContent('잠깐 문제가 생겼어요');
-    expect(e.props.accessibilityLiveRegion).toBe('polite');
+    expect(e.props.accessibilityLiveRegion).toBeUndefined(); // 외부 상시 마운트 컨테이너에만 두어 TalkBack 2중 읽기 방지
   });
 
   test('alertdialog 역할 + 뒤 화면 읽기 막음(포커스 가둠)', () => {
@@ -158,7 +161,7 @@ describe('Dialog(어르신 대화상자)', () => {
     expect(StyleSheet.flatten(second.props.style).borderWidth).toBeGreaterThan(0);
     fireEvent.press(second);
     expect(del).toHaveBeenCalled();
-    expect(screen.getByText('조심하세요')).toBeTruthy(); // 색만으로 구분하지 않음: 글자 칩
+    expect(screen.getByText('조심하세요', {includeHiddenElements: true})).toBeTruthy(); // 색만으로 구분하지 않음: 글자 칩
   });
 
   test('버튼 터치 높이 64 이상, 사이 간격 12 이상(BigButton 위아래 6+6)', () => {
@@ -182,7 +185,7 @@ describe('Dialog(어르신 대화상자)', () => {
         ]}
       />,
     );
-    expect(screen.queryByText('조심하세요')).toBeNull();
+    expect(screen.queryByText('조심하세요', {includeHiddenElements: true})).toBeNull();
   });
 
   test('R12: 닫히면 연 버튼으로 포커스가 돌아간다', () => {
@@ -447,7 +450,7 @@ describe('Dialog(어르신 대화상자)', () => {
       </Dialog>,
     );
     const scroll = screen.getByTestId('dialog-scroll');
-    expect(within(scroll).getByTestId('dialog-warning')).toBeTruthy();
+    expect(within(scroll).getByTestId('dialog-warning', {includeHiddenElements: true})).toBeTruthy();
     expect(within(scroll).getByText('정말 모두 지울까요?')).toBeTruthy();
     expect(within(scroll).getByTestId('dialog-child')).toBeTruthy();
     expect(within(scroll).getByText('긴 안내 문구')).toBeTruthy();
@@ -484,9 +487,41 @@ describe('Dialog(어르신 대화상자)', () => {
     expect(cancel).not.toHaveBeenCalled();
   });
 
-  test('경고 띠가 있으면 제목 헤더 accessibilityLabel 이 경고를 먼저 읽고, 오류 live-region 은 미리 마운트된다', () => {
+  test('동일 틱 경합: 버튼을 누른 직후 onRequestClose(onBack 포함)가 오거나 onBack 직후 버튼이 눌려도 한쪽만 실행된다', () => {
+    const stay = jest.fn();
+    const onBack = jest.fn();
+    const {unmount} = render(<Dialog visible title="로그아웃할까요?" onBack={onBack} actions={actions(stay)} />);
+    const btn = screen.getByRole('button', {name: '계속 할게요'});
+    const modal = screen.UNSAFE_getByType(Modal);
+    act(() => {
+      fireEvent.press(btn);
+      modal.props.onRequestClose();
+    });
+    expect(stay).toHaveBeenCalledTimes(1);
+    expect(onBack).not.toHaveBeenCalled();
+    unmount();
+
+    const stay2 = jest.fn();
+    const onBack2 = jest.fn();
+    render(<Dialog visible title="로그아웃할까요?" onBack={onBack2} actions={actions(stay2)} />);
+    const btn2 = screen.getByRole('button', {name: '계속 할게요'});
+    const modal2 = screen.UNSAFE_getByType(Modal);
+    act(() => {
+      modal2.props.onRequestClose();
+      modal2.props.onRequestClose();
+      fireEvent.press(btn2);
+    });
+    expect(onBack2).toHaveBeenCalledTimes(1);
+    expect(stay2).not.toHaveBeenCalled();
+  });
+
+  test('경고 띠가 있으면 제목 헤더 accessibilityLabel 이 경고를 먼저 읽고, 경고 칩은 숨기며, 오류 live-region 은 미리 마운트된다', () => {
     render(<Dialog visible warningLabel="되돌릴 수 없어요" title="정말 모두 지울까요?" actions={actions()} />);
     expect(screen.getByRole('header', {name: '되돌릴 수 없어요. 정말 모두 지울까요?'})).toBeTruthy();
+    const chip = screen.getByTestId('dialog-warning', {includeHiddenElements: true});
+    expect(chip.props.accessibilityElementsHidden).toBe(true);
+    expect(chip.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(screen.queryByText('되돌릴 수 없어요')).toBeNull(); // 접근성 트리(숨김 제외)에는 칩 글자가 따로 노출되지 않는다
     const region = screen.getByTestId('dialog-error-region', {includeHiddenElements: true});
     expect(region.props.accessibilityLiveRegion).toBe('polite');
   });

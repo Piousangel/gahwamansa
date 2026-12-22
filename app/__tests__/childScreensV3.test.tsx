@@ -796,6 +796,96 @@ describe('C7 설정 v2', () => {
     await waitFor(() => expect(screen.queryByTestId('sheet')).toBeNull());
   });
 
+  test('동일 틱 경합: 호칭 저장·로그아웃 시작 직후(리렌더 전) 닫기·호칭 변경·뒤로가 동기 isBusy 로 차단된다', async () => {
+    const {Modal} = require('react-native');
+    const {Choice, Sheet} = require('../src/ui/ds');
+    const {Dialog} = require('../src/ui/Dialog');
+    const api = await openSettingsFromHome(createFakeApi({who: 'child', childFamily: true, childLinked: true, consented: true, parentTitle: '엄마'}));
+    let resolveSave!: (r: {ok: true}) => void;
+    const setTitle = jest.spyOn(api, 'setParentTitleFor').mockImplementationOnce(
+      () =>
+        new Promise<{ok: true}>(res => {
+          resolveSave = res;
+        }),
+    );
+
+    await press('부르는 이름, 엄마');
+    fireEvent.press(within(screen.getByTestId('sheet')).getByText('어머니'));
+    const saveBtn = within(screen.getByTestId('sheet')).getByRole('button', {name: '저장'});
+    const sheetComp = screen.UNSAFE_getAllByType(Sheet).find(x => x.props.title === '부모님을 어떻게 부르세요?')!;
+    const choiceComp = screen.UNSAFE_getByType(Choice);
+
+    act(() => {
+      fireEvent.press(saveBtn);
+      sheetComp.props.onClose();
+      choiceComp.props.onSelect('아빠');
+    });
+
+    expect(setTitle).toHaveBeenCalledTimes(1);
+    expect(setTitle).toHaveBeenCalledWith('parent-1', '어머니');
+    expect(screen.getByTestId('sheet')).toBeTruthy();
+    expect(within(screen.getByTestId('title-group')).getByRole('radio', {name: '어머니'}).props.accessibilityState).toMatchObject({checked: true});
+
+    await act(async () => {
+      resolveSave({ok: true});
+    });
+    await waitFor(() => expect(screen.queryByTestId('sheet')).toBeNull());
+
+    let resolveOut!: () => void;
+    const signOut = jest.spyOn(api, 'signOut').mockImplementationOnce(
+      () =>
+        new Promise<void>(res => {
+          resolveOut = res;
+        }),
+    );
+    await press('로그아웃');
+    const logoutBtn = within(screen.getByTestId('dialog')).getByRole('button', {name: '로그아웃'});
+    const cancelBtn = within(screen.getByTestId('dialog')).getByRole('button', {name: '닫기'});
+    const dlgComp = screen.UNSAFE_getByType(Dialog);
+    const modals = screen.UNSAFE_getAllByType(Modal);
+    const dlgModal = modals[modals.length - 1];
+
+    act(() => {
+      fireEvent.press(logoutBtn);
+      fireEvent.press(cancelBtn);
+      dlgComp.props.onBack();
+      dlgModal.props.onRequestClose();
+    });
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('dialog')).toBeTruthy();
+
+    await act(async () => {
+      resolveOut();
+    });
+    await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  });
+
+  test('호칭 저장 진행 중 화면이 언마운트돼도 resolve·reject 이후 상태 갱신이나 예외가 발생하지 않는다', async () => {
+    const {OfflineError} = require('../src/features/types');
+    for (const outcome of ['resolve', 'reject'] as const) {
+      const api = createFakeApi({consented: true, parentTitle: '엄마'});
+      const fetchSummary = jest.spyOn(api, 'fetchChildSummary');
+      let settle!: () => void;
+      jest.spyOn(api, 'setParentTitleFor').mockImplementationOnce(
+        () =>
+          new Promise<{ok: true}>((res, rej) => {
+            settle = () => (outcome === 'resolve' ? res({ok: true}) : rej(new OfflineError('offline')));
+          }),
+      );
+      await openSettings(api);
+      const callsBefore = fetchSummary.mock.calls.length;
+      await press('부르는 이름, 엄마');
+      fireEvent.press(within(screen.getByTestId('sheet')).getByText('어머니'));
+      fireEvent.press(within(screen.getByTestId('sheet')).getByRole('button', {name: '저장'}));
+      screen.unmount();
+      await act(async () => {
+        settle();
+      });
+      expect(fetchSummary).toHaveBeenCalledTimes(callsBefore);
+    }
+  });
+
   test('앱 정보: 버전 + AI 고지 상자, 정해지지 않은 행(방침·문의)은 숨긴다', async () => {
     await openSettings();
     await press('앱 정보, 버전 1.0.0');
