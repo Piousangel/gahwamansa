@@ -172,3 +172,51 @@ test('자녀 앱에는 P16 이 없다', () => {
   render(<AppRoot api={createFakeApi()} role="child" />);
   expect(screen.queryByText('연결된 가족')).toBeNull();
 });
+
+test('그만 보여 주기 처리 중(busy)에는 X·밖 누르기·뒤로·닫기·모두 지우기가 모두 막히고, 실패하면 오류가 보이며 다시 닫을 수 있다', async () => {
+  const {Modal} = require('react-native');
+  const {OfflineError} = require('../src/features/types');
+  const api = createFakeApi({consented: true, familyDates: ['2026-11-12']});
+  let rejectWithdraw!: (e: Error) => void;
+  jest.spyOn(api, 'withdrawConsent').mockImplementationOnce(
+    () =>
+      new Promise<void>((_res, rej) => {
+        rejectWithdraw = rej;
+      }),
+  );
+  await openFamily(api);
+  await press(STOP_ROW);
+  const sheet = screen.getByTestId('family-stop-sheet');
+  fireEvent.press(within(sheet).getByRole('button', {name: '그만 보여 주기, 지난 답은 지워져요. 연결은 그대로예요'}));
+
+  // 처리 중: 진행 표시·비활성·시트 닫힘 차단
+  await waitFor(() => expect(within(screen.getByTestId('family-stop-sheet')).getByText('잠시만요')).toBeTruthy());
+  const shareBtn = within(screen.getByTestId('family-stop-sheet')).getByRole('button', {name: '그만 보여 주기, 잠시만요'});
+  expect(shareBtn.props.accessibilityState).toMatchObject({disabled: true, busy: true});
+  const delBtn = within(screen.getByTestId('family-stop-sheet')).getByRole('button', {name: /모두 지우기/});
+  expect(delBtn).toBeDisabled();
+
+  const closes = within(screen.getByTestId('family-stop-sheet')).getAllByRole('button', {name: '닫기'});
+  for (const c of closes) {
+    expect(c).toBeDisabled();
+    fireEvent.press(c);
+  }
+  fireEvent.press(screen.getByTestId('sheet-scrim', {includeHiddenElements: true}));
+  act(() => {
+    const modals = screen.UNSAFE_getAllByType(Modal);
+    modals[modals.length - 1].props.onRequestClose?.();
+  });
+  fireEvent.press(delBtn);
+  expect(screen.getByTestId('family-stop-sheet')).toBeTruthy();
+  expect(screen.queryByText('모두 지울까요?')).toBeNull();
+
+  // 실패 후: 시트 안 오류 표시 + 닫기 복구
+  await act(async () => {
+    rejectWithdraw(new OfflineError('offline'));
+  });
+  await waitFor(() => expect(screen.getByTestId('sheet-error')).toHaveTextContent('인터넷이 잠깐 끊겼어요'));
+  const closesAfter = within(screen.getByTestId('family-stop-sheet')).getAllByRole('button', {name: '닫기'});
+  expect(closesAfter[0]).not.toBeDisabled();
+  fireEvent.press(closesAfter[closesAfter.length - 1]);
+  expect(screen.queryByTestId('family-stop-sheet')).toBeNull();
+});

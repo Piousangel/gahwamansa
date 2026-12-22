@@ -713,6 +713,89 @@ describe('C7 설정 v2', () => {
     expect(out).toHaveBeenCalledTimes(1);
   });
 
+  test('로그아웃 처리 중에는 닫기·안드로이드 뒤로가 막히고, 실패 뒤 다시 누르면 옛 오류가 지워지며, 닫히면 로그아웃 행 returnFocusRef 를 유지한다', async () => {
+    const {Modal} = require('react-native');
+    const {Dialog} = require('../src/ui/Dialog');
+    const {OfflineError} = require('../src/features/types');
+    const api = await openSettingsFromHome(createFakeApi({who: 'child', childFamily: true, childLinked: true, consented: true}));
+    let rejectOut!: (e: Error) => void;
+    let resolveOut2!: () => void;
+    jest
+      .spyOn(api, 'signOut')
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_res, rej) => {
+            rejectOut = rej;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>(res => {
+            resolveOut2 = res;
+          }),
+      );
+
+    await press('로그아웃');
+    const dlg = screen.UNSAFE_getByType(Dialog);
+    expect((dlg.props.returnFocusRef as {current: unknown} | undefined)?.current).toBeTruthy();
+
+    fireEvent.press(within(screen.getByTestId('dialog')).getByRole('button', {name: '로그아웃'}));
+    await waitFor(() => expect(within(screen.getByTestId('dialog')).getByRole('button', {name: '닫기'})).toBeDisabled());
+
+    // 처리 중에는 닫기·안드로이드 뒤로 모두 무시
+    fireEvent.press(within(screen.getByTestId('dialog')).getByRole('button', {name: '닫기'}));
+    act(() => {
+      const modals = screen.UNSAFE_getAllByType(Modal);
+      modals[modals.length - 1].props.onRequestClose?.();
+    });
+    expect(screen.getByTestId('dialog')).toBeTruthy();
+
+    // 1차 실패 → 오류 표시 + 닫기 복구
+    await act(async () => {
+      rejectOut(new OfflineError('offline'));
+    });
+    await waitFor(() => expect(screen.getByTestId('dialog-error')).toHaveTextContent('인터넷이 잠깐 끊겼어요'));
+    expect(within(screen.getByTestId('dialog')).getByRole('button', {name: '닫기'})).not.toBeDisabled();
+
+    // 재시도 시작 시 이전 오류 즉시 제거
+    fireEvent.press(within(screen.getByTestId('dialog')).getByRole('button', {name: '로그아웃'}));
+    await waitFor(() => expect(screen.queryByTestId('dialog-error')).toBeNull());
+    await act(async () => {
+      resolveOut2();
+    });
+    await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  });
+
+  test('부르는 이름 저장 중에는 시트를 닫거나 다른 호칭으로 바꿀 수 없다', async () => {
+    const {Sheet} = require('../src/ui/ds');
+    const api = await openSettings();
+    let resolveSave!: (r: {ok: true}) => void;
+    jest.spyOn(api, 'setParentTitleFor').mockImplementationOnce(
+      () =>
+        new Promise<{ok: true}>(res => {
+          resolveSave = res;
+        }),
+    );
+    await press('부르는 이름, 엄마');
+    fireEvent.press(within(screen.getByTestId('sheet')).getByText('어머니'));
+    fireEvent.press(within(screen.getByTestId('sheet')).getByRole('button', {name: '저장'}));
+    await waitFor(() => expect(within(screen.getByTestId('sheet')).getByRole('button', {name: '저장'})).toBeDisabled());
+
+    // 저장 중 닫기·호칭 변경 시도 무시
+    act(() => {
+      const sheetComp = screen.UNSAFE_getAllByType(Sheet).find(x => x.props.title === '부모님을 어떻게 부르세요?')!;
+      sheetComp.props.onClose();
+    });
+    expect(screen.getByTestId('sheet')).toBeTruthy();
+    fireEvent.press(within(screen.getByTestId('sheet')).getByText('아빠'));
+    expect(within(screen.getByTestId('title-group')).getByRole('radio', {name: '어머니'}).props.accessibilityState).toMatchObject({checked: true});
+
+    await act(async () => {
+      resolveSave({ok: true});
+    });
+    await waitFor(() => expect(screen.queryByTestId('sheet')).toBeNull());
+  });
+
   test('앱 정보: 버전 + AI 고지 상자, 정해지지 않은 행(방침·문의)은 숨긴다', async () => {
     await openSettings();
     await press('앱 정보, 버전 1.0.0');

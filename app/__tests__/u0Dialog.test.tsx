@@ -1,6 +1,7 @@
 import React from 'react';
 import {AccessibilityInfo, Modal, Platform, StyleSheet, Text, TextInput} from 'react-native';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, within} from '@testing-library/react-native';
+import * as safeArea from 'react-native-safe-area-context';
 import {Dialog} from '../src/ui/Dialog';
 import {MODAL_RETURN_FALLBACK_MS} from '../src/ui/a11y';
 import {FONT_SCALE_MAX, FONT_SCALE_MAX_BODY} from '../src/ui/tokens';
@@ -423,5 +424,70 @@ describe('Dialog(어르신 대화상자)', () => {
     const fade = StyleSheet.flatten(screen.getByTestId('dialog-scrim').props.style);
     expect(fade.transform).toBeUndefined();
     expect(screen.UNSAFE_getByType(Modal).props.animationType).toBe('none');
+  });
+
+  test('안전 영역(edge-to-edge): 상태 표시줄·내비게이션 막대 여백을 scrim 상하 패딩에 반영한다', () => {
+    const insets = safeArea.useSafeAreaInsets as jest.Mock;
+    const prev = insets.getMockImplementation();
+    insets.mockReturnValue({top: 48, bottom: 44, left: 0, right: 0});
+    try {
+      render(<Dialog visible title="오늘은 여기까지 할까요?" actions={actions()} />);
+      const scrim = StyleSheet.flatten(screen.getByTestId('dialog-scrim').props.style);
+      expect(scrim.paddingTop).toBe(60); // 48 + 12
+      expect(scrim.paddingBottom).toBe(56); // 44 + 12
+    } finally {
+      insets.mockImplementation(prev!);
+    }
+  });
+
+  test('200% 큰 글씨 넘침: 경고·제목·본문이 모두 dialog-scroll 안에 있고, 넘치면 더 있음 띠(MoreBand)가 나타나 끝까지 내리면 사라진다', () => {
+    render(
+      <Dialog visible warningLabel="되돌릴 수 없어요" title="정말 모두 지울까요?" body="긴 안내 문구" actions={actions()}>
+        <Text testID="dialog-child">칸</Text>
+      </Dialog>,
+    );
+    const scroll = screen.getByTestId('dialog-scroll');
+    expect(within(scroll).getByTestId('dialog-warning')).toBeTruthy();
+    expect(within(scroll).getByText('정말 모두 지울까요?')).toBeTruthy();
+    expect(within(scroll).getByTestId('dialog-child')).toBeTruthy();
+    expect(within(scroll).getByText('긴 안내 문구')).toBeTruthy();
+    expect(within(scroll).queryByTestId('dialog-actions')).toBeNull();
+    expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
+
+    fireEvent(scroll, 'layout', {nativeEvent: {layout: {width: 280, height: 200}}});
+    fireEvent(scroll, 'contentSizeChange', 280, 420);
+    expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
+
+    fireEvent.scroll(scroll, {nativeEvent: {contentOffset: {x: 0, y: 220}, contentSize: {width: 280, height: 420}, layoutMeasurement: {width: 280, height: 200}}});
+    expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
+  });
+
+  test('진행 중(loading) 선택지가 하나라도 있으면 onBack 포함 안드로이드 뒤로와 다른 버튼 누르기를 모두 막는다', () => {
+    const onBack = jest.fn();
+    const cancel = jest.fn();
+    render(
+      <Dialog
+        visible
+        title="로그아웃할까요?"
+        onBack={onBack}
+        actions={[
+          {label: '로그아웃', onPress: jest.fn(), loading: true},
+          {label: '닫기', onPress: cancel, kind: 'secondary'},
+        ]}
+      />,
+    );
+    act(() => screen.UNSAFE_getByType(Modal).props.onRequestClose());
+    expect(onBack).not.toHaveBeenCalled();
+    const closeBtn = screen.getByRole('button', {name: '닫기'});
+    expect(closeBtn).toBeDisabled();
+    fireEvent.press(closeBtn);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  test('경고 띠가 있으면 제목 헤더 accessibilityLabel 이 경고를 먼저 읽고, 오류 live-region 은 미리 마운트된다', () => {
+    render(<Dialog visible warningLabel="되돌릴 수 없어요" title="정말 모두 지울까요?" actions={actions()} />);
+    expect(screen.getByRole('header', {name: '되돌릴 수 없어요. 정말 모두 지울까요?'})).toBeTruthy();
+    const region = screen.getByTestId('dialog-error-region', {includeHiddenElements: true});
+    expect(region.props.accessibilityLiveRegion).toBe('polite');
   });
 });

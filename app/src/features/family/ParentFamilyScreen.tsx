@@ -38,6 +38,13 @@ export function ParentFamilyScreen() {
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const seq = useRef(0);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   // R12: 시트가 닫히면 연 그만두기 행으로 포커스(D-15, 12-17 TalkBack — 없을 땐 맨 위 '‹ 설정으로'로 갔다).
   // P9 로 넘어갈 때·그만 보여 주기가 된 때는 비운다: P9 제목 포커스(R2)·알림 띠 안내와 다투지 않게(돌려줄 때 읽는 값이라 비우면 아무 데도 안 보낸다).
   const stopRow = useRef<React.ComponentRef<typeof Pressable> | null>(null);
@@ -52,11 +59,11 @@ export function ParentFamilyScreen() {
     setError(null);
     try {
       const r = await api.parentFamilyList();
-      if (mine === seq.current) {
+      if (alive.current && mine === seq.current) {
         setData(r);
       }
     } catch (e) {
-      if (mine === seq.current) {
+      if (alive.current && mine === seq.current) {
         setError(childErrorMessage(e, copy.errors.server));
       }
     }
@@ -73,17 +80,33 @@ export function ParentFamilyScreen() {
     setSheetError(null);
     try {
       await stopSharing(api);
+      if (!alive.current) {
+        return;
+      }
       setConsented(false);
       returnTo.current = null; // 알림 띠가 읽는 안내(되돌리는 길)를 포커스 이동이 끊지 않게(TalkBack 은 포커스가 옮기면 읽던 말을 끊음, 리뷰 I1)
       setSheet(false);
       setNotice(copy.settings.stopped); // 바로 실행 + 되돌리는 길 한 줄(11-8)
     } catch (e) {
-      setSheetError(childErrorMessage(e, copy.errors.server).title); // 시트 안 오류 줄
+      if (alive.current) {
+        setSheetError(childErrorMessage(e, copy.errors.server).title); // 시트 안 오류 줄
+      }
     } finally {
-      endBusy();
+      if (alive.current) {
+        endBusy();
+      }
     }
   };
+  const closeSheet = () => {
+    if (busy) {
+      return;
+    }
+    setSheet(false);
+  };
   const toDelete = () => {
+    if (busy) {
+      return;
+    }
     returnTo.current = null;
     setSheet(false);
     navigation.navigate('DeleteAccount'); // P9 두 단계 확인(여기서 지우지 않음)
@@ -177,15 +200,16 @@ export function ParentFamilyScreen() {
       <BottomSheet
         testID="family-stop-sheet"
         visible={sheet}
+        busy={busy}
         title={s.title}
         body={consented ? s.hint : s.hint_one}
         closeLabel={s.close}
-        onClose={() => setSheet(false)}
+        onClose={closeSheet}
         returnFocusRef={returnTo}
         error={sheetError}
-        secondary={{label: s.cancel, onPress: () => setSheet(false)}}>
+        secondary={{label: s.cancel, disabled: busy, onPress: closeSheet}}>
         <View style={styles.options}>
-          {consented ? <Option label={s.share} sub={s.share_sub} onPress={stopShare} disabled={busy} /> : null}
+          {consented ? <Option label={s.share} sub={busy ? appCopy.loading : s.share_sub} onPress={stopShare} disabled={busy} loading={busy} /> : null}
           <Option label={s.delete} sub={s.delete_sub} onPress={toDelete} disabled={busy} danger />
         </View>
       </BottomSheet>
@@ -194,15 +218,15 @@ export function ParentFamilyScreen() {
 }
 
 // 갈래 카드(시안): 흰 면·테두리 2(line)·반경 22, 제목 24(모두 지우기만 위험색)·보조 20, 뒤 화살표
-function Option({label, sub, onPress, disabled, danger}: {label: string; sub: string; onPress: () => void; disabled?: boolean; danger?: boolean}) {
+function Option({label, sub, onPress, disabled, loading, danger}: {label: string; sub: string; onPress: () => void; disabled?: boolean; loading?: boolean; danger?: boolean}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${sub}`}
-      accessibilityState={{disabled: !!disabled}}
+      accessibilityState={{disabled: !!disabled, busy: !!loading}}
       disabled={disabled}
       onPress={onPress}
-      style={({pressed}) => [styles.option, pressed ? styles.pressed : null]}>
+      style={({pressed}) => [styles.option, pressed ? styles.pressed : null, disabled ? styles.optionDisabled : null]}>
       <View style={styles.flex}>
         <Text20 size={24} weight="bold" style={danger ? styles.danger : styles.title}>{label}</Text20>
         <Text20>{sub}</Text20>
@@ -227,8 +251,9 @@ const styles = StyleSheet.create({
   pressed: {opacity: 0.7},
   options: {gap: 14, paddingVertical: 4},
   option: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, paddingRight: 16, paddingLeft: 20,
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: size.touchMin, paddingVertical: 16, paddingRight: 16, paddingLeft: 20,
     borderRadius: radius.card, borderWidth: 2, borderColor: color.line, backgroundColor: color.card,
   },
+  optionDisabled: {opacity: 0.55},
   danger: {color: color.dangerInk},
 });

@@ -64,19 +64,27 @@ export function ChildSettings() {
   const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
   const [modalError, setModalError] = useState<string | null>(null); // 리뷰 M2: 시트·대화상자 안 오류 줄
   const {show} = useToast();
-  // 부르는 이름 시트가 닫히면 연 행으로 포커스(ds Sheet returnFocusRef 필수, PR #93 M1)
+  // 부르는 이름 시트·로그아웃 대화상자가 닫히면 연 행으로 포커스(R12, PR #93 M1)
   const nameRows = useRef<Record<string, React.ComponentRef<typeof Pressable> | null>>({});
   const opener = useRef<React.ComponentRef<typeof Pressable> | null>(null);
+  const logoutRow = useRef<React.ComponentRef<typeof Pressable> | null>(null);
   const failText = (e: unknown) => (isOffline(e) ? copy.errors.offline.title : copy.errors.server.title);
 
+  const alive = useRef(true);
   useEffect(() => {
-    let alive = true;
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    let active = true;
     api
       .getLoginMethod()
-      .then(m => alive && setMethod(m))
+      .then(m => active && setMethod(m))
       .catch(() => {}); // 모르면 행 보조 글만 숨긴다
     return () => {
-      alive = false;
+      active = false;
     };
   }, [api]);
 
@@ -136,14 +144,20 @@ export function ChildSettings() {
     if (!beginBusy()) {
       return;
     }
+    setModalError(null);
     const tag = await api.accountTag().catch(() => null); // 로그아웃 뒤에는 세션이 없어 먼저 받아 둔다
     try {
       await api.signOut();
+      if (!alive.current) {
+        return;
+      }
       setLogout(false);
       resetRole(); // 첫 화면(역할 선택)으로
     } catch (e) {
-      endBusy();
-      setModalError(failText(e)); // 대화상자 안에 알린다
+      if (alive.current) {
+        endBusy();
+        setModalError(failText(e)); // 대화상자 안에 알린다
+      }
     } finally {
       await clearAccountKeys(defaultStore(), tag); // 리뷰 M4·재검토 R2: signOut 이 실패해도 이 계정의 기기 기억값은 정리
     }
@@ -186,6 +200,9 @@ export function ChildSettings() {
           node: (
             <Row
               label={s.logout}
+              pressRef={r => {
+                logoutRow.current = r;
+              }}
               onPress={() => {
                 setModalError(null);
                 setLogout(true);
@@ -279,7 +296,11 @@ export function ChildSettings() {
       <Sheet
         testID="sheet"
         visible={!!editing}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          if (!saving) {
+            setEditing(null);
+          }
+        }}
         title={rel.title}
         sub={rel.hint}
         returnFocusRef={opener}
@@ -310,7 +331,11 @@ export function ChildSettings() {
           accessibilityLabel={rel.title}
           items={PARENT_TITLES.map(p => ({key: p, label: p}))}
           value={picked}
-          onSelect={setPicked}
+          onSelect={v => {
+            if (!saving) {
+              setPicked(v);
+            }
+          }}
         />
         <Text role="sub" tone="muted">
           {rel.fallback}
@@ -322,10 +347,24 @@ export function ChildSettings() {
         title={s.logout_title}
         body={logoutBody}
         error={modalError}
-        onBack={() => setLogout(false)}
+        returnFocusRef={logoutRow}
+        onBack={() => {
+          if (!busy) {
+            setLogout(false);
+          }
+        }}
         actions={[
           {label: s.logout, onPress: doLogout, kind: 'primary', loading: busy},
-          {label: s.logout_cancel, onPress: () => setLogout(false), kind: 'secondary'},
+          {
+            label: s.logout_cancel,
+            onPress: () => {
+              if (!busy) {
+                setLogout(false);
+              }
+            },
+            kind: 'secondary',
+            disabled: busy,
+          },
         ]}
       />
     </AudienceProvider>

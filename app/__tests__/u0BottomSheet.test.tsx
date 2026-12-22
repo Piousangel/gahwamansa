@@ -1,8 +1,10 @@
 import React from 'react';
 import {AccessibilityInfo, Modal, StyleSheet} from 'react-native';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import * as safeArea from 'react-native-safe-area-context';
 import {BottomSheet} from '../src/ui/BottomSheet';
-import {FONT_SCALE_MAX} from '../src/ui/tokens';
+import {AudienceProvider} from '../src/ui/ds/audience';
+import {FONT_SCALE_MAX, size, touch} from '../src/ui/tokens';
 
 const base = {
   title: '곧 유료 서비스예요',
@@ -95,5 +97,80 @@ describe('BottomSheet(자녀 아래 시트)', () => {
   test('R5: 핸들은 장식이라 읽지 않는다', () => {
     render(<BottomSheet closeLabel="닫기" visible {...base} onClose={() => {}} />);
     expect(screen.getByTestId('sheet-handle', {includeHiddenElements: true}).props.importantForAccessibility).toBe('no');
+  });
+
+  test('audience 별 터치 최솟값: 어르신(기본)은 64dp 이상, 자녀는 56dp 이상', () => {
+    const {unmount} = render(
+      <BottomSheet closeLabel="닫기" visible {...base} onClose={() => {}} primary={{label: '확인', onPress: () => {}}} secondary={{label: '취소', onPress: () => {}}} />,
+    );
+    for (const b of screen.getAllByRole('button')) {
+      expect(StyleSheet.flatten(b.props.style).minHeight).toBeGreaterThanOrEqual(size.touchMin);
+    }
+    expect(StyleSheet.flatten(screen.getByRole('button', {name: '닫기'}).props.style).minWidth).toBeGreaterThanOrEqual(size.touchMin);
+    unmount();
+
+    render(
+      <AudienceProvider value="child">
+        <BottomSheet closeLabel="닫기" visible {...base} onClose={() => {}} primary={{label: '확인', onPress: () => {}}} />
+      </AudienceProvider>,
+    );
+    expect(StyleSheet.flatten(screen.getByRole('button', {name: '닫기'}).props.style).minHeight).toBe(touch.childRecommended);
+    expect(StyleSheet.flatten(screen.getByRole('button', {name: '확인'}).props.style).minHeight).toBe(touch.childButton);
+  });
+
+  test('안전 영역 및 200% 넘침: 상단 상태바 여백을 확보하고 본문이 넘치면 더 있음 띠(MoreBand)가 나타나 끝까지 내리면 사라진다', () => {
+    const insets = safeArea.useSafeAreaInsets as jest.Mock;
+    const prev = insets.getMockImplementation();
+    insets.mockReturnValue({top: 48, bottom: 24, left: 0, right: 0});
+    try {
+      render(<BottomSheet closeLabel="닫기" visible {...base} onClose={() => {}} />);
+      const root = StyleSheet.flatten(screen.getByTestId('sheet-root').props.style);
+      expect(root.paddingTop).toBe(60); // 48 + 12
+
+      const scroll = screen.getByTestId('sheet-scroll');
+      expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
+      fireEvent(scroll, 'layout', {nativeEvent: {layout: {width: 320, height: 180}}});
+      fireEvent(scroll, 'contentSizeChange', 320, 360);
+      expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
+
+      fireEvent.scroll(scroll, {nativeEvent: {contentOffset: {x: 0, y: 180}, contentSize: {width: 320, height: 360}, layoutMeasurement: {width: 320, height: 180}}});
+      expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
+    } finally {
+      insets.mockImplementation(prev!);
+    }
+  });
+
+  test('busy 중에는 X·밖 누르기·안드로이드 뒤로·주/보조 버튼이 모두 막히고, 무관한 disabledReason 은 보이지 않는다', () => {
+    const onClose = jest.fn();
+    const onPrimary = jest.fn();
+    const onSecondary = jest.fn();
+    render(
+      <BottomSheet
+        closeLabel="닫기"
+        visible
+        busy
+        {...base}
+        onClose={onClose}
+        primary={{label: '실행', onPress: onPrimary, disabledReason: '조건을 먼저 채워 주세요'}}
+        secondary={{label: '나중에', onPress: onSecondary}}
+      />,
+    );
+    const closeBtn = screen.getByRole('button', {name: '닫기'});
+    expect(closeBtn).toBeDisabled();
+    fireEvent.press(closeBtn);
+    fireEvent.press(screen.getByTestId('sheet-scrim', {includeHiddenElements: true}));
+    act(() => screen.UNSAFE_getByType(Modal).props.onRequestClose());
+    expect(onClose).not.toHaveBeenCalled();
+
+    const primaryBtn = screen.getByRole('button', {name: '실행'});
+    const secondaryBtn = screen.getByRole('button', {name: '나중에'});
+    expect(primaryBtn).toBeDisabled();
+    expect(secondaryBtn).toBeDisabled();
+    expect(screen.queryByText('조건을 먼저 채워 주세요', {includeHiddenElements: true})).toBeNull();
+    fireEvent.press(primaryBtn);
+    fireEvent.press(secondaryBtn);
+    expect(onPrimary).not.toHaveBeenCalled();
+    expect(onSecondary).not.toHaveBeenCalled();
+    expect(screen.getByTestId('sheet-error-region', {includeHiddenElements: true}).props.accessibilityLiveRegion).toBe('polite');
   });
 });

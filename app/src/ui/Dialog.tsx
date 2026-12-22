@@ -1,12 +1,19 @@
-import React, {useEffect, useRef, type RefObject} from 'react';
-import {Animated, Modal, ScrollView, StyleSheet, View} from 'react-native';
+import React, {useEffect, useRef, useState, type RefObject} from 'react';
+import {Animated, Modal, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {color, font, radius} from './tokens';
 import {Text20} from './Text20';
 import {BigButton} from './BigButton';
 import {Icon} from './assets/icons';
+import {MoreBand} from './ds/MoreBand';
 import {useModalFocus} from './a11y';
 import {useToastModalGuard} from './toastPlacement';
 import {useFadeIn} from './useFadeIn';
+
+/** 카드 위아래 최소 여백 */
+const SCRIM_Y = 32;
+/** 상태 표시줄·내비게이션 막대 끝에서 카드까지 띄우는 간격 */
+const SAFE_GAP = 12;
 
 export type DialogAction = {
   label: string;
@@ -53,19 +60,42 @@ export function Dialog({visible, title, body, children, actions, warningLabel, o
   const openFocus = useModalFocus(visible, titleRef, returnFocusRef, returnFocusReplaced);
   useToastModalGuard(visible); // 열려 있는 동안 토스트를 띄우지 않는다(UX U2)
   const {opacity, start} = useFadeIn(visible);
+  // Modal 이 statusBarTranslucent·navigationBarTranslucent 라 200%로 카드가 커져도 상태 표시줄·내비게이션 막대와 겹치지 않게(ui/ds/Dialog 와 같은 기준)
+  const insets = useSafeAreaInsets();
+  const edge = {paddingTop: Math.max(SCRIM_Y, insets.top + SAFE_GAP), paddingBottom: Math.max(SCRIM_Y, insets.bottom + SAFE_GAP)};
 
   // 리뷰 M1: 이중 요청 방지. 한 번 실행하면 호출부가 다시 그려 줄 때(로딩 표시·오류 등 actions 새로 받음)까지 무시
   const fired = useRef(false);
   useEffect(() => {
     fired.current = false;
-  }, [actions, visible]);
+  }, [actions, visible, error]);
+  const anyLoading = actions.some(a => a.loading);
   const fire = (a: DialogAction | undefined) => {
-    if (!a || a.disabled || a.loading || fired.current) {
+    if (!a || a.disabled || a.loading || anyLoading || fired.current) {
       return;
     }
     fired.current = true;
     a.onPress();
   };
+
+  // 본문 넘침(R-19): 200%·좁은 폭에서 제목·본문이 넘치면 아래에 '더 있음' 띠, 끝까지 내리면 숨김
+  const m = useRef({view: 0, content: 0, y: 0});
+  const [more, setMore] = useState(false);
+  const measure = (next: Partial<{view: number; content: number; y: number}>) => {
+    m.current = {...m.current, ...next};
+    const {view, content, y} = m.current;
+    setMore(view > 0 && content > view + 1 && y + view < content - 4);
+  };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent;
+    measure({view: layoutMeasurement.height, content: contentSize.height, y: contentOffset.y});
+  };
+  useEffect(() => {
+    if (!visible) {
+      m.current = {view: 0, content: 0, y: 0};
+      setMore(false);
+    }
+  }, [visible]);
 
   const onShow = () => {
     start();
@@ -80,34 +110,60 @@ export function Dialog({visible, title, body, children, actions, warningLabel, o
       statusBarTranslucent
       navigationBarTranslucent
       onShow={onShow}
-      onRequestClose={() => (onBack ? onBack() : fire(actions[0]))}>
+      onRequestClose={() => {
+        if (anyLoading) {
+          return;
+        }
+        if (onBack) {
+          onBack();
+        } else {
+          fire(actions[0]);
+        }
+      }}>
       {/* 어두운 배경: 누를 곳 없음(실수로 닫히지 않게) */}
-      <Animated.View testID="dialog-scrim" style={[styles.scrim, {opacity}]}>
+      <Animated.View testID="dialog-scrim" style={[styles.scrim, edge, {opacity}]}>
         <View testID={testID ?? 'dialog-card'} role="alertdialog" accessibilityViewIsModal style={styles.card}>
-          {warningLabel ? (
-            <View testID="dialog-warning" style={styles.chip}>
-              <Icon name="icon-warning" size={24} color={color.onAction} />
-              <Text20 testID="dialog-warning-text" weight="bold" style={styles.chipText}>
-                {warningLabel}
+          {/* 200%·좁은 폭에서 넘치면 띠·제목·본문이 함께 스크롤되고 오류·버튼 묶음만 아래에 남는다(ui/ds/Dialog 와 같은 기준) */}
+          <ScrollView
+            testID="dialog-scroll"
+            style={styles.bodyScroll}
+            contentContainerStyle={styles.bodyContent}
+            scrollEventThrottle={64}
+            onLayout={e => measure({view: e.nativeEvent.layout.height})}
+            onContentSizeChange={(_w, h) => measure({content: h})}
+            onScroll={onScroll}
+            onScrollEndDrag={onScroll}
+            onMomentumScrollEnd={onScroll}>
+            {warningLabel ? (
+              <View testID="dialog-warning" style={styles.chip}>
+                <Icon name="icon-warning" size={24} color={color.onAction} />
+                <Text20 testID="dialog-warning-text" weight="bold" style={styles.chipText}>
+                  {warningLabel}
+                </Text20>
+              </View>
+            ) : null}
+            {/* warningLabel 이 있으면 열릴 때 포커스(제목)에서 경고 띠를 먼저 읽는다 */}
+            <View
+              ref={titleRef}
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={warningLabel ? `${warningLabel}. ${title}` : undefined}>
+              <Text20 size={32} weight="bold" style={styles.title}>
+                {title}
               </Text20>
             </View>
-          ) : null}
-          <View ref={titleRef} accessible accessibilityRole="header">
-            <Text20 size={32} weight="bold" style={styles.title}>
-              {title}
-            </Text20>
+            {children}
+            {body ? <Text20 size={22}>{body}</Text20> : null}
+          </ScrollView>
+          {more ? <MoreBand /> : null}
+          {/* 알림 영역(live region)은 항상 마운트해 두어 오류가 새로 나타날 때 화면 읽기가 놓치지 않게 한다 */}
+          <View testID="dialog-error-region" accessibilityLiveRegion="polite" style={error ? null : styles.none}>
+            {error ? (
+              <Text20 testID="dialog-error" weight="bold" accessibilityLiveRegion="polite" style={styles.error}>
+                {error}
+              </Text20>
+            ) : null}
           </View>
-          {body || children ? (
-            <ScrollView style={styles.bodyScroll} contentContainerStyle={styles.bodyContent}>
-              {children}
-              {body ? <Text20 size={22}>{body}</Text20> : null}
-            </ScrollView>
-          ) : null}
-          {error ? (
-            <Text20 testID="dialog-error" weight="bold" accessibilityLiveRegion="polite" style={styles.error}>
-              {error}
-            </Text20>
-          ) : null}
           <View testID="dialog-actions" style={styles.actions}>
             {actions.map((a, i) => (
               <BigButton
@@ -115,8 +171,8 @@ export function Dialog({visible, title, body, children, actions, warningLabel, o
                 label={a.label}
                 onPress={() => fire(a)}
                 loading={a.loading}
-                disabled={a.disabled}
-                disabledReason={a.disabledReason}
+                disabled={a.disabled || (anyLoading && !a.loading)}
+                disabledReason={a.disabled ? a.disabledReason : undefined}
                 variant={a.kind ?? (i === 0 ? 'primary' : 'secondary')}
               />
             ))}
@@ -128,7 +184,7 @@ export function Dialog({visible, title, body, children, actions, warningLabel, o
 }
 
 const styles = StyleSheet.create({
-  scrim: {flex: 1, backgroundColor: color.scrim, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 32},
+  scrim: {flex: 1, backgroundColor: color.scrim, justifyContent: 'center', paddingHorizontal: 24},
   card: {backgroundColor: color.card, borderRadius: radius.sheet, paddingHorizontal: 20, paddingVertical: 24, gap: 12, maxHeight: '100%'},
   // 200%(#194 p9-confirm2): 띠가 글자 폭만큼 늘어 카드 안쪽 여백을 넘었다 — 띠는 카드 폭 안(maxWidth 100%), 글자는 줄어 줄바꿈(flexShrink)
   chip: {
@@ -137,9 +193,10 @@ const styles = StyleSheet.create({
   },
   chipText: {color: color.onAction, flexShrink: 1},
   title: {color: color.inkTitle, fontFamily: font.title},
-  // 150%에서 화면을 넘으면 본문만 스크롤, 버튼은 아래에 남는다
+  // 200%에서 화면을 넘으면 띠·제목·본문이 함께 스크롤되고 버튼은 아래에 남는다
   bodyScroll: {flexGrow: 0, flexShrink: 1},
   bodyContent: {paddingBottom: 4, gap: 12},
+  none: {display: 'none'},
   actions: {marginTop: 4},
   error: {color: color.dangerInk},
 });
