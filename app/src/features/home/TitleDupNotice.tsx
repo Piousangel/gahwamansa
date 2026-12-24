@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Button, Card, Choice, Sheet, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
@@ -21,8 +21,15 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
   const [open, setOpen] = useState(false);
   const opener = useRef(null); // 시트가 닫히면 '이름 고르기'로 포커스(ds Sheet returnFocusRef)
   const [picked, setPicked] = useState<string | null>(null);
-  const {busy: saving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
+  const {busy: saving, isBusy: isSaving, begin: beginSaving, end: endSaving} = useBusyLatch(); // 같은 틱 두 번 누름 차단(AP-14)
   const [error, setError] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const {show} = useToast();
   const date = dup.target.connectedDate;
   const hint = date ? monthDayText(t.hint_date, date) : t.hint;
@@ -34,6 +41,9 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
     setError(null);
     try {
       const r = await api.setParentTitleFor(dup.target.parentId, picked);
+      if (!alive.current) {
+        return;
+      }
       if (!r.ok) {
         setError(r.reason === 'duplicate_title' ? copy.relation.name_taken : copy.errors.server.title);
         return;
@@ -42,9 +52,13 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
       show({text: copy.child.settings.name_changed}); // "부르는 이름을 바꿨어요"(11-8: 조사 문제로 이름을 넣지 않음)
       onChanged();
     } catch (e) {
-      setError(isOffline(e) ? copy.errors.offline.title : copy.errors.server.title);
+      if (alive.current) {
+        setError(isOffline(e) ? copy.errors.offline.title : copy.errors.server.title);
+      }
     } finally {
-      endSaving();
+      if (alive.current) {
+        endSaving();
+      }
     }
   };
 
@@ -81,7 +95,11 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
         visible={open}
         title={t.title}
         sub={hint}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          if (!isSaving()) {
+            setOpen(false);
+          }
+        }}
         returnFocusRef={opener}
         footer={
           <>
@@ -93,7 +111,17 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
               ) : null}
             </View>
             <Button kind="primary" size="dock" label={t.save} onPress={save} disabled={!picked || saving} loading={saving} />
-            <Button kind="text" size="inline" label={t.later} onPress={() => setOpen(false)} />
+            <Button
+              kind="text"
+              size="inline"
+              label={t.later}
+              disabled={saving}
+              onPress={() => {
+                if (!isSaving()) {
+                  setOpen(false);
+                }
+              }}
+            />
           </>
         }>
         <Choice
@@ -106,7 +134,11 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
             return {key: name, label: name, disabled: taken, hint: taken ? t.taken : undefined, a11yLabel: taken ? withName(t.taken_a11y, name) : name};
           })}
           value={picked ?? undefined}
-          onSelect={setPicked}
+          onSelect={v => {
+            if (!isSaving()) {
+              setPicked(v);
+            }
+          }}
         />
       </Sheet>
     </View>

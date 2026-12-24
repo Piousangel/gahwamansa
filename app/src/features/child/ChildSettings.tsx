@@ -407,21 +407,23 @@ function Row({
 }) {
   const inner = (
     <>
-      <View style={styles.flex}>
-        <Text role="bodyLg" tone={danger ? 'danger' : 'default'}>
-          {label}
-        </Text>
-        {sub ? (
-          <Text role="sub" tone="muted">
-            {sub}
+      <View style={styles.rowMain}>
+        <View style={styles.rowLabel}>
+          <Text role="bodyLg" tone={danger ? 'danger' : 'default'}>
+            {label}
+          </Text>
+          {sub ? (
+            <Text role="sub" tone="muted">
+              {sub}
+            </Text>
+          ) : null}
+        </View>
+        {value ? (
+          <Text role="body" tone="muted">
+            {value}
           </Text>
         ) : null}
       </View>
-      {value ? (
-        <Text role="body" tone="muted">
-          {value}
-        </Text>
-      ) : null}
       {onPress ? <Icon name="icon-chevron-right" size={22} color={ds.color.inkSubChild} /> : null}
     </>
   );
@@ -446,7 +448,8 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  flex: {flex: 1},
+  rowMain: {flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 2},
+  rowLabel: {flexGrow: 1, flexShrink: 1, flexBasis: 120},
   group: {gap: 6, alignSelf: 'stretch'},
   groupTop: {paddingTop: BLOCK_GAP}, // 묶음 사이 간격(예전 묶음 View gap)을 단위 높이에 넣는다 — 쌓기 계산이 맞게
   // 카드 = 행 조각을 이어 붙인 것(행 사이 구분선이 없어 평소엔 예전 한 장 카드와 같다). 위아래 안쪽 4 는 첫·끝 조각에만

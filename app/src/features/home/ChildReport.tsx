@@ -93,7 +93,7 @@ export function ChildReport() {
         accessibilityRole="button"
         accessibilityLabel={`${p.topic}, ${p.topic_badge}`}
         onPress={() => setPaidOpen(true)}>
-        <Text role="bodyLg" style={styles.flex}>
+        <Text role="bodyLg" style={styles.topicLabel}>
           {p.topic}
         </Text>
         <View style={styles.badge}>
@@ -222,7 +222,8 @@ const styles = StyleSheet.create({
   unitGap: {paddingTop: UNIT_GAP},
   rowGap: {paddingTop: ROW_GAP},
   row: {gap: 8, backgroundColor: ds.color.card, borderRadius: ds.radius.childCard, paddingTop: 14, paddingBottom: 16, paddingHorizontal: CARD_PAD_X},
-  topic: {flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.card, padding: 16, marginTop: 8, minHeight: ds.touch.child.min},
+  topic: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.card, padding: 16, marginTop: 8, minHeight: ds.touch.child.min},
+  topicLabel: {flexGrow: 1, flexShrink: 1, flexBasis: 140},
   topicPressed: {backgroundColor: ds.color.actionSoft},
   badge: {backgroundColor: ds.color.noticeSoft, borderRadius: ds.radius.chip, paddingHorizontal: 10, paddingVertical: 2},
 });
