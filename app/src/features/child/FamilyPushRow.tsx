@@ -68,8 +68,8 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
         accessibilityRole="button"
         accessibilityLabel={`${p.channel.family}, ${p.system_off.open_child}, ${p.system_off.body}`}
         onPress={open}
-        style={({pressed}) => [styles.row, pressed ? styles.pressed : null]}>
-        <View style={styles.text}>
+        style={({pressed}) => [styles.deniedRow, pressed ? styles.pressed : null]}>
+        <View style={styles.deniedText}>
           <Text role="bodyLg">{p.channel.family}</Text>
           <Text role="sub" tone="muted">
             {p.system_off.body}
@@ -135,6 +135,8 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
 
 const styles = StyleSheet.create({
   row: {flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: ds.touch.child.primary, paddingVertical: 10},
+  deniedRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: ds.touch.child.primary, paddingVertical: 10},
   pressed: {opacity: 0.7},
-  text: {flex: 1},
+  text: {flex: 1, minWidth: 0},
+  deniedText: {flexGrow: 1, flexShrink: 1, flexBasis: 140},
 });

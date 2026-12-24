@@ -397,7 +397,7 @@ export function KeyboardStep({navigation, route}: NativeStackScreenProps<ParentP
 
 // 낱말 카드: 음절 칸. 맞게 쓴 칸만 하늘색 + 확인 표시. 다른 칸은 빈 점선 칸 그대로(틀림 표시 없음).
 // 화면 읽기는 카드 한 덩어리로("쓸 낱말, 나무, 두 글자 …"). 칸 변화는 읽지 않는다(소음).
-// 보기 전용 낱말 칸(시안 P5_P6_review): 실선 칸, 칸 사이 10. 좁으면 한 줄을 지키며 줄어들고(flex 0 1 64),
+// 보기 전용 낱말 칸(시안 P5_P6_review): 실선 칸, 칸 사이 10. 200%·소형 화면(320dp)에서 3음절 이상이 한 줄을 넘기면 줄바꿈(flexWrap)하고,
 // 글자를 키우면 칸·글자도 커진다(150% 보드: 칸 96·글자 60, 상한 1.5). 진행 화면 칸과 달리 자판과 맞출 필요가 없다.
 function ReviewCells({cells, label, scale}: {cells: string[]; label: string; scale: number}) {
   const side = Math.round(64 * scale);
@@ -500,7 +500,8 @@ const styles = StyleSheet.create({
   reviewThumbImg: {width: 128, height: 100, backgroundColor: color.paperSoft},
   reviewWord: {gap: 8, alignItems: 'center', alignSelf: 'stretch'},
   reviewCell: {flexGrow: 0, flexShrink: 1, aspectRatio: 1},
-  reviewCells: {flexDirection: 'row', gap: 10, justifyContent: 'center', alignSelf: 'stretch'},
+  // 200%·소형 화면(320dp) 3~6음절 낱말이 한 줄에 몰려 글자(60sp)보다 칸이 작아지는 잘림을 막는다(WordCells 와 같은 flexWrap)
+  reviewCells: {flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', alignSelf: 'stretch'},
   cellOn: {backgroundColor: color.sky, borderStyle: 'solid', borderColor: color.action},
   badge: {position: 'absolute', right: -7, top: -7, width: 22, height: 22, borderRadius: 11, backgroundColor: color.action, alignItems: 'center', justifyContent: 'center'},
   inputWrap: {gap: 6},
