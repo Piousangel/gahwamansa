@@ -81,8 +81,14 @@ export function NewConnectionBanner({api, onView, store: given}: {api: Api; onVi
     if (!banner) {
       return;
     }
-    // 새로 마운트되는 뷰의 liveRegion 은 Android TalkBack 에서 누락되거나 중복될 수 있어 announce 1회로 일원화(ds Banner 와 동일)
+    // 새로 마운트되는 뷰의 liveRegion 은 Android TalkBack 에서 누락되거나 중복될 수 있어 announce 1회로 일원화(ds Banner 와 동일).
+    // reader 비동기 전환·토글 시 중복 발화를 막기 위해 자동 닫힘 타이머 effect 와 분리한다.
     announce(`${withTitle(n.title, banner.title)}. ${withTitle(n.body, banner.title)}`);
+  }, [banner]);
+  useEffect(() => {
+    if (!banner) {
+      return;
+    }
     const t = setTimeout(() => setBanner(null), reader ? BANNER_MS * 2 : BANNER_MS);
     return () => clearTimeout(t);
   }, [banner, reader]);
@@ -127,7 +133,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 14, borderRadius: radius.card,
     backgroundColor: color.card, borderWidth: 2, borderColor: color.done,
   },
-  boxStack: {flexDirection: 'column', alignItems: 'stretch'},
+  boxStack: {flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch'},
   flex: {flexGrow: 1, flexShrink: 1, flexBasis: 160},
   textStack: {alignSelf: 'stretch'},
   title: {color: color.inkTitle},

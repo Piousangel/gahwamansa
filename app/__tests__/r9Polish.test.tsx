@@ -19,12 +19,13 @@ import {WebScreen} from '../src/app/WebScreen';
 import {OssScreen} from '../src/app/OssScreen';
 import {SessionContext, type Session} from '../src/app/session';
 import {EMPTY_PICKS} from '../src/features/course/fiveSteps';
-import type {Api, TodayContent} from '../src/features/types';
+import {OfflineError, type Api, type TodayContent} from '../src/features/types';
 import {ToastProvider} from '../src/ui/Toast';
 import {AudienceProvider} from '../src/ui/ds';
 import {createFakeApi} from '../src/features/fakeApi';
 import {memoryStore} from '../src/lib/kvStore';
 import {setVoiceClipsForTest} from '../src/audio/voiceClips';
+import * as envMod from '../src/lib/env';
 import * as appLink from '../src/shared/appLink';
 import * as a11y from '../src/ui/a11y';
 import {boldRoles} from '../testUtils/designRules';
@@ -72,11 +73,26 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-function renderChildAppInfo() {
+function SettingsStub({navigation}: {navigation: {navigate: (name: string) => void}}) {
+  return (
+    <View testID="settings-stub">
+      <View testID="go-appinfo" onTouchEnd={() => navigation.navigate('AppInfo')} />
+    </View>
+  );
+}
+
+function renderChildAppInfo(opts?: {withBack?: boolean}) {
   const Stack = createNativeStackNavigator();
+  const initial = opts?.withBack ? 'Settings' : 'AppInfo';
   return render(
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{headerShown: false}}>
+    <NavigationContainer
+      initialState={
+        opts?.withBack
+          ? {index: 1, routes: [{name: 'Settings'}, {name: 'AppInfo'}]}
+          : undefined
+      }>
+      <Stack.Navigator initialRouteName={initial} screenOptions={{headerShown: false}}>
+        <Stack.Screen name="Settings" component={SettingsStub as never} />
         <Stack.Screen name="AppInfo" component={ChildAppInfo} />
         <Stack.Screen name="Web" component={WebScreen} />
         <Stack.Screen name="Oss" component={OssScreen} />
@@ -198,6 +214,73 @@ describe('1. ChildAppInfo 법적 행·200% wrap·접근성·오류 복구', () =
       expect.stringContaining('mailto:help@example.test?subject=%5B%EA%B0%80%ED%99%94%EB%A7%8C%EC%82%AC%EC%84%B1%5D'),
     );
   });
+
+  test('canGoBack=true(BackBar 포함)·production 환경에서는 [설정 필요] 미노출 및 R-04 자녀 상한(3개 이내) 유지', () => {
+    jest.spyOn(envMod, 'getAppEnv').mockReturnValue({...envMod.DEFAULT_ENV, APP_ENV: 'production'});
+    renderChildAppInfo({withBack: true});
+    expect(screen.getByRole('button', {name: /설정으로/})).toBeTruthy();
+    expect(screen.queryByText('[설정 필요]')).toBeNull();
+    expect(screen.getByTestId('version-line')).toBeTruthy();
+    // R-04 자녀 상한 3 이내: BackBar 레거시 굵기('24/') + 화면 자체 ds 굵은 역할 2개('title'·'heading')
+    const roles = boldRoles(screen.UNSAFE_root);
+    expect(roles.length).toBeLessThanOrEqual(3);
+    expect(roles).toEqual(expect.arrayContaining(['title', 'heading']));
+  });
+
+  test('openWeb 대기 중 Oss 이동(비포커스) 또는 뒤로가기(언마운트) 시 늦게 도착한 응답이 Web 을 강제 push 하지 않는다', async () => {
+    mockInfo = {termsUrl: 'https://example.test/terms.html'};
+
+    // (1) Oss 로 이동해 비포커스 상태가 된 뒤 resolve
+    let finishFirst!: () => void;
+    jest.spyOn(appLink, 'openInAppWeb').mockImplementationOnce(
+      (target, nav) =>
+        new Promise(res => {
+          finishFirst = () => {
+            nav(target);
+            res('opened');
+          };
+        }),
+    );
+    const view1 = renderChildAppInfo({withBack: true});
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('child-appinfo-terms'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('child-appinfo-oss'));
+    });
+    await waitFor(() => expect(screen.getByText('이 앱을 만드는 데 쓴 공개 소프트웨어예요')).toBeTruthy());
+    await act(async () => {
+      finishFirst();
+    });
+    expect(screen.queryByTestId('web-page')).toBeNull();
+    expect(screen.getByText('이 앱을 만드는 데 쓴 공개 소프트웨어예요')).toBeTruthy();
+    view1.unmount();
+
+    // (2) 뒤로가기로 언마운트된 뒤 resolve
+    let finishSecond!: () => void;
+    jest.spyOn(appLink, 'openInAppWeb').mockImplementationOnce(
+      (target, nav) =>
+        new Promise(res => {
+          finishSecond = () => {
+            nav(target);
+            res('opened');
+          };
+        }),
+    );
+    renderChildAppInfo({withBack: true});
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('child-appinfo-terms'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: /설정으로/}));
+    });
+    await waitFor(() => expect(screen.getByTestId('settings-stub')).toBeTruthy());
+    await act(async () => {
+      finishSecond();
+    });
+    expect(screen.queryByTestId('web-page')).toBeNull();
+    expect(screen.getByTestId('settings-stub')).toBeTruthy();
+  });
 });
 
 describe('2. KeyboardStep 보기 전용(review) 200%·320dp 셀 wrap', () => {
@@ -240,16 +323,24 @@ describe('3. NewConnectionBanner 200% wrap·접근성·중복 탭·언마운트'
     return {store, api, onView};
   }
 
-  test('200%·320dp 에서는 세로 스택(column) + flexWrap, 보기 버튼 48dp+·accessibilityHint·announce 1회(이중 liveRegion 없음)', async () => {
-    mockWin = {width: 320, height: 640, scale: 2.75, fontScale: 2};
+  test('일반(360dp·100%)은 가로 row + flexWrap, 200%·320dp 에서는 세로 column + flexWrap nowrap, 보기 버튼 48dp+·announce 1회', async () => {
     const announceSpy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
-    const {store, api, onView} = await setupBanner();
+    const normal = await setupBanner();
+    const viewNormal = render(<NewConnectionBanner api={normal.api} onView={normal.onView} store={normal.store} />);
+    const boxNormal = await screen.findByTestId('n3-banner');
+    const normalStyle = StyleSheet.flatten(boxNormal.props.style);
+    expect(normalStyle.flexDirection).toBe('row');
+    expect(normalStyle.flexWrap).toBe('wrap');
+    viewNormal.unmount();
+    announceSpy.mockClear();
 
+    mockWin = {width: 320, height: 640, scale: 2.75, fontScale: 2};
+    const {store, api, onView} = await setupBanner();
     render(<NewConnectionBanner api={api} onView={onView} store={store} />);
     const box = await screen.findByTestId('n3-banner');
     const style = StyleSheet.flatten(box.props.style);
-    expect(style.flexWrap).toBe('wrap');
     expect(style.flexDirection).toBe('column');
+    expect(style.flexWrap).toBe('nowrap');
     expect(box.props.accessibilityLiveRegion).toBeUndefined();
 
     expect(announceSpy).toHaveBeenCalledTimes(1);
@@ -273,12 +364,20 @@ describe('3. NewConnectionBanner 200% wrap·접근성·중복 탭·언마운트'
     expect(screen.queryByTestId('n3-banner')).toBeNull();
   });
 
-  test('화면 읽기(TalkBack) 켜짐이면 자동 닫힘 시간이 2배로 연장된다', async () => {
+  test('화면 읽기(TalkBack) 켜짐이면 자동 닫힘 시간이 2배로 연장되고, 표시 중 비동기 false→true 전환에도 announce 는 1회만 호출된다', async () => {
     jest.useFakeTimers();
-    jest.spyOn(a11y, 'useScreenReader').mockReturnValue(true);
+    let readerOn = false;
+    jest.spyOn(a11y, 'useScreenReader').mockImplementation(() => readerOn);
+    const announceSpy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const {store, api, onView} = await setupBanner();
-    render(<NewConnectionBanner api={api} onView={onView} store={store} />);
+    const view = render(<NewConnectionBanner api={api} onView={onView} store={store} />);
     await waitFor(() => expect(screen.getByTestId('n3-banner')).toBeTruthy());
+    expect(announceSpy).toHaveBeenCalledTimes(1);
+
+    // 배너가 뜬 뒤 비동기로 TalkBack 활성화 감지(false → true)
+    readerOn = true;
+    view.rerender(<NewConnectionBanner api={api} onView={onView} store={store} />);
+    expect(announceSpy).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       jest.advanceTimersByTime(BANNER_MS + 100);
@@ -437,5 +536,60 @@ describe('4. 잔여 자녀 화면 200% wrap 및 모달 저장 중 닫힘 차단'
       resolveSave({ok: true});
     });
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  test('TitleDupNotice: 저장 실패(!r.ok 및 예외) 시 잠금이 해제되어 오류 안내 후 재시도·닫기로 복구된다', async () => {
+    const parents = [
+      {parentId: 'p1', title: '엄마', shared: true, connected: true, latest: null, starter: null},
+      {parentId: 'p2', title: '엄마', shared: true, connected: true, latest: null, starter: null},
+    ];
+    const dup = {target: parents[1], taken: ['엄마']};
+    const api = createFakeApi({parents: [{title: '엄마'}, {title: '엄마'}]});
+    const setTitle = jest
+      .spyOn(api, 'setParentTitleFor')
+      .mockResolvedValueOnce({ok: false, reason: 'duplicate_title'})
+      .mockRejectedValueOnce(new OfflineError('offline'))
+      .mockResolvedValueOnce({ok: true});
+    const onChanged = jest.fn();
+
+    render(
+      <AudienceProvider value="child">
+        <ToastProvider>
+          <TitleDupNotice api={api} dup={dup} parents={parents} onChanged={onChanged} />
+        </ToastProvider>
+      </AudienceProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', {name: '이름 고르기'}));
+    });
+    await act(async () => {
+      fireEvent.press(within(screen.getByTestId('title-dup-sheet')).getByText('어머니'));
+    });
+
+    // (1) !r.ok (duplicate_title) → 오류 표시 + 잠금 해제
+    await act(async () => {
+      fireEvent.press(within(screen.getByTestId('title-dup-sheet')).getByRole('button', {name: '이 이름으로 바꾸기'}));
+    });
+    expect(screen.getByTestId('title-dup-error')).toHaveTextContent(/같은 이름이 이미 있어요/);
+    expect(within(screen.getByTestId('title-dup-sheet')).getByRole('button', {name: '다음에'}).props.accessibilityState?.disabled).toBeFalsy();
+
+    // (2) 선택 변경 후 예외 throw (OfflineError) → 오프라인 오류 표시 + 잠금 해제
+    await act(async () => {
+      fireEvent.press(within(screen.getByTestId('title-dup-sheet')).getByText('아버지'));
+    });
+    await act(async () => {
+      fireEvent.press(within(screen.getByTestId('title-dup-sheet')).getByRole('button', {name: '이 이름으로 바꾸기'}));
+    });
+    expect(screen.getByTestId('title-dup-error')).toHaveTextContent('인터넷이 잠깐 끊겼어요');
+    expect(within(screen.getByTestId('title-dup-sheet')).getByRole('button', {name: '다음에'}).props.accessibilityState?.disabled).toBeFalsy();
+
+    // (3) 재시도 성공 → 시트 닫힘 및 onChanged 1회 호출
+    await act(async () => {
+      fireEvent.press(within(screen.getByTestId('title-dup-sheet')).getByRole('button', {name: '이 이름으로 바꾸기'}));
+    });
+    expect(setTitle).toHaveBeenCalledTimes(3);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('title-dup-sheet')).toBeNull();
   });
 });

@@ -32,9 +32,14 @@ export function ChildAppInfo() {
   const versionTap = useAppVersionTaps();
   const [offline, setOffline] = useState(false);
   const [bizOpen, setBizOpen] = useState(false);
-  const web = useInAppWeb(target => navigation.navigate('Web', {target}));
-  const openingRef = useRef(false);
   const alive = useRef(true);
+  const openingRef = useRef(false);
+  const web = useInAppWeb(target => {
+    // 느린 망 HEAD 확인 중 뒤로가기(언마운트)나 다른 화면(Oss 등)으로 이동한 뒤에는 Web 을 강제 push 하지 않는다
+    if (alive.current && navigation.isFocused()) {
+      navigation.navigate('Web', {target});
+    }
+  });
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -52,7 +57,7 @@ export function ChildAppInfo() {
     announce(copy.app.loading);
     try {
       const r = await web.open(target);
-      if (alive.current && r === 'offline') {
+      if (alive.current && navigation.isFocused() && r === 'offline') {
         setOffline(true);
       }
     } finally {
