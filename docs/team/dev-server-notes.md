@@ -624,6 +624,10 @@ type UnregisterPushToken = { ok: true; removed: number };
 
 ### E. 0073·0074 staging 반영 및 B3(`voicePhotoLetters`) 실기기 QA 절차(2026-12-25)
 범위: `0073`(비공개 `family-media` 버킷·`family_letters`/`parent_voice_replies`·`family_media_delete_queue`·N5/N6 푸시 계약) + `0074`(`family-media-cleanup` 15분 `pg_cron`·`family_media_cleanup_kick`) + N5(`family_letter`)/N6(`parent_voice_reply`) 푸시 문구 + Android Staging APK `DevMenu` 토글(`voicePhotoLetters`).
+- **운영 DB 오접속 방지 주의**:
+  - 본 절차는 **staging(`eigocuecmaapxnmhttwj`) 전용**이며 `production` ref에 `db-push.sh`·`functions deploy`를 절대 실행하지 않는다.
+  - Supabase Studio SQL Editor 실행 전 상단 프로젝트가 **`staging(eigocuecmaapxnmhttwj)`**인지 반드시 사전 확인한다.
+  - `load-push-copy.mjs` 실행 전 현재 셸에 잔존한 `SUPABASE_URL`·`SUPABASE_SECRET_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 환경변수를 `unset` 확인한다.
 1. **마이그레이션 반영**: `scripts/db-push.sh staging` 실행 → dry-run 목록에 `20261116000073_family_letters_voice.sql`·`20261116000074_family_media_cleanup_cron.sql` 확인 → 환경(`staging`)·ref(`eigocuecmaapxnmhttwj`) 재입력 후 반영.
 2. **Edge Function 배포**:
    ```bash

@@ -30,12 +30,16 @@ test('isValidFamilyMediaPath: 정상 3-UUID .m4a/.jpg만 허용하고 ..·경로
   }
 });
 
-test('classifyStorageDelete: 200·204·404 및 400(statusCode 404/not_found)은 deleted(멱등), 5xx·403은 retry', () => {
+test('classifyStorageDelete: 200·204·404 및 400(statusCode 404/not_found)은 deleted(멱등), Bucket not found·5xx·403은 retry', () => {
   assert.equal(classifyStorageDelete(200, [{ name: VALID_M4A }]), 'deleted');
   assert.equal(classifyStorageDelete(200, []), 'deleted');
   assert.equal(classifyStorageDelete(204, null), 'deleted');
   assert.equal(classifyStorageDelete(404, { error: 'not_found' }), 'deleted');
-  assert.equal(classifyStorageDelete(400, { statusCode: '404', error: 'not_found' }), 'deleted');
+  assert.equal(classifyStorageDelete(400, { statusCode: '404', error: 'not_found', message: 'Object not found' }), 'deleted');
+  // Low-2: 버킷 자체가 없는 400/404 응답은 삭제 완료로 오분류하지 않고 retry로 남긴다
+  assert.equal(classifyStorageDelete(404, { error: 'Bucket not found' }), 'retry');
+  assert.equal(classifyStorageDelete(404, { message: 'bucket not found' }), 'retry');
+  assert.equal(classifyStorageDelete(400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' }), 'retry');
   assert.equal(classifyStorageDelete(401, null), 'retry');
   assert.equal(classifyStorageDelete(403, null), 'retry');
   assert.equal(classifyStorageDelete(500, { message: 'boom' }), 'retry');
@@ -130,4 +134,37 @@ test('runFamilyMediaCleanup: 200·404 멱등 성공, 비정상 경로(..) 거부
   // 오류 기록에 비밀값·응답 원문이 절대 포함되지 않는다
   assert.ok(!JSON.stringify(records).includes('secret_token'));
   assert.ok(!JSON.stringify(records).includes('sb_secret'));
+});
+
+test('runFamilyMediaCleanup(Low-1): 삭제 성공 후 record RPC가 실패해도 network_error로 재기록하지 않고 나머지 배치를 계속 처리한다', async () => {
+  const recordCalls: Record<string, unknown>[] = [];
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    if (name === 'family_media_delete_claim') {
+      return [
+        { id: 10, bucket_id: 'family-media', object_path: VALID_M4A, reason: 'consent_withdrawn', attempts: 1 },
+        { id: 11, bucket_id: 'family-media', object_path: VALID_JPG, reason: 'expired', attempts: 1 },
+      ];
+    }
+    recordCalls.push(args);
+    if (args.p_id === 10) {
+      throw new Error('rpc_failed:family_media_delete_record:503');
+    }
+    return { ok: true, status: 'deleted' };
+  };
+
+  const fetchFn = (async () => new Response(JSON.stringify([{ name: VALID_M4A }]), { status: 200 })) as unknown as typeof fetch;
+
+  const summary = await runFamilyMediaCleanup({
+    rpc,
+    supabaseUrl: 'https://proj.supabase.co',
+    serviceHeaders: { apikey: 'sb_secret_dummy_key' },
+    fetchFn,
+  });
+
+  assert.deepEqual(summary, { claimed: 2, deleted: 1, failed: 1 });
+  // id=10은 p_ok=true 1회만 호출되고 network_error로 재호출되지 않으며, id=11도 정상 처리된다
+  assert.deepEqual(recordCalls, [
+    { p_id: 10, p_ok: true, p_err: null },
+    { p_id: 11, p_ok: true, p_err: null },
+  ]);
 });

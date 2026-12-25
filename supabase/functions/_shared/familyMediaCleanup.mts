@@ -40,8 +40,18 @@ export function isValidFamilyMediaPath(path: unknown): path is string {
   return FAMILY_MEDIA_PATH_RE.test(path);
 }
 
-/** Storage REST DELETE 응답을 deleted(성공·이미 삭제됨 멱등) / retry(일시 실패)로 분류한다. */
+function isBucketNotFound(body: unknown): boolean {
+  if (body === null || typeof body !== 'object') return false;
+  const obj = body as { error?: unknown; message?: unknown };
+  for (const val of [obj.error, obj.message]) {
+    if (typeof val === 'string' && /bucket\s+not\s+found/i.test(val)) return true;
+  }
+  return false;
+}
+
+/** Storage REST DELETE 응답을 deleted(성공·이미 삭제됨 멱등) / retry(일시 실패·버킷 미존재)로 분류한다. */
 export function classifyStorageDelete(status: number, body?: unknown): 'deleted' | 'retry' {
+  if (isBucketNotFound(body)) return 'retry';
   if (status === 200 || status === 204 || status === 404) return 'deleted';
   if (status === 400 && body !== null && typeof body === 'object') {
     const obj = body as { statusCode?: string | number; error?: string };
@@ -72,15 +82,21 @@ export async function runFamilyMediaCleanup(deps: CleanupDeps): Promise<CleanupS
       (item.bucket_id !== undefined && item.bucket_id !== FAMILY_MEDIA_BUCKET) ||
       !isValidFamilyMediaPath(item.object_path)
     ) {
-      await deps.rpc('family_media_delete_record', {
-        p_id: item.id,
-        p_ok: false,
-        p_err: 'invalid_path',
-      });
+      try {
+        await deps.rpc('family_media_delete_record', {
+          p_id: item.id,
+          p_ok: false,
+          p_err: 'invalid_path',
+        });
+      } catch {
+        // 단건 기록 RPC 실패 시에도 나머지 배치 항목 처리를 계속한다
+      }
       failed++;
       continue;
     }
 
+    let ok = false;
+    let err: string | null = null;
     try {
       const res = await deps.fetchFn(endpoint, {
         method: 'DELETE',
@@ -89,26 +105,27 @@ export async function runFamilyMediaCleanup(deps: CleanupDeps): Promise<CleanupS
       });
       const body = res.status === 204 ? null : await res.json().catch(() => null);
       if (classifyStorageDelete(res.status, body) === 'deleted') {
-        await deps.rpc('family_media_delete_record', {
-          p_id: item.id,
-          p_ok: true,
-          p_err: null,
-        });
+        ok = true;
+      } else {
+        err = shortError(`http_${res.status}`);
+      }
+    } catch {
+      err = 'network_error';
+    }
+
+    try {
+      await deps.rpc('family_media_delete_record', {
+        p_id: item.id,
+        p_ok: ok,
+        p_err: ok ? null : err,
+      });
+      if (ok) {
         deleted++;
       } else {
-        await deps.rpc('family_media_delete_record', {
-          p_id: item.id,
-          p_ok: false,
-          p_err: shortError(`http_${res.status}`),
-        });
         failed++;
       }
     } catch {
-      await deps.rpc('family_media_delete_record', {
-        p_id: item.id,
-        p_ok: false,
-        p_err: 'network_error',
-      });
+      // 삭제 성공 건을 network_error로 재기록하지 않고 실패 카운트만 반영한 뒤 나머지 항목 계속 처리
       failed++;
     }
   }
