@@ -13,24 +13,31 @@ const networkOrRefresh = /http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpReq
 const found = [...(html.match(tagAttr) || []), ...(html.match(cssExternal) || []), ...(html.match(networkOrRefresh) || [])];
 a.deepStrictEqual(found, [], '외부 자원·네트워크 호출: ' + found.join(' | '));
 
-// 스크립트는 자체 무쿠키 ../js/recruit-utm.js (defer, 빈 본문) 1개만 허용(인라인 스크립트 0건)
+// 스크립트는 자체 무쿠키 ../js/recruit-utm.js 및 ../js/join-preview.js (defer, 빈 본문) 2개만 허용(인라인 스크립트·인라인 이벤트 0건)
 const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-a.strictEqual(scriptTags.length, 1, '자체 무쿠키 recruit-utm.js 스크립트 1개만 포함해야 함');
-a.ok(/\bsrc="\.\.\/js\/recruit-utm\.js"/.test(scriptTags[0][1]) && /\bdefer\b/.test(scriptTags[0][1]), '스크립트는 ../js/recruit-utm.js defer 이어야 함');
-a.strictEqual(scriptTags[0][2].trim(), '', '인라인 스크립트 금지');
+const expectedScripts = ['../js/recruit-utm.js', '../js/join-preview.js'];
+a.strictEqual(scriptTags.length, expectedScripts.length, '자체 무쿠키 스크립트 2개(recruit-utm.js, join-preview.js)만 포함해야 함');
+for (let i = 0; i < expectedScripts.length; i += 1) {
+  const srcEsc = expectedScripts[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  a.ok(new RegExp(`\\bsrc="${srcEsc}"`).test(scriptTags[i][1]) && /\bdefer\b/.test(scriptTags[i][1]), `스크립트는 ${expectedScripts[i]} defer 이어야 함`);
+  a.strictEqual(scriptTags[i][2].trim(), '', '인라인 스크립트 금지');
+}
+a.deepStrictEqual(html.match(/\son[a-z]+\s*=/gi) || [], [], '인라인 이벤트 핸들러(onclick 등) 금지');
 
 // CSP script-src 'self' 및 default-src 'none' 확인
 a.ok(/<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self';/.test(html), 'CSP script-src self 선언 필요');
 
-// 자체 UTM 스크립트 무쿠키·무네트워크 검증
-const utmJsPath = path.join(__dirname, '../js/recruit-utm.js');
-a.ok(fs.existsSync(utmJsPath), 'site/js/recruit-utm.js 파일이 존재해야 함');
-const utmJs = fs.readFileSync(utmJsPath, 'utf8');
-a.deepStrictEqual(
-  utmJs.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [],
-  [],
-  'recruit-utm.js 는 쿠키·네트워크·스토리지·innerHTML 을 사용할 수 없음',
-);
+// 자체 스크립트 2종 무쿠키·무네트워크·무스토리지·무innerHTML 검증
+for (const relJs of ['../js/recruit-utm.js', '../js/join-preview.js']) {
+  const jsPath = path.join(__dirname, relJs);
+  a.ok(fs.existsSync(jsPath), `site/${relJs.replace(/^\.\.\//, '')} 파일이 존재해야 함`);
+  const jsSrc = fs.readFileSync(jsPath, 'utf8');
+  a.deepStrictEqual(
+    jsSrc.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|new\s+Function/gi) || [],
+    [],
+    `${relJs} 는 쿠키·네트워크·스토리지·innerHTML 을 사용할 수 없음`,
+  );
+}
 
 const visible = html
   .replace(/<!--[\s\S]*?-->/g, '')

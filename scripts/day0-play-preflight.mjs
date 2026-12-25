@@ -127,6 +127,7 @@ const PUBLISHED_STATIC_FILES = new Set([
   'img/og-join.png',
   'img/parent-preview.png',
   'js/recruit-utm.js',
+  'js/join-preview.js',
 ]);
 
 function stripAllowedLegalDisclaimers(text) {
@@ -477,15 +478,21 @@ function checkJoinAllowedScripts(html) {
   if (networkFound.length > 0) {
     errors.push(`외부 자원·네트워크 호출 검출: ${networkFound.join(' | ')}`);
   }
+  const inlineHandlers = html.match(/\son[a-z]+\s*=/gi) || [];
+  if (inlineHandlers.length > 0) {
+    errors.push(`인라인 이벤트 핸들러 검출: ${inlineHandlers.join(' | ')}`);
+  }
+  const allowedSrcs = new Set(['../js/recruit-utm.js', '../js/join-preview.js']);
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   for (const m of scripts) {
     const attrs = m[1] || '';
     const body = (m[2] || '').trim();
-    const isAllowedSelfUtm =
-      /\bsrc="\.\.\/js\/recruit-utm\.js"/.test(attrs) &&
+    const srcMatch = attrs.match(/\bsrc="([^"]+)"/);
+    const isAllowedSelfScript =
+      Boolean(srcMatch && allowedSrcs.has(srcMatch[1])) &&
       /\bdefer\b/.test(attrs) &&
       body === '';
-    if (!isAllowedSelfUtm) {
+    if (!isAllowedSelfScript) {
       errors.push(`허용되지 않은 스크립트 검출: ${m[0].slice(0, 80)}`);
     }
   }
@@ -583,12 +590,18 @@ function checkJoinSource(rootDir) {
     const html = fs.readFileSync(joinPath, 'utf8');
     errors.push(...checkJoinHtmlInvariants(html, { isRendered: false }));
   }
-  const utmPath = path.join(rootDir, 'site/js/recruit-utm.js');
-  if (fs.existsSync(utmPath)) {
-    const utmSrc = fs.readFileSync(utmPath, 'utf8');
-    const bad = utmSrc.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [];
-    if (bad.length > 0) {
-      errors.push(`site/js/recruit-utm.js 금지 API 검출: ${bad.join(', ')}`);
+  for (const relJs of ['site/js/recruit-utm.js', 'site/js/join-preview.js']) {
+    const jsPath = path.join(rootDir, relJs);
+    if (fs.existsSync(jsPath)) {
+      const jsSrc = fs.readFileSync(jsPath, 'utf8');
+      const bad = jsSrc.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|new\s+Function/gi) || [];
+      if (bad.length > 0) {
+        errors.push(`${relJs} 금지 API 검출: ${bad.join(', ')}`);
+      }
+      if (relJs.endsWith('join-preview.js')) {
+        const jsBanned = scanBanned(jsSrc);
+        for (const h of jsBanned) errors.push(`${relJs} ${h}`);
+      }
     }
   }
   return {

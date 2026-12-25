@@ -98,9 +98,11 @@ test('글자 수 초과·치수 불일치·금지어 주입·미사용 PNG 잔�
         '<meta name="twitter:card" content="summary_large_image">',
         '<img src="../img/parent-preview.png" alt="미리보기">',
         '<script src="../js/recruit-utm.js" defer></script>',
+        '<script src="../js/join-preview.js" defer></script>',
       ].join('\n'),
     );
     fs.writeFileSync(path.join(tmpDir, 'site/js/recruit-utm.js'), '/* safe */\n');
+    fs.writeFileSync(path.join(tmpDir, 'site/js/join-preview.js'), '/* safe */\n');
     for (const spec of EXPECTED_JOIN_IMAGES) {
       fs.writeFileSync(path.join(tmpDir, spec.rel), makeMinimalPng(spec.width, spec.height));
     }
