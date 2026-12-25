@@ -26,6 +26,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "docs" / "release" / "store-graphics"
+SITE_IMG_DIR = ROOT / "site" / "img"
 SAMPLE_IMG_DIR = ROOT / "docs" / "design" / "v3" / "store" / "img"
 BRAND_SYMBOL_PNG = ROOT / "app" / "src" / "ui" / "assets" / "symbol-3d-164.png"
 
@@ -1681,6 +1682,177 @@ def build_phone_06(assets: dict[str, str]) -> str:
     return wrap_doc(body, extra_css)
 
 
+# ==============================================================================
+# 8. /join OG Image (CSS 600x315 @2x -> 1200x630)
+# ==============================================================================
+def build_og_join(assets: dict[str, str]) -> str:
+    extra_css = """
+    .og-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 38px 0 42px;
+      height: 100%;
+    }
+    .og-left {
+      position: relative;
+      z-index: 2;
+      width: 300px;
+    }
+    .og-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+    .og-brand img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+    }
+    .og-brand span {
+      font-size: 16.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--action);
+    }
+    .og-badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--action);
+      background: rgba(255, 253, 249, 0.88);
+      border: 1px solid var(--hairline);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    .og-hook {
+      font-size: 29px;
+      line-height: 1.28;
+      font-weight: 900;
+      letter-spacing: -0.038em;
+      color: var(--ink);
+    }
+    .og-hook .em {
+      color: var(--action);
+    }
+    .og-sub {
+      margin-top: 14px;
+      font-size: 14px;
+      line-height: 1.5;
+      font-weight: 600;
+      color: var(--ink-sub);
+      letter-spacing: -0.015em;
+    }
+    .og-foot {
+      margin-top: 18px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--action);
+      letter-spacing: -0.01em;
+    }
+    .og-right {
+      position: relative;
+      z-index: 2;
+      width: 214px;
+      height: 248px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .og-polaroid {
+      width: 204px;
+      background: #FFFDF9;
+      border-radius: 16px;
+      padding: 9px 9px 13px;
+      border: 1px solid rgba(110, 63, 25, 0.14);
+      transform: rotate(-2.5deg) translateY(8px);
+      box-shadow:
+        0 24px 48px -14px rgba(46, 28, 14, 0.22),
+        0 8px 18px -6px rgba(46, 28, 14, 0.12);
+    }
+    .og-polaroid img {
+      width: 100%;
+      height: 138px;
+      object-fit: cover;
+      border-radius: 10px;
+      display: block;
+    }
+    .og-cap {
+      margin-top: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+      text-align: center;
+    }
+    .og-ai {
+      margin-top: 2px;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--ink-sub);
+      text-align: center;
+      letter-spacing: -0.02em;
+    }
+    .og-placard {
+      position: absolute;
+      right: -12px;
+      top: 4px;
+      background: var(--highlight);
+      color: var(--ink);
+      border-radius: 13px;
+      padding: 7px 14px;
+      border: 1px solid rgba(110, 63, 25, 0.18);
+      box-shadow:
+        0 14px 28px -8px rgba(46, 28, 14, 0.24),
+        0 3px 8px rgba(46, 28, 14, 0.10);
+      transform: rotate(3deg);
+    }
+    .og-placard-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--action);
+      display: block;
+      margin-bottom: 1px;
+    }
+    .og-placard-val {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+    """
+    body = f"""
+    <div class="canvas">
+      <div class="og-wrap">
+        <div class="og-left">
+          <div class="og-brand">
+            <img src="{assets['symbol']}" alt="" />
+            <span>가화만사성</span>
+            <span class="og-badge">2주 가족 테스트</span>
+          </div>
+          <div class="og-hook">부모님과 전화,<br><span class="em">‘밥 먹었니’</span>로 끝나시나요?</div>
+          <div class="og-sub">옛날 사진 한 장으로 자연스럽게 열리는 가족 대화.<br>광고·결제 유도 없는 부모님 전용 큰 글씨 앱.</div>
+          <div class="og-foot">안드로이드 폰 · 14일 · 12가족 모집</div>
+        </div>
+        <div class="og-right">
+          <div class="og-polaroid">
+            <img src="{assets['persimmon']}" alt="" />
+            <div class="og-cap">가을 마당 감나무</div>
+            <div class="og-ai">AI가 만든 그림·실제 장소가 아니에요</div>
+          </div>
+          <div class="og-placard">
+            <span class="og-placard-label">엄마가 고르신 답</span>
+            <span class="og-placard-val">「가을」</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+    return wrap_doc(body, extra_css)
+
+
 def render_html_to_png(chrome: str, html_str: str, out_path: Path, css_w: int, css_h: int, scale: int = 2) -> None:
     with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8", delete=False) as tf:
         tf.write(html_str)
@@ -1708,6 +1880,7 @@ def render_html_to_png(chrome: str, html_str: str, out_path: Path, css_w: int, c
 def main() -> None:
     chrome = find_chrome()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    SITE_IMG_DIR.mkdir(parents=True, exist_ok=True)
 
     assets = {
         "symbol": data_uri(BRAND_SYMBOL_PNG, "image/png"),
@@ -1716,23 +1889,33 @@ def main() -> None:
     }
 
     jobs = [
-        ("feature-graphic-1024x500.png", build_feature_graphic(assets), 512, 250, 2, (1024, 500)),
-        ("phone-01-family-letter-home.png", build_phone_01(assets), 540, 960, 2, (1080, 1920)),
-        ("phone-02-big-photo-read.png", build_phone_02(assets), 540, 960, 2, (1080, 1920)),
-        ("phone-03-easy-choice.png", build_phone_03(assets), 540, 960, 2, (1080, 1920)),
-        ("phone-04-child-album-home.png", build_phone_04(assets), 540, 960, 2, (1080, 1920)),
-        ("phone-05-weekly-album-share.png", build_phone_05(assets), 540, 960, 2, (1080, 1920)),
-        ("phone-06-easy-connect-privacy.png", build_phone_06(assets), 540, 960, 2, (1080, 1920)),
+        (OUT_DIR / "feature-graphic-1024x500.png", build_feature_graphic(assets), 512, 250, 2, (1024, 500)),
+        (OUT_DIR / "phone-01-family-letter-home.png", build_phone_01(assets), 540, 960, 2, (1080, 1920)),
+        (OUT_DIR / "phone-02-big-photo-read.png", build_phone_02(assets), 540, 960, 2, (1080, 1920)),
+        (OUT_DIR / "phone-03-easy-choice.png", build_phone_03(assets), 540, 960, 2, (1080, 1920)),
+        (OUT_DIR / "phone-04-child-album-home.png", build_phone_04(assets), 540, 960, 2, (1080, 1920)),
+        (OUT_DIR / "phone-05-weekly-album-share.png", build_phone_05(assets), 540, 960, 2, (1080, 1920)),
+        (OUT_DIR / "phone-06-easy-connect-privacy.png", build_phone_06(assets), 540, 960, 2, (1080, 1920)),
+        (SITE_IMG_DIR / "og-join.png", build_og_join(assets), 600, 315, 2, (1200, 630)),
     ]
 
     try:
-        for name, html_str, css_w, css_h, scale, expected_dims in jobs:
-            out_path = OUT_DIR / name
+        for out_path, html_str, css_w, css_h, scale, expected_dims in jobs:
             render_html_to_png(chrome, html_str, out_path, css_w, css_h, scale)
             with Image.open(out_path) as im:
                 if im.size != expected_dims:
-                    raise RuntimeError(f"{name}: expected {expected_dims}, got {im.size}")
-                print(f"OK {name} ({im.size[0]}x{im.size[1]}, {out_path.stat().st_size} bytes)")
+                    raise RuntimeError(f"{out_path.name}: expected {expected_dims}, got {im.size}")
+                print(f"OK {out_path.relative_to(ROOT)} ({im.size[0]}x{im.size[1]}, {out_path.stat().st_size} bytes)")
+
+        # /join 첫 화면용 경량 부모님 홈 미리보기 PNG (phone-01 기반 600x1066)
+        preview_out = SITE_IMG_DIR / "parent-preview.png"
+        with Image.open(OUT_DIR / "phone-01-family-letter-home.png") as src_im:
+            resized = src_im.convert("RGB").resize((600, 1066), Image.Resampling.LANCZOS)
+            resized.save(preview_out, format="PNG", optimize=True)
+        with Image.open(preview_out) as pim:
+            if pim.size != (600, 1066):
+                raise RuntimeError(f"parent-preview.png: expected (600, 1066), got {pim.size}")
+            print(f"OK {preview_out.relative_to(ROOT)} ({pim.size[0]}x{pim.size[1]}, {preview_out.stat().st_size} bytes)")
     finally:
         shutil.rmtree(PROFILE_DIR, ignore_errors=True)
 

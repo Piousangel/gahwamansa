@@ -72,6 +72,11 @@ export const EXPECTED_GRAPHICS = [
   { file: 'phone-06-easy-connect-privacy.png', width: 1080, height: 1920 },
 ];
 
+export const EXPECTED_JOIN_IMAGES = [
+  { rel: 'site/img/og-join.png', width: 1200, height: 630 },
+  { rel: 'site/img/parent-preview.png', width: 600, height: 1066 },
+];
+
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
@@ -131,11 +136,15 @@ export function runChecks(root = DEFAULT_ROOT) {
   const apkGuideRel = 'docs/release/FAMILY-TODAY-APK-GUIDE.md';
   const playKitRel = 'docs/release/PLAY-DDAY-10MIN-CLOSED-TEST-KIT.md';
   const renderScriptRel = 'scripts/render-play-store-graphics.py';
+  const joinHtmlRel = 'site/join/index.html';
+  const recruitUtmRel = 'site/js/recruit-utm.js';
 
   const requiredFiles = [
     apkGuideRel,
     playKitRel,
     renderScriptRel,
+    joinHtmlRel,
+    recruitUtmRel,
     'scripts/build-staging.sh',
     'app/env/staging.env',
   ];
@@ -154,6 +163,8 @@ export function runChecks(root = DEFAULT_ROOT) {
   const apkGuide = fs.readFileSync(path.join(root, apkGuideRel), 'utf8');
   const playKit = fs.readFileSync(path.join(root, playKitRel), 'utf8');
   const renderScript = fs.readFileSync(path.join(root, renderScriptRel), 'utf8');
+  const joinHtml = fs.readFileSync(path.join(root, joinHtmlRel), 'utf8');
+  const recruitUtm = fs.readFileSync(path.join(root, recruitUtmRel), 'utf8');
   const stagingEnv = fs.readFileSync(path.join(root, 'app/env/staging.env'), 'utf8');
 
   // 1. Play Store 글자 수 상한 검증
@@ -177,15 +188,48 @@ export function runChecks(root = DEFAULT_ROOT) {
     }
   }
 
-  // 2. 3개 핵심 파일 전수 통합 금지어 0건 검증 (day0-play-preflight 금지어 + 압박어/시간약속 포함)
+  // 2. 핵심 문서·스크립트·/join 보이는 문구 및 OG 메타 전수 통합 금지어 0건 검증
+  const joinVisibleAndMeta = [
+    joinHtml
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<style[\s\S]*?<\/style>/g, '')
+      .replace(/<script[\s\S]*?<\/script>/g, '')
+      .replace(/<[^>]+>/g, '\n'),
+    ...[...joinHtml.matchAll(/<meta\b[^>]*\bcontent="([^"]*)"/gi)].map((m) => m[1]),
+  ].join('\n');
+
   for (const [rel, text, extra] of [
     [apkGuideRel, apkGuide, []],
     [playKitRel, playKit, []],
     [renderScriptRel, renderScript, GRAPHICS_EXTRA_BANNED_PATTERNS],
+    [joinHtmlRel, joinVisibleAndMeta, []],
   ]) {
     const hits = scanBanned(text, rel, extra);
     summary.bannedHits += hits.length;
     errors.push(...hits);
+  }
+
+  // 2-1. /join OG 메타·실앱 미리보기·CSP script-src 'self'·자체 무쿠키 UTM 스크립트 검증
+  const joinRequiredSnippets = [
+    'script-src \'self\'',
+    'property="og:type" content="website"',
+    'property="og:title"',
+    'property="og:description"',
+    'property="og:image" content="https://gahwamansa.com/img/og-join.png"',
+    'property="og:image:width" content="1200"',
+    'property="og:image:height" content="630"',
+    'name="twitter:card" content="summary_large_image"',
+    'src="../img/parent-preview.png"',
+    '<script src="../js/recruit-utm.js" defer></script>',
+  ];
+  for (const snippet of joinRequiredSnippets) {
+    if (!joinHtml.includes(snippet)) {
+      errors.push(`${joinHtmlRel}: 필수 항목 누락 -> ${snippet}`);
+    }
+  }
+  const utmForbidden = recruitUtm.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [];
+  if (utmForbidden.length > 0) {
+    errors.push(`${recruitUtmRel}: 금지 API 검출 -> ${utmForbidden.join(', ')}`);
   }
 
   // 3. 스토어 그래픽 스크립트 추가 안전 검증 (이모지 0건, AI 고지 포함)
@@ -276,6 +320,28 @@ export function runChecks(root = DEFAULT_ROOT) {
     }
   }
 
+  // 7. /join OG 이미지(1200x630) 및 첫 화면 미리보기(600x1066) 치수 검증
+  summary.joinImages = [];
+  for (const spec of EXPECTED_JOIN_IMAGES) {
+    const filePath = path.join(root, spec.rel);
+    if (!fs.existsSync(filePath)) {
+      errors.push(`/join 이미지 누락: ${spec.rel}`);
+      continue;
+    }
+    try {
+      const dims = readPngDimensions(filePath);
+      summary.joinImages.push({ file: spec.rel, width: dims.width, height: dims.height, bytes: dims.bytes });
+      if (dims.width !== spec.width || dims.height !== spec.height) {
+        errors.push(`/join 이미지 치수 불일치: ${spec.rel} (${dims.width}x${dims.height}, 기대 ${spec.width}x${spec.height})`);
+      }
+      if (dims.bytes < 10_000) {
+        errors.push(`/join 이미지 파일 크기가 비정상적으로 작습니다: ${spec.rel} (${dims.bytes} bytes)`);
+      }
+    } catch (err) {
+      errors.push(`/join 이미지 손상(${spec.rel}): ${err.message}`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,
@@ -289,7 +355,7 @@ function main() {
   if (asJson) {
     console.log(JSON.stringify(result, null, 2));
   } else {
-    const { playLengths, bannedHits, graphics } = result.summary;
+    const { playLengths, bannedHits, graphics, joinImages = [] } = result.summary;
     console.log('=== 가화만사성 Play D-Day 10분 턴키 키트 검증 ===');
     for (const [k, cfg] of Object.entries(PLAY_LIMITS)) {
       const info = playLengths[k];
@@ -301,6 +367,10 @@ function main() {
     console.log(`- 스토어 그래픽 검증: ${graphics.length} / ${EXPECTED_GRAPHICS.length}장`);
     for (const g of graphics) {
       console.log(`  · ${g.file}: ${g.width}x${g.height} (${g.bytes} bytes)`);
+    }
+    console.log(`- /join 이미지 검증: ${joinImages.length} / ${EXPECTED_JOIN_IMAGES.length}장`);
+    for (const j of joinImages) {
+      console.log(`  · ${j.file}: ${j.width}x${j.height} (${j.bytes} bytes)`);
     }
     if (result.ok) {
       console.log('PASS: 모든 글자 수 상한 · 통합 금지어 0건 · 7장 치수 검증 통과');

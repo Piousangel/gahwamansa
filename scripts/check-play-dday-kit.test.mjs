@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   DEFAULT_ROOT,
   EXPECTED_GRAPHICS,
+  EXPECTED_JOIN_IMAGES,
   GRAPHICS_EXTRA_BANNED_PATTERNS,
   charLen,
   extractMarkedBlock,
@@ -29,6 +30,7 @@ test('현재 저장소 D-Day 10분 턴키 키트 전수 검증 PASS', () => {
   assert.equal(res.ok, true, `실패 항목:\n${res.errors.join('\n')}`);
   assert.equal(res.summary.bannedHits, 0);
   assert.equal(res.summary.graphics.length, EXPECTED_GRAPHICS.length);
+  assert.equal(res.summary.joinImages.length, EXPECTED_JOIN_IMAGES.length);
   assert.ok(res.summary.playLengths.title.chars <= 30);
   assert.ok(res.summary.playLengths.shortDesc.chars <= 80);
   assert.ok(res.summary.playLengths.fullDesc.chars <= 4000);
@@ -79,6 +81,29 @@ test('글자 수 초과·치수 불일치·금지어 주입·미사용 PNG 잔�
     fs.mkdirSync(path.join(tmpDir, 'docs/release/store-graphics'), { recursive: true });
     fs.mkdirSync(path.join(tmpDir, 'scripts'), { recursive: true });
     fs.mkdirSync(path.join(tmpDir, 'app/env'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'site/join'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'site/img'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'site/js'), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(tmpDir, 'site/join/index.html'),
+      [
+        `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self';">`,
+        '<meta property="og:type" content="website">',
+        '<meta property="og:title" content="테스트">',
+        '<meta property="og:description" content="설명">',
+        '<meta property="og:image" content="https://gahwamansa.com/img/og-join.png">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        '<img src="../img/parent-preview.png" alt="미리보기">',
+        '<script src="../js/recruit-utm.js" defer></script>',
+      ].join('\n'),
+    );
+    fs.writeFileSync(path.join(tmpDir, 'site/js/recruit-utm.js'), '/* safe */\n');
+    for (const spec of EXPECTED_JOIN_IMAGES) {
+      fs.writeFileSync(path.join(tmpDir, spec.rel), makeMinimalPng(spec.width, spec.height));
+    }
 
     fs.writeFileSync(
       path.join(tmpDir, 'docs/release/FAMILY-TODAY-APK-GUIDE.md'),
