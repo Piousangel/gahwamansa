@@ -9,6 +9,8 @@ import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
 import {MORE_SLACK, Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
 import {MoreBand, MORE_BAND_H} from '../../ui/ds/MoreBand';
+import {Button, Card, Text} from '../../ui/ds';
+import {ds} from '../../ui/ds/roles';
 import {color, layout, radius} from '../../ui/tokens';
 import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
@@ -26,6 +28,8 @@ import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {isBigText} from '../../ui/bigText';
 import {legalLinks, useLegalOpen} from '../../shared/legalLinks';
 import {consumeInvite, subscribeInvite} from '../../lib/linkSources';
+import {formatInviteGreeting, titleKeyFromLabel, type InviteGreetingKey, type InviteTitleKey} from '../../shared/inviteGreeting';
+import {ReadAloudNotice, ttsText, useReadAloudAction} from '../../shared/ReadAloud';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
 
@@ -104,8 +108,21 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
     let first = true;
     const off = subscribeInvite(b => {
       if (!first && b.visible && b.code && b.source) {
-        const next = {code: b.code, source: b.source};
-        setPrefill(prev => (prev && prev.code === next.code && prev.source === next.source ? prev : next));
+        const next: Prefill = {
+          code: b.code,
+          source: b.source,
+          ...(b.greetingKey ? {greetingKey: b.greetingKey} : {}),
+          ...(b.titleKey ? {titleKey: b.titleKey} : {}),
+        };
+        setPrefill(prev =>
+          prev &&
+          prev.code === next.code &&
+          prev.source === next.source &&
+          prev.greetingKey === next.greetingKey &&
+          prev.titleKey === next.titleKey
+            ? prev
+            : next,
+        );
       }
     });
     first = false;
@@ -286,8 +303,19 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   }, [ok]);
 
   if (state.kind === 'confirm' || state.kind === 'redeeming') {
+    const prefillMatches = !!prefill && prefill.code === state.code;
     // key: 같은 화면 안 분기라도 새 Screen 으로 마운트해 제목에 포커스(talkback R2, 리뷰 M2)
-    return <ConfirmView key="confirm" state={state} typed={!prefill || prefill.code !== state.code} onYes={redeem} onOther={other} />;
+    return (
+      <ConfirmView
+        key="confirm"
+        state={state}
+        typed={!prefillMatches}
+        greetingKey={prefillMatches ? prefill.greetingKey : undefined}
+        titleKey={prefillMatches ? prefill.titleKey : undefined}
+        onYes={redeem}
+        onOther={other}
+      />
+    );
   }
   if (state.kind === 'failed') {
     const m = failMessage(state.reason);
@@ -392,12 +420,27 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   );
 }
 
-// P1c 연결 확인(시안 P1c_confirm): 제목 · 카드({호칭} 폰으로 보낸 번호예요 + 큰 번호) · 안심 줄 / [이 번호로 연결하기] · 약관 줄 · 다른 번호 쓰기
+// P1c 연결 확인(시안 P1c_confirm + B2 프리필 편지 카드):
+// 제목 · (프리필 인사말이 있으면 따뜻한 편지 카드 + 64dp 크게 듣기) · 카드({호칭} 폰으로 보낸 번호예요 + 큰 번호) · 안심 줄 / 주 CTA · 약관 줄 · 다른 번호 쓰기
 // typed: 손으로 쓴 번호(링크로 받은 번호가 아님) → 제목 '이 번호가 맞나요?', 단서 줄은 '{호칭} 폰으로 만든 번호예요'(copy 11-19, 감사 L6)
-function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectState, {kind: 'confirm' | 'redeeming'}>; typed: boolean; onYes: () => void; onOther: () => void}) {
+function ConfirmView({
+  state,
+  typed,
+  greetingKey,
+  titleKey,
+  onYes,
+  onOther,
+}: {
+  state: Extract<ConnectState, {kind: 'confirm' | 'redeeming'}>;
+  typed: boolean;
+  greetingKey?: InviteGreetingKey;
+  titleKey?: InviteTitleKey;
+  onYes: () => void;
+  onOther: () => void;
+}) {
   const c = copy.connect_confirm;
   const busy = state.kind === 'redeeming';
-  // 글자 1.5배 이상(대기열 44 H1·M2): Dock 에는 [이 번호로 연결하기]만 두고 약관 줄·'다른 번호 쓰기'는 본문 끝으로.
+  // 글자 1.5배 이상(대기열 44 H1·M2): Dock 에는 주 버튼만 두고 약관 줄·'다른 번호 쓰기'는 본문 끝으로.
   //   Dock 이 40%(상한)를 채워 본문 창이 41%뿐이라 확인할 번호가 첫 화면에 없었고, 약관 줄이 잘리고 '다른 번호 쓰기'는 Dock 을 밀어야 보였다(#272 p1c-1)
   // P1c 만 150%부터: 320×640 150%에서도 번호 둘째 줄이 첫 화면 끝에 걸쳤다(에뮬레이터 실측, 대기열 44). 공용 문턱(1.6)보다 낮다
   const {fontScale, width, height} = useWindowDimensions();
@@ -408,7 +451,12 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
   const big = fontScale >= P1C_BIG_SCALE || dockFull === fitKey;
   const shortLegal = isBigText(fontScale);
   const oneLine = shortLegal || width < CODE_ONE_LINE_BELOW_W; // 한 줄 번호(D-46: 좁은 폭도). 약관 짧은 고지는 글자 배율로만
-  // 약관 고지는 누르는 순간 보여야 한다(리드 결정 #274 QA-2 M1): 모든 배율에서 Dock 안 [이 번호로 연결하기] 바로 위. 본문 스크롤 아래 금지
+  const compact = fontScale >= 1.5 || width <= 320;
+  const resolvedTitleKey = titleKey ?? titleKeyFromLabel(state.title);
+  const greetingText = !typed && greetingKey ? formatInviteGreeting(greetingKey, resolvedTitleKey) : null;
+  const read = useReadAloudAction(greetingText ? ttsText.invite(greetingText) : '', undefined, copy.letter.listen);
+  const primaryLabel = greetingText ? c.yes_letter : c.yes;
+  // 약관 고지는 누르는 순간 보여야 한다(리드 결정 #274 QA-2 M1): 모든 배율에서 Dock 안 주 버튼 바로 위. 본문 스크롤 아래 금지
   const other = (
     <View style={styles.links}>
       <TextLink label={c.other} touch={64} disabled={busy} onPress={onOther} />
@@ -416,6 +464,37 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
   );
   const a11y = copy.code.show_a11y.split('{앞}').join(state.code.slice(0, 3).split('').join(' ')).split('{뒤}').join(state.code.slice(3).split('').join(' '));
   const title = <Text20 size={30} weight="bold" accessibilityRole="header" style={styles.title}>{typed ? c.title_typed : c.title}</Text20>;
+  const greetingCard = greetingText ? (
+    <Card tone="outlined" testID="confirm-greeting-card">
+      <View style={compact ? styles.greetingHeadCol : styles.greetingHeadRow}>
+        {compact ? null : (
+          <View style={styles.greetingBadge} testID="confirm-greeting-icon">
+            <Icon name="icon-mail" size={24} color={ds.color.info} />
+          </View>
+        )}
+        <Text role="sub" tone="muted" testID="confirm-greeting-title">
+          {c.greeting_title}
+        </Text>
+      </View>
+      <Text role="bodyLg" testID="confirm-greeting-body">
+        {`“${greetingText}”`}
+      </Text>
+      {read.allowed ? (
+        <View style={styles.greetingListenWrap} testID="confirm-greeting-listen-wrap">
+          <Button
+            kind="secondary"
+            size="inline"
+            icon="icon-speaker"
+            label={read.label}
+            loading={read.busy}
+            onPress={read.onPress}
+            testID="confirm-greeting-listen"
+          />
+          <ReadAloudNotice notice={read.notice} />
+        </View>
+      ) : null}
+    </Card>
+  ) : null;
   const from = state.title ? (
     <Text20 testID="confirm-from" size={22} style={styles.center}>{withTitle(typed ? c.from_typed : c.from, state.title)}</Text20>
   ) : null;
@@ -428,7 +507,7 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
     </View>
   );
   const safe = <Text20>{copy.safe.money}</Text20>;
-  // 큰 글자 본문(대기열 44 H1): 제목 → 번호 카드(번호만) → 단서 줄 → 안심 줄 → 약관 줄·다른 번호 쓰기.
+  // 큰 글자 본문(대기열 44 H1): 제목 → 번호 카드(번호만) → (편지 카드) → 단서 줄 → 안심 줄 → 약관 줄·다른 번호 쓰기.
   //   320×640 200%에서 단서 줄(3줄)이 카드 안 번호 위에 있으면 번호 둘째 줄이 첫 화면 끝에 걸렸다(에뮬레이터 실측). 번호를 카드 첫 자리로 두고
   //   단서 줄은 카드 바로 아래로. 첫 화면 끝에 걸친 요소는 R-15 로 통째로 민다(제목·카드는 밀지 않음)
   const items: {key: string; node: React.ReactNode}[] = [
@@ -441,6 +520,7 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
         </View>
       ),
     },
+    ...(greetingCard ? [{key: 'greeting', node: greetingCard}] : []),
     ...(from ? [{key: 'from', node: from}] : []),
     {key: 'safe', node: safe},
     {
@@ -477,7 +557,7 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
       bottom={
         <>
           <View testID="confirm-legal-dock">{shortLegal ? <LegalShort /> : <LegalLine />}</View>
-          <BigButton label={c.yes} loading={busy} loadingLabel={c.busy} onPress={onYes} />
+          <BigButton label={primaryLabel} loading={busy} loadingLabel={c.busy} onPress={onYes} />
           {big ? null : other}
         </>
       }>
@@ -492,6 +572,7 @@ function ConfirmView({state, typed, onYes, onOther}: {state: Extract<ConnectStat
       ) : (
         <>
           {title}
+          {greetingCard}
           <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
             {from}
             {code}
@@ -534,4 +615,8 @@ const styles = StyleSheet.create({
   code: {letterSpacing: 6, textAlign: 'center', color: color.inkTitle},
   codeOneLine: {letterSpacing: 1},
   cardOneLine: {paddingHorizontal: 12}, // 한 줄 번호 칸 폭(320 폭에서 '123 456' 이 한 줄에 들게)
+  greetingHeadRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6},
+  greetingHeadCol: {flexDirection: 'column', alignItems: 'flex-start', rowGap: 6},
+  greetingBadge: {backgroundColor: ds.color.actionSoft, borderRadius: ds.radius.row, padding: 8},
+  greetingListenWrap: {gap: 8, marginTop: 4},
 });

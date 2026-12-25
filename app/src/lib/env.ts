@@ -1,4 +1,5 @@
 import {shareLink} from './childFormat';
+import {buildInviteUrl, type InviteGreetingKey, type InviteTitleKey} from '../shared/inviteGreeting';
 
 // 앱 환경 설정(공개 값만). 출처 우선순위(뒤가 앞을 덮음):
 //   1) DEFAULT_ENV: 아무 설정이 없을 때 = 로컬 + fake(서버 없이 화면 개발)
@@ -117,8 +118,15 @@ export function getAppEnv(): AppEnv {
   return cached;
 }
 
-// 공유 메시지 링크 https://{APP_LINK_HOST}/c#번호(리드 결정 N1: 도메인 원본은 APP_LINK_HOST 하나). 도메인이 없으면 null
-export function appShareLink(code: string): string | null {
+// 공유 메시지 링크 https://{APP_LINK_HOST}/c#번호 또는 #c=번호&t=호칭&g=인사(리드 결정 N1: 도메인 원본은 APP_LINK_HOST 하나). 도메인이 없으면 null
+export function appShareLink(
+  code: string,
+  opts?: {titleKey?: InviteTitleKey | null; greetingKey?: InviteGreetingKey | null},
+): string | null {
   const host = getAppEnv().APP_LINK_HOST;
-  return host ? shareLink(`https://${host}/c`, code) : null;
+  if (!host) {
+    return null;
+  }
+  const base = `https://${host}/c`;
+  return opts?.titleKey || opts?.greetingKey ? buildInviteUrl(base, code, opts) : shareLink(base, code);
 }

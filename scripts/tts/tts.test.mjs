@@ -89,6 +89,14 @@ test('오너 녹음 25문장 대본: 25건 모두 생성, 개인정보 위반 0,
   const wholeKey = (text) => normalizeSentence(splitSentences(text).join(' '));
   assert.equal(byId.get('17'), wholeKey(b.recall(copy.recall.question, copy.recall.hint)));
   assert.equal(byId.get('20'), wholeKey(b.done(copy.done.title, `${copy.done.stamped}.\n${copy.done.next_photo}`)));
+  assert.equal(byId.get('21'), wholeKey(`${copy.done.family_card}.`));
+  // [M-1] CourseDone 연결+동의(sharing) 읽기 문자열이 20번(완료 3문장) + 21번(가족 앨범 1문장)으로 빈틈없이 분할된다
+  const sharingSentences = splitSentences(
+    b.done(copy.done.title, `${copy.done.stamped}.\n${copy.done.next_photo}\n${copy.done.family_card}`),
+  );
+  assert.equal(sharingSentences.length, 4);
+  assert.equal(normalizeSentence(sharingSentences.slice(0, 3).join(' ')), byId.get('20'));
+  assert.equal(sharingSentences[3], byId.get('21'));
   assert.equal(byId.get('24'), wholeKey(`${copy.errors.offline.title}.\n${copy.errors.offline.body}.`));
   assert.equal(byId.get('25'), wholeKey(`${copy.connect.success}. 이제 매일 편지를 주고받아요.`));
 });

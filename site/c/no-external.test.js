@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const a = require('assert');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const platformJs = fs.readFileSync(path.join(__dirname, 'platform.js'), 'utf8');
 
 // 1) <a> 말고 다른 태그의 자원 속성이 외부(스킴 또는 //)를 가리키면 안 된다. 따옴표 종류·대소문자·따옴표 없음 모두.
 const tagAttr = /<(?!a[\s>])[a-z][^>]*?\b(?:src|srcset|href|action|poster|data|formaction)\s*=\s*["']?\s*(?:https?:)?\/\/[^\s"'>]*/gi;
@@ -17,8 +18,10 @@ const found = [
   ...(html.match(tagAttr) || []),
   ...(html.match(cssExternal) || []),
   ...(html.match(other) || []),
+  ...(platformJs.match(other) || []),
 ];
 a.deepStrictEqual(found, [], '외부 자원·요청: ' + found.join(' | '));
+a.strictEqual(/innerHTML/.test(html) || /innerHTML/.test(platformJs), false, 'XSS 방어: innerHTML 금지');
 
 // 시험 자체 점검: 흔한 우회 형태를 실제로 잡는지
 const bad = [

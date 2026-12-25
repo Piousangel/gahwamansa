@@ -9,23 +9,30 @@ import {getAppEnv} from '../env';
 import {
   EMPTY_INVITE_STORE,
   applyInvite,
-  codeFromInstallReferrer,
-  codeFromInviteLink,
   consumeInviteStore,
   familyCodeBanner,
+  inviteFromInstallReferrer,
+  inviteFromInviteLink,
   inviteLinkId,
   parseInviteStore,
   serializeInviteStore,
   type InviteStore,
   type PendingInvite,
 } from './inviteCode';
+import type {InviteGreetingKey, InviteTitleKey} from '../../shared/inviteGreeting';
 
 type InviteNative = {
   getReferrerOnce(): Promise<{referrer: string; clickTs: number} | null>;
   readStore(): Promise<string | null>;
   writeStore(value: string | null): Promise<void>;
 };
-export type InviteBanner = {visible: boolean; code: string | null; source: PendingInvite['source'] | null};
+export type InviteBanner = {
+  visible: boolean;
+  code: string | null;
+  source: PendingInvite['source'] | null;
+  greetingKey?: InviteGreetingKey;
+  titleKey?: InviteTitleKey;
+};
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 const native = (): Partial<InviteNative> | undefined =>
@@ -68,16 +75,33 @@ export async function readInstallReferrerOnce(): Promise<{invite: PendingInvite;
   }
   try {
     const r = await mod.getReferrerOnce();
-    const code = r ? codeFromInstallReferrer(r.referrer, r.clickTs, nowSec()) : null;
-    return code && r ? {invite: {code, source: 'referrer'}, clickTs: r.clickTs} : null;
+    const parsed = r ? inviteFromInstallReferrer(r.referrer, r.clickTs, nowSec()) : null;
+    if (!parsed || !r) {
+      return null;
+    }
+    const invite: PendingInvite = {
+      code: parsed.code,
+      source: 'referrer',
+      ...(parsed.greetingKey ? {greetingKey: parsed.greetingKey} : {}),
+      ...(parsed.titleKey ? {titleKey: parsed.titleKey} : {}),
+    };
+    return {invite, clickTs: r.clickTs};
   } catch {
     return null;
   }
 }
 
 function linkInvite(url: string | null | undefined): PendingInvite | null {
-  const code = url ? codeFromInviteLink(url, appLinkHost()) : null;
-  return code ? {code, source: 'app_link'} : null;
+  const parsed = url ? inviteFromInviteLink(url, appLinkHost()) : null;
+  if (!parsed) {
+    return null;
+  }
+  return {
+    code: parsed.code,
+    source: 'app_link',
+    ...(parsed.greetingKey ? {greetingKey: parsed.greetingKey} : {}),
+    ...(parsed.titleKey ? {titleKey: parsed.titleKey} : {}),
+  };
 }
 
 // 앱 수명 동안 한 번만(여러 번 불러도 같은 promise). 저장된 번호 복원 → 시작 링크(처리 ID 확인) → referrer

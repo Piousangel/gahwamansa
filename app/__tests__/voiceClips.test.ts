@@ -142,7 +142,8 @@ describe('audioCore + 미리 생성 음성', () => {
 
     const humanTable: Record<string, string> = {
       '사진을 보고 떠오른 말을 골라 주세요. 정답은 없어요.': '17.mp3',
-      '오늘 코스를 마쳤어요. 도장을 찍었어요. 내일 새 사진이 와요': '20.mp3',
+      '오늘 코스를 마쳤어요. 도장을 찍었어요. 내일 새 사진이 와요.': '20.mp3',
+      [`${copy.done.family_card}.`]: '21.mp3',
       '인터넷이 잠깐 끊겼어요. 연결되면 이어서 해요.': '24.mp3',
       '연결됐어요. 이제 매일 편지를 주고받아요.': '25.mp3',
     };
@@ -163,6 +164,21 @@ describe('audioCore + 미리 생성 음성', () => {
       await flush();
       expect(a.isSpeaking()).toBe(false);
     }
+
+    // [M-1] CourseDone 연결+동의(sharing) 읽기: 20번(완료 3문장) → 21번(가족 앨범 1문장) 순차 클립 매칭
+    const doneSharingText = b.done(
+      copy.done.title,
+      `${copy.done.stamped}.\n${copy.done.next_photo}\n${copy.done.family_card}`,
+    );
+    expect(await a.speak(doneSharingText, {screenReader: false})).toBe('spoken');
+    await flush();
+    expect(clips.pending.map(p => p.asset)).toEqual(['20.mp3']);
+    clips.pending.shift()!.end(true);
+    await flush();
+    expect(clips.pending.map(p => p.asset)).toEqual(['21.mp3']);
+    clips.pending.shift()!.end(true);
+    await flush();
+    expect(a.isSpeaking()).toBe(false);
     expect(tts.speak).not.toHaveBeenCalled();
   });
 });

@@ -74,25 +74,25 @@ const marginTop = (id: string): number => StyleSheet.flatten(screen.getByTestId(
 
 describe('배율별 배치', () => {
   // 경계(리드 결정 M1 = 1.6): 문턱을 1.51 로 내리면 1.59 가, 1.75 로 올리면 1.6 이 실패한다
-  test.each([1, 1.5, 1.59])('글자 %s배: 시안 순서 그대로 — 마운트 → 제목 → 본문 → 읽어 주세요, 마운트 위 여백 8', async scale => {
+  test.each([1, 1.5, 1.59])('글자 %s배: 시안 순서 그대로 — 마운트 → 제목 → 본문 → 가족 앨범 카드 → 읽어 주세요, 마운트 위 여백 8', async scale => {
     mockFontScale = scale;
     await toDone3();
-    expect(ids()).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text', 'p7-item-read']);
+    expect(ids()).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text', 'p7-item-family', 'p7-item-read']);
     expect(marginTop('p7-mount')).toBe(P7_MOUNT.margin.top);
   });
 
-  test.each([1.6, 1.8, 2])('글자 %s배: 제목 → 본문 → 마운트 → 읽어 주세요, 마운트 위 여백은 테이프·기울임 넘침보다 크게(20)', async scale => {
+  test.each([1.6, 1.8, 2])('글자 %s배: 제목 → 본문 → 마운트 → 가족 앨범 카드 → 읽어 주세요, 마운트 위 여백은 테이프·기울임 넘침보다 크게(20)', async scale => {
     mockFontScale = scale;
     await toDone3();
-    expect(ids()).toEqual(['p7-item-title', 'p7-item-text', 'p7-item-mount', 'p7-item-read']);
+    expect(ids()).toEqual(['p7-item-title', 'p7-item-text', 'p7-item-mount', 'p7-item-family', 'p7-item-read']);
     expect(marginTop('p7-mount')).toBe(P7_MOUNT.margin.afterBody);
     expect(P7_MOUNT.margin.afterBody).toBeGreaterThan(-P7_MOUNT.tape.top); // 테이프(-12)가 마운트 칸 위로 나가지 않게
   });
 
-  test('4단계 200%: 「가족에게 건넸어요」 줄 없이 3단계와 같은 순서(제목 → 둘째 줄 → 마운트 → 읽어 주세요)', async () => {
+  test('4단계 200%: 「가족에게 건넸어요」 줄 없이 3단계와 같은 순서(제목 → 둘째 줄 → 마운트 → 가족 앨범 카드 → 읽어 주세요)', async () => {
     mockFontScale = 2;
     await toDone4();
-    expect(ids()).toEqual(['p7-item-title', 'p7-item-text', 'p7-item-mount', 'p7-item-read']);
+    expect(ids()).toEqual(['p7-item-title', 'p7-item-text', 'p7-item-mount', 'p7-item-family', 'p7-item-read']);
     expect(screen.queryByText('가족에게 건넸어요')).toBeNull();
   });
 
@@ -115,6 +115,7 @@ describe('R-15 (320×640 200% 실측 높이)', () => {
       lay('p7-item-title', 0, 97); // 12~109
       lay('p7-item-text', 0, 160); // 125~285 → 첫 화면
       lay('p7-item-mount', 0, 287); // 301~588 → 446 에 걸림
+      lay('p7-item-family', 0, 110);
       lay('p7-item-read', 0, 64);
     });
     // 고치기 전(마운트 → 제목 → 본문): 본문이 413~573 으로 걸려 통째로 밀렸다(첫 화면에 제목만)

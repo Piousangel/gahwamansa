@@ -152,6 +152,16 @@ const DOCK_CASES: Case[] = [
     dock: {primary: {label: copy.done.button, onPress: noop}},
   },
   {
+    name: 'P1c 프리필 편지 연결 확인(연결하고 편지 열기 + 짧은 약관 고지, B2 M-2)',
+    screen: 'ConnectScreen',
+    variant: 'step',
+    audience: 'elder',
+    dock: {
+      primary: {label: copy.connect_confirm.yes_letter, onPress: noop},
+      note: {text: copy.legal.agree_parent_short},
+    },
+  },
+  {
     name: 'P4 사진 보기(다 봤어요 하나, 시안 ds4c)',
     screen: 'PhotoStep',
     variant: 'step',

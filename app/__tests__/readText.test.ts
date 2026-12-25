@@ -52,7 +52,18 @@ describe('readTextBuilders(copy tts.read)', () => {
     expect(splitSentences(b.done(copy.done.title, '도장을 찍었어요.\n내일 새 사진이 와요'))).toEqual([
       '오늘 코스를 마쳤어요.',
       '도장을 찍었어요.',
-      '내일 새 사진이 와요',
+      '내일 새 사진이 와요.',
+    ]);
+    // [M-1] 개행 문장 경계 보존: 완료 문구와 가족 앨범 안내 사이에 독립 문장 분리(TTS 400ms 쉼·20/21 클립 매칭)
+    expect(
+      splitSentences(
+        b.done(copy.done.title, `${copy.done.stamped}.\n${copy.done.next_photo}\n${copy.done.family_card}`),
+      ),
+    ).toEqual([
+      '오늘 코스를 마쳤어요.',
+      '도장을 찍었어요.',
+      '내일 새 사진이 와요.',
+      `${copy.done.family_card}.`,
     ]);
   });
 });

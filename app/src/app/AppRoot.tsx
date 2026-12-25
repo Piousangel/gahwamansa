@@ -281,7 +281,15 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
     startInviteSources().catch(() => {});
     return subscribeInvite(setInvite);
   }, []);
-  const prefill = invite.visible && invite.code && invite.source ? {code: invite.code, source: invite.source} : undefined;
+  const prefill =
+    invite.visible && invite.code && invite.source
+      ? {
+          code: invite.code,
+          source: invite.source,
+          ...(invite.greetingKey ? {greetingKey: invite.greetingKey} : {}),
+          ...(invite.titleKey ? {titleKey: invite.titleKey} : {}),
+        }
+      : undefined;
   const boot = useBootActive();
   const hold = boot || waiting;
   const [slow, setSlow] = useState(false);

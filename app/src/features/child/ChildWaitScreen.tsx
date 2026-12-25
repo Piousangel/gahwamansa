@@ -14,8 +14,15 @@ import {appCopy, copy, withTitle} from '../../copy/copy';
 import {formatCode} from '../../ui/codeInputLogic';
 import {useBootLoading} from '../../app/splash';
 import {childErrorMessage} from '../../shared/childError';
-import {buildShareMessage, codeA11y, formatExpiry} from '../../lib/childFormat';
+import {codeA11y, formatExpiry} from '../../lib/childFormat';
 import {appShareLink} from '../../lib/env';
+import {
+  buildInviteShareMessage,
+  DEFAULT_INVITE_GREETING,
+  titleKeyFromLabel,
+  type InviteGreetingKey,
+} from '../../shared/inviteGreeting';
+import {InviteGreetingPicker} from '../../shared/InviteGreetingPicker';
 import {useNotifyPermission} from './useNotifyPermission';
 import {useChildNotifyAsk} from './ChildNotifyPrompt';
 import {useChildWaitState} from './useChildWaitState';
@@ -47,6 +54,7 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
   const [renewed, setRenewed] = useState(false); // 이 화면에서 지난 번호 대신 새 번호를 만들었다
   // UX U12: 공유 창에서 돌아오면 안내 한 줄, 주 버튼은 '다시 보내기'로(새 번호를 또 만들지 않게)
   const [sent, setSent] = useState(false);
+  const [greetingKey, setGreetingKey] = useState<InviteGreetingKey>(DEFAULT_INVITE_GREETING);
   const [copied, setCopied] = useState(0); // 감사 L2: 번호 카드 위 '복사했어요' 띠(2초)
   useEffect(() => {
     if (!copied) {
@@ -133,7 +141,18 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
   const send = () => {
     if (code) {
       track(api, 'invite_share_tapped', {channel: 'share_sheet'}); // AC-05: Android 는 어느 앱으로 보냈는지 알 수 없다
-      Share.share({message: buildShareMessage(copy.code.share, copy.safe.money, code.code, formatExpiry(code.expiresAt), appShareLink(code.code))})
+      const titleKey = titleKeyFromLabel(title);
+      const link = appShareLink(code.code, {titleKey, greetingKey});
+      const message = buildInviteShareMessage({
+        share: copy.code.share,
+        safe: copy.safe.money,
+        code: code.code,
+        expiry: formatExpiry(code.expiresAt),
+        link,
+        greetingKey,
+        titleLabel: title,
+      });
+      Share.share({message})
         .then(r => {
           if (r?.action !== Share.dismissedAction) {
             // 공유 창에서 돌아왔다. RN Android Share 는 창이 열리는 순간 늘 sharedAction 으로 끝나(dismissedAction 없음) 앱을 고르지 않고
@@ -276,6 +295,14 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
           </Card>
         ) : null}
         {code && big ? notifyRow : null}
+        {code ? (
+          <InviteGreetingPicker
+            value={greetingKey}
+            onChange={setGreetingKey}
+            titleLabel={title}
+            testID="wait-greeting-picker"
+          />
+        ) : null}
         {error ? (
           <View accessibilityLiveRegion="polite" style={styles.group}>
             <Text role="body">{error.title}</Text>
@@ -285,7 +312,9 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
         {expired ? null : (
           <View style={styles.steps} testID="wait-steps" onLayout={fold.onBlock}>
             <View onLayout={fold.onItem(0)} testID="wait-steps-title" style={fold.gapStyle(0)}>
-              <Heading level={2}>{w.steps_title}</Heading>
+              <Text role="bodyLg" accessibilityRole="header">
+                {w.steps_title}
+              </Text>
             </View>
             {w.steps.map((s, i) => (
               <View key={s} style={[styles.step, fold.gapStyle(i + 1)]} onLayout={fold.onItem(i + 1)} testID={`wait-step-${i + 1}`}>

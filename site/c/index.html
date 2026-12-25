@@ -10,9 +10,9 @@
 <link rel="icon" href="data:,">
 <title>가화만사성 연결 번호</title>
 <style>
-  /* 동결 시안 docs/design/v3/web/C_page.dc.html 1:1 계열을 유지하되 보조색은 라이트/다크 모두 WCAG AAA(7:1+) 대비를 맞춘다 */
-  :root{--bg:#F6F3EE;--ink:#4E2F14;--btn:#744821;--sub:#6B421D;--line:#E3D5C5;--on-btn:#FFFFFF;--focus:#2B1706}
-  @media (prefers-color-scheme:dark){:root{--bg:#1c1a16;--ink:#f1ece0;--btn:#ffb069;--sub:#cdbfa6;--line:#3c372e;--on-btn:#2b1a08;--focus:#ffe0b2}}
+  /* 동결 시안 docs/design/v3/web/C_page.dc.html 1:1 계열을 유지하되 보조색·편지 카드는 라이트/다크 모두 WCAG AAA(7:1+) 대비를 맞춘다 */
+  :root{--bg:#F6F3EE;--card:#FFFDF9;--ink:#4E2F14;--btn:#744821;--sub:#6B421D;--line:#E3D5C5;--on-btn:#FFFFFF;--focus:#2B1706}
+  @media (prefers-color-scheme:dark){:root{--bg:#1c1a16;--card:#25211b;--ink:#f1ece0;--btn:#ffb069;--sub:#cdbfa6;--line:#3c372e;--on-btn:#2b1a08;--focus:#ffe0b2}}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -26,6 +26,9 @@
   .body{flex:1;display:flex;flex-direction:column;gap:18px;padding:28px 24px}
   main:focus{outline:none}
   h1{margin:0;font-family:'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:700;font-size:1.75rem;line-height:1.35;color:var(--ink);text-align:center;text-wrap:balance}
+  .letter{background:var(--card);border:2px solid var(--btn);border-radius:16px;padding:18px 20px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px;text-align:center}
+  .letter-label{margin:0;font-size:1.125rem;line-height:1.4;font-weight:700;color:var(--sub)}
+  .letter-body{margin:0;font-size:1.5rem;line-height:1.45;font-weight:700;color:var(--ink)}
   .code{font-family:'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:700;font-size:min(3rem,13vw);letter-spacing:min(6px,1.5vw);color:var(--ink);text-align:center;line-height:1.2;font-variant-numeric:tabular-nums}
   .btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:4.5rem;padding:12px 20px;border-radius:999px;
        background:var(--btn);color:var(--on-btn);border:3px solid var(--btn);box-shadow:0 4px 12px rgba(116,72,33,.18);
@@ -38,15 +41,15 @@
   .foot{margin-top:auto;padding:16px 20px;font-size:1rem;line-height:1.6;color:var(--sub);border-top:1px solid var(--line)}
   .foot a{color:inherit;display:inline-block;min-height:48px;min-width:48px;max-width:100%;padding:10px 6px;line-height:1.4;vertical-align:middle;text-underline-offset:.2em;text-decoration-thickness:2px}
   [hidden]{display:none !important}
-  @media (forced-colors:active){.btn{border:2px solid ButtonText}}
+  @media (forced-colors:active){.btn,.letter{border:2px solid ButtonText}}
 </style>
 </head>
 <body>
 <!--
   카톡 초대 링크 안내 페이지 /c — 초안(배포 전 체크리스트: 스파이크 문서 6절). 시안: docs/design/v3/web/C_page.dc.html
-  링크 https://<도메인>/c#123456 — 번호는 URL 조각(#)이라 서버 접근 기록에 남지 않는다. 이 페이지도 번호를 URL 쿼리에 싣지 않는다.
+  링크 https://<도메인>/c#123456 또는 #c=123456&t=mom&g=morning — 번호·닫힌 인사 키는 URL 조각(#)이라 서버 접근 기록에 남지 않는다. 이 페이지도 쿼리에 싣지 않는다.
   - Android: [가화만사성 앱에서 열기] = intent://<도메인>/c#Intent;scheme=https;package=…;S.code=번호;S.browser_fallback_url=<Play+referrer>;end
-    (조각 자리를 #Intent 가 쓰므로 번호는 엑스트라 S.code → 앱 MainActivity 가 조각으로 옮김). 사용자가 눌러야 동작(자동 이동 안 함).
+    (조각 자리를 #Intent 가 쓰므로 번호·닫힌 키는 엑스트라 S.code/S.t/S.g → 앱 MainActivity 가 조각으로 옮김). 사용자가 눌러야 동작(자동 이동 안 함).
     눌렀는데 2.5초 지나도 이 페이지가 그대로면 "설치 전" 화면으로 바꾼다.
   - 그 밖(또는 앱이 안 열림): [Play 스토어에서 받기] = Play 링크 referrer=code%3D번호 → 설치 후 첫 실행에 Install Referrer 로 번호가 들어감
   - iPhone·iPad(데스크톱 UA 포함): Play 버튼 대신 "준비 중" 안내 + 번호. 데스크톱: 휴대폰에서 열라는 안내 + 번호. 판별은 platform.js
@@ -80,6 +83,10 @@
   <main id="main-content" class="body" tabindex="-1">
     <h1>가족이 보낸 연결 번호예요</h1>
     <div id="has-code" hidden>
+      <section class="letter" id="greeting-card" aria-labelledby="greeting-label" hidden>
+        <p class="letter-label" id="greeting-label">가족이 보낸 첫 편지</p>
+        <p class="letter-body" id="greeting-text"></p>
+      </section>
       <div class="code" id="code" aria-label="연결 번호"></div>
       <div id="state-open" hidden>
         <a class="btn" id="open-app" href="#"><span>가화만사성 앱에서 열기</span></a>
@@ -126,24 +133,76 @@
   var PACKAGE = 'com.bumojasik.app';      // Play 에 있는 건 production 뿐
   // ----------------------------------
   var PLAY = 'https://play.google.com/store/apps/details?id=' + PACKAGE;
+  var FALLBACK_GREETINGS = {
+    morning: '매일 아침 인사 나눌게요',
+    together: '사진 보며 옛날 얘기 들려주세요',
+    miss_you: '보고 싶어서 만들었어요',
+    healthy: '오늘도 편안한 하루 보내세요',
+    thanks: '늘 고마워요, 자주 소식 전할게요',
+    love_you: '사랑해요, 함께 이야기 나눠요'
+  };
+  var FALLBACK_TITLES = {
+    mom: '엄마', dad: '아빠', mother: '어머니', father: '아버지',
+    grandma: '할머니', grandpa: '할아버지', parents: '부모님'
+  };
 
+  function own(obj, key) {
+    return typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
+  }
   function normalize(raw) {
     var s = String(raw || '').replace(/[\s-]/g, '');
     return /^\d{6}$/.test(s) ? s : null;
   }
-  function readCode() {
-    var h = location.hash ? location.hash.slice(1) : '';
-    try { h = decodeURIComponent(h); } catch (e) { return null; }
-    return normalize(h);
+  function safeDecode(s) {
+    try { return decodeURIComponent(String(s).replace(/\+/g, ' ')); } catch (e) { return null; }
   }
-  function playUrl(code) {
+  function fallbackParse(rawHash) {
+    var h = rawHash && rawHash.charAt(0) === '#' ? rawHash.slice(1) : String(rawHash || '');
+    if (!h || h.length > 256) return null;
+    var dec = safeDecode(h);
+    if (dec === null) return null;
+    var legacy = normalize(dec);
+    if (legacy) return { code: legacy, titleKey: null, greetingKey: null };
+    var query = h.indexOf('=') >= 0 ? h : dec;
+    if (query.indexOf('=') < 0) return null;
+    var parts = query.split('&'), code = null, t = null, g = null;
+    for (var i = 0; i < parts.length; i++) {
+      var eq = parts[i].indexOf('=');
+      if (eq <= 0) continue;
+      var k = safeDecode(parts[i].slice(0, eq)), v = safeDecode(parts[i].slice(eq + 1));
+      if (k === null || v === null) continue;
+      if (k === 'c') code = normalize(v);
+      else if (k === 't' && own(FALLBACK_TITLES, v)) t = v;
+      else if (k === 'g' && own(FALLBACK_GREETINGS, v)) g = v;
+    }
+    return code ? { code: code, titleKey: t, greetingKey: g } : null;
+  }
+  function readInvite() {
+    var raw = location.hash || '';
+    if (window.GahwaPlatform && window.GahwaPlatform.parseInviteHash) {
+      return window.GahwaPlatform.parseInviteHash(raw);
+    }
+    return fallbackParse(raw);
+  }
+  function formatGreeting(greetingKey, titleKey) {
+    if (window.GahwaPlatform && window.GahwaPlatform.formatInviteGreeting) {
+      return window.GahwaPlatform.formatInviteGreeting(greetingKey, titleKey);
+    }
+    if (!own(FALLBACK_GREETINGS, greetingKey)) return null;
+    var t = own(FALLBACK_TITLES, titleKey) ? FALLBACK_TITLES[titleKey] : null;
+    return t ? t + ', ' + FALLBACK_GREETINGS[greetingKey] : FALLBACK_GREETINGS[greetingKey];
+  }
+  function playUrl(inv) {
+    if (!inv || !inv.code) return PLAY;
     // referrer 값 자체를 한 번 인코딩: referrer=code%3D123456 (Play 가 풀어 앱에 "code=123456" 으로 준다)
-    return code ? PLAY + '&referrer=' + encodeURIComponent('code=' + code) : PLAY;
+    var ref = 'code=' + inv.code + (inv.titleKey ? '&t=' + inv.titleKey : '') + (inv.greetingKey ? '&g=' + inv.greetingKey : '');
+    return PLAY + '&referrer=' + encodeURIComponent(ref);
   }
-  function intentUrl(code) {
-    // 번호는 엑스트라로만(쿼리에 싣지 않음: intent 를 못 읽는 웹뷰가 https 로 바꿔 로드해도 서버 기록에 번호가 없게)
+  function intentUrl(inv) {
+    // 번호·닫힌 키는 엑스트라로만(쿼리에 싣지 않음: intent 를 못 읽는 웹뷰가 https 로 바꿔 로드해도 서버 기록에 번호가 없게)
+    var extras = ';S.code=' + inv.code + (inv.titleKey ? ';S.t=' + inv.titleKey : '') + (inv.greetingKey ? ';S.g=' + inv.greetingKey : '');
     return 'intent://' + HOST + '/c#Intent;scheme=https;package=' + PACKAGE +
-      ';S.code=' + code + ';S.browser_fallback_url=' + encodeURIComponent(playUrl(code)) + ';end';
+      extras + ';S.browser_fallback_url=' + encodeURIComponent(playUrl(inv)) + ';end';
   }
   function show(id) { document.getElementById(id).hidden = false; }
   function hide(id) { document.getElementById(id).hidden = true; }
@@ -152,15 +211,22 @@
   var platform = window.GahwaPlatform
     ? window.GahwaPlatform.detectPlatform(navigator.userAgent, navigator.maxTouchPoints)
     : (/Android/i.test(navigator.userAgent) ? 'android' : 'desktop');
-  var code = readCode();
-  if (!code) {
+  var invite = readInvite();
+  if (!invite) {
     show('no-code');
     show('nc-' + platform);
     if (platform === 'android') document.getElementById('install-plain').href = PLAY;
     else if (platform === 'desktop') wireAsAndroid();
     return;
   }
+  var code = invite.code;
   show('has-code');
+  var greetingText = invite.greetingKey ? formatGreeting(invite.greetingKey, invite.titleKey) : null;
+  if (greetingText) {
+    // 닫힌 프리셋 문구만 textContent 로 삽입(XSS 원천 차단)
+    document.getElementById('greeting-text').textContent = '“' + greetingText + '”';
+    show('greeting-card');
+  }
   // 번호는 textContent 로만(조각 값은 외부 입력 — HTML 로 넣지 않는다). 읽기 좋게 3·3
   document.getElementById('code').textContent = code.slice(0, 3) + ' ' + code.slice(3);
   if (platform !== 'android') {
@@ -177,21 +243,21 @@
       links[i].addEventListener('click', function (e) {
         e.preventDefault();
         hide('state-desktop'); hide('nc-desktop');
-        if (code) startAndroid(); else { show('nc-android'); document.getElementById('install-plain').href = PLAY; }
+        if (invite) startAndroid(); else { show('nc-android'); document.getElementById('install-plain').href = PLAY; }
       });
     }
   }
   function startAndroid() {
-  document.getElementById('install').href = playUrl(code);
-  var open = document.getElementById('open-app');
-  open.href = intentUrl(code);
-  show('state-open');
-  open.addEventListener('click', function () {
-    // 앱으로 넘어가면 페이지가 가려진다. 2.5초 뒤에도 보이면 설치 전으로 본다
-    setTimeout(function () {
-      if (document.visibilityState === 'visible') { hide('state-open'); show('state-install'); }
-    }, 2500);
-  });
+    document.getElementById('install').href = playUrl(invite);
+    var open = document.getElementById('open-app');
+    open.href = intentUrl(invite);
+    show('state-open');
+    open.addEventListener('click', function () {
+      // 앱으로 넘어가면 페이지가 가려진다. 2.5초 뒤에도 보이면 설치 전으로 본다
+      setTimeout(function () {
+        if (document.visibilityState === 'visible') { hide('state-open'); show('state-install'); }
+      }, 2500);
+    });
   }
 })();
 </script>

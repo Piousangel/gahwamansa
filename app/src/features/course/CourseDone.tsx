@@ -4,8 +4,9 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useBackAction} from '../../app/BackBar';
 import {useSession} from '../../app/session';
-import {Button, DsScreen, Text} from '../../ui/ds';
+import {Button, Card, DsScreen, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
+import {Icon} from '../../ui/assets/icons';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {copy} from '../../copy/copy';
 import {kstWeekdayIndex, kstYmd, stampsFromDates} from './stamps';
@@ -91,8 +92,9 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 처음 코스를 마친 날(없으면 오늘로 기록). 음원이 없어도 기록해야 나중에 음원이 풀렸을 때 첫날 판정이 맞다
   const [firstDoneDay] = useState(() => prefs().noteFirstDoneDay(kstYmd()));
   useBackAction(toHome);
-  const {fontScale} = useWindowDimensions();
+  const {width, fontScale} = useWindowDimensions();
   const large = fontScale >= 1.5;
+  const compact = large || width <= 320;
   const bodyFirst = p7BodyFirst(fontScale);
 
   const titleNode = useRef<unknown>(null);
@@ -261,10 +263,30 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       : !linked
         ? d.unlinked_body.replace('. ', '.\n')
         : `${firstStamp ? d.first_stamp : d.stamped}.\n${d.next_photo}`;
-  const read = useReadAloudAction(ttsText.done(d.title, body ?? d.body));
+  const baseSpokenBody = body ?? d.body;
+  const read = useReadAloudAction(
+    ttsText.done(d.title, sharing ? `${baseSpokenBody}\n${d.family_card}` : baseSpokenBody),
+  );
   const strip = showWeekStrip() && days ? <WeekStampStrip key="week" testID="p7-week" days={days} /> : null;
-  // 본문 묶음(R-15 접힘 경계): 마운트 → 제목 → 도장 줄 → 둘째 줄 → 읽어 주세요. 첫 요소(from 1)는 밀지 않는다.
-  // 글자 1.6배 이상이면 제목 → 본문 → 마운트 → 읽어 주세요 순서로 바꾼다(대기열 33, FS 200% '숨기지 말고 순서만' 선례): 마운트가 274(캡션 3줄 114)라
+  const familyCard = sharing ? (
+    <Card key="family" tone="outlined" testID="done-family-card">
+      <View style={compact ? styles.familyHeadCol : styles.familyHeadRow} testID="done-family-head">
+        {compact ? null : (
+          <View style={styles.familyBadge} testID="done-family-icon">
+            <Icon name="icon-mail" size={24} color={ds.color.info} />
+          </View>
+        )}
+        <Text role="sub" tone="muted" testID="done-family-title">
+          {d.family_card_title}
+        </Text>
+      </View>
+      <Text role="bodyLg" testID="done-family-body">
+        {d.family_card}
+      </Text>
+    </Card>
+  ) : null;
+  // 본문 묶음(R-15 접힘 경계): 마운트 → 제목 → 도장 줄 → 둘째 줄 → (가족 앨범 카드) → 읽어 주세요. 첫 요소(from 1)는 밀지 않는다.
+  // 글자 1.6배 이상이면 제목 → 본문 → 마운트 → (가족 앨범 카드) → 읽어 주세요 순서로 바꾼다(대기열 33, FS 200% '숨기지 말고 순서만' 선례): 마운트가 274(캡션 3줄 114)라
   // 320·360×640 에서 제목 뒤 남는 칸이 30뿐이고 본문(120~160)이 통째로 접힘 아래로 갔다. 캡션을 두 줄로 줄여도 38만 늘어 본문이 들지 않는다.
   // 이때 마운트는 R-15 대로 통째로 접힘 아래로 간다(스크롤하면 사진·도장·AI 고지가 함께 보인다)
   const mount = <AlbumMount key="mount" photoUrl={content?.photo?.image_url ?? null} large={large} motion={mountMotion(v, mode === 'full')} afterBody={bodyFirst} />;
@@ -287,6 +309,7 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       {body ? <Text role="bodyLg" style={styles.center}>{body}</Text> : null}
     </Animated.View>,
     ...(bodyFirst ? [mount] : []),
+    ...(familyCard ? [familyCard] : []),
     ...(read.allowed
       ? [
           <View key="read" testID="done-read-aloud" style={styles.readWrap}>
@@ -376,6 +399,9 @@ const styles = StyleSheet.create({
   // 위 여백은 margin 으로(묶음 안 padding 은 useFoldGap 의 위치 계산에 들어가지 않아 접힘 판정이 어긋난다 — 에뮬레이터 실측 11-20)
   body: {gap: BODY_GAP, marginTop: ds.space.group},
   center: {textAlign: 'center'},
+  familyHeadRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6},
+  familyHeadCol: {flexDirection: 'column', alignItems: 'flex-start', rowGap: 6},
+  familyBadge: {backgroundColor: ds.color.actionSoft, borderRadius: ds.radius.row, padding: 8},
   readWrap: {alignItems: 'center', gap: 8},
   monthLine: {alignSelf: 'center'}, // Q13 한 줄도 나머지 P7 내용처럼 가운데(#309 QA-2 L2)
 });
