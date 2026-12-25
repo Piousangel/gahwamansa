@@ -14,6 +14,8 @@ export const ONCE_FIRST_ANSWER_VIEWED_KEY = 'pref_evt_once_child_first_answer_vi
 export const MONTH_PREVIEW_KEY = 'p7_month_preview_v1';
 // B안 Phase B1: 어르신 홈 '오늘의 가족 편지' 카드에 유지할 최근 수신 응원 로컬 캐시(DB 변경 0, 계정별 격리)
 export const LAST_CHEER_KEY = 'last_cheer_v1';
+// B안 Phase B3-1: 오프라인 음성·사진 전송 대기열(계정별 격리, 로그아웃·계정 삭제 시 100% 파기)
+export const MEDIA_OUTBOX_KEY = 'outbox_media_v1';
 const ACCOUNT_KEYS = [
   SEEN_PARENTS_KEY,
   PAID_INTEREST_KEY,
@@ -23,6 +25,7 @@ const ACCOUNT_KEYS = [
   ONCE_FIRST_ANSWER_VIEWED_KEY,
   MONTH_PREVIEW_KEY,
   LAST_CHEER_KEY,
+  MEDIA_OUTBOX_KEY,
 ];
 
 export const accountKey = (base: string, tag: string) => `${base}:${tag}`;

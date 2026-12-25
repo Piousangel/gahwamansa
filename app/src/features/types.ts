@@ -7,8 +7,26 @@ import type {MyTermsStatus, RecordTermsResult} from '../api/contract/terms';
 import type {DeleteScope} from '../api/contract/deleteScope';
 import type {MonthItem} from '../api/contract/month';
 import type {CourseStep, SavePassOnResult, SaveRecallResult, TodayFiveSteps, PassOnKey} from '../api/contract/fiveSteps';
+import type {
+  FamilyLetter,
+  ParentLatestLetter,
+  ParentVoiceReply,
+  SaveParentVoiceReplyInput,
+  SaveParentVoiceReplyResult,
+  SendFamilyLetterInput,
+  SendFamilyLetterResult,
+} from '../api/contract/familyLetters';
 export type {DeleteScope};
 export type {MonthItem};
+export type {
+  FamilyLetter,
+  ParentLatestLetter,
+  ParentVoiceReply,
+  SaveParentVoiceReplyInput,
+  SaveParentVoiceReplyResult,
+  SendFamilyLetterInput,
+  SendFamilyLetterResult,
+};
 
 // 서버 RPC 형태와 맞춤 (리드 확인: 2026-11-17)
 export type CreateFamilyResult = {family_id: string; profile_id: string};
@@ -177,4 +195,10 @@ export interface Api {
   recordTermsAgreement(termsVersion: string, privacyVersion: string): Promise<RecordTermsResult>;
   // needs_reagree 만 쓴다(다시 동의 화면을 띄울지는 법률·리드 결정)
   myTermsStatus(): Promise<MyTermsStatus>;
+  // B안 Phase B3-1(0073, 계약 api/contract/familyLetters.ts, 기능 스위치 voicePhotoLetters 기본 꺼짐)
+  sendFamilyLetter(input: SendFamilyLetterInput): Promise<SendFamilyLetterResult>;
+  getParentLatestLetter(): Promise<ParentLatestLetter>;
+  markFamilyLettersRead(ids: string[] | null): Promise<number>;
+  saveParentVoiceReply(input: SaveParentVoiceReplyInput): Promise<SaveParentVoiceReplyResult>;
+  getChildVoiceReplies(days?: number): Promise<ParentVoiceReply[]>;
 }

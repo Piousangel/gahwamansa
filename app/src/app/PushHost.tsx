@@ -29,7 +29,8 @@ type Pending = {
   at: number;
   tag: string | null | undefined;
 };
-const isChildKind = (k: PushKind) => k === 'parent_connected' || k === 'parent_reconnected' || k === 'parent_first_answer';
+const isChildKind = (k: PushKind) =>
+  k === 'parent_connected' || k === 'parent_reconnected' || k === 'parent_first_answer' || k === 'parent_voice_reply';
 const tagOf = (api: {accountTag(): Promise<string | null>}) => api.accountTag().catch(() => null);
 
 // 푸시 조립(AU-04): 채널 만들기 · 토큰 등록·갱신 · 어르신 N1 띄우기 · 알림 탭 라우팅(U1·AC-03) · push_opened.

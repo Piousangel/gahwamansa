@@ -11,7 +11,7 @@ export const ANDROID_PUSH_CHANNEL_ID: AndroidPushChannel = 'daily';
 
 /** 서버 push_channel(p_kind) 과 같은 대응 */
 export function pushChannelFor(kind: PushKind): AndroidPushChannel {
-  return kind === 'daily' ? 'daily' : kind === 'cheer_arrived' ? 'cheer' : 'family';
+  return kind === 'daily' ? 'daily' : kind === 'cheer_arrived' || kind === 'family_letter' ? 'cheer' : 'family';
 }
 
 export {PUSH_KINDS, type PushKind};

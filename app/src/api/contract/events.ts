@@ -23,7 +23,15 @@ export const EVENT_NAMES = [
 export type EventName = (typeof EVENT_NAMES)[number];
 
 /** 0033 push_copy.kind = 0034 push_kind. 알림 종류. */
-export const PUSH_KINDS = ['daily', 'cheer_arrived', 'parent_connected', 'parent_reconnected', 'parent_first_answer'] as const; // 0052 parent_first_answer(자녀 첫 답 알림)
+export const PUSH_KINDS = [
+  'daily',
+  'cheer_arrived',
+  'parent_connected',
+  'parent_reconnected',
+  'parent_first_answer', // 0052 parent_first_answer(자녀 첫 답 알림)
+  'family_letter', // 0073 B3-1 자녀 → 어르신 가족 편지
+  'parent_voice_reply', // 0073 B3-1 어르신 → 자녀 1탭 음성 답장
+] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
 /** 문자열 속성: 키별 허용 값(서버 event_prop_ok 의 '^(a|b)$' 목록과 같음). */

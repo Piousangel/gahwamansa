@@ -9,7 +9,7 @@ import {spawn} from 'node:child_process';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {LEGAL_APPROVED_CHEER_KEYS} from './cheer-legal-approved.mjs';
-import {PRE_0060_CHEER_KEYS, applyPlan, checkTargetAccepts, parseCheerKeys, planCheers, readContractCheerKeys} from './push-copy-plan.mjs';
+import {PRE_0060_CHEER_KEYS, applyPlan, checkTargetAccepts, parseCheerKeys, planCheers, planPushCopyRows, readContractCheerKeys} from './push-copy-plan.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const copy = JSON.parse(readFileSync(join(root, 'docs/team/copy.ko.json'), 'utf8'));
@@ -128,4 +128,31 @@ test('대상 대조가 맞으면(local) 그 뒤에야 대상 DB 확인 요청을
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /0060\(cheer_key_ok\) 없음\(4키만 받음\)/);
   assert.ok(r.hits >= 1);
+});
+
+test('planPushCopyRows(0073 M-4): family_letter(자리값 0)·parent_voice_reply({호칭}만) optional 적재 및 자리값 검증', () => {
+  // 현재 copy.ko.json에는 family_letter·parent_voice_reply 문구가 없으므로 optional로 조용히 건너뛴다
+  const base = planPushCopyRows(copy.push);
+  assert.deepEqual(base.problems, []);
+  assert.ok(base.skippedOptional.includes('family_letter'));
+  assert.ok(base.skippedOptional.includes('parent_voice_reply'));
+
+  // 정상 문구 추가 시 적재 대상에 포함
+  const withB3 = planPushCopyRows({
+    ...copy.push,
+    family_letter: {title: '가족이 보낸 편지가 왔어요', body: '따뜻한 편지를 열어 보세요'},
+    parent_voice_reply: {title: '{호칭}의 목소리가 왔어요', body: '앨범에서 {호칭}의 목소리를 들어 보세요'},
+  });
+  assert.deepEqual(withB3.problems, []);
+  assert.ok(withB3.rows.some((r) => r.kind === 'family_letter'));
+  assert.ok(withB3.rows.some((r) => r.kind === 'parent_voice_reply'));
+
+  // family_letter 자리값 금지 + parent_voice_reply {호칭} 외 자리값 금지
+  const badVars = planPushCopyRows({
+    ...copy.push,
+    family_letter: {title: '{호칭}께 편지가 왔어요', body: '열어 보세요'},
+    parent_voice_reply: {title: '{호칭}의 목소리', body: '{시각}에 보낸 목소리'},
+  });
+  assert.ok(badVars.problems.some((m) => m.includes('push.family_letter: 자리값 금지')));
+  assert.ok(badVars.problems.some((m) => m.includes('push.parent_voice_reply: {호칭} 외 자리값 금지')));
 });

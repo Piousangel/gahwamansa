@@ -3,13 +3,14 @@
 //   켜져 있어도 서버가 지원해야(get_today_content.five_steps_supported 0061·four_steps_supported 0067 둘 다) 4단계로 돈다 — 표지가 없으면 3단계 폴백(#290).
 //   이 폴백이 안전장치다: staging 에 0067 이 반영되기 전 빌드도 3단계로 그대로 돈다(__tests__/fiveStepsOff.test.tsx 가 기본 켬 + 표지 없음/있음 둘 다 고정).
 // - 끄는 길: staging·개발 빌드의 개발자 메뉴(DevMenuHost — production 번들에는 들어가지 않는다, 3단계 폴백 시험용). 메뉴가 기기에 남긴 값을 앱 시작 때 다시 읽는다.
-export type FeatureName = 'fiveSteps' | 'familyLetterHome' | 'weeklyAlbumCard';
+export type FeatureName = 'fiveSteps' | 'familyLetterHome' | 'weeklyAlbumCard' | 'voicePhotoLetters';
 type Flags = Record<FeatureName, boolean>;
 
 export const FEATURE_DEFAULTS: Readonly<Flags> = Object.freeze({
   fiveSteps: true,
   familyLetterHome: true,
   weeklyAlbumCard: true,
+  voicePhotoLetters: false, // B안 Phase B3: 1탭 음성 답장·사진/음성 편지 — Staging·오너 게이트(G3) 전 기본 꺼짐
 });
 
 let flags: Flags = {...FEATURE_DEFAULTS};

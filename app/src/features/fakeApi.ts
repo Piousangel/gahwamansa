@@ -5,6 +5,19 @@ import type {
   Api, ChildParent, HistoryItem, LatestAnswer, LoginMethod, MonthItem, ParentHistory, RedeemResult, SendCheerResult, StepName, TodayContent,
 } from './types';
 import {isCheerKey, type MyCheers} from '../api/contract/cheers';
+import {
+  clampVoiceReplyDays,
+  FAMILY_LETTER_DAILY_LIMIT,
+  isFamilyPhotoPath,
+  isFamilyVoicePath,
+  isVoiceDurationMs,
+  PARENT_VOICE_REPLY_DAILY_LIMIT,
+  type FamilyLetter,
+  type ParentLatestLetter,
+  type ParentVoiceReply,
+  type SaveParentVoiceReplyResult,
+  type SendFamilyLetterResult,
+} from '../api/contract/familyLetters';
 import type {HistoryDay} from '../api/contract/history';
 import {CONSENT_VERSIONS, type FailReason} from '../copy/copy';
 import {pairShort} from '../lib/childFormat';
@@ -88,6 +101,13 @@ export type FakeOptions = {
   noRecall?: boolean; // 그날 ② 보기가 없음(recall.options = [])
   skippedSteps?: StepName[]; // 오늘 이미 넘긴 단계
   failFiveSave?: number; // saveRecall·savePassOn 이 처음 N번 실패(오프라인)
+  // ── B안 Phase B3-1(0073 가족 편지·어르신 음성 답장) ──
+  letterDailyLimit?: number; // 기본 3
+  voiceReplyDailyLimit?: number; // 기본 3
+  familyLetters?: FamilyLetter[]; // 초기 수신 가족 편지 목록
+  voiceReplies?: ParentVoiceReply[]; // 초기 어르신 음성 답장 목록
+  failFamilyLetter?: number; // sendFamilyLetter·getParentLatestLetter 처음 N번 오프라인 실패
+  failVoiceReply?: number; // saveParentVoiceReply·getChildVoiceReplies 처음 N번 오프라인 실패
 };
 export type FakeParent = {
   parentId?: string;
@@ -158,6 +178,15 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
   const cheersSent = new Map<string, number>();
   // 서버 0059: 같은 자녀의 같은 request_id 면 새로 넣지 않고 처음 결과(성공한 응원)를 돌려준다
   const cheerByRequest = new Map<string, SendCheerResult>();
+  // 서버 0073: 가족 편지·어르신 음성 답장 상태
+  let failFamilyLetter = opts.failFamilyLetter ?? 0;
+  let failVoiceReply = opts.failVoiceReply ?? 0;
+  const letterSentToday = new Map<string, number>();
+  const letterByRequest = new Map<string, SendFamilyLetterResult>();
+  let storedLetters: FamilyLetter[] = [...(opts.familyLetters ?? [])];
+  let voiceRepliesToday = 0;
+  const voiceReplyByRequest = new Map<string, SaveParentVoiceReplyResult>();
+  let storedVoiceReplies: ParentVoiceReply[] = [...(opts.voiceReplies ?? [])];
   const many = (opts.parents ?? []).map((p, i) => ({...p, parentId: p.parentId ?? `parent-${i + 1}`}));
   // 기본 어르신 한 명(가족 호칭을 그대로 쓴다)
   const single = (): ChildParent => {
@@ -299,9 +328,9 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       if (!linked) {
         throw new ServerError('parent_preview_child_view', 'parent_required', 'P0001');
       }
-      const me = parentList()[0];
+      const selfParent = parentList()[0];
       return {
-        summary: {parentTitle, shared: me.shared, latest: me.latest, parents: [me]},
+        summary: {parentTitle, shared: selfParent.shared, latest: selfParent.latest, parents: [selfParent]},
         history: historyList().slice(0, 1),
       };
     },
@@ -420,6 +449,10 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       }
       steps.clear();
       consented = false;
+      storedVoiceReplies = [];
+      voiceRepliesToday = 0;
+      voiceReplyByRequest.clear();
+      storedLetters = [];
       // #181 재확인 L: 서버는 계정을 지우면 profiles 행이 없어 같은 uid 라도 'used'(0028 226~231행은 프로필이 있을 때만 ok).
       // fake 는 지운 뒤 다음 익명 계정으로 바뀐 것으로 본다(me 새 값) + 연결 끊김
       me = `${me}-after-delete`;
@@ -617,6 +650,7 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       savedLabel = null;
       recallSaved = null;
       passOnSaved = null;
+      storedVoiceReplies = [];
     },
     async getMyCheers() {
       if (opts.failCheers) {
@@ -667,6 +701,160 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
     },
     async myTermsStatus() {
       return {needsReagree: agreedTerms.size === 0};
+    },
+    // B안 Phase B3-1(0073): 가족 편지·어르신 음성 답장 4종 RPC 흉내
+    async sendFamilyLetter(input): Promise<SendFamilyLetterResult> {
+      if (failFamilyLetter > 0) {
+        failFamilyLetter -= 1;
+        throw new OfflineError('offline');
+      }
+      if (!isCheerKey(input.messageKey)) {
+        return {ok: false, reason: 'invalid_key'};
+      }
+      const photoPath = input.photoPath ?? null;
+      const voicePath = input.voicePath ?? null;
+      const voiceDurationMs = input.voiceDurationMs ?? null;
+      if ((voicePath === null) !== (voiceDurationMs === null)) {
+        return {ok: false, reason: 'invalid_voice_duration'};
+      }
+      if (voiceDurationMs !== null && !isVoiceDurationMs(voiceDurationMs)) {
+        return {ok: false, reason: 'invalid_voice_duration'};
+      }
+      if (photoPath !== null && !isFamilyPhotoPath(photoPath)) {
+        return {ok: false, reason: 'invalid_media_path'};
+      }
+      if (voicePath !== null && !isFamilyVoicePath(voicePath)) {
+        return {ok: false, reason: 'invalid_media_path'};
+      }
+      const target = parentList().find(x => x.parentId === input.parentId);
+      if (!target) {
+        return {ok: false, reason: 'invalid_target'};
+      }
+      if (!target.connected) {
+        return {ok: false, reason: 'disconnected'};
+      }
+      const seen = input.requestId ? letterByRequest.get(input.requestId) : undefined;
+      if (seen) {
+        return seen;
+      }
+      const n = letterSentToday.get(input.parentId) ?? 0;
+      if (n >= (opts.letterDailyLimit ?? FAMILY_LETTER_DAILY_LIMIT)) {
+        return {ok: false, reason: 'daily_limit'};
+      }
+      letterSentToday.set(input.parentId, n + 1);
+      const letterId = `letter-${input.parentId}-${n + 1}`;
+      const record: FamilyLetter = {
+        id: letterId,
+        messageKey: input.messageKey,
+        photoPath,
+        voicePath,
+        voiceDurationMs,
+        sentAt: new Date().toISOString(),
+        readAt: null,
+      };
+      storedLetters = [record, ...storedLetters];
+      const res: SendFamilyLetterResult = {ok: true, letterId};
+      if (input.requestId) {
+        letterByRequest.set(input.requestId, res);
+      }
+      return res;
+    },
+    async getParentLatestLetter(): Promise<ParentLatestLetter> {
+      if (failFamilyLetter > 0) {
+        failFamilyLetter -= 1;
+        throw new OfflineError('offline');
+      }
+      if (!linked) {
+        throw new ServerError('get_parent_latest_letter', 'parent_required', 'P0001');
+      }
+      const cutoff = Date.now() - 31 * 86400e3;
+      const recent = storedLetters
+        .filter(l => {
+          const ts = Date.parse(l.sentAt);
+          return Number.isFinite(ts) && ts >= cutoff;
+        })
+        .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
+      return {
+        unreadCount: recent.filter(l => l.readAt === null).length,
+        letter: recent[0] ?? null,
+      };
+    },
+    async markFamilyLettersRead(ids): Promise<number> {
+      if (failFamilyLetter > 0) {
+        failFamilyLetter -= 1;
+        throw new OfflineError('offline');
+      }
+      if (!linked) {
+        throw new ServerError('mark_family_letters_read', 'parent_required', 'P0001');
+      }
+      const nowIso = new Date().toISOString();
+      let changed = 0;
+      storedLetters = storedLetters.map(l => {
+        if (l.readAt === null && (ids === null || ids.includes(l.id))) {
+          changed += 1;
+          return {...l, readAt: nowIso};
+        }
+        return l;
+      });
+      return changed;
+    },
+    async saveParentVoiceReply(input): Promise<SaveParentVoiceReplyResult> {
+      if (failVoiceReply > 0) {
+        failVoiceReply -= 1;
+        throw new OfflineError('offline');
+      }
+      if (!linked) {
+        throw new ServerError('save_parent_voice_reply', 'parent_required', 'P0001');
+      }
+      if (!consented) {
+        return {ok: false, reason: 'consent_required'};
+      }
+      if (!isVoiceDurationMs(input.durationMs)) {
+        return {ok: false, reason: 'invalid_voice_duration'};
+      }
+      if (!isFamilyVoicePath(input.voicePath)) {
+        return {ok: false, reason: 'invalid_media_path'};
+      }
+      const seen = input.requestId ? voiceReplyByRequest.get(input.requestId) : undefined;
+      if (seen) {
+        return seen;
+      }
+      if (voiceRepliesToday >= (opts.voiceReplyDailyLimit ?? PARENT_VOICE_REPLY_DAILY_LIMIT)) {
+        return {ok: false, reason: 'daily_limit'};
+      }
+      voiceRepliesToday += 1;
+      const sessionDate = todayKst();
+      const replyId = `voice-reply-${voiceRepliesToday}`;
+      const meParent = parentList()[0];
+      const record: ParentVoiceReply = {
+        id: replyId,
+        parentId: meParent?.parentId ?? 'parent-1',
+        parentTitle: meParent?.title ?? parentTitle,
+        sessionDate,
+        voicePath: input.voicePath,
+        durationMs: input.durationMs,
+        sentAt: new Date().toISOString(),
+      };
+      storedVoiceReplies = [record, ...storedVoiceReplies];
+      const res: SaveParentVoiceReplyResult = {ok: true, replyId, sessionDate};
+      if (input.requestId) {
+        voiceReplyByRequest.set(input.requestId, res);
+      }
+      return res;
+    },
+    async getChildVoiceReplies(days): Promise<ParentVoiceReply[]> {
+      if (failVoiceReply > 0) {
+        failVoiceReply -= 1;
+        throw new OfflineError('offline');
+      }
+      const windowDays = clampVoiceReplyDays(days);
+      const parents = parentList();
+      const consentedIds = new Set(parents.filter(p => p.shared).map(p => p.parentId));
+      const todayMs = Date.parse(`${todayKst()}T00:00:00Z`);
+      const minDateMs = todayMs - (windowDays - 1) * 86400e3;
+      return storedVoiceReplies
+        .filter(r => consentedIds.has(r.parentId) && Date.parse(`${r.sessionDate}T00:00:00Z`) >= minDateMs)
+        .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
     },
   };
 }

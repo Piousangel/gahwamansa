@@ -16,6 +16,7 @@ import {ChildParent, isOffline, LoginMethod, PARENT_TITLES} from '../types';
 import {useChildSummary} from '../../shared/useChildData';
 import {FamilyPushRow} from './FamilyPushRow';
 import {clearAccountKeys} from '../../lib/accountStore';
+import {clearMediaOutbox} from '../../lib/mediaOutbox';
 import {defaultStore} from '../../lib/kvStore';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 import {track} from '../track';
@@ -166,6 +167,7 @@ export function ChildSettings() {
         setModalError(failText(e)); // 대화상자 안에 알린다
       }
     } finally {
+      await clearMediaOutbox(tag); // B3 M-3: 로그아웃 시 대기 중 로컬 임시 미디어 파일 즉시 파기(실패해도 계속)
       await clearAccountKeys(defaultStore(), tag); // 리뷰 M4·재검토 R2: signOut 이 실패해도 이 계정의 기기 기억값은 정리
     }
   };
