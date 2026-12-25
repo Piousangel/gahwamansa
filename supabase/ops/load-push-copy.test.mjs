@@ -130,22 +130,23 @@ test('대상 대조가 맞으면(local) 그 뒤에야 대상 DB 확인 요청을
   assert.ok(r.hits >= 1);
 });
 
-test('planPushCopyRows(0073 M-4): family_letter(자리값 0)·parent_voice_reply({호칭}만) optional 적재 및 자리값 검증', () => {
-  // 현재 copy.ko.json에는 family_letter·parent_voice_reply 문구가 없으므로 optional로 조용히 건너뛴다
+test('planPushCopyRows(0073 M-4 · GAP-S2): family_letter(자리값 0)·parent_voice_reply({호칭}만) 등록 적재, optional 건너뛰기 및 자리값 검증', () => {
+  // copy.ko.json에 N5(family_letter)·N6(parent_voice_reply) 문구가 등록되어 적재 대상에 포함된다
   const base = planPushCopyRows(copy.push);
   assert.deepEqual(base.problems, []);
-  assert.ok(base.skippedOptional.includes('family_letter'));
-  assert.ok(base.skippedOptional.includes('parent_voice_reply'));
+  assert.ok(!base.skippedOptional.includes('family_letter'));
+  assert.ok(!base.skippedOptional.includes('parent_voice_reply'));
+  const fl = base.rows.find((r) => r.kind === 'family_letter');
+  const pvr = base.rows.find((r) => r.kind === 'parent_voice_reply');
+  assert.ok(fl && fl.title && fl.body);
+  assert.ok(pvr && pvr.title && pvr.body);
 
-  // 정상 문구 추가 시 적재 대상에 포함
-  const withB3 = planPushCopyRows({
-    ...copy.push,
-    family_letter: {title: '가족이 보낸 편지가 왔어요', body: '따뜻한 편지를 열어 보세요'},
-    parent_voice_reply: {title: '{호칭}의 목소리가 왔어요', body: '앨범에서 {호칭}의 목소리를 들어 보세요'},
-  });
-  assert.deepEqual(withB3.problems, []);
-  assert.ok(withB3.rows.some((r) => r.kind === 'family_letter'));
-  assert.ok(withB3.rows.some((r) => r.kind === 'parent_voice_reply'));
+  // 선택 종류가 비어 있을 때는 optional로 조용히 건너뛴다
+  const {family_letter: _fl, parent_voice_reply: _pvr, ...withoutB3} = copy.push;
+  const skipped = planPushCopyRows(withoutB3);
+  assert.deepEqual(skipped.problems, []);
+  assert.ok(skipped.skippedOptional.includes('family_letter'));
+  assert.ok(skipped.skippedOptional.includes('parent_voice_reply'));
 
   // family_letter 자리값 금지 + parent_voice_reply {호칭} 외 자리값 금지
   const badVars = planPushCopyRows({

@@ -51,3 +51,5 @@ export function resetFeaturesForTest() {
 export const DEV_FEATURE_KEY = 'dev_feature_four_steps';
 /** 읽지 않는 옛 키(기록용 — 시험이 '무시'를 고정한다) */
 export const LEGACY_DEV_FEATURE_KEY = 'dev_feature_five_steps';
+/** B3 Staging QA용 개발자 메뉴 키(staging·local 개발 빌드만 읽고 쓴다. production 번들에는 DevMenuHost 구현이 없다) */
+export const DEV_VOICE_PHOTO_LETTERS_KEY = 'dev_feature_voice_photo_letters';
