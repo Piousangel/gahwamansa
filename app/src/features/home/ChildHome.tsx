@@ -1,11 +1,11 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {AppState, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
 import {useSession} from '../../app/session';
 import {TopBar} from '../../ui/TopBar';
-import {AudienceProvider, Button, Card, Choice, DsScreen, Heading, Sheet, StateView, Text, type DockProps} from '../../ui/ds';
+import {AudienceProvider, Button, Card, Choice, DsScreen, Heading, Sheet, StateView, Text, type ButtonHandle, type DockProps} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import type {IconName} from '../../ui/assets/icons';
 import {useToast} from '../../ui/Toast';
@@ -26,6 +26,9 @@ import {ChildHomeEmpty, useEmptyFold} from './ChildHomeEmpty';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {MonthList, useMonthFold} from '../../shared/MonthList';
 import {useBusyLatch} from '../../ui/useBusyLatch';
+import {isFeatureOn, subscribeFeatures} from '../../lib/features';
+import {buildWeeklyAlbumCard, weeklySourcesFromSummary} from '../../shared/weeklyAlbumCard';
+import {WeeklyAlbumCardSheet, WeeklyAlbumEntry} from './WeeklyAlbumCard';
 
 /** 접힘 단위 이름: 카드는 어르신마다, 큰 글자 응원 버튼은 하나(N51) */
 const CHEER_UNIT = 'cheer';
@@ -55,16 +58,30 @@ export function ChildHome() {
   const {api} = useSession();
   const {info, error, loading, load} = useChildSummary();
   const [sheet, setSheet] = useState(false);
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [weeklyMounted, setWeeklyMounted] = useState(false);
+  const openWeekly = () => {
+    setWeeklyMounted(true);
+    setWeeklyOpen(true);
+  };
   const cheerButton = useRef<React.ComponentRef<typeof import('react-native').Pressable>>(null); // 시트가 닫히면 화면 읽기 포커스를 이 버튼으로(PR #93 M1)
+  const weeklyButton = useRef<ButtonHandle | null>(null);
+  const weeklyCardOn = useSyncExternalStore(subscribeFeatures, () => isFeatureOn('weeklyAlbumCard'), () => isFeatureOn('weeklyAlbumCard'));
   const {busy: making, begin: beginMaking, end: endMaking} = useBusyLatch(); // 같은 틱 두 번 누름(중복 번호 발급·이전 번호 무효화) 차단(AP-14)
   const {show} = useToast();
   const {send, sending} = useSendCheer(api, load, cheerButton); // 토스트가 닫히면 초점을 응원 보내기로(#158 리뷰 M)
   useBootLoading(loading && !info && !error); // 앱 시작 중이면 스플래시 대기 화면이 덮는다
 
-  const list = info ? cards(info) : [];
+  const list = useMemo(() => (info ? cards(info) : []), [info]);
   const many = list.length > 1;
   const reachable = list.filter(p => p.connected && p.parentId); // 옛 서버(parent_id 없음)면 보낼 대상이 없다
   const dup = findTitleDup(list);
+  const weeklyCard = useMemo(() => buildWeeklyAlbumCard(weeklySourcesFromSummary(list)), [list]);
+  const showWeeklyEntry =
+    weeklyCardOn &&
+    !!info &&
+    !error &&
+    list.some(p => p.shared && (!!p.latest || (Array.isArray(p.month) && p.month.length > 0)));
   // C4 첫날 빈 상태 안 B(#59): 연결된 분이 모두 보여 주기로 했고 아직 고른 답이 없을 때(첫날). 나누지 않음·연결 끊김은 기존 카드
   //   리뷰 L1: 연결 0명(새 계약 parents 빈 배열)이면 옛 계약 호환 가짜 한 분(parentId '')이 생긴다 → 빈 상태 B 의 '보시면 보여요' 약속은 틀리므로 기존 카드
   const firstDay = !!info && info.parents.length > 0 && list.every(p => p.parentId && p.connected && p.shared && !p.latest);
@@ -233,6 +250,10 @@ export function ChildHome() {
             {/* 기획 v2.1 Q2: 카드 아래 '최근 한 달 고르신 것'(서버 0068 month 가 있는 분만 — v5 면 그리지 않아 지금 화면 그대로).
                 첫날 빈 상태(예시 카드)와 겹치지 않게 그때는 그리지 않는다 */}
             {firstDay ? null : <MonthList parents={list} fold={monthFold.fold} />}
+            {/* B안 Phase B4-A: 9:16 주간 가족 앨범 공유 카드 진입(공유 중인 답이 있을 때만, 첫날 빈 상태 제외) */}
+            {!firstDay && showWeeklyEntry ? (
+              <WeeklyAlbumEntry testID="child-home-weekly-entry" buttonRef={weeklyButton} onOpen={openWeekly} />
+            ) : null}
           </>
         )}
         {/* 받기 전(로딩)·카드가 없을 때는 본문 끝 */}
@@ -253,6 +274,9 @@ export function ChildHome() {
           />
         </Sheet>
       </AudienceProvider>
+      {weeklyMounted ? (
+        <WeeklyAlbumCardSheet visible={weeklyOpen} card={weeklyCard} onClose={() => setWeeklyOpen(false)} returnFocusRef={weeklyButton} />
+      ) : null}
     </View>
   );
 }

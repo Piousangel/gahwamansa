@@ -302,6 +302,28 @@
       "title": "{호칭} 폰과 연결됐어요",
       "body": "고르신 답을 보여 줄지는 {호칭}께서 정해요",
       "view": "보기"
+    },
+    "weekly_card": {
+      "_src": "B안 Phase B4-A: 자녀용 9:16 주간 가족 앨범 공유 카드 (금지어·PII·스트릭 압박 0)",
+      "entry_title": "이번 주 우리 집 앨범 카드",
+      "entry_sub": "부모님과 나눈 이야기를 한 장으로 나눠요",
+      "entry_button": "앨범 카드 보기",
+      "sheet_title": "이번 주 우리 집 앨범",
+      "sheet_sub": "가족 단톡방에 따뜻하게 나눌 수 있어요",
+      "brand_header": "가화만사성 · 우리 집 앨범",
+      "title_many": "이번 주 우리 집 이야기",
+      "days_line": "이번 주 {n}일 이야기를 나눴어요",
+      "summary_line": "이번 주도 가족과 따뜻한 이야기를 나눴어요",
+      "empty_badge": "첫 이야기를 기다려요",
+      "empty_title": "이번 주 우리 집 앨범",
+      "empty_body": "부모님이 둘 중 하나를 고르시면 따뜻한 주간 앨범 카드가 여기에 채워져요",
+      "empty_share_reason": "이번 주 고르신 답이 생기면 나눌 수 있어요",
+      "share_button": "가족에게 카드 나누기",
+      "sharing": "나누는 중이에요",
+      "shared_done": "가족과 나눌 준비를 마쳤어요",
+      "share_failed": "나누기 창이 열리지 않았어요. 잠시 뒤에 다시 눌러 주세요",
+      "highlights_title": "이번 주 고르신 이야기",
+      "signature": "가화만사성 · 우리 집 앨범"
     }
   },
   "settings": {
