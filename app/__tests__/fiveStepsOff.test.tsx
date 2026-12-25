@@ -100,7 +100,8 @@ describe.each(PATHS)('3단계 폴백 — $name', path => {
     await press('다 봤어요');
     await waitFor(() => screen.getByTestId('date-line'));
     // ③ 뒤가 아니라 ① 뒤: 다음은 둘 중 고르기, '오늘은 여기까지'는 3단계에 없다
-    expect(within(screen.getByTestId('screen-dock')).getByText('둘 중 고르기')).toBeTruthy();
+    expect(within(screen.getByTestId('step-now-row')).getByText('둘 중 고르기')).toBeTruthy();
+    expect(within(screen.getByTestId('screen-dock')).getByText('이어서 놀이하기')).toBeTruthy();
     await pressCourseNext();
     await waitFor(() => screen.getByLabelText('둘 중 고르기, 3단계 중 2단계'));
     expect(screen.queryByText('오늘은 넘어갈게요')).toBeNull(); // P5 넘어가기는 5단계에서만
@@ -145,7 +146,8 @@ describe.each(PATHS)('3단계 폴백 — $name', path => {
   test('QA-1 M1: 기록에 5단계 이름(recall)이 섞여 있어도 옛 3단계 기준 — 다 마침 제목과 다음 단계 버튼이 함께 나오지 않는다', async () => {
     await home({completedSteps: ['photo', 'recall', 'question']});
     expect(screen.queryByTestId('course-done-title')).toBeNull();
-    expect(within(screen.getByTestId('screen-dock')).getByText('낱말 쓰기')).toBeTruthy();
+    expect(within(screen.getByTestId('step-now-row')).getByText('낱말 쓰기')).toBeTruthy();
+    expect(within(screen.getByTestId('screen-dock')).getByText('이어서 놀이하기')).toBeTruthy();
     expect(screen.queryByTestId('step-wait-recall')).toBeNull();
   });
 });
@@ -170,7 +172,8 @@ test('기본 켬 + 서버 표지 둘 다 있음(0061·0067) → 4단계: 스위�
   await waitFor(() => screen.getByLabelText('사진 보기, 4단계 중 1단계'));
   await press('다 봤어요');
   await waitFor(() => screen.getByTestId('date-line'));
-  expect(within(screen.getByTestId('screen-dock')).getByText('떠올려 보기')).toBeTruthy();
+  expect(within(screen.getByTestId('step-now-row')).getByText('떠올려 보기')).toBeTruthy();
+  expect(within(screen.getByTestId('screen-dock')).getByText('이어서 놀이하기')).toBeTruthy();
   expect(s.rec.mock.calls.map(c2 => [c2[0], c2[2]?.skipped])).toEqual([['photo', false]]); // 4단계 경로의 3인자 기록(옛 2인자 아님)
 });
 

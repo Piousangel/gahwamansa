@@ -4,10 +4,26 @@
 //   지울 수 있는 타입 문법만 쓴다(enum·namespace·매개변수 속성 금지).
 
 /** copy tts.read 문장 틀 */
-export type ReadTemplates = {photo: string; question: string; word: string; cheer: string};
+export type ReadTemplates = {
+  photo: string;
+  question: string;
+  word: string;
+  cheer: string;
+  letter?: string;
+  recall?: string;
+  done?: string;
+};
 
 const fill = (tpl: string, vars: Record<string, string>): string =>
   Object.keys(vars).reduce((s, k) => s.split(`{${k}}`).join(vars[k]), tpl);
+
+const endSentence = (s: string): string => {
+  const trimmed = s.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return /[.?!。？！…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+};
 
 /** 화면별 읽을 글. 응원은 여러 개면 줄바꿈으로 이어 문장마다 나눠 읽게 한다. */
 export function readTextBuilders(t: ReadTemplates) {
@@ -16,6 +32,11 @@ export function readTextBuilders(t: ReadTemplates) {
     question: (prompt: string, a: string, b: string) => fill(t.question, {질문: prompt, 선택지1: a, 선택지2: b}),
     word: (word: string, letters: string[]) => fill(t.word, {낱말: word, 글자들: letters.join(', ')}),
     cheer: (lines: string | string[]) => fill(t.cheer, {응원: Array.isArray(lines) ? lines.join('\n') : lines}),
+    letter: (body: string) => fill(t.letter ?? '오늘 가족이 보낸 따뜻한 편지예요. {내용}', {내용: body.trim()}).trim(),
+    recall: (question: string, hint: string) =>
+      fill(t.recall ?? '{질문} {안내}', {질문: endSentence(question), 안내: endSentence(hint)}).trim(),
+    done: (title: string, body: string) =>
+      fill(t.done ?? '{제목} {내용}', {제목: endSentence(title), 내용: body.replace(/\n+/g, ' ').trim()}).trim(),
   };
 }
 

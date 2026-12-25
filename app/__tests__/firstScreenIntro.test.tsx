@@ -53,7 +53,7 @@ test('글자 150%(감사 M4): 기능 3줄은 숨기고 소개 한 줄은 남긴�
   await measure(328, 400);
   expect(screen.queryByText(INTRO[0], {includeHiddenElements: true})).toBeNull();
   expect(screen.getByText('하루 한 장, 우리 집 앨범')).toBeTruthy();
-  expect(screen.getByText('이 휴대폰은 누구 거예요?')).toBeTruthy();
+  expect(screen.getByText('쓰실 분을 골라 주세요')).toBeTruthy();
 });
 
 test('셋째 항목은 두 줄이 되어도 확정 문구를 유지한다, 소개에 판단어 「취향」은 없다(기획 v2.1 Q1·#298 QA-3 M3)', async () => {
@@ -121,12 +121,12 @@ test('N52: 소개 제목·역할 단추 설명도 끝 어절을 붙인다(읽기
   expect(screen.getAllByTestId('intro-title').map(t => [t.props.children].flat().join(''))).toEqual(['하루 한 장, 우리\u00A0집\u00A0앨범']);
 });
 
-test('D-45: 질문 제목도 마지막 두 어절을 붙여 "이 휴대폰은 / 누구 거예요?"로 꺾인다(200%·320dp 에서 "거예요?"만 남지 않게)', async () => {
+test('D-45: 질문 제목도 마지막 두 어절을 붙여 "쓰실 분을 / 골라 주세요"로 꺾인다(200%·320dp 에서 "주세요"만 남지 않게)', async () => {
   render(<AppRoot api={createFakeApi()} />);
-  const q = screen.getByRole('header', {name: /휴대폰은 누구/});
+  const q = screen.getByRole('header', {name: /쓰실 분을 골라/});
   const text = [q.props.children].flat().join('');
-  expect(text).toBe('이 휴대폰은 누구\u00A0거예요?');
+  expect(text).toBe('쓰실 분을 골라\u00A0주세요');
   // 읽는 글자는 같다(NBSP 는 빈칸으로 읽힌다) — 시험·화면 읽기에서 문구 그대로 찾힌다
-  expect(screen.getByText('이 휴대폰은 누구 거예요?')).toBeTruthy();
+  expect(screen.getByText('쓰실 분을 골라 주세요')).toBeTruthy();
 });
 

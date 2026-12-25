@@ -97,14 +97,14 @@ test('번호 칸: 지금 쓸 칸이 강조되고, 키는 볼록(흰 면+테두�
 
 test('C0 v4 BackLink: \'처음으로\'(자녀 48 이상), 첫 화면에는 없다', async () => {
   render(<AppRoot api={createFakeApi()} />);
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   expect(screen.queryByTestId('back-link')).toBeNull();
   await press(/자녀 휴대폰이에요/); // 자녀 로그인 첫 화면(소셜 버튼)
   const back = await waitFor(() => screen.getByRole('link', {name: '처음으로'}));
   const st = back.props.style;
   expect(StyleSheet.flatten(typeof st === 'function' ? st({pressed: false}) : st).minHeight).toBeGreaterThanOrEqual(48);
   await act(async () => fireEvent.press(back));
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
 });
 
 test('하드웨어 뒤로가기도 이전 바와 같다(자녀 이메일 -> 로그인 방법 -> 역할 선택)', async () => {
@@ -113,7 +113,7 @@ test('하드웨어 뒤로가기도 이전 바와 같다(자녀 이메일 -> 로�
   await back();
   await waitFor(() => screen.getByRole('button', {name: '카카오 로그인'}));
   await back();
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
 });
 
 test('인증번호 단계의 이전은 이메일 단계로', async () => {
@@ -135,7 +135,7 @@ test('어르신 번호 화면의 뒤로는 역할 선택(처음으로), 설정�
   render(<AppRoot api={createFakeApi()} />);
   await press(/부모님 휴대폰이에요/);
   await act(async () => fireEvent.press(await waitFor(() => screen.getByLabelText('처음으로'))));
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
 });
 
 test('설정의 이전은 코스 홈으로', async () => {

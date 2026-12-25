@@ -23,7 +23,7 @@ const WARM_TIMEOUT_MS = 120000;
 // 재발 검사: __tests__/mockIsolation.test.ts(테스트 파일이 예열 함수를 직접 부르면 실패)
 async function warmAppRoot() {
   const r = render(<AppRoot api={createFakeApi()} />);
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'), {timeout: WARM_TIMEOUT_MS - 5000});
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'), {timeout: WARM_TIMEOUT_MS - 5000});
   r.unmount();
 }
 

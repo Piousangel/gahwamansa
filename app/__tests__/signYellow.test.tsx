@@ -101,7 +101,7 @@ test('② 렌더: 첫 화면·코스 홈·P4·설정·자녀 홈에 Sign 밖 노
   // R-22 화면당 팻말 1개도 같은 화면에서 센다(예외는 자녀 지난 날 목록 카드만 — __tests__/childPastSignPair)
   const look = (k: string) => (seen[k] = [...yellowNodes(screen.root as unknown as Node, inSign), ...signViolations(screen.root)]);
   render(<AppRoot api={createFakeApi()} />);
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   look('첫 화면');
   screen.unmount();
   render(<AppRoot api={createFakeApi({linked: true, consented: true})} role="parent" restore />);

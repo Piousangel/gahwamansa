@@ -28,10 +28,10 @@ test('P3#1 위 줄: 날짜 + 오른쪽 설정 링크(64 터치), 본문에 큰 �
   await waitFor(() => screen.getByText('가족에게 답 보여 주기'));
 });
 
-test('P3 v4: 스티치는 화면당 1곳(시안 ds4b), P3#9 주 버튼은 지금 단계 이름(시안 copy 10절, QA 11-17)', async () => {
+test('P3 v4: 스티치는 화면당 1곳(시안 ds4b), P3#9 주 버튼은 행동유도형 CTA(오늘 3분 놀이 시작하기)', async () => {
   await toHomeConsented(createFakeApi({consented: true}));
   expect(screen.getAllByTestId('stitch', {includeHiddenElements: true})).toHaveLength(1);
-  expect(within(screen.getByTestId('screen-dock')).getByRole('button', {name: '사진 보기'})).toBeTruthy();
+  expect(within(screen.getByTestId('screen-dock')).getByRole('button', {name: '오늘 3분 놀이 시작하기'})).toBeTruthy();
 });
 
 test('P3#6·8 지금 단계 라벨 뒤 테이프, 대기 행은 한 줄(상태 글자 보통 굵기·inkSub)', () => {

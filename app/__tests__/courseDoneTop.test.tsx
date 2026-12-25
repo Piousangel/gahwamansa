@@ -82,7 +82,7 @@ describe('다 마친 순간 코스 홈을 맨 위로(완료 제목·도장이 �
   test('내리지 않은 홈(맨 위)에서 다 마치면 맨 위(0)로만 — 다른 위치로 움직이지 않는다', async () => {
     const scrollTo = scrollMock();
     await home({completedSteps: ['photo', 'recall', 'question']});
-    await layHome(10, 60); // ④ 226~286 → 첫 화면 안, 내리지 않음
+    await layHome(10, 45); // 편지 카드 + ①~④ = 283 <= 300 → 첫 화면 안, 내리지 않음
     fireEvent.press(screen.getByTestId('course-stop'));
     await waitFor(() => screen.getByText('알겠어요'));
     expect(scrollTo.mock.calls).toEqual([[{y: 0, animated: true}]]);

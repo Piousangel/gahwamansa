@@ -92,7 +92,7 @@ describe.each(COURSE_PATHS)('$name', path => {
     await waitFor(() => screen.getByText('가족에게 받은 번호를 써 주세요'));
     await press('오늘 코스로');
     await waitFor(() => screen.getByTestId('date-line'));
-    expect(screen.queryByText('이 휴대폰은 누구 거예요?')).toBeNull();
+    expect(screen.queryByText('쓰실 분을 골라 주세요')).toBeNull();
   });
 
   test('B3: 미연결 코스 홈에도 설정이 보이고 눌린다(번호를 받으면 정할 수 있다는 안내 + 번호 쓰기, 지우기 없음)', async () => {
@@ -138,14 +138,15 @@ describe.each(COURSE_PATHS)('$name', path => {
     await waitFor(() => screen.getByTestId('date-line'));
   });
 
-  test('P3: 하단 큰 버튼은 지금 단계 이름(사진 보기 → 다음 단계: 3단계 둘 중 고르기, 4단계 떠올려 보기)', async () => {
+  test('P3: 하단 큰 버튼은 행동유도형 주 CTA(오늘 3분 놀이 시작하기 → 이어서 놀이하기)', async () => {
     render(<AppRoot api={createFakeApi({linked: true, consented: true})} role="parent" restore />);
     await waitFor(() => screen.getByTestId('date-line'));
-    expect(within(screen.getByTestId('screen-dock')).getByRole('button', {name: '사진 보기'})).toBeTruthy();
+    expect(within(screen.getByTestId('screen-dock')).getByRole('button', {name: '오늘 3분 놀이 시작하기'})).toBeTruthy();
     expect(screen.queryByRole('button', {name: '이어서 하기'})).toBeNull();
     screen.unmount();
     render(<AppRoot api={createFakeApi({linked: true, consented: true, completedSteps: ['photo']})} role="parent" restore />);
-    await waitFor(() => within(screen.getByTestId('screen-dock')).getByRole('button', {name: path.steps === 4 ? '떠올려 보기' : '둘 중 고르기'}));
+    await waitFor(() => within(screen.getByTestId('screen-dock')).getByRole('button', {name: '이어서 놀이하기'}));
+    expect(within(screen.getByTestId('step-now-row')).getByText(path.steps === 4 ? '떠올려 보기' : '둘 중 고르기')).toBeTruthy();
   });
 
   test('a11y R9: 선택 카드는 라디오(checked), 묶음은 radiogroup', async () => {

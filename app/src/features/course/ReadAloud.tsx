@@ -24,7 +24,7 @@ export const ttsText = readTextBuilders(t.read);
  * 읽어 주기 동작(누름·상태·예외 안내)만 — 버튼 자리는 화면이 정한다(P4 는 질문 바로 아래 가로 채움, P5·P6·P8 은 읽을 글 아래 가운데).
  * allowed=false(화면 읽기 켜짐, R16)면 버튼을 두지 않는다.
  */
-export function useReadAloudAction(text: string, onSpeaking?: (mine: boolean) => void) {
+export function useReadAloudAction(text: string, onSpeaking?: (mine: boolean) => void, idleLabel: string = t.button) {
   const {allowed, speaking, speak, stop} = useReadAloud();
   const [notice, setNotice] = useState<Notice>(null);
   const started = useRef(false); // 이 버튼이 시작한 읽기인가(다른 화면이 읽는 중이면 '멈추기'로 바꾸지 않음)
@@ -106,7 +106,7 @@ export function useReadAloudAction(text: string, onSpeaking?: (mine: boolean) =>
       setPending(false);
     }
   };
-  return {allowed, label: mine ? t.stop : t.button, busy: pending, onPress: press, notice};
+  return {allowed, label: mine ? t.stop : idleLabel, busy: pending, onPress: press, notice};
 }
 
 /** 예외 3상태 안내(누른 뒤): 한국어 음성 없음 = 상자 + '휴대폰 설정 열기', 소리 0·실패 = 한 줄 */

@@ -159,7 +159,7 @@ test('5단계로 도는 조건 = 스위치 켜짐 + 서버 지원(five_steps_sup
 test('문구: 라이터 확정 값 그대로(five-steps-copy 1절·4.2절)', () => {
   expect(copy.course.step.recall).toBe('떠올려 보기');
   expect(copy.course.step.pass_on).toBe('이야기 건네기');
-  expect(copy.recall.question).toBe('이 사진을 보면 무엇이 먼저 떠오르세요?');
+  expect(copy.recall.question).toBe('사진을 보고 떠오른 말을 골라 주세요');
   expect(copy.recall.hint).toBe('정답은 없어요');
   expect(copy.recall.confirm).toBe('이걸로 할게요');
   expect(copy.pass_on.title).toBe('가족에게 건넬 한 줄을 골라요');

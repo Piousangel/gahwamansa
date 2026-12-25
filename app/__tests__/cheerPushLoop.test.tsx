@@ -1,12 +1,13 @@
 // 어르신 기기 장기 체류(포그라운드·포커스·자정 경과·푸시 탭)에서 핵심 감정 루프(응원 수신·일일/응원 알림 진입) 단절 회귀 테스트
 import React from 'react';
 import {AppState} from 'react-native';
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {OfflineError, type TodayContent} from '../src/features/types';
 import type {MyCheers} from '../src/api/contract/cheers';
 import {createPrefs, setPrefsForTest} from '../src/lib/prefs';
+import {createLastCheerCache, setLastCheerCacheForTest} from '../src/lib/lastCheerCache';
 import {memoryStore} from '../src/lib/kvStore';
 import {navRef} from '../src/navigation/navRef';
 import {createFakeTokenSource, setTokenSourceForTest} from '../src/push/tokenSource';
@@ -52,10 +53,12 @@ beforeEach(async () => {
   const prefs = createPrefs(memoryStore());
   await prefs.markFirstGreetingSeen();
   setPrefsForTest(prefs);
+  setLastCheerCacheForTest(createLastCheerCache(memoryStore()));
 });
 
 afterEach(() => {
   setPrefsForTest(null);
+  setLastCheerCacheForTest(null);
   setTokenSourceForTest(null);
   jest.restoreAllMocks();
 });
@@ -127,13 +130,14 @@ describe('CheerDialog: 장기 체류 중 신규 응원·추가 응원·읽음 �
     await act(async () => {});
     expect(screen.queryByText('가족이 보낸 응원이에요')).toBeNull();
 
-    // 읽음 진행 중 새 응원(warm_day) 도착 후 복귀 → 새 응원 1개만 표시(cheer-1 중복 제외)
+    // 읽음 진행 중 새 응원(warm_day) 도착 후 복귀 → 새 응원 1개만 표시(cheer-1 중복 제외, 이전 읽은 응원은 홈 편지 카드에 유지)
     await api.sendCheer('parent-1', 'warm_day');
     await sendState('background');
     await sendState('active');
     await waitFor(() => screen.getByText('가족이 보낸 응원이에요'));
-    expect(screen.getByText('덕분에 하루가 따뜻해요')).toBeTruthy();
-    expect(screen.queryByText(/사랑해요/)).toBeNull();
+    const dlg = within(screen.getByTestId('cheer-dialog'));
+    expect(dlg.getByText('덕분에 하루가 따뜻해요')).toBeTruthy();
+    expect(dlg.queryByText(/사랑해요/)).toBeNull();
 
     await act(async () => {
       markDef.resolve(1);

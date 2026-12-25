@@ -118,12 +118,21 @@ function normalizeInto(src, dst, ffmpeg) {
 }
 
 export function generatedSource(meta, entries) {
-  const lit = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const lit = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const nullableStr = (v) => (v == null ? 'null' : lit(v));
+  const normalizedMeta = {
+    voice: meta.voice ?? null,
+    source: meta.source !== undefined ? meta.source : meta.voice ? 'ai' : null,
+    speakingRate: meta.speakingRate ?? 1,
+    count: meta.count ?? entries.length,
+  };
+  const metaExpr = `{voice: ${nullableStr(normalizedMeta.voice)}, source: ${nullableStr(normalizedMeta.source)}, speakingRate: ${normalizedMeta.speakingRate}, count: ${normalizedMeta.count}}`;
   const rows = entries.map((e) => `  ${lit(e.text)}: require('../assets/voice/${e.file}'),`).join('\n');
-  return `// 자동 생성 파일: scripts/tts/synth.mjs --install 이 덮어쓴다. 손으로 고치지 않는다.
-// 미리 생성 음성(Google Cloud TTS Chirp 3 HD) 문장 → 번들 자산. 키는 readText.normalizeSentence 로 맞춘 문장 그대로.
+  return `// 자동 생성 파일: scripts/tts/synth.mjs 또는 scripts/tts/install-human-clips.mjs 가 덮어쓴다. 손으로 고치지 않는다.
+// 미리 생성 음성(실제 녹음 또는 Google Cloud TTS) 문장 → 번들 자산. 키는 readText.normalizeSentence 로 맞춘 문장 그대로.
 // 비어 있으면(보이스를 아직 고르지 않음) 모든 읽기가 기기 TTS 로 간다.
-export const VOICE_CLIPS_META: {voice: string | null; speakingRate: number; count: number} = ${JSON.stringify(meta).replace(/"(\w+)":/g, '$1: ').replace(/,/g, ', ').replace(/"/g, "'")};
+export type VoiceClipSource = 'human' | 'ai' | null;
+export const VOICE_CLIPS_META: {voice: string | null; source: VoiceClipSource; speakingRate: number; count: number} = ${metaExpr};
 
 export const VOICE_CLIPS: Record<string, number> = {${rows ? `\n${rows}\n` : ''}};
 `;
@@ -217,7 +226,7 @@ async function main() {
       removed++;
     }
   }
-  writeFileSync(GENERATED, generatedSource({voice, speakingRate: rate, count: plan.length}, plan));
+  writeFileSync(GENERATED, generatedSource({voice, source: 'ai', speakingRate: rate, count: plan.length}, plan));
   const total = plan.reduce((n, p) => n + statSync(join(ASSET_DIR, p.file)).size, 0);
   writeFileSync(join(RAW_DIR, 'review.tsv'), `file\ttext\n${plan.map((p) => `${p.file}\t${p.text}`).join('\n')}\n`);
   console.log(`\n설치: app/src/assets/voice/ ${plan.length}개 · 실제 ${fmtKB(total)} (옛 파일 ${removed}개 삭제), voiceClips.generated.ts 갱신`);

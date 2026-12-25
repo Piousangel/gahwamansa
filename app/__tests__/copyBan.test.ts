@@ -15,7 +15,7 @@ function strings(v: unknown, path: string, out: [string, string][] = []): [strin
 }
 const all = strings(copy, '').filter(([p]) => p !== '_meta');
 
-const BANNED_EVERYWHERE = [/아직/, /못 ?했/, /미완료/, /\d+일째/, /틀렸/, /치매|치료|예방/];
+const BANNED_EVERYWHERE = [/아직/, /못 ?했/, /미완료/, /\d+일째/, /틀렸/, /치매|치료|예방/, /진단|호전|감시|이상 ?감지|자동 ?결제|무료 ?체험/];
 
 test('전 문구에 금지어가 없다', () => {
   expect(all.length).toBeGreaterThan(50);
@@ -165,4 +165,22 @@ test("W-09: 뒤로 목적지(nav.to)는 모두 '…로'이고 '이전'·'뒤로'
   expect(to.length).toBeGreaterThan(20);
   expect(to.filter(([, v]) => !/로$/.test(v) || /이전|뒤로/.test(v))).toEqual([]);
   expect(all.filter(([, s]) => /‹ ?이전|이전 화면/.test(s))).toEqual([]);
+});
+
+test('B안 토스 시니어 오인지 ④: 교정된 핵심 안내·행동 버튼은 질문형(?)이 아닌 행동유도형 문구다', () => {
+  const actionTexts = [
+    ['first.question', copy.first.question],
+    ['recall.question', copy.recall.question],
+    ['keyboard.sheet_title', copy.keyboard.sheet_title],
+    ['bgm.offer_title', copy.bgm.offer_title],
+    ['child.cheer.title', copy.child.cheer.title],
+    ['errors.rate_limited.body', copy.errors.rate_limited.body],
+    ['errors.busy.body', copy.errors.busy.body],
+    ['errors.server.body', copy.errors.server.body],
+    ['course.start_play', copy.course.start_play],
+    ['course.continue_play', copy.course.continue_play],
+    ['letter.listen', copy.letter.listen],
+  ];
+  const questions = actionTexts.filter(([, text]) => /\?\s*$/.test(text));
+  expect(questions).toEqual([]);
 });

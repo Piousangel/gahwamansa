@@ -30,7 +30,7 @@ test('첫 화면: 심볼·워드마크·소개·사진 묶음·질문·두 버�
   expect(screen.getByText('가화만사성')).toBeTruthy();
   expect(screen.getByText('하루 한 장, 우리 집 앨범', {includeHiddenElements: true})).toBeTruthy();
   expect(screen.getByLabelText('옛날 사진 예시, AI가 만든 그림')).toBeTruthy();
-  expect(screen.getByText('이 휴대폰은 누구 거예요?')).toBeTruthy();
+  expect(screen.getByText('쓰실 분을 골라 주세요')).toBeTruthy();
   expect(screen.getByRole('button', {name: '부모님 휴대폰이에요. 가족에게 받은 번호를 써요'})).toBeTruthy();
   expect(screen.getByRole('button', {name: '자녀 휴대폰이에요. 부모님께 보낼 번호를 만들어요'})).toBeTruthy();
   expect(screen.getByText('가족에게 받은 번호를 써요')).toBeTruthy(); // 둘째 줄은 버튼 안
@@ -79,5 +79,5 @@ test('부모님 폰에서 자녀를 고르면 확정 안내(처음으로 -> 첫 
   await waitFor(() => screen.getByText('이 폰은 부모님 휴대폰으로 쓰고 있어요'));
   expect(screen.getByText('자녀 로그인은 자녀 휴대폰에서 해 주세요')).toBeTruthy();
   await press('처음으로');
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
 });

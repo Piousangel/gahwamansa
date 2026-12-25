@@ -13,8 +13,9 @@ tags:
     env:
       PREFIX: f1
 - takeScreenshot: f1-p3-0of3
-# P4 사진
-- tapOn: '사진 보기.*'
+# P4 사진 (B1: 최상단 가족 편지 + Dock 주 CTA '오늘 3분 놀이 시작하기' = course-next)
+- tapOn:
+    id: 'course-next'
 - extendedWaitUntil:
     visible: '다 봤어요'
     timeout: 10000

@@ -75,6 +75,7 @@ test('R-15: 첫 화면 끝이 도장 줄을 가르면 그 줄을 통째로 접�
     lay('p7-item-title', 0, 132); // 324~456
     lay('p7-item-week', 0, 40); // 472~512 → 480 에 걸림
     lay('p7-item-text', 0, 64);
+    lay('p7-item-read', 0, 64);
   });
   expect(mt('p7-item-week')).toBeGreaterThanOrEqual(480 - 472);
   expect(mt('p7-item-mount')).toBeUndefined();
@@ -116,6 +117,7 @@ test('리뷰 L3: 도장 줄을 끄면(오너 검토 중) P7 은 3개 묶음(마�
     lay('p7-item-mount', 0, 300); // 8~308
     lay('p7-item-title', 0, 132); // 324~456
     lay('p7-item-text', 0, 64); // 472~536 → 걸림
+    lay('p7-item-read', 0, 64);
   });
   expect(mt('p7-item-text')).toBeGreaterThanOrEqual(480 - 472);
   expect(mt('p7-item-title')).toBeUndefined();

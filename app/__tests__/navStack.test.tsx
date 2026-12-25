@@ -30,7 +30,7 @@ function captureBack() {
 }
 const CONNECT = '가족에게 받은 번호를 써 주세요';
 const HOME = 'date-line'; // 코스 홈(시안 P3 v4: 제목 대신 날짜 줄)
-const ROLE = '이 휴대폰은 누구 거예요?';
+const ROLE = '쓰실 분을 골라 주세요';
 
 async function previewHome() {
   render(<AppRoot api={createFakeApi()} />);

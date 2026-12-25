@@ -6,6 +6,7 @@ import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
 import {kstDateLine} from '../src/features/course/stamps';
 import {createPrefs, setPrefsForTest} from '../src/lib/prefs';
+import {createLastCheerCache, setLastCheerCacheForTest} from '../src/lib/lastCheerCache';
 import {memoryStore} from '../src/lib/kvStore';
 import {setupWarmAppRoot} from '../testUtils/warm';
 
@@ -19,8 +20,12 @@ beforeEach(async () => {
   const prefs = createPrefs(memoryStore());
   await prefs.markFirstGreetingSeen();
   setPrefsForTest(prefs);
+  setLastCheerCacheForTest(createLastCheerCache(memoryStore()));
 });
-afterEach(() => setPrefsForTest(null));
+afterEach(() => {
+  setPrefsForTest(null);
+  setLastCheerCacheForTest(null);
+});
 async function home(opts: FakeOptions) {
   const api = createFakeApi({linked: true, consented: true, ...opts});
   const mark = jest.spyOn(api, 'markCheersRead');

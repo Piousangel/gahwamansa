@@ -17,7 +17,7 @@ tags:
       PREFIX: f6
 - tapOn: '응원 보내기'
 - extendedWaitUntil:
-    visible: '어떤 말을 보낼까요\?'
+    visible: '보낼 응원 말을 골라 주세요'
     timeout: 10000
 - takeScreenshot: f6-c4-sheet
 - tapOn: '늘 고마워요'

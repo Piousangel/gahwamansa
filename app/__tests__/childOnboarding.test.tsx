@@ -32,7 +32,7 @@ async function loginAsChild(api: ReturnType<typeof createFakeApi>) {
 
 test('첫 화면은 역할 선택: 받은 번호가 있어요 -> 번호 입력', async () => {
   render(<AppRoot api={createFakeApi()} />);
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   await press(/부모님 휴대폰이에요/);
   await waitFor(() => screen.getByText('가족에게 받은 번호를 써 주세요'));
 });
@@ -137,7 +137,7 @@ test('어르신 번호 화면에서 not_parent_device 면 처음으로 -> 역할
   await typeDigits('555555'); // 6자리면 저절로 확인("다음" 없음)
   await waitFor(() => screen.getByText('이 폰에서는 번호를 쓸 수 없어요'));
   await pressLast('처음으로');
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
 });
 
 test('realApi: 메일 인증번호 보내기·확인', async () => {

@@ -140,7 +140,7 @@ test('추천 낱말이 조사를 붙여도("나무가") 일치로 본다(칸 전
   await toKeyboardStep();
   await type('나무가');
   expect(screen.getByText('낱말을 다 쓰셨어요')).toBeTruthy();
-  expect(screen.queryByText('낱말을 한 번 더 볼까요?')).toBeNull();
+  expect(screen.queryByText('낱말을 다시 확인해요')).toBeNull();
 });
 
 test('조합 중(나 → 남)에는 일치로 보지 않는다(리뷰 4)', async () => {
@@ -186,11 +186,11 @@ test('다른 낱말로 "다 썼어요": 시트(낱말·쓰신 낱말), 다시 �
   await toKeyboardStep();
   await type('나모');
   await press('다 썼어요');
-  expect(screen.getByText('낱말을 한 번 더 볼까요?')).toBeTruthy();
+  expect(screen.getByText('낱말을 다시 확인해요')).toBeTruthy();
   expect(screen.getByText('쓰신 낱말 나모')).toBeTruthy();
   expect(screen.queryByText(/한 글자가 달라요|틀/)).toBeNull();
   await press('다시 써 볼게요');
-  expect(screen.queryByText('낱말을 한 번 더 볼까요?')).toBeNull();
+  expect(screen.queryByText('낱말을 다시 확인해요')).toBeNull();
   expect(screen.queryByTestId('kb-skip-strong')).toBeNull();
   await press('다 썼어요');
   await press('다시 써 볼게요');
@@ -202,7 +202,7 @@ test('반례: 받침 유지로 칸은 다 찼어도 일치가 아니면 "다 썼
   await type('나뭄');
   expect(screen.queryByText('낱말을 다 쓰셨어요')).toBeNull(); // 자동 완료 없음
   await press('다 썼어요');
-  expect(screen.getByText('낱말을 한 번 더 볼까요?')).toBeTruthy();
+  expect(screen.getByText('낱말을 다시 확인해요')).toBeTruthy();
   expect(screen.getByTestId('kb-dialog-cell-check-0', {includeHiddenElements: true})).toBeTruthy();
   expect(screen.queryByTestId('kb-dialog-cell-check-1', {includeHiddenElements: true})).toBeNull();
   expect(screen.getByText('쓰신 낱말 나뭄')).toBeTruthy();

@@ -3,7 +3,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {buildLines, loadContent, loadCopy, parseSeedRows, privacyProblems, allLines} from './lines.mjs';
 import {clipName, estimate, fullVoice, generatedSource, sampleTexts} from './synth.mjs';
-import {splitSentences} from '../../app/src/audio/readText.ts';
+import {buildHumanPlan, buildHumanScript, DEFAULT_HUMAN_VOICE, installHumanClips, parseCliArgs, resolveInputFiles} from './install-human-clips.mjs';
+import {normalizeSentence, readTextBuilders, splitSentences} from '../../app/src/audio/readText.ts';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 
 test('시드 해석: 숫자·문자열(\'\' 이스케이프)·array, 주석 건너뜀', () => {
   const sql = `insert into seed_photos values
@@ -58,11 +62,86 @@ test('비용·크기 추정: 문자당 $0.00003, 초당 6KB', () => {
   assert.ok(e.bytes > 900_000 / 1000 && e.bytes < 1_000_000);
 });
 
-test('생성 TS: 따옴표를 이스케이프하고, 비면 빈 표', () => {
-  const src = generatedSource({voice: 'v', speakingRate: 1, count: 1}, [{text: "그때 '우리'", file: 'ab.mp3'}]);
+test('생성 TS: 따옴표·특수문자를 안전하게 이스케이프하고, 비면 빈 표(source 포함)', () => {
+  const src = generatedSource({voice: 'v', source: 'ai', speakingRate: 1, count: 1}, [{text: "그때 '우리'", file: 'ab.mp3'}]);
   assert.match(src, /'그때 \\'우리\\'': require\('\.\.\/assets\/voice\/ab\.mp3'\),/);
-  assert.match(src, /VOICE_CLIPS_META: .* = \{voice: 'v', speakingRate: 1, count: 1\};/);
-  assert.match(generatedSource({voice: null, speakingRate: 1, count: 0}, []), /VOICE_CLIPS: Record<string, number> = \{\};/);
+  assert.match(src, /VOICE_CLIPS_META: .* = \{voice: 'v', source: 'ai', speakingRate: 1, count: 1\};/);
+  assert.match(generatedSource({voice: null, source: null, speakingRate: 1, count: 0}, []), /VOICE_CLIPS: Record<string, number> = \{\};/);
+  // L-1: voice 이름에 작은따옴표·역슬래시·쉼표·콜론이 들어가도 안전하게 직렬화된다
+  const tricky = generatedSource({voice: "owner's\\voice,a:b", source: 'human', speakingRate: 1, count: 0}, []);
+  assert.match(tricky, /voice: 'owner\\'s\\\\voice,a:b', source: 'human'/);
+});
+
+test('오너 녹음 25문장 대본: 25건 모두 생성, 개인정보 위반 0, 17·20·24·25번 다중 문장 키가 앱 실제 읽기와 일치', () => {
+  const copy = loadCopy();
+  const script = buildHumanScript(copy);
+  assert.equal(script.length, 25);
+  const plan = buildHumanPlan(script);
+  assert.equal(plan.length, 25);
+  assert.deepEqual(privacyProblems(plan.map((p) => ({text: p.text}))), []);
+  for (const p of plan) {
+    assert.equal(p.file, clipName(DEFAULT_HUMAN_VOICE, 1, p.text));
+    assert.match(p.file, /^[0-9a-f]{16}\.mp3$/);
+  }
+  // M-1: 실제 앱 읽기 문자열(audioCore clipPlan 의 normalizeSentence(splitSentences(t).join(' ')))과 1:1 일치 검증
+  const b = readTextBuilders(copy.tts.read);
+  const byId = new Map(plan.map((p) => [p.id, p.text]));
+  const wholeKey = (text) => normalizeSentence(splitSentences(text).join(' '));
+  assert.equal(byId.get('17'), wholeKey(b.recall(copy.recall.question, copy.recall.hint)));
+  assert.equal(byId.get('20'), wholeKey(b.done(copy.done.title, `${copy.done.stamped}.\n${copy.done.next_photo}`)));
+  assert.equal(byId.get('24'), wholeKey(`${copy.errors.offline.title}.\n${copy.errors.offline.body}.`));
+  assert.equal(byId.get('25'), wholeKey(`${copy.connect.success}. 이제 매일 편지를 주고받아요.`));
+});
+
+test('L-1 parseCliArgs: --rate 범위·숫자 검증 및 옵션 값 누락 차단', () => {
+  assert.deepEqual(parseCliArgs(['--dry-run']), {
+    voice: DEFAULT_HUMAN_VOICE,
+    rate: 1,
+    dry: true,
+    allowPartial: false,
+    inputDir: null,
+  });
+  assert.equal(parseCliArgs(['--voice', 'grandchild', '--rate', '0.9', '--input', './wav']).rate, 0.9);
+  assert.throws(() => parseCliArgs(['--rate', 'abc']), /0\.25~2\.0/);
+  assert.throws(() => parseCliArgs(['--rate', '0.1']), /0\.25~2\.0/);
+  assert.throws(() => parseCliArgs(['--rate', '2.5']), /0\.25~2\.0/);
+  assert.throws(() => parseCliArgs(['--rate']), /옵션 값이 비어 있어요/);
+  assert.throws(() => parseCliArgs(['--voice', '--dry-run']), /옵션 값이 비어 있어요/);
+  assert.throws(() => parseCliArgs(['--input']), /옵션 값이 비어 있어요/);
+});
+
+test('install-human-clips: 녹음 파일 설치·누락 검출·옛 파일 정리·source=human 생성 파일 검증', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'gahwa-human-clips-'));
+  try {
+    const inDir = join(tmp, 'in');
+    const assetDir = join(tmp, 'assets');
+    const generatedPath = join(tmp, 'voiceClips.generated.ts');
+    mkdirSync(inDir, {recursive: true});
+    mkdirSync(assetDir, {recursive: true});
+    const copy = loadCopy();
+    const plan = buildHumanPlan(buildHumanScript(copy));
+
+    // 2건만 있을 때 allowPartial=false 면 누락 오류
+    writeFileSync(join(inDir, '01.mp3'), Buffer.from('mp3-01'));
+    writeFileSync(join(inDir, '02.mp3'), Buffer.from('mp3-02'));
+    const resolved = resolveInputFiles(inDir, plan);
+    assert.equal(resolved.found.length, 2);
+    assert.equal(resolved.missing.length, 23);
+    assert.throws(() => installHumanClips({inputDir: inDir, copy, assetDir, generatedPath, useFfmpeg: false}), /녹음 파일이 빠져 있어요/);
+
+    // 옛 파일이 남아 있을 때 allowPartial=true 로 설치하면 새 파일 설치 + 옛 파일 삭제 + source: 'human'
+    writeFileSync(join(assetDir, 'stale000000000000.mp3'), Buffer.from('old'));
+    const res = installHumanClips({inputDir: inDir, copy, assetDir, generatedPath, allowPartial: true, useFfmpeg: false});
+    assert.equal(res.installed, 2);
+    assert.equal(res.removed, 1);
+    assert.equal(res.missing.length, 23);
+    const ts = readFileSync(generatedPath, 'utf8');
+    assert.match(ts, /source: 'human'/);
+    assert.match(ts, new RegExp(plan[0].file.replace('.', '\\.')));
+    assert.match(ts, new RegExp(plan[1].file.replace('.', '\\.')));
+  } finally {
+    rmSync(tmp, {recursive: true, force: true});
+  }
 });
 
 test('샘플 글 3개: 사진·고르기·낱말(학교종)', () => {

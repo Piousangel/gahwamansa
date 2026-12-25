@@ -1205,7 +1205,7 @@ describe('CG 자녀 시작 결정(v4 공통 상태, 남은 자녀 화면 6번)',
     expect(screen.getByRole('header', {name: '이 폰은 부모님 휴대폰으로 쓰고 있어요'})).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByRole('button', {name: '처음으로'}).props.style).minHeight).toBe(56);
     await act(async () => fireEvent.press(screen.getByRole('link', {name: '처음으로'})));
-    await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+    await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   });
   test('확인 실패: StateView 오류(머리글·다시 하기), 다시 하면 결정이 이어진다', async () => {
     const api = createFakeApi({who: 'child'});

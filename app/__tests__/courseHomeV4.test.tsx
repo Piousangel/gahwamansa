@@ -137,9 +137,12 @@ describe('코스 홈 v4', () => {
     expect(kids.slice(1).every(m => m === 12)).toBe(true);
   });
 
-  test('3/3 완료: 세 행 모두 › 와 하단 "오늘 코스 다시 보기"', async () => {
+  test('3/3 완료: 세 행 모두 › 와 하단 "오늘 코스 다시 보기", 완료 제목이 가족 편지 카드보다 위', async () => {
     await home({completedSteps: ['photo', 'question', 'hangul']});
     expect(screen.getByText('오늘 코스는 여기까지예요. 내일 또 만나요')).toBeTruthy();
+    const order = (screen.getByTestId('course-steps').children as unknown as {props: {testID?: string}}[]).map(k => k.props.testID);
+    expect(order.indexOf('course-steps:done-title')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('course-steps:done-title')).toBeLessThan(order.indexOf('course-steps:letter'));
     for (const n of ['사진 보기', '둘 중 고르기', '낱말 쓰기']) {
       expect(screen.getByRole('button', {name: new RegExp(`^${n}, 했어요, \\d+일$`)})).toBeTruthy();
     }
