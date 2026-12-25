@@ -33,13 +33,13 @@ export function WeeklyAlbumEntry({
     <AudienceProvider value="child">
       <View style={styles.entryWrap}>
         <Card tone="outlined" testID={testID}>
-          <View style={[styles.entryHead, compact ? styles.col : null]}>
+          <View testID={`${testID}-head`} style={[styles.entryHead, compact ? styles.col : null]}>
             {compact ? null : (
               <View testID={`${testID}-icon`} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Icon name="icon-photo" size={24} color={ds.color.info} />
               </View>
             )}
-            <View style={styles.entryText}>
+            <View testID={`${testID}-text`} style={compact ? styles.entryTextCol : styles.entryText}>
               <Text role="bodyLg">{keepTail(w.entry_title)}</Text>
               <Text role="sub" tone="muted">
                 {keepTail(w.entry_sub)}
@@ -87,7 +87,7 @@ export function WeeklyAlbumPreview({card, testID = 'weekly-album-preview'}: {car
               <BrandSymbol size={40} />
             </View>
           )}
-          <View style={styles.posterTopText}>
+          <View testID="weekly-card-head-text" style={compact ? styles.posterTopTextCol : styles.posterTopText}>
             <Text role="sub" tone="muted" testID="weekly-card-brand">
               {card.brandHeader}
             </Text>
@@ -137,13 +137,13 @@ export function WeeklyAlbumPreview({card, testID = 'weekly-album-preview'}: {car
           ) : null}
         </View>
 
-        <View style={styles.signatureRow}>
+        <View style={styles.signatureRow} testID="weekly-card-signature-row">
           {compact ? null : (
             <View testID="weekly-card-sig-icon" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Icon name="icon-note" size={18} color={ds.color.info} />
             </View>
           )}
-          <Text role="sub" tone="muted" testID="weekly-card-signature">
+          <Text role="sub" tone="muted" style={styles.signatureText} testID="weekly-card-signature">
             {card.brandSignature}
           </Text>
         </View>
@@ -168,6 +168,8 @@ export function WeeklyAlbumCardSheet({
 }) {
   const {busy: sharing, begin, end} = useBusyLatch();
   const mountedRef = useRef(true);
+  const visibleRef = useRef(visible);
+  const openGenRef = useRef(0);
   const fallbackFocus = useRef(null);
   const [sharedOk, setSharedOk] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
@@ -180,6 +182,8 @@ export function WeeklyAlbumCardSheet({
   }, []);
 
   useEffect(() => {
+    visibleRef.current = visible;
+    openGenRef.current += 1;
     if (visible) {
       setSharedOk(false);
       setShareError(null);
@@ -193,6 +197,7 @@ export function WeeklyAlbumCardSheet({
     if (!begin()) {
       return;
     }
+    const gen = openGenRef.current;
     setShareError(null);
     setSharedOk(false);
     try {
@@ -200,7 +205,7 @@ export function WeeklyAlbumCardSheet({
         message: card.shareText,
         title: card.titleText,
       });
-      if (!mountedRef.current) {
+      if (!mountedRef.current || !visibleRef.current || openGenRef.current !== gen) {
         return;
       }
       if (res?.action === Share.sharedAction) {
@@ -208,7 +213,7 @@ export function WeeklyAlbumCardSheet({
         announce(w.shared_done);
       }
     } catch {
-      if (!mountedRef.current) {
+      if (!mountedRef.current || !visibleRef.current || openGenRef.current !== gen) {
         return;
       }
       setShareError(w.share_failed);
@@ -273,7 +278,8 @@ const styles = StyleSheet.create({
   entryWrap: {marginTop: 16, alignSelf: 'stretch'},
   entryHead: {flexDirection: 'row', alignItems: 'flex-start', gap: 12},
   entryText: {flex: 1, gap: 4},
-  col: {flexDirection: 'column'},
+  entryTextCol: {alignSelf: 'stretch', gap: 4},
+  col: {flexDirection: 'column', alignItems: 'stretch'},
   poster: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.paper,
@@ -287,6 +293,7 @@ const styles = StyleSheet.create({
   posterCompact: {padding: 14, gap: 12},
   posterTop: {flexDirection: 'row', alignItems: 'center', gap: 12},
   posterTopText: {flex: 1, gap: 2},
+  posterTopTextCol: {alignSelf: 'stretch', gap: 2},
   innerPaper: {
     backgroundColor: ds.color.card,
     borderWidth: 1.5,
@@ -322,10 +329,12 @@ const styles = StyleSheet.create({
   },
   signatureRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
+  signatureText: {flexShrink: 1},
   statusDone: {
     flexDirection: 'row',
     alignItems: 'center',

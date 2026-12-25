@@ -350,6 +350,7 @@
 | `[번호 만들기]`·`[번호 보내기]`·`[복사하기]`·`[알림 켜기]` | `relation.next`·`code.send`·`child.wait.copy`·`child.wait.notify_button` | 일치(CI 자동 검사) |
 | `[설정]`·`[부르는 이름]`·`[앱 정보]`·`[로그아웃]`·`[내 계정 지우기]` | `child.settings.*`·`child.delete_link` | 일치(CI 자동 검사) |
 | `[코스 보기]` → `[사진 보기]`·`[떠올려 보기]`·`[둘 중 고르기]`·`[낱말 쓰기]` · 미연결 체험 후 앱 완전 종료·재실행으로 첫 화면 복귀 | `ConnectScreen.tsx`·`course.step.*`·`ParentSettings.tsx`(!linked 시 `[모두 지우기]` 미표시)·`AppRoot.tsx`·`realApi.ts` `whoAmI` | 일치(코드·CI 자동 검사) |
+| `[크게 듣기]` | `copy.ko.json` `letter.listen` | 일치(CI 자동 검사) |
 | `[테스터 되기]`·`[설치]` | Google Play 비공개 테스트 화면(우리 빌드 밖) | **미확인 — U7 뒤 실제 테스트 링크로 최종 확인** |
 | 감사 방식: 돈·선물 없음 | `values.example.json` `joinThanks` (12-17 #358 확정) | 일치 |
 | 국외 이전(Google 설문지·미국 등 데이터센터)·거부권·30일 파기·만 19세 이상 | `15-tester-recruit.md` §3-1 · `site/join/index.html` · `guardrails.md` §4 | 일치(CI 자동 검사) |

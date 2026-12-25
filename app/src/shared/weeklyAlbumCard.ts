@@ -48,12 +48,12 @@ export type WeeklyAlbumCardData = {
   shareText: string;
 };
 
-/** 카드·공유 텍스트 절대 금지 패턴 (의료·점수·순위·스트릭 압박·감시·효도·자녀 화면 '어르신' 금지) */
+/** 카드·공유 텍스트 절대 금지 패턴 (의료·점수·순위·스트릭 압박·감시·효도·죄책감·자녀 화면 '어르신' 금지) */
 export const WEEKLY_CARD_BANNED_RE =
-  /치매|치료|예방|진단|호전|두뇌|뇌 ?건강|인지 ?기능|기억력|점수|등급|순위|연속|\d+\s*일째|못 ?했|안 ?했|아직|미완료|틀렸|빠진 ?날|감시|이상 ?감지|안부|안심|실시간|지켜|효도|불효|후회|자동 ?결제|무료 ?체험|어르신/;
+  /치매|치료|예방|진단|호전|두뇌|뇌 ?건강|인지 ?기능|기억력|점수|등급|순위|연속|\d+\s*일째|못 ?했|안 ?했|아직|미완료|틀렸|빠진 ?날|감시|이상 ?감지|안부|안심|실시간|지켜|효도|불효|후회|죄책감|자동 ?결제|무료 ?체험|어르신/;
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-const PHONE_RE = /(?:01[016789]|02|0[3-6]\d)[-\s.]?\d{3,4}[-\s.]?\d{4}/;
+const PHONE_RE = /(?:\+?82[-\s.]?)?(?:0?1[016789]|02|0[3-7]\d)[-\s.]?\d{3,4}[-\s.]?\d{4}/;
 const INVITE_CODE_RE = /(?<!\d)\d{3}[\s-]?\d{3}(?!\d)/;
 const URL_RE = /https?:\/\/\S+|\bwww\.\S+/i;
 
@@ -128,12 +128,16 @@ export function kstWindowRange(now: Date = new Date(), days: number = DEFAULT_WI
   endYmd: string;
   label: string;
 } {
-  const safeDays = Math.max(1, Math.min(31, Math.floor(days)));
-  const endYmd = kstYmd(now.getTime());
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  const safeDays = Number.isFinite(days) ? Math.max(1, Math.min(31, Math.floor(days))) : DEFAULT_WINDOW_DAYS;
+  const endYmd = kstYmd(safeNow.getTime());
   const endMs = parseYmdUtcMs(endYmd)!;
   const startYmd = new Date(endMs - (safeDays - 1) * DAY_MS).toISOString().slice(0, 10);
   const crossYear = startYmd.slice(0, 4) !== endYmd.slice(0, 4);
-  const label = `${formatRangePart(startYmd, crossYear)} ~ ${formatRangePart(endYmd, crossYear)}`;
+  const label =
+    startYmd === endYmd
+      ? formatRangePart(endYmd, false)
+      : `${formatRangePart(startYmd, crossYear)} ~ ${formatRangePart(endYmd, crossYear)}`;
   return {startYmd, endYmd, label};
 }
 
@@ -205,8 +209,13 @@ export function buildWeeklyAlbumCard(
   sources: readonly WeeklyAlbumSource[],
   opts?: {now?: Date; maxHighlights?: number},
 ): WeeklyAlbumCardData {
-  const now = opts?.now ?? new Date();
-  const maxHighlights = Math.max(1, Math.min(5, opts?.maxHighlights ?? DEFAULT_MAX_HIGHLIGHTS));
+  const rawNow = opts?.now;
+  const now = rawNow instanceof Date && Number.isFinite(rawNow.getTime()) ? rawNow : new Date();
+  const rawMax = opts?.maxHighlights;
+  const maxHighlights =
+    typeof rawMax === 'number' && Number.isFinite(rawMax)
+      ? Math.max(1, Math.min(5, Math.floor(rawMax)))
+      : DEFAULT_MAX_HIGHLIGHTS;
   const w = copy.child.weekly_card;
   const {startYmd, endYmd, label: dateRangeLabel} = kstWindowRange(now, DEFAULT_WINDOW_DAYS);
 
@@ -217,7 +226,7 @@ export function buildWeeklyAlbumCard(
   for (const src of sharedSources) {
     let addedForSrc = false;
     for (const entry of src.entries) {
-      if (!parseYmdUtcMs(entry.answeredDate)) {
+      if (parseYmdUtcMs(entry.answeredDate) === null) {
         continue;
       }
       if (entry.answeredDate < startYmd || entry.answeredDate > endYmd) {

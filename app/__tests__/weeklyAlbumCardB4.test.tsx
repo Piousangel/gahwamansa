@@ -17,7 +17,7 @@ import {
   weeklySourcesFromHistory,
   weeklySourcesFromSummary,
 } from '../src/shared/weeklyAlbumCard';
-import {WeeklyAlbumCardSheet, WeeklyAlbumPreview} from '../src/features/home/WeeklyAlbumCard';
+import {WeeklyAlbumCardSheet, WeeklyAlbumEntry, WeeklyAlbumPreview} from '../src/features/home/WeeklyAlbumCard';
 import {ds} from '../src/ui/ds/roles';
 import {copy} from '../src/copy/copy';
 import {resetFeaturesForTest, setFeature} from '../src/lib/features';
@@ -185,6 +185,58 @@ describe('weeklyAlbumCard 순수 도메인 빌더: 호칭·조사 · 금지어/P
     ]);
     expect(fromHistory[0].entries).toHaveLength(1);
   });
+
+  test('[M-3 · L-1] 비정상 Date·NaN·단일일·1970-01-01(타임스탬프 0) 방어 및 죄책감·+82/070 전화번호 차단', () => {
+    // M-3: Invalid Date, NaN days/maxHighlights 에서도 예외 없이 안전 동작
+    const fallbackRange = kstWindowRange(new Date('invalid'), Number.NaN);
+    expect(fallbackRange.startYmd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(fallbackRange.endYmd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(fallbackRange.label).toContain('~');
+
+    // 단일일(days=1)은 '12월 25일' 단일 표기 (중복 '12월 25일 ~ 12월 25일' 금지)
+    const singleDay = kstWindowRange(FIXED_NOW, 1);
+    expect(singleDay).toEqual({startYmd: '2026-12-25', endYmd: '2026-12-25', label: '12월 25일'});
+
+    // 1970-01-01 (parseYmdUtcMs === 0) 도 정상 날짜로 집계
+    const epochNow = new Date('1970-01-02T03:00:00Z'); // 1970-01-02 KST
+    const epochCard = buildWeeklyAlbumCard(
+      [{parentId: 'p1', title: '엄마', shared: true, entries: [{answeredDate: '1970-01-01', choiceLabel: '봄'}]}],
+      {now: epochNow, maxHighlights: Number.NaN},
+    );
+    expect(epochCard.hasRecords).toBe(true);
+    expect(epochCard.sharedDays).toBe(1);
+    expect(epochCard.highlights).toHaveLength(1);
+
+    // Invalid Date 넘겨도 예외 없이 안전 폴백
+    const invalidNowCard = buildWeeklyAlbumCard([], {now: new Date('invalid'), maxHighlights: Number.NaN});
+    expect(invalidNowCard.hasRecords).toBe(false);
+
+    // L-1: 죄책감 금지어 및 +82/070 전화번호 PII 차단
+    expect(containsWeeklyCardBanned('죄책감 없는 안내')).toBe(true);
+    expect(containsWeeklyCardPii('+82-10-1234-5678')).toBe(true);
+    expect(containsWeeklyCardPii('82-10-1234-5678')).toBe(true);
+    expect(containsWeeklyCardPii('070-1234-5678')).toBe(true);
+    expect(containsWeeklyCardPii('02-123-4567')).toBe(true);
+
+    const guarded = buildWeeklyAlbumCard(
+      [
+        {
+          parentId: 'p1',
+          title: '엄마',
+          shared: true,
+          entries: [
+            {answeredDate: '2026-12-25', choiceLabel: '죄책감'},
+            {answeredDate: '2026-12-24', choiceLabel: '+82-10-1234-5678'},
+            {answeredDate: '2026-12-23', choiceLabel: '070-1234-5678'},
+            {answeredDate: '2026-12-22', choiceLabel: '국화'},
+          ],
+        },
+      ],
+      {now: FIXED_NOW},
+    );
+    expect(guarded.sharedDays).toBe(1);
+    expect(guarded.highlights.map(h => h.choiceLabel)).toEqual(['국화']);
+  });
 });
 
 describe('WeeklyAlbumPreview & WeeklyAlbumCardSheet: 200%/320dp · 중복 탭 차단 · 언마운트 가드 · 공유 성공/실패 · R-04/R-08', () => {
@@ -218,7 +270,27 @@ describe('WeeklyAlbumPreview & WeeklyAlbumCardSheet: 200%/320dp · 중복 탭 �
     rerender(<WeeklyAlbumPreview card={sampleCard} />);
     expect(screen.queryByTestId('weekly-card-emblem', {includeHiddenElements: true})).toBeNull();
     expect(screen.queryByTestId('weekly-card-sig-icon', {includeHiddenElements: true})).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId('weekly-card-head').props.style).flexDirection).toBe('column');
+    const headStyle = StyleSheet.flatten(screen.getByTestId('weekly-card-head').props.style);
+    expect(headStyle.flexDirection).toBe('column');
+    expect(headStyle.alignItems).toBe('stretch');
+    // [M-1] compact 세로 전환 시 Yoga flex:1 수직 접힘 방지 (flex 미적용 + alignSelf: stretch)
+    const headTextStyle = StyleSheet.flatten(screen.getByTestId('weekly-card-head-text').props.style);
+    expect(headTextStyle.flex).toBeUndefined();
+    expect(headTextStyle.alignSelf).toBe('stretch');
+    // [L-2] signatureRow flexWrap: wrap 및 서명 텍스트 flexShrink: 1
+    expect(StyleSheet.flatten(screen.getByTestId('weekly-card-signature-row').props.style).flexWrap).toBe('wrap');
+    expect(StyleSheet.flatten(screen.getByTestId('weekly-card-signature').props.style).flexShrink).toBe(1);
+
+    // [M-1] WeeklyAlbumEntry compact 분기도 동일하게 flex 미적용 + alignItems/alignSelf stretch 검증
+    const entryRef = React.createRef<null>();
+    const entryTree = render(<WeeklyAlbumEntry onOpen={jest.fn()} buttonRef={entryRef} testID="compact-entry" />);
+    const entryHeadStyle = StyleSheet.flatten(entryTree.getByTestId('compact-entry-head').props.style);
+    expect(entryHeadStyle.flexDirection).toBe('column');
+    expect(entryHeadStyle.alignItems).toBe('stretch');
+    const entryTextStyle = StyleSheet.flatten(entryTree.getByTestId('compact-entry-text').props.style);
+    expect(entryTextStyle.flex).toBeUndefined();
+    expect(entryTextStyle.alignSelf).toBe('stretch');
+    entryTree.unmount();
 
     const walk = (node: any) => {
       if (!node || typeof node !== 'object') {
@@ -304,6 +376,47 @@ describe('WeeklyAlbumPreview & WeeklyAlbumCardSheet: 200%/320dp · 중복 탭 �
     await act(async () => {
       resolveShare({action: Share.sharedAction});
     });
+  });
+
+  test('[M-2] 시트 닫힘(visible=false) 후 및 닫고 재오픈 시 이전 Share.share resolve/reject 는 stale 상태·announce 를 차단한다', async () => {
+    const announceSpy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    let resolveFirst!: (v: {action: string}) => void;
+    let rejectSecond!: (e: Error) => void;
+    jest
+      .spyOn(Share, 'share')
+      .mockImplementationOnce(
+        () =>
+          new Promise(res => {
+            resolveFirst = res as (v: {action: string}) => void;
+          }) as never,
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_res, rej) => {
+            rejectSecond = rej;
+          }) as never,
+      );
+
+    // 1) 닫힌 뒤 재오픈 상태에서 이전 세대(gen) resolve 도착 → 무시
+    const {rerender} = render(<WeeklyAlbumCardSheet visible card={sampleCard} onClose={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('weekly-card-share-button'));
+    rerender(<WeeklyAlbumCardSheet visible={false} card={sampleCard} onClose={jest.fn()} />);
+    rerender(<WeeklyAlbumCardSheet visible card={sampleCard} onClose={jest.fn()} />);
+    await act(async () => {
+      resolveFirst({action: Share.sharedAction});
+    });
+    expect(screen.queryByTestId('weekly-card-shared')).toBeNull();
+    expect(announceSpy).not.toHaveBeenCalledWith(copy.child.weekly_card.shared_done);
+
+    // 2) 닫힌 상태(visible=false)에서 reject 도착 → 에러 상태·announce 모두 차단
+    fireEvent.press(screen.getByTestId('weekly-card-share-button'));
+    rerender(<WeeklyAlbumCardSheet visible={false} card={sampleCard} onClose={jest.fn()} />);
+    await act(async () => {
+      rejectSecond(new Error('late-fail'));
+    });
+    expect(announceSpy).not.toHaveBeenCalledWith(copy.child.weekly_card.share_failed);
+    rerender(<WeeklyAlbumCardSheet visible card={sampleCard} onClose={jest.fn()} />);
+    expect(screen.queryByTestId('weekly-card-error')).toBeNull();
   });
 
   test('0일 상태 시트: 공유 버튼이 비활성 처리되고 죄책감 없는 첫 주 안내가 표시된다', () => {
