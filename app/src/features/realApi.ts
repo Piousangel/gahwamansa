@@ -727,23 +727,49 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       try {
         const resp = await fetch(input.localUri);
         if (!resp.ok) {
-          throw new Error(`local_read_${resp.status}`);
+          throw new ServerError('upload_family_media', 'invalid_media_path', undefined, 404);
         }
         body = await resp.arrayBuffer();
       } catch (err) {
-        throw new ServerError('upload_family_media', err instanceof Error ? err.message : 'invalid_media_path');
+        if (err instanceof ServerError) {
+          throw err;
+        }
+        // M-2: 로컬 임시 파일 유실·읽기 실패는 재시도로 복구 불가 → 영구 실패(invalid_media_path)로 정규화
+        throw new ServerError('upload_family_media', 'invalid_media_path');
       }
       if (!isMediaSizeOk(body.byteLength)) {
-        throw new ServerError('upload_family_media', 'invalid_media_size');
+        throw new ServerError('upload_family_media', 'invalid_media_size', undefined, 413);
       }
       const {error: upErr} = await sb.storage.from(FAMILY_MEDIA_BUCKET).upload(path, body, {
         contentType: input.mimeType,
         upsert: false,
       });
       if (upErr) {
-        const status = (upErr as {statusCode?: string | number; status?: number}).statusCode ?? (upErr as {status?: number}).status;
-        const alreadyExists = status === 409 || status === '409' || /already exists|duplicate/i.test(upErr.message ?? '');
+        const rawStatus =
+          (upErr as {statusCode?: string | number; status?: number}).statusCode ??
+          (upErr as {status?: number}).status;
+        const httpStatus =
+          typeof rawStatus === 'number'
+            ? rawStatus
+            : typeof rawStatus === 'string' && /^\d+$/.test(rawStatus)
+              ? Number(rawStatus)
+              : undefined;
+        const alreadyExists = httpStatus === 409 || /already exists|duplicate/i.test(upErr.message ?? '');
         if (!alreadyExists) {
+          // M-2: Storage 4xx(408·429 제외)는 HTTP status 와 도메인 영구 사유를 보존해 mediaOutbox 가 permanent 로 판정하게 한다
+          if (httpStatus !== undefined && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 408 && httpStatus !== 429) {
+            const msg = upErr.message ?? '';
+            const permanentReason =
+              httpStatus === 413
+                ? 'invalid_media_size'
+                : httpStatus === 403 && /consent/i.test(msg)
+                  ? 'consent_required'
+                  : 'invalid_media_path';
+            throw new ServerError('upload_family_media', permanentReason, undefined, httpStatus);
+          }
+          if (httpStatus !== undefined && (httpStatus === 408 || httpStatus === 429 || httpStatus >= 500)) {
+            throw new ServerError('upload_family_media', upErr.message ?? 'storage_retry', undefined, httpStatus);
+          }
           fail('upload_family_media', upErr as SbError);
         }
       }

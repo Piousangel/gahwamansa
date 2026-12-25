@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -25,7 +26,8 @@ import java.util.concurrent.Executors
  * - RECORD_AUDIO 권한은 JS에서 녹음 버튼 첫 탭 시에만 요청하고, 네이티브에서도 사전 확인한다.
  * - 모든 임시 파일은 앱 전용 cacheDir/family-media-cache/ 에만 저장·삭제한다.
  */
-class VoiceRecorderModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+class VoiceRecorderModule(private val context: ReactApplicationContext) :
+  ReactContextBaseJavaModule(context), LifecycleEventListener {
   override fun getName() = NAME
 
   private val lock = Any()
@@ -35,6 +37,28 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) : ReactC
   private var startedAtMs: Long = 0L
   private var stoppedDurationMs: Long? = null
   private var activeMaxMs: Int = MAX_VOICE_DURATION_MS
+
+  init {
+    context.addLifecycleEventListener(this)
+  }
+
+  override fun onHostResume() {
+    // 복귀 시 자동 재녹음하지 않는다
+  }
+
+  override fun onHostPause() {
+    synchronized(lock) {
+      if (recorder != null) {
+        releaseLocked(deleteFile = true)
+      }
+    }
+  }
+
+  override fun onHostDestroy() {
+    synchronized(lock) {
+      releaseLocked(deleteFile = true)
+    }
+  }
 
   @ReactMethod
   fun startRecording(maxDurationMs: Int, promise: Promise) {
@@ -48,8 +72,9 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) : ReactC
     synchronized(lock) {
       releaseLocked(deleteFile = true)
       val outFile = File(MediaCacheGuard.cacheDir(context), "voice_${UUID.randomUUID()}.m4a")
+      var mr: MediaRecorder? = null
       try {
-        val mr =
+        mr =
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context)
           else @Suppress("DEPRECATION") MediaRecorder()
         mr.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -61,22 +86,23 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) : ReactC
         mr.setMaxDuration(clampedMax)
         mr.setMaxFileSize(MAX_FILE_BYTES)
         mr.setOutputFile(outFile.absolutePath)
+        val capturedMr = mr
         mr.setOnInfoListener { _, what, _ ->
           if (
             what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED ||
               what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED
           ) {
             synchronized(lock) {
-              if (recorder === mr) {
+              if (recorder === capturedMr) {
                 val elapsed = (SystemClock.elapsedRealtime() - startedAtMs).coerceIn(0L, activeMaxMs.toLong())
                 stoppedDurationMs = elapsed
                 try {
-                  mr.stop()
+                  capturedMr.stop()
                 } catch (_: Exception) {
                   // max duration 도달 시 이미 정지된 기기 허용
                 }
                 try {
-                  mr.release()
+                  capturedMr.release()
                 } catch (_: Exception) {
                   // 무시
                 }
@@ -99,6 +125,13 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) : ReactC
           }
         promise.resolve(res)
       } catch (e: Exception) {
+        if (recorder !== mr) {
+          try {
+            mr?.release()
+          } catch (_: Exception) {
+            // prepare/start 실패 시 MediaRecorder 리소스 누수 방지
+          }
+        }
         releaseLocked(deleteFile = true)
         outFile.delete()
         promise.reject("record_start_failed", e)
@@ -234,6 +267,7 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) : ReactC
   }
 
   override fun invalidate() {
+    context.removeLifecycleEventListener(this)
     synchronized(lock) {
       releaseLocked(deleteFile = true)
     }

@@ -294,12 +294,20 @@ export function createVoicePlayer(deps: VoicePlayerDeps = {}): VoicePlayer {
         return;
       }
       const myGen = gen;
+      // H-1: stopCoreAudio() 가 자신의 리스너를 호출해 자기 자신을 teardown 하지 않도록 먼저 해제한 뒤 재등록한다.
+      if (unsubCore) {
+        unsubCore();
+        unsubCore = null;
+      }
       stopCoreAudio()
         .catch(() => {})
         .finally(() => {
           if (myGen !== gen || !sound) {
             return;
           }
+          unsubCore = registerWithCoreAudio(() => {
+            teardownSound('idle').catch(() => {});
+          });
           startPlayback(sound, myGen);
         });
     },

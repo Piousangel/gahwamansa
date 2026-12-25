@@ -1,9 +1,113 @@
 import AVFoundation
 import Foundation
+import UIKit
+
+/// 리다이렉트 차단 및 512KB 초과 조기 중단 가드를 갖춘 단일 다운로드 델리게이트(L-3).
+private final class SafeAudioDownloadDelegate: NSObject, URLSessionDownloadDelegate, URLSessionTaskDelegate {
+  private let maxBytes: Int64
+  private let lock = NSLock()
+  private var settled = false
+  private let resolve: RCTPromiseResolveBlock
+  private let reject: RCTPromiseRejectBlock
+
+  init(
+    maxBytes: Int64,
+    resolve: @escaping RCTPromiseResolveBlock,
+    reject: @escaping RCTPromiseRejectBlock
+  ) {
+    self.maxBytes = maxBytes
+    self.resolve = resolve
+    self.reject = reject
+    super.init()
+  }
+
+  private func finishResolve(_ value: Any) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !settled else { return }
+    settled = true
+    resolve(value)
+  }
+
+  private func finishReject(_ code: String, _ message: String, _ error: Error? = nil) {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !settled else { return }
+    settled = true
+    reject(code, message, error)
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest,
+    completionHandler: @escaping (URLRequest?) -> Void
+  ) {
+    // 서명된 단일 URL 외 리다이렉트 추적 전면 차단
+    completionHandler(nil)
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    downloadTask: URLSessionDownloadTask,
+    didWriteData bytesWritten: Int64,
+    totalBytesWritten: Int64,
+    totalBytesExpectedToWrite: Int64
+  ) {
+    if totalBytesWritten > maxBytes ||
+      (totalBytesExpectedToWrite != NSURLSessionTransferSizeUnknown && totalBytesExpectedToWrite > maxBytes)
+    {
+      downloadTask.cancel()
+      finishReject("download_invalid_size", "Remote audio exceeds 512KB limit")
+    }
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    downloadTask: URLSessionDownloadTask,
+    didFinishDownloadingTo location: URL
+  ) {
+    if let http = downloadTask.response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+      finishReject("download_http_error", "HTTP \(http.statusCode)")
+      return
+    }
+    if let expected = downloadTask.response?.expectedContentLength,
+       expected != NSURLSessionTransferSizeUnknown,
+       expected > maxBytes
+    {
+      finishReject("download_invalid_size", "Remote audio exceeds 512KB limit")
+      return
+    }
+    do {
+      let attrs = try FileManager.default.attributesOfItem(atPath: location.path)
+      let sizeBytes = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+      if sizeBytes <= 0 || sizeBytes > maxBytes {
+        finishReject("download_invalid_size", "Remote audio empty or exceeds 512KB limit")
+        return
+      }
+      let dir = try FamilyMediaCache.cacheDirectory()
+      let outUrl = dir.appendingPathComponent("play_\(UUID().uuidString).m4a")
+      try FileManager.default.moveItem(at: location, to: outUrl)
+      finishResolve(outUrl.absoluteString)
+    } catch {
+      finishReject("download_failed", error.localizedDescription, error)
+    }
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    if let error = error {
+      finishReject("download_failed", error.localizedDescription, error)
+    } else {
+      finishReject("download_empty", "Empty remote audio")
+    }
+  }
+}
 
 /// B안 Phase B3-2: iOS 1탭 15초 음성 녹음 네이티브 모듈($0, 외부 의존성 0).
 /// - 15초 하드캡(15_000ms), AAC-LC .m4a (audio/mp4, 24kHz mono, 32kbps ≈ 60KB/15s).
 /// - 마이크 권한은 startRecording 호출 시에만 요청한다(사전 요청 0).
+/// - 백그라운드 이탈·전화 인터럽션 시 진행 중 녹음을 즉시 정지·삭제하고 오디오 세션을 비활성화한다(H-3).
 /// - 모든 임시 파일은 NSTemporaryDirectory()/family-media-cache/ 에만 저장·삭제한다.
 @objc(VoiceRecorderModule)
 final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
@@ -19,9 +123,51 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
   private var stoppedDurationMs: Int?
   private var activeMaxMs: Int = VoiceRecorderModule.maxDurationMs
 
+  override init() {
+    super.init()
+    let nc = NotificationCenter.default
+    nc.addObserver(
+      self,
+      selector: #selector(handleDidEnterBackground(_:)),
+      name: UIApplication.didEnterBackgroundNotification,
+      object: nil
+    )
+    nc.addObserver(
+      self,
+      selector: #selector(handleAudioInterruption(_:)),
+      name: AVAudioSession.interruptionNotification,
+      object: nil
+    )
+  }
+
+  deinit {
+    NotificationCenter.default.removeObserver(self)
+  }
+
   @objc
   static func requiresMainQueueSetup() -> Bool {
     return false
+  }
+
+  @objc private func handleDidEnterBackground(_ notification: Notification) {
+    queue.async { [weak self] in
+      guard let self = self, self.recorder != nil else { return }
+      self.cleanupLocked(deleteFile: true)
+    }
+  }
+
+  @objc private func handleAudioInterruption(_ notification: Notification) {
+    guard let info = notification.userInfo,
+          let rawType = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+          let type = AVAudioSession.InterruptionType(rawValue: rawType),
+          type == .began
+    else {
+      return
+    }
+    queue.async { [weak self] in
+      guard let self = self, self.recorder != nil else { return }
+      self.cleanupLocked(deleteFile: true)
+    }
   }
 
   @objc(startRecording:resolver:rejecter:)
@@ -62,6 +208,7 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
           let ok = rec.record(forDuration: TimeInterval(clampedMax) / 1000.0)
           if !ok {
             try? FileManager.default.removeItem(at: outUrl)
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             reject("record_start_failed", "AVAudioRecorder failed to start", nil)
             return
           }
@@ -178,35 +325,18 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
     var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
     req.httpMethod = "GET"
 
-    let task = URLSession.shared.downloadTask(with: req) { tempUrl, response, error in
-      if let error = error {
-        reject("download_failed", error.localizedDescription, error)
-        return
-      }
-      if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-        reject("download_http_error", "HTTP \(http.statusCode)", nil)
-        return
-      }
-      guard let tempUrl = tempUrl else {
-        reject("download_empty", "Empty remote audio", nil)
-        return
-      }
-      do {
-        let attrs = try FileManager.default.attributesOfItem(atPath: tempUrl.path)
-        let sizeBytes = (attrs[.size] as? NSNumber)?.intValue ?? 0
-        if sizeBytes <= 0 || sizeBytes > VoiceRecorderModule.maxFileBytes {
-          reject("download_invalid_size", "Remote audio empty or exceeds 512KB limit", nil)
-          return
-        }
-        let dir = try FamilyMediaCache.cacheDirectory()
-        let outUrl = dir.appendingPathComponent("play_\(UUID().uuidString).m4a")
-        try FileManager.default.moveItem(at: tempUrl, to: outUrl)
-        resolve(outUrl.absoluteString)
-      } catch {
-        reject("download_failed", error.localizedDescription, error)
-      }
-    }
+    let config = URLSessionConfiguration.ephemeral
+    config.timeoutIntervalForRequest = 15
+    config.timeoutIntervalForResource = 20
+    let delegate = SafeAudioDownloadDelegate(
+      maxBytes: Int64(VoiceRecorderModule.maxFileBytes),
+      resolve: resolve,
+      reject: reject
+    )
+    let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+    let task = session.downloadTask(with: req)
     task.resume()
+    session.finishTasksAndInvalidate()
   }
 
   func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {

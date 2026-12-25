@@ -4,6 +4,7 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
 import {useSession} from '../../app/session';
+import {audio} from '../../audio/instance';
 import {TopBar} from '../../ui/TopBar';
 import {AudienceProvider, Button, Card, Choice, DsScreen, Heading, Sheet, StateView, Text, type ButtonHandle, type DockProps} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
@@ -81,7 +82,8 @@ export function ChildHome() {
 
   const list = useMemo(() => (info ? cards(info) : []), [info]);
   const many = list.length > 1;
-  const reachable = list.filter(p => p.connected && p.parentId); // 옛 서버(parent_id 없음)면 보낼 대상이 없다
+  // H-2: 부모 리렌더 시 ChildCheerSheet props 참조가 불필요하게 바뀌지 않도록 메모이제이션
+  const reachable = useMemo(() => list.filter(p => p.connected && p.parentId), [list]); // 옛 서버(parent_id 없음)면 보낼 대상이 없다
   const dup = findTitleDup(list);
   const weeklyCard = useMemo(() => buildWeeklyAlbumCard(weeklySourcesFromSummary(list)), [list]);
   const showWeeklyEntry =
@@ -136,6 +138,15 @@ export function ChildHome() {
       alive = false;
     };
   }, [api, voiceLetters, info]);
+
+  // M-1: 다른 탭·설정 화면 이동(blur) 시 재생 중인 어르신 음성 답장을 즉시 정지하고 임시 캐시를 정리한다
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        audio().stopAll().catch(() => {});
+      }),
+    [navigation],
+  );
 
   // AC-05 전환 분모: 이 기기에서 답 카드를 처음 본 때 한 번(child_first_answer_viewed{days_since_connect}). 답 내용·날짜는 싣지 않는다
   const firstSeen = list.find(p => p.shared && p.latest);

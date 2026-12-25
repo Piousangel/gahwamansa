@@ -4,7 +4,7 @@
 // - 목소리 탭: VoiceRecorderModule(15초 하드캡 .m4a, 미리듣기·다시녹음) → mediaOutbox → uploadFamilyMedia + sendFamilyLetter.
 // - DS v4 규칙 준수: ui/ds + ui/SegmentTabs + ui/FamilyMediaPhoto + ui/VoicePlayBar 만 사용(하드코딩 hex/fontSize/height 0).
 import React, {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {AppState, StyleSheet, View} from 'react-native';
 import {audio} from '../../audio/instance';
 import {formatVoiceTime} from '../../audio/voicePlayer';
 import {copy, withTitle} from '../../copy/copy';
@@ -77,6 +77,11 @@ export function ChildCheerSheet({
   const [sending, setSending] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
+  const targetsRef = useRef(targets);
+  targetsRef.current = targets;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const prevVisibleRef = useRef(false);
   const photoRef = useRef<PickedPhoto | null>(null);
   photoRef.current = photo;
   const recordedRef = useRef<VoiceRecordingResult | null>(null);
@@ -84,7 +89,10 @@ export function ChildCheerSheet({
   const recordingRef = useRef(false);
   recordingRef.current = recording;
   const queuedUriRef = useRef<string | null>(null);
+  const inFlightUriRef = useRef<string | null>(null);
+  const startingRef = useRef(false);
   const stoppingRef = useRef(false);
+  const sendingRef = useRef(false);
   const mountedRef = useRef(true);
   const startedAtRef = useRef(0);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -108,12 +116,13 @@ export function ChildCheerSheet({
       await voiceRecorder().cancelRecording().catch(() => {});
     }
     const p = photoRef.current;
-    if (p && queuedUriRef.current !== p.uri) {
+    // M-4: 전송 중(sendingRef / inFlightUriRef)이거나 아웃박스 적재 완료(queuedUriRef)된 파일은 삭제하지 않는다
+    if (p && queuedUriRef.current !== p.uri && (!sendingRef.current || inFlightUriRef.current !== p.uri) && inFlightUriRef.current !== p.uri) {
       photoRef.current = null;
       await deleteLocalMediaFile(p.uri).catch(() => {});
     }
     const r = recordedRef.current;
-    if (r && queuedUriRef.current !== r.uri) {
+    if (r && queuedUriRef.current !== r.uri && (!sendingRef.current || inFlightUriRef.current !== r.uri) && inFlightUriRef.current !== r.uri) {
       recordedRef.current = null;
       await deleteLocalMediaFile(r.uri).catch(() => {});
     }
@@ -127,23 +136,52 @@ export function ChildCheerSheet({
     };
   }, [cleanupTempMedia]);
 
+  // H-3: 녹음 중 백그라운드 이탈 시 진행 중인 녹음·타이머를 즉시 취소 정리한다
   useEffect(() => {
-    if (visible) {
+    const sub = AppState.addEventListener('change', s => {
+      if (s !== 'active' && recordingRef.current) {
+        clearTimers();
+        recordingRef.current = false;
+        setRecording(false);
+        setElapsedMs(0);
+        voiceRecorder().cancelRecording().catch(() => {});
+      }
+    });
+    return () => sub.remove();
+  }, [clearTimers]);
+
+  // H-2: 시트 전체 초기화는 visible 이 false -> true 로 열릴 때만 수행(열린 중 부모 리렌더 시 상태 보존)
+  useEffect(() => {
+    const wasVisible = prevVisibleRef.current;
+    prevVisibleRef.current = visible;
+    if (visible && !wasVisible) {
       queuedUriRef.current = null;
+      inFlightUriRef.current = null;
+      startingRef.current = false;
       stoppingRef.current = false;
       setTab('text');
       setCaption('love_you');
-      setTargetId(targets[0]?.parentId ?? '');
+      setTargetId(targetsRef.current[0]?.parentId ?? '');
       setPhoto(null);
       setRecording(false);
       setElapsedMs(0);
       setRecorded(null);
       setSending(false);
       setErrorText(null);
-    } else {
+    } else if (!visible && wasVisible) {
       cleanupTempMedia().catch(() => {});
     }
-  }, [visible, targets, cleanupTempMedia]);
+  }, [visible, cleanupTempMedia]);
+
+  // H-2: targets 목록 변경에 따른 targetId 보정은 시트 상태를 초기화하지 않고 별도로 처리한다
+  useEffect(() => {
+    if (targets.length === 0) {
+      return;
+    }
+    if (!targets.some(t => t.parentId === targetId)) {
+      setTargetId(targets[0].parentId);
+    }
+  }, [targets, targetId]);
 
   const handleClose = useCallback(() => {
     cleanupTempMedia().catch(() => {});
@@ -152,14 +190,32 @@ export function ChildCheerSheet({
 
   const handleSelectTab = useCallback(
     (next: CheerSheetTab) => {
-      if (next === tab || sending) {
+      if (next === tab || sending || sendingRef.current) {
         return;
       }
       setErrorText(null);
-      if (recordingRef.current) {
-        clearTimers();
-        setRecording(false);
-        voiceRecorder().cancelRecording().catch(() => {});
+      // M-3: 탭을 떠날 때 미전송 사진·녹음 임시 파일을 즉시 파기해 family-media-cache 누수를 막는다
+      if (tab === 'photo' && photoRef.current) {
+        const prevPhoto = photoRef.current;
+        photoRef.current = null;
+        setPhoto(null);
+        deleteLocalMediaFile(prevPhoto.uri).catch(() => {});
+      }
+      if (tab === 'voice') {
+        if (recordingRef.current) {
+          clearTimers();
+          recordingRef.current = false;
+          setRecording(false);
+          setElapsedMs(0);
+          voiceRecorder().cancelRecording().catch(() => {});
+        }
+        if (recordedRef.current) {
+          const prevRec = recordedRef.current;
+          recordedRef.current = null;
+          setRecorded(null);
+          setElapsedMs(0);
+          deleteLocalMediaFile(prevRec.uri).catch(() => {});
+        }
       }
       setTab(next);
     },
@@ -227,25 +283,29 @@ export function ChildCheerSheet({
   }, [clearTimers]);
 
   const handleStartVoice = useCallback(async () => {
-    if (recordingRef.current) {
+    // M-4: 권한 다이얼로그 대기 중 연타 재진입 차단(타이머·녹음 누수 방지)
+    if (startingRef.current || recordingRef.current) {
       return;
     }
+    startingRef.current = true;
     setErrorText(null);
-    const prev = recordedRef.current;
-    if (prev) {
-      setRecorded(null);
-      recordedRef.current = null;
-      await deleteLocalMediaFile(prev.uri).catch(() => {});
-    }
-    await audio().stopAll().catch(() => {});
     try {
+      const prev = recordedRef.current;
+      if (prev) {
+        setRecorded(null);
+        recordedRef.current = null;
+        await deleteLocalMediaFile(prev.uri).catch(() => {});
+      }
+      await audio().stopAll().catch(() => {});
       await voiceRecorder().startRecording(MAX_VOICE_DURATION_MS);
-      if (!mountedRef.current) {
+      if (!mountedRef.current || !visibleRef.current) {
         await voiceRecorder().cancelRecording().catch(() => {});
         return;
       }
+      clearTimers();
       startedAtRef.current = Date.now();
       setElapsedMs(0);
+      recordingRef.current = true;
       setRecording(true);
       tickRef.current = setInterval(() => {
         const next = Math.min(MAX_VOICE_DURATION_MS, Math.max(0, Date.now() - startedAtRef.current));
@@ -262,11 +322,13 @@ export function ChildCheerSheet({
       const msg = denied ? l.permission_denied : l.media_failed;
       setErrorText(msg);
       announce(msg);
+    } finally {
+      startingRef.current = false;
     }
-  }, [handleStopVoice]);
+  }, [clearTimers, handleStopVoice]);
 
   const handleSendMedia = useCallback(async () => {
-    if (sending || targets.length === 0) {
+    if (sending || sendingRef.current || targets.length === 0) {
       return;
     }
     const isPhoto = tab === 'photo';
@@ -274,6 +336,8 @@ export function ChildCheerSheet({
     if (!media) {
       return;
     }
+    sendingRef.current = true;
+    inFlightUriRef.current = media.uri;
     setSending(true);
     setErrorText(null);
     const target = targets.find(t => t.parentId === targetId) ?? targets[0];
@@ -313,6 +377,7 @@ export function ChildCheerSheet({
         announce(msg);
       }
     } finally {
+      sendingRef.current = false;
       if (mountedRef.current) {
         setSending(false);
       }

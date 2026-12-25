@@ -117,7 +117,7 @@ export const isOffline = (e: unknown): boolean => e instanceof OfflineError;
 // 서버가 응답한 오류. code 는 Postgres 오류 코드(예: P0001 = raise exception, 42501 = 권한 없음),
 // reason 은 서버가 raise 한 예외 이름(예: 'consent_required'). 판별은 부분 문자열이 아니라 이 둘로 한다.
 export class ServerError extends Error {
-  constructor(what: string, public reason: string, public code?: string) {
+  constructor(what: string, public reason: string, public code?: string, public status?: number) {
     super(`${what}: ${reason}`);
   }
 }

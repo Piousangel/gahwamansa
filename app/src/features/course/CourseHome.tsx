@@ -3,6 +3,7 @@ import {Animated, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
+import {audio} from '../../audio/instance';
 import {Button, DateStamp, DsScreen, Heading, ListRow, SettingsLink, Text, type ButtonHandle, type DockProps} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {prefs} from '../../lib/prefs';
@@ -156,6 +157,10 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 방금 마친 행은 체크 모션을 시작할 때까지 도장을 숨긴다(자리는 그대로). 그리기 전에 정해야 한 프레임도 안 보이므로 layout effect.
   const [waiting, setWaiting] = useState<StepName | null>(null);
   const afterTransition = useAfterTransition(navigation);
+  // M-1: 코스 홈에서 하위 화면으로 이탈(blur) 시 재생 중인 가족 음성·읽어주기를 즉시 정지하고 임시 캐시를 정리한다
+  useEffect(() => navigation.addListener('blur', () => {
+    audio().stopAll().catch(() => {});
+  }), [navigation]);
   const {show: firstGreeting, decided: greetingDecided} = useFirstGreeting(linked === true, navigation);
   const {fontScale} = useWindowDimensions();
   const large = fontScale >= 1.5;

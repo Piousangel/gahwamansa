@@ -21,6 +21,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -35,14 +36,13 @@ class PhotoPickerModule(private val context: ReactApplicationContext) : ReactCon
   override fun getName() = NAME
 
   private val ioExecutor = Executors.newSingleThreadExecutor()
-  private var pendingPromise: Promise? = null
+  private val pendingPromise = AtomicReference<Promise?>(null)
 
   private val activityListener =
     object : BaseActivityEventListener() {
       override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode != REQUEST_PICK_PHOTO) return
-        val promise = pendingPromise ?: return
-        pendingPromise = null
+        val promise = pendingPromise.getAndSet(null) ?: return
         if (resultCode != Activity.RESULT_OK || data?.data == null) {
           promise.resolve(null)
           return
@@ -63,11 +63,10 @@ class PhotoPickerModule(private val context: ReactApplicationContext) : ReactCon
       promise.reject("no_activity", "No current activity")
       return
     }
-    if (pendingPromise != null) {
+    if (!pendingPromise.compareAndSet(null, promise)) {
       promise.reject("picker_busy", "Photo picker already open")
       return
     }
-    pendingPromise = promise
     try {
       val useSystemPicker =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
@@ -84,7 +83,7 @@ class PhotoPickerModule(private val context: ReactApplicationContext) : ReactCon
         }
       activity.startActivityForResult(intent, REQUEST_PICK_PHOTO)
     } catch (e: Exception) {
-      pendingPromise = null
+      pendingPromise.compareAndSet(promise, null)
       promise.reject("picker_launch_failed", e)
     }
   }
@@ -226,11 +225,11 @@ class PhotoPickerModule(private val context: ReactApplicationContext) : ReactCon
       ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
       ExifInterface.ORIENTATION_TRANSPOSE -> {
         matrix.postRotate(90f)
-        matrix.preScale(-1f, 1f)
+        matrix.postScale(-1f, 1f)
       }
       ExifInterface.ORIENTATION_TRANSVERSE -> {
         matrix.postRotate(270f)
-        matrix.preScale(-1f, 1f)
+        matrix.postScale(-1f, 1f)
       }
       else -> return bitmap
     }
@@ -258,7 +257,7 @@ class PhotoPickerModule(private val context: ReactApplicationContext) : ReactCon
 
   override fun invalidate() {
     context.removeActivityEventListener(activityListener)
-    pendingPromise = null
+    pendingPromise.set(null)
     ioExecutor.shutdownNow()
     super.invalidate()
   }

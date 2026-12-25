@@ -25,9 +25,10 @@ import {FamilyLetterHero} from '../src/features/course/FamilyLetterHero';
 import {VoiceReplySheet} from '../src/features/course/VoiceReplySheet';
 import {createFakeApi} from '../src/features/fakeApi';
 import {createRealApi} from '../src/features/realApi';
+import {ChildCheerSheet} from '../src/features/home/ChildCheerSheet';
 import {resetFeaturesForTest, setFeature} from '../src/lib/features';
 import {memoryStore} from '../src/lib/kvStore';
-import {createMediaOutbox, setMediaOutboxForTest} from '../src/lib/mediaOutbox';
+import {classifyMediaOutboxError, createMediaOutbox, setMediaOutboxForTest} from '../src/lib/mediaOutbox';
 import {
   deleteLocalMediaFile,
   isSafeMediaCacheUri,
@@ -41,7 +42,7 @@ import {
   voiceRecorder,
 } from '../src/native/voiceRecorder';
 import {flushFamilyMediaOutbox, submitParentVoiceReply} from '../src/shared/familyMediaOutbox';
-import {AudienceProvider} from '../src/ui/ds';
+import {AudienceProvider, ToastProvider} from '../src/ui/ds';
 import {VoicePlayBar} from '../src/ui/VoicePlayBar';
 import {renderChildScreen} from '../testUtils/childScreen';
 import {renderParentScreen} from '../testUtils/parentScreen';
@@ -902,5 +903,460 @@ describe('자녀 홈 어르신 음성 답장 재생 & 3탭 응원 시트', () =>
     });
     expect(sendLetterSpy.mock.calls[1][0].voicePath).toMatch(/\.m4a$/);
     expect(cleaned).toContain(VALID_M4A_URI);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 6. 독립 리뷰 10건 회귀 테스트(H-1~H-3, M-1~M-4, L-1~L-3)
+// ---------------------------------------------------------------------------
+describe('독립 리뷰 10건 회귀 테스트(H-1~H-3, M-1~M-4, L-1~L-3)', () => {
+  test('[H-1] voicePlayer: play → pause → resume 시 자기 종료하지 않고 재생 유지 + 이후 audioCore 시작 시 정상 정지', async () => {
+    const core = createAudio({
+      tts: {
+        hasKorean: async () => true,
+        speak: async () => {},
+        stop: async () => {},
+        onStart: () => () => {},
+        onDone: () => () => {},
+      },
+      loadSfx: () => null,
+    });
+    setAudioForTest(core);
+
+    const mockSound: NativeSoundInstance = {
+      play: jest.fn(),
+      pause: jest.fn(),
+      stop: jest.fn(),
+      release: jest.fn(),
+      getDuration: () => 10,
+      getCurrentTime: cb => cb(2, true),
+    };
+    const player = createVoicePlayer({loadFile: async () => mockSound});
+
+    await player.play(VALID_M4A_URI, 10_000);
+    expect(player.getState().status).toBe('playing');
+
+    player.pause();
+    expect(player.getState().status).toBe('paused');
+
+    player.resume();
+    await waitFor(() => expect(player.getState().status).toBe('playing'));
+    // resume 직후 자기 리스너에 의해 stop/release 되지 않아야 한다
+    expect(mockSound.stop).not.toHaveBeenCalled();
+    expect(mockSound.release).not.toHaveBeenCalled();
+    expect(mockSound.play).toHaveBeenCalledTimes(2);
+
+    // 재등록된 리스너 검증: 이후 audioCore.speak 시작 시 voicePlayer 가 자동 정지된다
+    await core.speak('안녕하세요', {screenReader: false});
+    await waitFor(() => expect(player.getState().status).toBe('idle'));
+    expect(mockSound.stop).toHaveBeenCalledTimes(1);
+    expect(mockSound.release).toHaveBeenCalledTimes(1);
+  });
+
+  test('[H-2] ChildCheerSheet: 시트가 열린 상태에서 부모 리렌더(새 targets 배열 참조) 시 탭·사진 상태 보존', async () => {
+    const delCalls: string[] = [];
+    setDeleteLocalMediaFileForTest(async uri => {
+      delCalls.push(uri);
+      return true;
+    });
+    setPhotoPickerForTest({
+      pickPhoto: jest.fn(async () => ({
+        uri: VALID_JPG_URI,
+        width: 1080,
+        height: 810,
+        sizeBytes: 150_000,
+        mimeType: FAMILY_PHOTO_MIME,
+      })),
+      deleteLocalFile: async () => true,
+    });
+
+    const api = createFakeApi({linked: true, consented: true, parentTitle: '엄마'});
+    const parent1 = {parentId: 'parent-1', title: '엄마', shared: true, connected: true, latest: null, starter: null};
+    const focusRef = {current: null};
+
+    const view = render(
+      <ToastProvider>
+        <ChildCheerSheet
+          visible
+          api={api}
+          targets={[parent1]}
+          onClose={jest.fn()}
+          onSelectTextCheer={jest.fn()}
+          returnFocusRef={focusRef}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.press(view.getByTestId('cheer-tabs-photo'));
+    await waitFor(() => expect(view.getByTestId('cheer-photo-pick')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(view.getByTestId('cheer-photo-pick'));
+    });
+    await waitFor(() => expect(view.getByTestId('cheer-photo-preview')).toBeTruthy());
+
+    // 부모가 새 targets 배열 참조로 리렌더해도 탭·사진 미리보기가 유지되고 파일이 삭제되지 않는다
+    view.rerender(
+      <ToastProvider>
+        <ChildCheerSheet
+          visible
+          api={api}
+          targets={[{...parent1}]}
+          onClose={jest.fn()}
+          onSelectTextCheer={jest.fn()}
+          returnFocusRef={focusRef}
+        />
+      </ToastProvider>,
+    );
+    expect(view.getByTestId('cheer-photo-preview')).toBeTruthy();
+    expect(delCalls).toEqual([]);
+  });
+
+  test('[H-3] VoiceReplySheet·ChildCheerSheet: 녹음 중 백그라운드 이탈 시 즉시 녹음 취소 및 상태 초기화', async () => {
+    const listeners: Array<(s: string) => void> = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((event: string, cb: (s: string) => void) => {
+      if (event === 'change') {
+        listeners.push(cb);
+      }
+      return {remove: jest.fn()};
+    }) as never);
+
+    const cancelMock = jest.fn(async () => {});
+    setVoiceRecorderForTest({
+      startRecording: jest.fn(async () => ({uri: VALID_M4A_URI, maxDurationMs: MAX_VOICE_DURATION_MS})),
+      stopRecording: jest.fn(async () => ({
+        uri: VALID_M4A_URI,
+        durationMs: 4000,
+        sizeBytes: 20_000,
+        mimeType: FAMILY_VOICE_MIME,
+      })),
+      cancelRecording: cancelMock,
+      deleteLocalFile: async () => true,
+    });
+
+    const api = createFakeApi({linked: true, consented: true, parentTitle: '엄마'});
+    const elder = render(
+      <VoiceReplySheet visible api={api} consented onClose={jest.fn()} returnFocusRef={{current: null}} />,
+    );
+    await act(async () => {
+      fireEvent.press(elder.getByTestId('voice-reply-start'));
+    });
+    expect(elder.getByTestId('voice-reply-stage-recording')).toBeTruthy();
+
+    await act(async () => {
+      listeners.forEach(fn => fn('background'));
+    });
+    expect(cancelMock).toHaveBeenCalledTimes(1);
+    expect(elder.getByTestId('voice-reply-stage-ready')).toBeTruthy();
+    elder.unmount();
+
+    cancelMock.mockClear();
+    const child = render(
+      <ToastProvider>
+        <ChildCheerSheet
+          visible
+          api={api}
+          targets={[{parentId: 'parent-1', title: '엄마', shared: true, connected: true, latest: null, starter: null}]}
+          onClose={jest.fn()}
+          onSelectTextCheer={jest.fn()}
+          returnFocusRef={{current: null}}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.press(child.getByTestId('cheer-tabs-voice'));
+    await waitFor(() => expect(child.getByTestId('cheer-voice-start')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(child.getByTestId('cheer-voice-start'));
+    });
+    expect(child.getByTestId('cheer-voice-recording')).toBeTruthy();
+
+    await act(async () => {
+      listeners.forEach(fn => fn('background'));
+    });
+    expect(cancelMock).toHaveBeenCalledTimes(1);
+    expect(child.getByTestId('cheer-voice-start')).toBeTruthy();
+    child.unmount();
+  });
+
+  test('[M-1] CourseHome·ChildHome 화면 이탈(blur) 시 audio().stopAll() 호출로 재생 중 음성 정지', async () => {
+    setFeature('voicePhotoLetters', true);
+    const externalStop = jest.fn();
+    const core = createAudio({tts: null, loadSfx: () => null});
+    core.registerExclusivePlayer(externalStop);
+    const stopAllSpy = jest.spyOn(core, 'stopAll');
+    setAudioForTest(core);
+
+    const parentApi = createFakeApi({linked: true, consented: true});
+    const parentHome = await renderParentScreen({route: 'CourseHome', api: parentApi, ready: 'family-letter-hero'});
+    fireEvent.press(parentHome.getByTestId('course-settings'));
+    await waitFor(() => expect(stopAllSpy).toHaveBeenCalled());
+    expect(externalStop).toHaveBeenCalled();
+    parentHome.unmount();
+
+    stopAllSpy.mockClear();
+    externalStop.mockClear();
+    const childApi = createFakeApi({
+      linked: true,
+      consented: true,
+      parentTitle: '엄마',
+      latest: {prompt: '계절', choiceLabel: '봄', answeredDate: '2026-12-25'},
+    });
+    await renderChildScreen({api: childApi, route: 'Tabs', ready: 'child-home-card'});
+    fireEvent.press(screen.getByLabelText(copy.settings.open));
+    await waitFor(() => expect(stopAllSpy).toHaveBeenCalled());
+    expect(externalStop).toHaveBeenCalled();
+  });
+
+  test('[M-2] realApi.uploadFamilyMedia: Storage 4xx(408·429 제외) 및 로컬 파일 유실 → permanent, 429/500 → retry', async () => {
+    setFeature('voicePhotoLetters', true);
+    const upload = jest.fn();
+    const sb = {
+      auth: {getSession: jest.fn(async () => ({data: {session: {user: {id: 'u-1'}}}, error: null}))},
+      from: jest.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: {
+                id: '22222222-2222-4222-8222-222222222222',
+                family_id: '11111111-1111-4111-8111-111111111111',
+              },
+              error: null,
+            }),
+          }),
+        }),
+      })),
+      storage: {from: jest.fn(() => ({upload}))},
+      rpc: jest.fn(),
+    };
+    const api = createRealApi(sb as never);
+    const origFetch = globalThis.fetch;
+
+    try {
+      // 로컬 file:// 읽기 실패 → invalid_media_path (permanent)
+      globalThis.fetch = jest.fn(async () => ({ok: false, status: 404})) as unknown as typeof fetch;
+      await api
+        .uploadFamilyMedia({localUri: VALID_M4A_URI, mimeType: FAMILY_VOICE_MIME, sizeBytes: 1024})
+        .then(
+          () => {
+            throw new Error('should reject');
+          },
+          err => {
+            expect(classifyMediaOutboxError(err)).toBe('permanent');
+          },
+        );
+
+      globalThis.fetch = jest.fn(async () => ({
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => new ArrayBuffer(1024),
+      })) as unknown as typeof fetch;
+
+      // Storage 400 / 403 / 413 / 415 / 422 → permanent
+      for (const statusCode of ['400', '403', '413', '415', '422']) {
+        upload.mockResolvedValueOnce({data: null, error: {message: 'storage rejected', statusCode}});
+        await api
+          .uploadFamilyMedia({localUri: VALID_M4A_URI, mimeType: FAMILY_VOICE_MIME, sizeBytes: 1024})
+          .then(
+            () => {
+              throw new Error('should reject');
+            },
+            err => {
+              expect(classifyMediaOutboxError(err)).toBe('permanent');
+            },
+          );
+      }
+
+      // Storage 429 / 500 → retry
+      for (const statusCode of ['429', '500']) {
+        upload.mockResolvedValueOnce({data: null, error: {message: 'temporary', statusCode}});
+        await api
+          .uploadFamilyMedia({localUri: VALID_M4A_URI, mimeType: FAMILY_VOICE_MIME, sizeBytes: 1024})
+          .then(
+            () => {
+              throw new Error('should reject');
+            },
+            err => {
+              expect(classifyMediaOutboxError(err)).toBe('retry');
+            },
+          );
+      }
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('[M-3] ChildCheerSheet: 탭 전환 시 미전송 사진·녹음 임시 파일 즉시 삭제', async () => {
+    const delCalls: string[] = [];
+    setDeleteLocalMediaFileForTest(async uri => {
+      delCalls.push(uri);
+      return true;
+    });
+    setPhotoPickerForTest({
+      pickPhoto: jest.fn(async () => ({
+        uri: VALID_JPG_URI,
+        width: 1080,
+        height: 810,
+        sizeBytes: 150_000,
+        mimeType: FAMILY_PHOTO_MIME,
+      })),
+      deleteLocalFile: async () => true,
+    });
+    setVoiceRecorderForTest({
+      startRecording: jest.fn(async () => ({uri: VALID_M4A_URI, maxDurationMs: MAX_VOICE_DURATION_MS})),
+      stopRecording: jest.fn(async () => ({
+        uri: VALID_M4A_URI,
+        durationMs: 4000,
+        sizeBytes: 20_000,
+        mimeType: FAMILY_VOICE_MIME,
+      })),
+      cancelRecording: jest.fn(async () => {}),
+      deleteLocalFile: async () => true,
+    });
+
+    const api = createFakeApi({linked: true, consented: true, parentTitle: '엄마'});
+    const view = render(
+      <ToastProvider>
+        <ChildCheerSheet
+          visible
+          api={api}
+          targets={[{parentId: 'parent-1', title: '엄마', shared: true, connected: true, latest: null, starter: null}]}
+          onClose={jest.fn()}
+          onSelectTextCheer={jest.fn()}
+          returnFocusRef={{current: null}}
+        />
+      </ToastProvider>,
+    );
+
+    // 사진 선택 후 목소리 탭 전환 → 사진 파일 즉시 삭제
+    fireEvent.press(view.getByTestId('cheer-tabs-photo'));
+    await waitFor(() => expect(view.getByTestId('cheer-photo-pick')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(view.getByTestId('cheer-photo-pick'));
+    });
+    await waitFor(() => expect(view.getByTestId('cheer-photo-preview')).toBeTruthy());
+
+    fireEvent.press(view.getByTestId('cheer-tabs-voice'));
+    await waitFor(() => expect(delCalls).toContain(VALID_JPG_URI));
+
+    // 목소리 녹음 완료 후 텍스트 탭 전환 → 음성 파일 즉시 삭제
+    await act(async () => {
+      fireEvent.press(view.getByTestId('cheer-voice-start'));
+    });
+    await waitFor(() => expect(view.getByTestId('cheer-voice-stop')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(view.getByTestId('cheer-voice-stop'));
+    });
+    await waitFor(() => expect(view.getByTestId('cheer-voice-preview')).toBeTruthy());
+
+    fireEvent.press(view.getByTestId('cheer-tabs-text'));
+    await waitFor(() => expect(delCalls).toContain(VALID_M4A_URI));
+  });
+
+  test('[M-4] VoiceReplySheet: 녹음 시작 연타 재진입 차단 및 전송 중 닫기 시 아웃박스 파일 삭제 방지', async () => {
+    const delCalls: string[] = [];
+    setDeleteLocalMediaFileForTest(async uri => {
+      delCalls.push(uri);
+      return true;
+    });
+    const fakePlayer = makeFakeVoicePlayer();
+    setVoicePlayerFactoryForTest(() => fakePlayer.player);
+
+    let resolveStart!: (v: {uri: string; maxDurationMs: number}) => void;
+    const startMock = jest.fn(
+      () =>
+        new Promise<{uri: string; maxDurationMs: number}>(res => {
+          resolveStart = res;
+        }),
+    );
+    setVoiceRecorderForTest({
+      startRecording: startMock,
+      stopRecording: jest.fn(async () => ({
+        uri: VALID_M4A_URI,
+        durationMs: 4000,
+        sizeBytes: 20_000,
+        mimeType: FAMILY_VOICE_MIME,
+      })),
+      cancelRecording: jest.fn(async () => {}),
+      deleteLocalFile: async () => true,
+    });
+
+    let resolveUpload!: (v: {path: string}) => void;
+    const api = createFakeApi({linked: true, consented: true, accountTag: 'acc-m4'});
+    jest.spyOn(api, 'uploadFamilyMedia').mockImplementation(
+      () =>
+        new Promise<{path: string}>(res => {
+          resolveUpload = res;
+        }),
+    );
+
+    const outbox = createMediaOutbox(memoryStore(), {onCleanupFile: u => { delCalls.push(u); }});
+    setMediaOutboxForTest(outbox);
+
+    const onClose = jest.fn();
+    const view = render(
+      <VoiceReplySheet visible api={api} consented onClose={onClose} returnFocusRef={{current: null}} />,
+    );
+
+    // 권한 대기 중 두 번 연타 → startRecording 은 단 1회만 호출
+    fireEvent.press(view.getByTestId('voice-reply-start'));
+    fireEvent.press(view.getByTestId('voice-reply-start'));
+    await waitFor(() => expect(startMock).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      resolveStart({uri: VALID_M4A_URI, maxDurationMs: MAX_VOICE_DURATION_MS});
+    });
+    await waitFor(() => expect(view.getByTestId('voice-reply-stop')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(view.getByTestId('voice-reply-stop'));
+    });
+    await waitFor(() => expect(view.getByTestId('voice-reply-send')).toBeTruthy());
+
+    // 전송 시작 후 업로드 완료 전에 시트를 닫아도 아웃박스 임시 파일이 조기 삭제되지 않는다
+    fireEvent.press(view.getByTestId('voice-reply-send'));
+    await waitFor(() => expect(api.uploadFamilyMedia).toHaveBeenCalledTimes(1));
+
+    view.rerender(
+      <VoiceReplySheet visible={false} api={api} consented onClose={onClose} returnFocusRef={{current: null}} />,
+    );
+    expect(delCalls).toEqual([]);
+
+    // 업로드 완료 후 outbox.complete() 에 의해 비로소 1회 정리된다
+    await act(async () => {
+      resolveUpload({path: VALID_M4A_PATH});
+    });
+    await waitFor(() => expect(delCalls).toEqual([VALID_M4A_URI]));
+  });
+
+  test('[H-3/L-1/L-2/L-3] 네이티브 코드 방어 가드 정적 검증', () => {
+    const androidVoice = fs.readFileSync(
+      path.join(__dirname, '../android/app/src/main/java/com/bumojasik/app/media/VoiceRecorderModule.kt'),
+      'utf8',
+    );
+    expect(androidVoice).toContain('LifecycleEventListener');
+    expect(androidVoice).toContain('addLifecycleEventListener(this)');
+    expect(androidVoice).toContain('removeLifecycleEventListener(this)');
+    expect(androidVoice).toContain('override fun onHostPause()');
+    expect(androidVoice).toContain('override fun onHostDestroy()');
+    expect(androidVoice).toContain('mr?.release()');
+
+    const androidPhoto = fs.readFileSync(
+      path.join(__dirname, '../android/app/src/main/java/com/bumojasik/app/media/PhotoPickerModule.kt'),
+      'utf8',
+    );
+    expect(androidPhoto).toContain('AtomicReference<Promise?>');
+    expect(androidPhoto).toContain('ORIENTATION_TRANSPOSE');
+    expect(androidPhoto).not.toMatch(/ORIENTATION_TRANSPOSE[\s\S]{0,80}preScale/);
+    expect(androidPhoto).not.toMatch(/ORIENTATION_TRANSVERSE[\s\S]{0,80}preScale/);
+
+    const iosVoice = fs.readFileSync(
+      path.join(__dirname, '../ios/BumoJasik/VoiceRecorderModule.swift'),
+      'utf8',
+    );
+    expect(iosVoice).toContain('didEnterBackgroundNotification');
+    expect(iosVoice).toContain('AVAudioSession.interruptionNotification');
+    expect(iosVoice).toContain('deinit');
+    expect(iosVoice).toContain('willPerformHTTPRedirection');
+    expect(iosVoice).toContain('completionHandler(nil)');
+    expect(iosVoice).toContain('expectedContentLength');
   });
 });

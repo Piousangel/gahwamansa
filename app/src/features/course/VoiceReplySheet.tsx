@@ -5,7 +5,7 @@
 // - 상태 3(미리 듣기 & 전송): [내 목소리 듣기 (64dp)] + [다시 말하기 (64dp)] + Dock [가족에게 보내기 (72dp)].
 // - 권한 거부·daily_limit·consent_required·오프라인(mediaOutbox 적재) 모두 따뜻한 한국어 안내(금지어·죄책감 0).
 import React, {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {AppState, StyleSheet, View} from 'react-native';
 import {audio} from '../../audio/instance';
 import {formatVoiceTime} from '../../audio/voicePlayer';
 import {copy} from '../../copy/copy';
@@ -56,10 +56,15 @@ export function VoiceReplySheet({
 
   const stageRef = useRef<Stage>('ready');
   stageRef.current = stage;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const recordedRef = useRef<VoiceRecordingResult | null>(null);
   recordedRef.current = recorded;
   const queuedRef = useRef(false);
+  const startingRef = useRef(false);
   const stoppingRef = useRef(false);
+  const sendingRef = useRef(false);
+  const inFlightUriRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
   const startedAtRef = useRef(0);
   const tickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -79,10 +84,12 @@ export function VoiceReplySheet({
   const cleanupUnqueuedMedia = useCallback(async () => {
     clearTimers();
     if (stageRef.current === 'recording') {
+      stageRef.current = 'ready';
       await voiceRecorder().cancelRecording().catch(() => {});
     }
     const currentFile = recordedRef.current;
-    if (currentFile && !queuedRef.current) {
+    // M-4: 전송 진행 중(sendingRef / inFlightUriRef)이거나 아웃박스 적재 완료(queuedRef)된 파일은 삭제하지 않는다
+    if (currentFile && !queuedRef.current && !sendingRef.current && inFlightUriRef.current !== currentFile.uri) {
       recordedRef.current = null;
       await deleteLocalMediaFile(currentFile.uri).catch(() => {});
     }
@@ -96,10 +103,26 @@ export function VoiceReplySheet({
     };
   }, [cleanupUnqueuedMedia]);
 
+  // H-3: 녹음 중 백그라운드 이탈(전화·홈 버튼 등) 시 진행 중인 녹음·타이머를 즉시 취소 정리한다
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => {
+      if (s !== 'active' && stageRef.current === 'recording') {
+        clearTimers();
+        stageRef.current = 'ready';
+        setStage('ready');
+        setElapsedMs(0);
+        voiceRecorder().cancelRecording().catch(() => {});
+      }
+    });
+    return () => sub.remove();
+  }, [clearTimers]);
+
   useEffect(() => {
     if (visible) {
       queuedRef.current = false;
+      startingRef.current = false;
       stoppingRef.current = false;
+      inFlightUriRef.current = null;
       setStage('ready');
       setElapsedMs(0);
       setRecorded(null);
@@ -147,19 +170,23 @@ export function VoiceReplySheet({
       announce(v.consent_required);
       return;
     }
-    if (stageRef.current !== 'ready') {
+    // M-4: 권한 다이얼로그 대기 중 연타 재진입 차단(타이머·녹음 누수 방지)
+    if (startingRef.current || stageRef.current !== 'ready') {
       return;
     }
+    startingRef.current = true;
     setNotice(null);
-    await audio().stopAll().catch(() => {});
     try {
+      await audio().stopAll().catch(() => {});
       await voiceRecorder().startRecording(MAX_VOICE_DURATION_MS);
-      if (!mountedRef.current) {
+      if (!mountedRef.current || !visibleRef.current) {
         await voiceRecorder().cancelRecording().catch(() => {});
         return;
       }
+      clearTimers();
       startedAtRef.current = Date.now();
       setElapsedMs(0);
+      stageRef.current = 'recording';
       setStage('recording');
       announce(v.recording_status);
 
@@ -176,11 +203,14 @@ export function VoiceReplySheet({
       }
       const isDenied = err instanceof VoiceRecorderError && err.code === 'permission_denied';
       const msg = isDenied ? v.permission_denied : v.record_failed;
+      stageRef.current = 'ready';
       setStage('ready');
       setNotice({tone: isDenied ? 'muted' : 'danger', text: msg});
       announce(msg);
+    } finally {
+      startingRef.current = false;
     }
-  }, [consented, handleStop]);
+  }, [consented, clearTimers, handleStop]);
 
   const handleRetry = useCallback(async () => {
     const prev = recordedRef.current;
@@ -196,9 +226,11 @@ export function VoiceReplySheet({
 
   const handleSend = useCallback(async () => {
     const current = recordedRef.current;
-    if (!current || sending) {
+    if (!current || sending || sendingRef.current) {
       return;
     }
+    sendingRef.current = true;
+    inFlightUriRef.current = current.uri;
     setSending(true);
     setNotice(null);
     try {
@@ -240,6 +272,7 @@ export function VoiceReplySheet({
         announce(msg);
       }
     } finally {
+      sendingRef.current = false;
       if (mountedRef.current) {
         setSending(false);
       }
