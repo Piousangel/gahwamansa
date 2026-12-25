@@ -116,7 +116,7 @@
         searchStr = parsed.search || '';
         if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
           baseOrigin = parsed.origin;
-          if (parsed.pathname && parsed.pathname.indexOf('/join') === 0) {
+          if (parsed.pathname === '/join' || parsed.pathname === '/join/' || parsed.pathname === '/join/index.html') {
             basePath = parsed.pathname;
           } else {
             basePath = DEFAULT_SHARE_PATH;

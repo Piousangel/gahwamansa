@@ -34,6 +34,7 @@
   h2{font-size:1.375rem;line-height:1.4;margin:2.25rem 0 .5rem;padding-top:1rem;border-top:1px solid var(--line)}
   h3{font-size:1.25rem;margin:0 0 .25rem}
   p,li{margin:.5rem 0}
+  .hero-lead{margin:0;line-height:1.55}
   ul,ol{padding-left:clamp(28px,1.25em,48px);margin:.5rem 0}
   a{color:var(--sub);text-underline-offset:.2em;text-decoration-thickness:2px}
   a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:10px}
@@ -76,6 +77,12 @@
   .badge-live{display:inline-block;padding:3px 10px;border-radius:999px;background:#EDF4EC;color:#1C4B24;font-size:.875rem;font-weight:700;line-height:1.35}
   .badge-upcoming{display:inline-block;padding:3px 10px;border-radius:999px;background:#F5ECE0;color:#5A3615;font-size:.875rem;font-weight:700;line-height:1.35}
   .letter-quote{margin:4px 0 8px;font-size:1.3125rem;font-weight:700;line-height:1.45;color:#1C1917}
+  .letter-photo-frame{margin:10px 0 10px;padding:8px;border-radius:14px;background:#FAF6EE;border:1px solid #DFD2C0}
+  .letter-photo-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .letter-photo-tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#EFE5D6;color:#4E341D;font-size:.875rem;font-weight:700;line-height:1.35}
+  .letter-photo-viewport{aspect-ratio:16/9;max-height:11.5rem;overflow:hidden;border-radius:10px;border:1px solid #E5D9C8;background:#F5EFE4}
+  .letter-photo-viewport img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 48%;transform:scale(1.26);transform-origin:50% 50%}
+  .letter-photo-caption{margin:6px 0 0;color:#4E341D;font-size:.9375rem;line-height:1.42}
   .screen-sub{margin:0;color:#4E341D;font-size:1rem;line-height:1.5}
 
   .phone-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:10px;padding:12px 14px;border-radius:16px;font-size:1.1875rem;font-weight:700;line-height:1.35;text-align:center;transition:background-color .15s ease,border-color .15s ease}
@@ -126,6 +133,7 @@
   .share-box .share-status{margin:12px 0 0;min-height:1.5em;color:var(--sub);font-size:1rem;font-weight:700;line-height:1.5;text-align:center}
 
   .preview{margin:1.5rem 0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;text-align:center}
+  .preview-label{display:inline-block;margin:0 0 10px;padding:3px 12px;border-radius:999px;background:var(--soft);color:var(--ink);font-size:.9375rem;font-weight:700;line-height:1.4}
   .preview img{display:block;width:100%;max-width:19rem;height:auto;margin:0 auto;border-radius:14px;border:1px solid var(--line)}
   .preview figcaption{margin:.75rem 0 0;color:var(--sub);font-size:1.0625rem;line-height:1.5}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:.75rem 0}
@@ -135,6 +143,21 @@
   .info li{margin:.75rem 0}
   .info b{display:block}
   footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--sub);font-size:1.0625rem;line-height:1.6}
+  @media (max-width:520px){
+    .wrap{padding:10px 16px 48px}
+    .brand{font-size:1.0625rem;padding:.125rem 0 .5rem}
+    h1{font-size:1.4375rem;line-height:1.3;margin:.75rem 0 .25rem}
+    .tags{font-size:1rem;line-height:1.4;margin:0 0 .45rem}
+    .hero-lead{font-size:1rem;line-height:1.48;margin:0}
+    .btn{min-height:3.25rem;margin:.75rem 0 .35rem;padding:10px 16px;font-size:1.1875rem}
+    .note{font-size:.9375rem;line-height:1.4}
+    .demo-section{margin:.875rem 0 1.5rem;padding:14px 12px 16px;border-radius:20px}
+    .demo-eyebrow{padding:2px 10px;font-size:.875rem}
+    .demo-section h2{margin:.4rem 0 .25rem;font-size:1.1875rem;line-height:1.35}
+    .demo-lead{margin:0 0 .75rem;font-size:.96875rem;line-height:1.45}
+    .step-tabs{gap:6px;margin:0 0 .75rem}
+    .step-tab{min-height:48px;padding:6px 4px;font-size:.90625rem}
+  }
   @media (prefers-reduced-motion:reduce){.step-tab,.phone-btn,.promise-item{transition:none}}
   @media (forced-colors:active){.btn,.ask,.share-btn,.step-tab,.phone-btn,.promise-item{border:2px solid ButtonText}}
 </style>
@@ -159,15 +182,15 @@
 <h1>부모님과 2주 동안 같이 써 볼 가족을 찾아요</h1>
 <p class="tags">안드로이드 폰 · 14일 · 12가족</p>
 
-<p>부모님과 전화하면 "밥 먹었니"에서 끝나곤 하죠. 가화만사성은 가족의 따뜻한 편지와 옛날 사진 한 장, 추억을 떠올리는 짧은 놀이를 부모님께 보내요. 결제 유도나 광고 없는 부모님 전용 큰 글씨 화면에서 고르신 답이 자녀에게 오면, 그 답과 주간 우리 집 앨범 카드로 자연스럽게 이야기를 꺼낼 수 있어요.</p>
+<p class="hero-lead">가족 편지와 옛날 사진 한 장으로 대화를 열어요. 광고·결제 유도 없는 부모님 큰 글씨 앱이에요.</p>
 
 <a class="btn" href="{신청서 링크}">2주 테스트 신청하기 (1분)</a>
-<p class="note">Gmail 주소와 폰 종류만 받아요. 이름과 전화번호는 받지 않아요.</p>
+<p class="note">Gmail·폰 종류만 받아요. 이름·전화번호는 받지 않아요.</p>
 
 <section id="parent-demo" class="demo-section" aria-labelledby="demo-heading">
   <span class="demo-eyebrow">자녀용 먼저 눌러 보기</span>
-  <h2 id="demo-heading">부모님 폰에 깔아드리기 전에, 3단계로 직접 눌러 보세요</h2>
-  <p class="demo-lead">회원가입이나 설치 없이 부모님 전용 큰 글씨 화면과 가족 연결 흐름을 지금 바로 확인해 보실 수 있어요.</p>
+  <h2 id="demo-heading">부모님 폰에 깔기 전에, 3단계로 직접 눌러 보세요</h2>
+  <p class="demo-lead">가입·설치 없이 부모님 큰 글씨 화면과 가족 답장 흐름을 바로 확인해 보세요.</p>
 
   <div class="step-tabs" role="tablist" aria-label="부모님 화면 3단계 체험">
     <button type="button" class="step-tab is-active" id="tab-step-1" role="tab" aria-selected="true" aria-controls="panel-step-1" tabindex="0" data-step-tab="1">1. 첫 화면</button>
@@ -198,6 +221,15 @@
             <span class="badge-live">2주 테스트 포함</span>
           </div>
           <p class="letter-quote">"엄마, 오늘 바람이 차대요. 따뜻하게 입고 계시죠?"</p>
+          <figure class="letter-photo-frame">
+            <div class="letter-photo-head">
+              <span class="letter-photo-tag">미리보기 예시 · AI 그림</span>
+            </div>
+            <div class="letter-photo-viewport">
+              <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 부모님 큰 글씨 한지 화면 미리보기 예시 — 오늘의 가족 편지와 오늘 코스 안내">
+            </div>
+            <figcaption class="letter-photo-caption">실제 앱에서는 가족 편지 아래 옛날 사진 한 장과 큰 글씨 코스가 이어져요.</figcaption>
+          </figure>
           <p class="screen-sub">한 화면에 행동 하나만 두었어요. 원하시면 크게 읽어 주기 버튼으로 들으실 수 있어요.</p>
         </div>
 
@@ -310,8 +342,9 @@
 </section>
 
 <figure class="preview">
-  <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 부모님 전용 큰 글씨 한지 홈 화면 미리보기 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
-  <figcaption>실제 출시 후보 앱의 부모님 첫 화면 캡처 · 위 체험기에서 눌러 보신 큰 글씨 한지 화면 그대로예요.</figcaption>
+  <p class="preview-label">실제 안드로이드 앱 전체 화면 캡처</p>
+  <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 실제 안드로이드 앱 부모님 전용 큰 글씨 한지 전체 화면 캡처 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
+  <figcaption>실제 안드로이드 앱 전체 화면 캡처 · 위 3단계 미리보기에서 눌러 보신 큰 글씨 한지 화면과 오늘 코스 전체 구성이에요.</figcaption>
 </figure>
 
 <p>개인 개발자가 만들고 있어요. Play 스토어에 내기 전에 실제 가족이 2주 동안 써 보고 불편한 점을 알려 주시면, 고쳐서 내려고 해요.</p>

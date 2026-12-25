@@ -74,6 +74,10 @@ a.ok(/<meta name="twitter:card" content="summary_large_image">/.test(html), 'twi
 a.ok(fs.existsSync(path.join(__dirname, '../img/og-join.png')), 'site/img/og-join.png 파일이 존재해야 함');
 a.ok(fs.existsSync(path.join(__dirname, '../img/parent-preview.png')), 'site/img/parent-preview.png 파일이 존재해야 함');
 a.ok(/<figure class="preview">[\s\S]*?<img src="\.\.\/img\/parent-preview\.png"[^>]*\balt="[^"]{10,}"/.test(html), '첫 화면 실앱 미리보기 figure 및 접근성 alt 필요');
+a.ok(
+  /<figure class="letter-photo-frame">[\s\S]*?미리보기 예시 · AI 그림[\s\S]*?<img src="\.\.\/img\/parent-preview\.png"[^>]*\balt="[^"]{10,}"/.test(html),
+  '1단계 부모님 카드에 오인지 방지 표기(미리보기 예시 · AI 그림)와 parent-preview.png 썸네일이 포함되어야 함',
+);
 
 a.ok(/만 19세 이상/.test(visible), '성인만 모집 고지(guardrails §4)');
 a.ok(/30일 안에 지워요/.test(visible), '지우는 때 고지(guardrails §4)');

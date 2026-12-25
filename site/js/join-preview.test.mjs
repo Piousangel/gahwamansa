@@ -93,6 +93,23 @@ test('배우자·형제 공유 URL은 허용된 무쿠키 UTM만 보존하고 �
     'https://gahwamansa.com/join?utm_source=unknown_evil&utm_medium="><script>&utm_campaign=../etc/passwd&utm_content=javascript:alert(1)',
   );
   assert.equal(injected, 'https://gahwamansa.com/join');
+  assert.equal(
+    preview.buildShareUrl('https://gahwamansa.com/join-evil?utm_source=kakao'),
+    'https://gahwamansa.com/join?utm_source=kakao',
+  );
+  assert.equal(
+    preview.buildShareUrl('https://gahwamansa.com/join/index.html?utm_source=family&extra=1'),
+    'https://gahwamansa.com/join/index.html?utm_source=family',
+  );
+
+  // 모든 허용 utm_source가 공유 링크 생성 → recruit-utm 읽기 → 신청서 URL 부착까지 무쿠키로 100% 왕복 정합한다
+  const formUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform';
+  for (const src of recruitUtm.ALLOWED_SOURCES) {
+    const shared = preview.buildShareUrl(`https://gahwamansa.com/join?utm_source=${src.toUpperCase()}&ignored=1`);
+    const parsedShared = new URL(shared);
+    assert.equal(recruitUtm.readUtmSource(parsedShared.search), src);
+    assert.equal(recruitUtm.applyUtmToFormUrl(formUrl, recruitUtm.readUtmSource(parsedShared.search)), `${formUrl}?utm_source=${src}`);
+  }
 
   // 비-http(s) URL 및 깨진 입력은 안전 기본 공개 URL로 폴백
   assert.equal(preview.buildShareUrl('javascript:alert(1)'), 'https://gahwamansa.com/join');
@@ -291,6 +308,7 @@ test('부모님 폰 프레임 내부 한지·먹색·버튼·배지·자녀 토�
     ['부모님 기본 먹색/한지', '#1C1917', '#FAF6EE'],
     ['부모님 보조 먹색/한지', '#4E341D', '#FAF6EE'],
     ['부모님 보조 먹색/카드', '#4E341D', '#FFFFFF'],
+    ['썸네일 오인지 방지 배지', '#4E341D', '#EFE5D6'],
     ['부모님 주버튼 텍스트/배경', '#FFFFFF', '#6E411B'],
     ['부모님 보조버튼 텍스트/배경', '#2B1A0D', '#F3EADB'],
     ['이번 테스트 배지', '#1C4B24', '#EDF4EC'],
