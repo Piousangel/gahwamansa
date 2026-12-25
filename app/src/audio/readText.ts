@@ -10,6 +10,7 @@ export type ReadTemplates = {
   word: string;
   cheer: string;
   letter?: string;
+  invite?: string;
   recall?: string;
   done?: string;
 };
@@ -33,6 +34,7 @@ export function readTextBuilders(t: ReadTemplates) {
     word: (word: string, letters: string[]) => fill(t.word, {낱말: word, 글자들: letters.join(', ')}),
     cheer: (lines: string | string[]) => fill(t.cheer, {응원: Array.isArray(lines) ? lines.join('\n') : lines}),
     letter: (body: string) => fill(t.letter ?? '오늘 가족이 보낸 따뜻한 편지예요. {내용}', {내용: body.trim()}).trim(),
+    invite: (body: string) => fill(t.invite ?? '가족이 보낸 편지가 왔어요. {내용}', {내용: body.trim()}).trim(),
     recall: (question: string, hint: string) =>
       fill(t.recall ?? '{질문} {안내}', {질문: endSentence(question), 안내: endSentence(hint)}).trim(),
     done: (title: string, body: string) =>

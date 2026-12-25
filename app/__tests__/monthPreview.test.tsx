@@ -132,7 +132,7 @@ describe('P7 한 줄', () => {
     await openDone();
     await waitFor(() => expect(lineShown()).toBeTruthy());
     const ids = [...new Set(screen.UNSAFE_root.findAll(n => typeof n.props?.testID === 'string' && n.props.testID.startsWith('p7-item-')).map(n => n.props.testID))];
-    expect(ids.slice(-3)).toEqual(['p7-item-mount', 'p7-item-read', 'p7-item-month']);
+    expect(ids.slice(-4)).toEqual(['p7-item-mount', 'p7-item-family', 'p7-item-read', 'p7-item-month']);
     expect(screen.getByTestId('p7-month-preview')).toBeTruthy();
   });
   test('한 줄은 P7 나머지처럼 가운데 정렬(#309 QA-2 L2)', async () => {

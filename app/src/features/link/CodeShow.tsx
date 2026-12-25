@@ -18,10 +18,11 @@ type Props = {
   primaryLabel: string;
   onPrimary: () => void;
   top?: React.ReactNode; // 이전 바 등
+  afterLines?: React.ReactNode; // 안내 줄 아래 추가 영역(초대 인사말 고르기 등 — 기존 접힘 묶음 0..N 인덱스를 유지)
   onShare?: () => void; // 보내기를 눌렀을 때(계측, 공유 창을 열기 전)
 };
 
-export function CodeShow({code, title, lines, shareMessage, sendLabel, primaryLabel, onPrimary, top, onShare}: Props) {
+export function CodeShow({code, title, lines, shareMessage, sendLabel, primaryLabel, onPrimary, top, afterLines, onShare}: Props) {
   const shown = formatCode(code);
   // R-15(#146 리뷰): 200%에서 첫 화면 끝이 안내 줄을 반쯤 가르지 않게, 걸친 줄을 통째로 아래로(+ '더 있음' 띠)
   // from 1(#152 리뷰 L): 번호 카드(0)는 이 화면의 핵심이라 밀지 않는다 — 카드가 걸쳐도 첫 화면에 남기고 아래는 스크롤로
@@ -56,6 +57,7 @@ export function CodeShow({code, title, lines, shareMessage, sendLabel, primaryLa
         </View>
       ))}
       </View>
+      {afterLines}
     </DsScreen>
   );
 }
