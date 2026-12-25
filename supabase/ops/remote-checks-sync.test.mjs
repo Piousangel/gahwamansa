@@ -55,7 +55,7 @@ test('remote-checks.sql 응원 문장 적재 개수가 법률 승인 키 수와 
   assert.equal(Number(m[1]), LEGAL_APPROVED_CHEER_KEYS.length);
 });
 
-test('remote-checks.sql이 0065·0068·0069·0072·0073 보안 불변식을 모두 점검한다', () => {
+test('remote-checks.sql이 0065·0068·0069·0072·0073·0074 보안 불변식을 모두 점검한다', () => {
   const sql = stripComments(read('supabase/ops/remote-checks.sql'));
   // 0065: content_questions care_a·care_b 열 직접 읽기 차단 + care_lines_enabled 스위치
   assert.match(sql, /has_column_privilege\(r\.role,\s*'public\.content_questions',\s*col\.name,\s*'select'\)/);
@@ -75,6 +75,9 @@ test('remote-checks.sql이 0065·0068·0069·0072·0073 보안 불변식을 모�
   assert.match(sql, /'public\.family_media_delete_claim\(int\)'/);
   assert.match(sql, /'public\.family_media_delete_record\(bigint,boolean,text\)'/);
   assert.match(sql, /'public\.family_media_delete_queue'/);
+  // 0074: 5번째 pg_cron 잡(family-media-cleanup) + family_media_cleanup_kick service_role 전용
+  assert.match(sql, /jobname\s+in\s*\('purge-expired-data',\s*'push-daily',\s*'push-events',\s*'kakao-unlink',\s*'family-media-cleanup'\)\)\s*=\s*5/);
+  assert.match(sql, /'public\.family_media_cleanup_kick\(timestamptz\)'/);
 });
 
 test('remote-checks.sql은 읽기 전용 역할로 실행할 수 없는 복호화 뷰·내부 함수 직접 호출이 없다', () => {

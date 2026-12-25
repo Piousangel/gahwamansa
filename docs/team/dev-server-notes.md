@@ -622,6 +622,34 @@ type UnregisterPushToken = { ok: true; removed: number };
 4. **0058 확인(테스트 계정으로)** — staging 테스트 가족에서 연결 전 계정 하나를 앱에서 지운 뒤(또는 `admin_delete_user`), 그 계정이 남긴 `app_first_open` 같은 이벤트가 없는지: 지우기 **전에** `select count(*) from events where profile_id is null and family_id is null and ts > now() - interval '1 hour';`를 보고, 지운 뒤 다시 본다(줄어야 함). uid·해시를 대장에 옮기지 않는다.
 5. 법률 대조: 반영·확인이 끝나면 P21(방침 4·10절, 삭제 안내 2절 `{연결 전 계정 자동 정리 기간}` = 90일)·P22(방침 4절 이용 기록 행, 삭제 안내 3절)를 법률 줄이 게시 조건 표에서 닫는다.
 
+### E. 0073·0074 staging 반영 및 B3(`voicePhotoLetters`) 실기기 QA 절차(2026-12-25)
+범위: `0073`(비공개 `family-media` 버킷·`family_letters`/`parent_voice_replies`·`family_media_delete_queue`·N5/N6 푸시 계약) + `0074`(`family-media-cleanup` 15분 `pg_cron`·`family_media_cleanup_kick`) + N5(`family_letter`)/N6(`parent_voice_reply`) 푸시 문구 + Android Staging APK `DevMenu` 토글(`voicePhotoLetters`).
+- **운영 DB 오접속 방지 주의**:
+  - 본 절차는 **staging(`eigocuecmaapxnmhttwj`) 전용**이며 `production` ref에 `db-push.sh`·`functions deploy`를 절대 실행하지 않는다.
+  - Supabase Studio SQL Editor 실행 전 상단 프로젝트가 **`staging(eigocuecmaapxnmhttwj)`**인지 반드시 사전 확인한다.
+  - `load-push-copy.mjs` 실행 전 현재 셸에 잔존한 `SUPABASE_URL`·`SUPABASE_SECRET_KEY`·`SUPABASE_SERVICE_ROLE_KEY` 환경변수를 `unset` 확인한다.
+1. **마이그레이션 반영**: `scripts/db-push.sh staging` 실행 → dry-run 목록에 `20261116000073_family_letters_voice.sql`·`20261116000074_family_media_cleanup_cron.sql` 확인 → 환경(`staging`)·ref(`eigocuecmaapxnmhttwj`) 재입력 후 반영.
+2. **Edge Function 배포**:
+   ```bash
+   npx supabase functions deploy push-events family-media-cleanup --project-ref eigocuecmaapxnmhttwj
+   ```
+   - 대시보드 Functions에서 두 함수 모두 `verify_jwt = false` 적용 확인(`supabase/config.toml`).
+   - 연기 시험(비밀값 명령줄 노출 금지, §18 B-7과 동일): `x-cron-secret` 없이 `POST /functions/v1/family-media-cleanup` 호출 시 `403`, 비밀값 포함 호출 시 `{"claimed":0,"deleted":0,"failed":0}` 반환 확인.
+3. **푸시 문구 적재(N5·N6 포함)**:
+   - 오프라인 검사: `node supabase/ops/load-push-copy.mjs --check-copy` (push **7종**: 기존 5종 + `family_letter` 자리값 0개 + `parent_voice_reply` `{호칭}`만).
+   - 대상 확인 및 적재: `node supabase/ops/load-push-copy.mjs --dry-run` → `node supabase/ops/load-push-copy.mjs --approved` (`staging` 입력, ops secret 키 숨김 입력).
+4. **원격 상태 확인**: Studio SQL Editor(`postgres`)에서 `supabase/ops/remote-checks.sql` 실행 → 전 항목 `ok=true` 확인:
+   - `마이그레이션 최신 번호` ≥ `20261116000074`
+   - `cron 잡(purge·push-daily·push-events·kakao-unlink·family-media-cleanup)` 5개 등록(`family-media-cleanup */15 * * * *`)
+   - `family-media 비공개 버킷(512KB·m4a/jpg, 0073)` · `family_letters·parent_voice_replies 직접 쓰기 불가` · `family_media_delete_queue 정리 RPC` · `family_media_cleanup_kick` 권한(`service_role` 전용, `push_kick` 직접 실행 불가)
+   - `푸시 문구 필수 4종 적재` detail에 `family_letter`, `parent_voice_reply` 포함 확인.
+5. **Android Staging APK `DevMenu` `voicePhotoLetters` ON 실기기 QA**:
+   - `scripts/build-staging.sh`로 `app-staging-release.apk` 빌드 후 테스트 기기(production 앱 미설치 기기 권장)에 `adb install -r ...` 설치.
+   - 1차 회귀 확인: 앱 첫 실행(`FEATURE_DEFAULTS.voicePhotoLetters = false`)에서 기존 4문구 응원 시트·홈 화면 무변경 확인.
+   - 개발자 메뉴 진입: 설정 → 앱 정보 버전 줄 7회 탭 → `가족 사진·음성 편지·음성 답장 켜기 (B3 Staging QA)` 탭 → 자동 재마운트 후 재부팅 복원 확인.
+   - 실기기 점검: 저장소 권한 0 포토피커·EXIF 스트립(≤512KB)·15초 녹음 하드캡·오프라인 아웃박스 재전송·N5/N6 푸시 수신·동의 철회/계정 삭제 직후 Storage 접근 차단 + `family_media_delete_queue` 적재 및 15분 주기 `family-media-cleanup` 물리 삭제(`deleted_at IS NOT NULL`) 확인.
+   - *(운영 릴리스 안전 보장)* production 릴리스 빌드에서는 Metro `DevMenuHost.stub.tsx` 치환 + Gradle `verifyReleaseBundle` + `isDevMenuAllowed('production', *) === false` + `FEATURE_DEFAULTS.voicePhotoLetters = false`로 3중 차단된다.
+
 ## 19. 제안(구현 안 함 — 리드·법률 결정 대기, xhigh·법률 재확인 11-19)
 ### ① 쓰지 않는 연결 전 계정 정리 배치 → **구현(0057, 익명만 90일, 오너 확정 DECISIONS 11-20)**
 - 대상: 익명 + 프로필 없음(가족과 연결하지 않은 어르신 기기, 재연결로 프로필이 새 기기로 옮겨 가 비워진 옛 익명 계정) + 마지막 활동(가입·로그인·사용자 갱신·세션 갱신·리프레시 토큰 갱신 중 가장 늦은 것)이 90일 넘음. 기간은 `stale_anon_days()` 한 곳.

@@ -6,7 +6,7 @@
 -- 반영 순서·명령: docs/team/dev-server-notes.md §18.
 with checks(check_name, ok, detail) as (
   -- 1. 마이그레이션 적용 범위
-  select '마이그레이션 최신 번호', max(version) >= '20261116000073', max(version)
+  select '마이그레이션 최신 번호', max(version) >= '20261116000074', max(version)
     from supabase_migrations.schema_migrations
   union all
   -- 2. 확장
@@ -21,11 +21,11 @@ with checks(check_name, ok, detail) as (
   union all
   select 'Vault push_cron_secret', exists (select 1 from vault.secrets where name = 'push_cron_secret'), '함수 secrets PUSH_CRON_SECRET과 같은 값'
   union all
-  -- 4. cron 잡 4개
+  -- 4. cron 잡 5개
   -- cron.job은 RLS로 "자기 잡"만 보인다 → 읽기 전용 역할이면 0줄(판정 보류, 대시보드 Integrations > Cron에서 확인)
-  select 'cron 잡(purge·push-daily·push-events·kakao-unlink)',
+  select 'cron 잡(purge·push-daily·push-events·kakao-unlink·family-media-cleanup)',
          case when (select count(*) from cron.job) = 0 then null
-              else (select count(*) from cron.job where jobname in ('purge-expired-data', 'push-daily', 'push-events', 'kakao-unlink')) = 4 end,
+              else (select count(*) from cron.job where jobname in ('purge-expired-data', 'push-daily', 'push-events', 'kakao-unlink', 'family-media-cleanup')) = 5 end,
          coalesce((select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job), '이 역할로는 보이지 않음 — 대시보드에서 확인')
   union all
   select '파기 배치 최근 성공(하루 이내)',
@@ -84,6 +84,15 @@ with checks(check_name, ok, detail) as (
                                      unnest(array['insert', 'update', 'delete', 'truncate']) pr(priv)
                             where has_table_privilege(r.role, 'public.family_media_delete_queue', pr.priv)),
          'false면 스토리지 정리 큐를 앱이 호출하거나 서비스 역할이 감사/RPC 없이 직접 수정할 수 있음'
+  union all
+  select 'family_media_cleanup_kick은 service_role 전용·push_kick 직접 실행 불가(0074)',
+         has_function_privilege('service_role', 'public.family_media_cleanup_kick(timestamptz)', 'execute')
+           and not has_function_privilege('authenticated', 'public.family_media_cleanup_kick(timestamptz)', 'execute')
+           and not has_function_privilege('anon', 'public.family_media_cleanup_kick(timestamptz)', 'execute')
+           and not has_function_privilege('authenticated', 'public.push_kick(text)', 'execute')
+           and not has_function_privilege('anon', 'public.push_kick(text)', 'execute')
+           and not has_function_privilege('service_role', 'public.push_kick(text)', 'execute'),
+         'false면 스토리지 정리 cron kick 권한이 앱에 열리거나 공용 push_kick이 직접 실행 가능함'
   union all
   select 'content_questions care 열 직접 읽기 불가(앱·anon, 0065)',
          not exists (select 1 from unnest(array['authenticated', 'anon']) r(role),

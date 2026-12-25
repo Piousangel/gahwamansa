@@ -10,8 +10,29 @@ jest.mock('../src/lib/env', () => {
 });
 
 import {DevMenuHost} from '../src/dev/DevMenuHost';
-import {DevMenuContext, useAppVersionTaps} from '../src/dev/devGate';
+import {DevMenuContext, isDevMenuAllowed, useAppVersionTaps} from '../src/dev/devGate';
 import {createFakeApi} from '../src/features/fakeApi';
+import {DEV_VOICE_PHOTO_LETTERS_KEY, FEATURE_DEFAULTS, isFeatureOn, resetFeaturesForTest} from '../src/lib/features';
+
+const mockShared = (() => {
+  const m = new Map<string, string>();
+  return {
+    getItem: async (k: string) => m.get(k) ?? null,
+    setItem: async (k: string, v: string) => {
+      m.set(k, v);
+    },
+    removeItem: async (k: string) => {
+      m.delete(k);
+    },
+    clear: () => m.clear(),
+  };
+})();
+jest.mock('../src/lib/kvStore', () => ({...jest.requireActual('../src/lib/kvStore'), defaultStore: () => mockShared}));
+
+afterEach(() => {
+  mockShared.clear();
+  resetFeaturesForTest();
+});
 
 function Opener() {
   const {open} = useContext(DevMenuContext);
@@ -48,4 +69,24 @@ test('production 설정 화면의 버전 줄은 Pressable 이 아니다(화면 �
   expect(await screen.findByTestId('version-line')).toBeTruthy();
   expect(screen.queryByTestId('version-tap')).toBeNull();
   expect(screen.getByTestId('version-line').props.accessibilityState?.disabled).toBeUndefined();
+});
+
+test('production 환경에서는 저장소에 DEV_VOICE_PHOTO_LETTERS_KEY="1" 이 있어도 voicePhotoLetters 가 절대 켜지지 않는다', async () => {
+  expect(FEATURE_DEFAULTS.voicePhotoLetters).toBe(false);
+  expect(isDevMenuAllowed('production', true)).toBe(false);
+  expect(isDevMenuAllowed('production', false)).toBe(false);
+  await mockShared.setItem(DEV_VOICE_PHOTO_LETTERS_KEY, '1');
+  const observed: boolean[] = [];
+  function Probe() {
+    observed.push(isFeatureOn('voicePhotoLetters'));
+    return <Text testID="voice-flag">{String(isFeatureOn('voicePhotoLetters'))}</Text>;
+  }
+  render(<DevMenuHost api={createFakeApi()}>{() => <Probe />}</DevMenuHost>);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(isFeatureOn('voicePhotoLetters')).toBe(false);
+  expect(observed.length).toBeGreaterThan(0);
+  expect(observed.every(v => v === false)).toBe(true);
+  expect(screen.getByTestId('voice-flag')).toHaveTextContent('false');
 });
