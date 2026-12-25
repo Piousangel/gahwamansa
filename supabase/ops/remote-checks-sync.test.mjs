@@ -67,11 +67,14 @@ test('remote-checks.sql이 0065·0068·0069·0072·0073 보안 불변식을 모�
   assert.match(sql, /'public\.consent_versions\(\)'/);
   // 0072: answers 직접 쓰기 차단
   assert.match(sql, /has_table_privilege\(r\.role,\s*'public\.answers',\s*pr\.priv\)/);
-  // 0073: family_letters·parent_voice_replies 직접 쓰기 차단 + family-media 비공개 버킷
+  // 0073: family_letters·parent_voice_replies 직접 쓰기 차단 + family-media 비공개 버킷 + 정리 큐 service_role 전용
   assert.match(sql, /'public\.family_letters',\s*'public\.parent_voice_replies'/);
   assert.match(sql, /has_table_privilege\(r\.role,\s*tbl\.name,\s*pr\.priv\)/);
   assert.match(sql, /tablename\s+in\s*\('family_letters',\s*'parent_voice_replies'\)/);
   assert.match(sql, /from\s+storage\.buckets[\s\S]*id\s*=\s*'family-media'[\s\S]*not\s+public[\s\S]*file_size_limit\s*=\s*524288/);
+  assert.match(sql, /'public\.family_media_delete_claim\(int\)'/);
+  assert.match(sql, /'public\.family_media_delete_record\(bigint,boolean,text\)'/);
+  assert.match(sql, /'public\.family_media_delete_queue'/);
 });
 
 test('remote-checks.sql은 읽기 전용 역할로 실행할 수 없는 복호화 뷰·내부 함수 직접 호출이 없다', () => {

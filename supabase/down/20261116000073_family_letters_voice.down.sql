@@ -4,21 +4,29 @@
 
 begin;
 
--- 1) Storage RLS 정책 제거
+-- 1) Storage RLS 정책 및 헬퍼 제거
 drop policy if exists family_media_select on storage.objects;
 drop policy if exists family_media_insert on storage.objects;
 drop policy if exists family_media_delete on storage.objects;
+drop function if exists public.can_read_family_media(text);
 
--- 2) 신규 RPC 4개 및 동의 철회 트리거 제거
+-- 2) 신규 RPC 및 트리거 제거
 drop function if exists public.send_family_letter(uuid, text, text, text, int, uuid);
 drop function if exists public.get_parent_latest_letter();
+drop function if exists public.mark_family_letters_read(uuid[]);
 drop function if exists public.save_parent_voice_reply(text, int, uuid);
 drop function if exists public.get_child_voice_replies(int);
+drop function if exists public.family_media_delete_claim(int);
+drop function if exists public.family_media_delete_record(bigint, boolean, text);
+
+drop trigger if exists family_letters_media_delete on public.family_letters;
+drop trigger if exists parent_voice_replies_media_delete on public.parent_voice_replies;
+drop function if exists public.enqueue_family_media_delete();
 
 drop trigger if exists profiles_consent_withdrawn_voice on public.profiles;
 drop function if exists public.voice_replies_consent_withdrawn();
 
--- 3) withdraw_consent(0019)·account_delete_core(0062)·purge_expired_data(0057) 복원
+-- 3) withdraw_consent(0019)·account_delete_core(0062)·admin_delete_answers(0043)·dev_reset_today(0051)·purge_expired_data(0057) 복원
 create or replace function public.withdraw_consent() returns void
 language plpgsql security definer set search_path = ''
 as $$
@@ -88,6 +96,57 @@ begin
     end;
   end if;
   return jsonb_build_object('scope', v_scope);
+end $$;
+
+create or replace function public.admin_delete_answers(p_profile uuid, p_reason text, p_operator text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_p public.profiles%rowtype;
+  v_answers int;
+  v_sessions int;
+  v_events int;
+begin
+  perform public.admin_check_args(p_reason, p_operator);
+  select * into v_p from public.profiles where id = p_profile;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
+  if v_p.role <> 'parent' then return jsonb_build_object('ok', false, 'reason', 'not_parent'); end if;
+  perform 1 from public.profiles where id = p_profile for update;
+  delete from public.answers where parent_id = p_profile;
+  get diagnostics v_answers = row_count;
+  delete from public.daily_sessions where parent_id = p_profile;
+  get diagnostics v_sessions = row_count;
+  delete from public.events where profile_id = p_profile and name in ('course_step_completed', 'course_completed', 'photo_zoom_opened');
+  get diagnostics v_events = row_count;
+  insert into public.admin_audit (operator, action, target_profile, target_family, reason, detail)
+  values (btrim(p_operator), 'delete_answers', p_profile, v_p.family_id, btrim(p_reason),
+          jsonb_build_object('answers', v_answers, 'sessions', v_sessions, 'events', v_events));
+  return jsonb_build_object('ok', true, 'answers', v_answers, 'sessions', v_sessions, 'events', v_events);
+end $$;
+
+create or replace function public.dev_reset_today() returns jsonb
+language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  v_me uuid := public.my_profile_id();
+  v_family uuid;
+  v_today date := public.kst_today();
+  v_sessions int;
+  v_answers int;
+begin
+  if v_me is null or public.my_role() is distinct from 'parent' then raise exception 'parent_required'; end if;
+  if not public.server_flag('dev_reset_enabled') then return jsonb_build_object('ok', false, 'reason', 'disabled'); end if;
+  select p.family_id into v_family from public.profiles p join public.families f on f.id = p.family_id where p.id = v_me and f.is_test;
+  if v_family is null then return jsonb_build_object('ok', false, 'reason', 'not_test_family'); end if;
+  perform 1 from public.profiles where id = v_me for update;
+  delete from public.answers where parent_id = v_me and session_date = v_today;
+  get diagnostics v_answers = row_count;
+  delete from public.daily_sessions where parent_id = v_me and session_date = v_today;
+  get diagnostics v_sessions = row_count;
+  insert into public.admin_audit (operator, action, target_profile, target_family, reason, detail)
+  values ('self', 'dev_reset_today', v_me, v_family, 'staging QA 오늘 코스 다시(테스터 가족)',
+          jsonb_build_object('session_date', v_today, 'sessions', v_sessions, 'answers', v_answers));
+  return jsonb_build_object('ok', true, 'session_date', v_today, 'sessions', v_sessions, 'answers', v_answers);
 end $$;
 
 create or replace function public.purge_expired_data(p_now timestamptz default now()) returns jsonb

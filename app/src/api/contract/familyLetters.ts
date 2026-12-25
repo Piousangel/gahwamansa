@@ -1,8 +1,12 @@
-// B안 Phase B3-1 가족 편지·음성 답장 계약(서버 0073: send_family_letter · get_parent_latest_letter · save_parent_voice_reply · get_child_voice_replies).
+// B안 Phase B3-1 가족 편지·음성 답장 계약(서버 0073: send_family_letter · get_parent_latest_letter · mark_family_letters_read · save_parent_voice_reply · get_child_voice_replies).
 // 플랫폼 무관 TS만(React·RN·copy·ui·features import 금지).
 import {isCheerKey, type CheerKey} from './cheers';
 
 export const FAMILY_MEDIA_BUCKET = 'family-media';
+export const FAMILY_PHOTO_MIME = 'image/jpeg' as const;
+export const FAMILY_VOICE_MIME = 'audio/mp4' as const;
+export const FAMILY_MEDIA_MIMES = [FAMILY_PHOTO_MIME, FAMILY_VOICE_MIME] as const;
+export type FamilyMediaMime = (typeof FAMILY_MEDIA_MIMES)[number];
 export const FAMILY_MEDIA_MAX_BYTES = 524_288; // 512KB (Storage 버킷 file_size_limit)
 export const VOICE_DURATION_MIN_MS = 500;
 export const VOICE_DURATION_MAX_MS = 15_000;
@@ -21,6 +25,18 @@ const KST_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v);
 export const isFamilyPhotoPath = (v: unknown): v is string => typeof v === 'string' && FAMILY_PHOTO_PATH_RE.test(v);
 export const isFamilyVoicePath = (v: unknown): v is string => typeof v === 'string' && FAMILY_VOICE_PATH_RE.test(v);
+export const isFamilyPhotoMime = (v: unknown): v is typeof FAMILY_PHOTO_MIME => v === FAMILY_PHOTO_MIME;
+export const isFamilyVoiceMime = (v: unknown): v is typeof FAMILY_VOICE_MIME => v === FAMILY_VOICE_MIME;
+export const isFamilyMediaMime = (v: unknown): v is FamilyMediaMime => isFamilyPhotoMime(v) || isFamilyVoiceMime(v);
+export function mimeTypeForFamilyMediaPath(path: string): FamilyMediaMime | null {
+  if (isFamilyPhotoPath(path)) {
+    return FAMILY_PHOTO_MIME;
+  }
+  if (isFamilyVoicePath(path)) {
+    return FAMILY_VOICE_MIME;
+  }
+  return null;
+}
 export const isVoiceDurationMs = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= VOICE_DURATION_MIN_MS && v <= VOICE_DURATION_MAX_MS;
 export const isMediaSizeOk = (bytes: unknown): bytes is number =>
@@ -74,6 +90,7 @@ export const SEND_FAMILY_LETTER_FAIL_REASONS = [
   'daily_limit',
   'invalid_media_path',
   'invalid_voice_duration',
+  'feature_disabled',
 ] as const;
 export type SendFamilyLetterFailReason = (typeof SEND_FAMILY_LETTER_FAIL_REASONS)[number];
 
@@ -92,6 +109,7 @@ export const SAVE_VOICE_REPLY_FAIL_REASONS = [
   'invalid_media_path',
   'invalid_voice_duration',
   'daily_limit',
+  'feature_disabled',
 ] as const;
 export type SaveParentVoiceReplyFailReason = (typeof SAVE_VOICE_REPLY_FAIL_REASONS)[number];
 
@@ -243,6 +261,10 @@ export function parseParentLatestLetter(v: unknown): ParentLatestLetter | null {
     return null;
   }
   return {unreadCount: o.unread_count, letter};
+}
+
+export function parseMarkFamilyLettersRead(v: unknown): number | null {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null;
 }
 
 export function parseSaveParentVoiceReplyResult(v: unknown): SaveParentVoiceReplyResult | null {

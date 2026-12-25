@@ -9,6 +9,7 @@ import {ds} from '../../ui/ds/roles';
 import {appCopy, copy, withTitle, Message} from '../../copy/copy';
 import {isServerError, TimeoutError, type DeleteScope} from '../types';
 import {clearAccountKeys} from '../../lib/accountStore';
+import {clearMediaOutbox} from '../../lib/mediaOutbox';
 import {defaultStore} from '../../lib/kvStore';
 import {errorMessage} from '../course/useFinishStep';
 import {useBusyLatch} from '../../ui/useBusyLatch';
@@ -249,7 +250,10 @@ export function DeleteAccountScreen({role}: Props) {
       PREP_TIMEOUT_MS,
     );
     try {
-      const req = api.deleteMyAccount().finally(() => clearAccountKeys(defaultStore(), tag)); // 재검토 R2: 삭제 뒤 signOut 이 실패해도 정리
+      const req = api.deleteMyAccount().finally(async () => {
+        await clearMediaOutbox(tag);
+        await clearAccountKeys(defaultStore(), tag);
+      }); // 재검토 R2·B3 M-3: 삭제 뒤 signOut 이 실패해도 로컬 임시 미디어 파일 + 기기 기억값 즉시 파기
       // #208 리뷰 H1: 안전망(DELETE_TIMEOUT_MS) 안에 답이 없으면 끊김으로 본다(요청은 서버에서 끝났을 수도 있음 → unsure, 다시 하기 결과는 #156 분기)
       // #208 재확인 H ③: 시간 초과 뒤 원래 요청이 늦게 성공하면 버리지 않는다 — 화면이 살아 있고 그 뒤 새 시도가 없으면 결과 화면으로
       req.then(

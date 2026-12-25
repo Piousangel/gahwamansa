@@ -18,35 +18,19 @@ export type Status = 'sent' | 'failed' | 'invalid_token';
 export type Result = { profile_id: string; token: string; status: Status; kind?: Kind };
 export type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
-/** 앱 알림 채널 id(AU-04가 같은 id로 만든다): daily·cheer·family. 서버가 대상마다 channel을 주고, 없으면 kind 기본·daily. */
+/** 앱 알림 채널 id(AU-04가 같은 id로 만든다): daily·cheer·family. 서버가 대상마다 channel을 주고, 없으면 daily. */
 export const ANDROID_CHANNEL_ID = 'daily';
 
-/** 0073 B3-1 푸시 이벤트 2종 기본 문구·채널(죄책감·의료·감시·광고·PII·원문 0). 서버가 채운 문구가 있으면 서버 값을 우선한다. */
-export const EVENT_PUSH_DEFAULTS: Partial<Record<Kind, { channel: 'cheer' | 'family'; title: string; body: string }>> = {
-  family_letter: {
-    channel: 'cheer',
-    title: '가족이 보낸 편지가 왔어요',
-    body: '따뜻한 편지를 열어 보세요',
-  },
-  parent_voice_reply: {
-    channel: 'family',
-    title: '가족의 목소리가 왔어요',
-    body: '앨범에서 따뜻한 목소리를 들어 보세요',
-  },
-};
-
-/** FCM v1 메시지 본문. 대상의 채운 문구(없으면 copy → 0073 이벤트 기본값)·채널·종류만(개인 id·번호·원문·미디어 경로 없음). 본문이 비면 제목만. */
+/** FCM v1 메시지 본문. 서버 push_copy에서 렌더링된 대상 문구(없으면 copy)·채널·종류만(개인 id·번호·원문·미디어 경로·하드코딩 폴백 없음). 본문이 비면 제목만. */
 export function buildMessage(t: Target, copy: Copy | null, kind: Kind = 'daily') {
-  const resolvedKind: Kind = t.kind ?? kind;
-  const fallback = EVENT_PUSH_DEFAULTS[resolvedKind];
-  const title = t.title ?? copy?.title ?? fallback?.title ?? '';
-  const body = t.body === undefined ? (copy?.body ?? fallback?.body) : t.body ?? undefined;
+  const title = t.title ?? copy?.title ?? '';
+  const body = t.body === undefined ? copy?.body : t.body ?? undefined;
   return {
     message: {
       token: t.token,
       notification: body ? { title, body } : { title },
-      android: { priority: 'normal', notification: { channel_id: t.channel ?? fallback?.channel ?? ANDROID_CHANNEL_ID } },
-      data: { kind: resolvedKind },
+      android: { priority: 'normal', notification: { channel_id: t.channel ?? ANDROID_CHANNEL_ID } },
+      data: { kind: t.kind ?? kind },
     },
   };
 }

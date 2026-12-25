@@ -38,9 +38,9 @@ with checks(check_name, ok, detail) as (
          (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')) = 0, null
   union all
-  select '앱 실행 가능 definer 44개(허용 목록과 같은 수, 0073 기준 — family_letters·parent_voice_replies)',
+  select '앱 실행 가능 definer 46개(허용 목록과 같은 수, 0073 기준 — family_letters·parent_voice_replies·can_read_family_media·mark_family_letters_read)',
          (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')) = 44,
+           where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')) = 46,
          (select count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute'))
   union all
@@ -72,6 +72,18 @@ with checks(check_name, ok, detail) as (
                     and allowed_mime_types @> array['audio/mp4', 'image/jpeg']
                     and array_length(allowed_mime_types, 1) = 2),
          'false면 가족 사진·음성 버킷이 공개되거나 용량·MIME 제한이 풀림'
+  union all
+  select 'family_media_delete_queue 정리 RPC는 service_role 전용·직접 쓰기 불가(0073)',
+         has_function_privilege('service_role', 'public.family_media_delete_claim(int)', 'execute')
+           and has_function_privilege('service_role', 'public.family_media_delete_record(bigint,boolean,text)', 'execute')
+           and not has_function_privilege('authenticated', 'public.family_media_delete_claim(int)', 'execute')
+           and not has_function_privilege('authenticated', 'public.family_media_delete_record(bigint,boolean,text)', 'execute')
+           and not has_function_privilege('anon', 'public.family_media_delete_claim(int)', 'execute')
+           and not has_function_privilege('anon', 'public.family_media_delete_record(bigint,boolean,text)', 'execute')
+           and not exists (select 1 from unnest(array['authenticated', 'anon', 'service_role']) r(role),
+                                     unnest(array['insert', 'update', 'delete', 'truncate']) pr(priv)
+                            where has_table_privilege(r.role, 'public.family_media_delete_queue', pr.priv)),
+         'false면 스토리지 정리 큐를 앱이 호출하거나 서비스 역할이 감사/RPC 없이 직접 수정할 수 있음'
   union all
   select 'content_questions care 열 직접 읽기 불가(앱·anon, 0065)',
          not exists (select 1 from unnest(array['authenticated', 'anon']) r(role),

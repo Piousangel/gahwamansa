@@ -13,7 +13,7 @@ import {confirmTarget} from './target-check.mjs';
 import {opsTarget} from './ops-auth.mjs';
 import {execFileSync} from 'node:child_process';
 import {LEGAL_APPROVED_CHEER_KEYS} from './cheer-legal-approved.mjs';
-import {applyPlan, checkTargetAccepts, planCheers, readContractCheerKeys} from './push-copy-plan.mjs';
+import {applyPlan, checkTargetAccepts, planCheers, planPushCopyRows, readContractCheerKeys} from './push-copy-plan.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const copy = JSON.parse(readFileSync(join(root, 'docs/team/copy.ko.json'), 'utf8'));
@@ -21,33 +21,17 @@ const args = new Set(process.argv.slice(2));
 const p = copy.push ?? {};
 
 // copy.ko.json 키 → 서버 종류. 자리값({설명}·{응원}·{n}·{호칭})은 서버 push_render가 채운다.
-const rows = [
-  {kind: 'daily', title: p.daily?.title, body: p.daily?.body, body_fallback: p.daily?.body_fallback ?? null, body_many: null},
-  {kind: 'cheer_arrived', title: p.cheer?.title, body: p.cheer?.body, body_fallback: null, body_many: p.cheer?.body_many ?? null},
-  {kind: 'parent_connected', title: p.connected?.title, body: p.connected?.body, body_fallback: null, body_many: null},
-  {kind: 'parent_reconnected', title: p.reconnected?.title, body: p.reconnected?.body, body_fallback: null, body_many: null},
-  // 0052 첫 답(자녀, 평생 1회). 자리값은 {호칭}만 — 답 내용·시각을 넣지 않는다(U11 예외 조건). 원본은 라이터 push.first_answer.
-  {kind: 'parent_first_answer', title: p.first_answer?.title, body: p.first_answer?.body, body_fallback: null, body_many: null, optional: true},
-];
+// 0052 parent_first_answer · 0073 family_letter · parent_voice_reply 는 optional: true(문구 대기 시 건너뜀, 적재 시 자리값 엄격 검증)
+const pushPlan = planPushCopyRows(p);
+const rows = pushPlan.rows;
 // 응원 키 정본은 앱 계약 한 곳(cheers.ts CHEER_KEYS, 0060 cheer_key_ok 와 cheersContract.test.ts 가 대조). 글자로 읽는다(.ts import 안 함)
 const CHEER_KEYS = readContractCheerKeys(root);
 const plan = planCheers(copy.cheers, CHEER_KEYS, LEGAL_APPROVED_CHEER_KEYS);
 const cheers = plan.cheers;
 
-const problems = [...plan.problems];
+const problems = [...plan.problems, ...pushPlan.problems];
 // 라이터 문구가 아직 없는 선택 종류는 빼고 적재한다(서버는 문구가 없으면 그 종류를 보내지 않음)
-for (const r of rows.filter((x) => x.optional && !x.title && !x.body)) console.log(`push.${r.kind}: 라이터 문구 대기 — 이번에는 적재하지 않아요`);
-for (let i = rows.length - 1; i >= 0; i--) if (rows[i].optional && !rows[i].title && !rows[i].body) rows.splice(i, 1);
-for (const r of rows) delete r.optional;
-// 첫 답 문구에는 {호칭} 외 자리값을 쓰지 않는다(답 내용·시각 금지)
-for (const r of rows.filter((x) => x.kind === 'parent_first_answer')) {
-  for (const f of [r.title, r.body]) if (/\{(?!호칭\})[^}]*\}/.test(f ?? '')) problems.push(`push.first_answer: {호칭} 외 자리값 금지: ${f}`);
-}
-for (const r of rows) {
-  if (!r.title || !r.body) problems.push(`push.${r.kind}: 제목·본문 없음`);
-  if ((r.title ?? '').length > 30) problems.push(`push.${r.kind}: 제목 30자 초과`);
-  for (const f of ['body', 'body_fallback', 'body_many']) if ((r[f] ?? '').length > 60) problems.push(`push.${r.kind}.${f}: 60자 초과`);
-}
+for (const kind of pushPlan.skippedOptional) console.log(`push.${kind}: 라이터 문구 대기 — 이번에는 적재하지 않아요`);
 // 금지어(WR-02·법률 체크리스트 #10): 혜택·유료·재방문 재촉·광고 표시가 들어가면 적재하지 않는다
 // 서버 check(0046 push_text_clean)와 같은 목록 + 유료(서버는 문구 검사 대상 아님)
 const BANNED = ['혜택', '할인', '이벤트', '무료', '쿠폰', '적립', '포인트', '경품', '광고', '다시 오세요', '유료'];

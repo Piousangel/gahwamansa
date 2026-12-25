@@ -198,6 +198,7 @@ export interface Api {
   // B안 Phase B3-1(0073, 계약 api/contract/familyLetters.ts, 기능 스위치 voicePhotoLetters 기본 꺼짐)
   sendFamilyLetter(input: SendFamilyLetterInput): Promise<SendFamilyLetterResult>;
   getParentLatestLetter(): Promise<ParentLatestLetter>;
+  markFamilyLettersRead(ids: string[] | null): Promise<number>;
   saveParentVoiceReply(input: SaveParentVoiceReplyInput): Promise<SaveParentVoiceReplyResult>;
   getChildVoiceReplies(days?: number): Promise<ParentVoiceReply[]>;
 }

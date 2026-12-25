@@ -97,6 +97,51 @@ export async function checkTargetAccepts(rpc, keys) {
   return {has0060: true, problems};
 }
 
+/** push.* 문구 적재 계획 + 자리값·길이 검사(0052 parent_first_answer · 0073 family_letter · parent_voice_reply optional 포함). */
+export function planPushCopyRows(p = {}) {
+  const candidates = [
+    {kind: 'daily', title: p.daily?.title, body: p.daily?.body, body_fallback: p.daily?.body_fallback ?? null, body_many: null},
+    {kind: 'cheer_arrived', title: p.cheer?.title, body: p.cheer?.body, body_fallback: null, body_many: p.cheer?.body_many ?? null},
+    {kind: 'parent_connected', title: p.connected?.title, body: p.connected?.body, body_fallback: null, body_many: null},
+    {kind: 'parent_reconnected', title: p.reconnected?.title, body: p.reconnected?.body, body_fallback: null, body_many: null},
+    // 0052 첫 답(자녀, 평생 1회). 자리값은 {호칭}만 — 답 내용·시각을 넣지 않는다(U11 예외 조건). 원본은 라이터 push.first_answer.
+    {kind: 'parent_first_answer', title: p.first_answer?.title, body: p.first_answer?.body, body_fallback: null, body_many: null, optional: true},
+    // 0073 B3-1 가족 편지(어르신, 채널 cheer). 자리값 0개 — 원문·PII 미노출. 원본은 라이터 push.family_letter.
+    {kind: 'family_letter', title: p.family_letter?.title, body: p.family_letter?.body, body_fallback: null, body_many: null, optional: true},
+    // 0073 B3-1 어르신 음성 답장(자녀, 채널 family). 자리값은 {호칭}만 — 원문·시각 금지. 원본은 라이터 push.parent_voice_reply.
+    {kind: 'parent_voice_reply', title: p.parent_voice_reply?.title, body: p.parent_voice_reply?.body, body_fallback: null, body_many: null, optional: true},
+  ];
+  const skippedOptional = [];
+  const rows = [];
+  for (const c of candidates) {
+    if (c.optional && !c.title && !c.body) {
+      skippedOptional.push(c.kind);
+      continue;
+    }
+    const {optional: _optional, ...row} = c;
+    rows.push(row);
+  }
+  const problems = [];
+  for (const r of rows) {
+    if (r.kind === 'parent_first_answer' || r.kind === 'parent_voice_reply') {
+      for (const f of [r.title, r.body]) {
+        if (/\{(?!호칭\})[^}]*\}/.test(f ?? '')) problems.push(`push.${r.kind}: {호칭} 외 자리값 금지: ${f}`);
+      }
+    }
+    if (r.kind === 'family_letter') {
+      for (const f of [r.title, r.body]) {
+        if (/\{[^}]*\}/.test(f ?? '')) problems.push(`push.family_letter: 자리값 금지(PII·원문 미노출): ${f}`);
+      }
+    }
+    if (!r.title || !r.body) problems.push(`push.${r.kind}: 제목·본문 없음`);
+    if ((r.title ?? '').length > 30) problems.push(`push.${r.kind}: 제목 30자 초과`);
+    for (const f of ['body', 'body_fallback', 'body_many']) {
+      if ((r[f] ?? '').length > 60) problems.push(`push.${r.kind}.${f}: 60자 초과`);
+    }
+  }
+  return {rows, skippedOptional, problems};
+}
+
 /** cheer_texts → push_copy 순서로 쓴다. upsert 가 던지면 그다음은 쓰지 않는다. 쓴 표 이름 목록을 돌려준다. */
 export async function applyPlan(upsert, {rows, cheers}) {
   const done = [];

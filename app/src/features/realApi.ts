@@ -17,7 +17,11 @@ import {parseDeleteScope, type DeleteScope} from '../api/contract/deleteScope';
 import {FOUR_STEP_COURSE_LEN, TODAY_FIVE_STEP_KEYS, parseSavePassOnResult, parseSaveRecallResult, parseTodayFiveSteps, type TodayFiveSteps} from '../api/contract/fiveSteps';
 import {
   clampVoiceReplyDays,
+  FAMILY_PHOTO_MIME,
+  FAMILY_VOICE_MIME,
+  mimeTypeForFamilyMediaPath,
   parseChildVoiceReplies,
+  parseMarkFamilyLettersRead,
   parseParentLatestLetter,
   parseSaveParentVoiceReplyResult,
   parseSendFamilyLetterResult,
@@ -614,8 +618,17 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       if (!r) throw new ServerError('my_terms_status', 'contract_mismatch');
       return r;
     },
-    // 0073 가족 편지·어르신 음성 답장(계약 api/contract/familyLetters.ts, 표 직접 접근 0건 — RPC 전용)
+    // 0073 가족 편지·어르신 음성 답장(계약 api/contract/familyLetters.ts, 표 직접 접근 0건 — RPC 전용, 스위치 OFF 시 네트워크 호출 0)
     async sendFamilyLetter(input) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        return {ok: false, reason: 'feature_disabled'};
+      }
+      if (input.photoPath && mimeTypeForFamilyMediaPath(input.photoPath) !== FAMILY_PHOTO_MIME) {
+        return {ok: false, reason: 'invalid_media_path'};
+      }
+      if (input.voicePath && mimeTypeForFamilyMediaPath(input.voicePath) !== FAMILY_VOICE_MIME) {
+        return {ok: false, reason: 'invalid_media_path'};
+      }
       const {data, error} = await sb.rpc('send_family_letter', {
         p_parent: input.parentId,
         p_key: input.messageKey,
@@ -630,13 +643,32 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       return r;
     },
     async getParentLatestLetter() {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        return {unreadCount: 0, letter: null};
+      }
       const {data, error} = await sb.rpc('get_parent_latest_letter');
       if (error) fail('get_parent_latest_letter', error);
       const r = parseParentLatestLetter(data);
       if (!r) throw new ServerError('get_parent_latest_letter', 'contract_mismatch');
       return r;
     },
+    async markFamilyLettersRead(ids) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        return 0;
+      }
+      const {data, error} = await sb.rpc('mark_family_letters_read', {p_ids: ids});
+      if (error) fail('mark_family_letters_read', error);
+      const n = parseMarkFamilyLettersRead(data);
+      if (n === null) throw new ServerError('mark_family_letters_read', 'contract_mismatch');
+      return n;
+    },
     async saveParentVoiceReply(input) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        return {ok: false, reason: 'feature_disabled'};
+      }
+      if (mimeTypeForFamilyMediaPath(input.voicePath) !== FAMILY_VOICE_MIME) {
+        return {ok: false, reason: 'invalid_media_path'};
+      }
       const {data, error} = await sb.rpc('save_parent_voice_reply', {
         p_voice_path: input.voicePath,
         p_duration_ms: input.durationMs,
@@ -648,6 +680,9 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       return r;
     },
     async getChildVoiceReplies(days) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        return [];
+      }
       const {data, error} = await sb.rpc('get_child_voice_replies', {
         p_days: clampVoiceReplyDays(days),
       });

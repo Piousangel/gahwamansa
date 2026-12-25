@@ -328,9 +328,9 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       if (!linked) {
         throw new ServerError('parent_preview_child_view', 'parent_required', 'P0001');
       }
-      const me = parentList()[0];
+      const selfParent = parentList()[0];
       return {
-        summary: {parentTitle, shared: me.shared, latest: me.latest, parents: [me]},
+        summary: {parentTitle, shared: selfParent.shared, latest: selfParent.latest, parents: [selfParent]},
         history: historyList().slice(0, 1),
       };
     },
@@ -778,6 +778,25 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
         unreadCount: recent.filter(l => l.readAt === null).length,
         letter: recent[0] ?? null,
       };
+    },
+    async markFamilyLettersRead(ids): Promise<number> {
+      if (failFamilyLetter > 0) {
+        failFamilyLetter -= 1;
+        throw new OfflineError('offline');
+      }
+      if (!linked) {
+        throw new ServerError('mark_family_letters_read', 'parent_required', 'P0001');
+      }
+      const nowIso = new Date().toISOString();
+      let changed = 0;
+      storedLetters = storedLetters.map(l => {
+        if (l.readAt === null && (ids === null || ids.includes(l.id))) {
+          changed += 1;
+          return {...l, readAt: nowIso};
+        }
+        return l;
+      });
+      return changed;
     },
     async saveParentVoiceReply(input): Promise<SaveParentVoiceReplyResult> {
       if (failVoiceReply > 0) {

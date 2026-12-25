@@ -1,7 +1,7 @@
 // push-daily 단위 테스트. 실행: node --test supabase/functions/_shared/push.test.mts (Node 23.6+ 타입 제거 실행)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMessage, classifyFcmError, EVENT_PUSH_DEFAULTS, getAccessToken, runDaily, runEvents, safeEqual, sendAll, ANDROID_CHANNEL_ID, type Target } from './push.mts';
+import { buildMessage, classifyFcmError, getAccessToken, runDaily, runEvents, safeEqual, sendAll, ANDROID_CHANNEL_ID, type Target } from './push.mts';
 
 const copy = { title: '가화만사성', body: '오늘의 사진이 왔어요' };
 const t1: Target = { profile_id: 'p1', token: 'tok1', platform: 'android' };
@@ -230,55 +230,51 @@ test('runEvents: 종류별로 결과를 기록한다', async () => {
   assert.deepEqual(calls, ['push_events_claim', 'push_record:cheer_arrived', 'push_record:parent_connected']);
 });
 
-test('buildMessage(0073 B3-1): family_letter·parent_voice_reply 분기·채널·기본 문구·PII/금지어 0', () => {
-  const letterDefault = buildMessage({ profile_id: 'parent-secret-id', token: 'tok_p', platform: 'android', kind: 'family_letter' }, null);
-  assert.deepEqual(letterDefault.message.notification, {
-    title: EVENT_PUSH_DEFAULTS.family_letter!.title,
-    body: EVENT_PUSH_DEFAULTS.family_letter!.body,
+test('buildMessage(0073 B3-1 M-4): 서버 push_copy 단일 정본만 사용(하드코딩 폴백 0 · PII/원문 미노출)', () => {
+  const letterMsg = buildMessage({
+    profile_id: 'parent-secret-id',
+    token: 'tok_p',
+    platform: 'android',
+    kind: 'family_letter',
+    channel: 'cheer',
+    title: '가족이 보낸 편지가 왔어요',
+    body: '따뜻한 편지를 열어 보세요',
+  }, null);
+  assert.deepEqual(letterMsg.message.notification, {
+    title: '가족이 보낸 편지가 왔어요',
+    body: '따뜻한 편지를 열어 보세요',
   });
-  assert.equal(letterDefault.message.android.notification.channel_id, 'cheer');
-  assert.deepEqual(letterDefault.message.data, { kind: 'family_letter' });
-  assert.ok(!JSON.stringify(letterDefault).includes('parent-secret-id'), 'profile_id는 메시지에 노출되지 않는다');
+  assert.equal(letterMsg.message.android.notification.channel_id, 'cheer');
+  assert.deepEqual(letterMsg.message.data, { kind: 'family_letter' });
+  assert.ok(!JSON.stringify(letterMsg).includes('parent-secret-id'), 'profile_id는 메시지에 노출되지 않는다');
 
-  const voiceDefault = buildMessage({ profile_id: 'child-secret-id', token: 'tok_c', platform: 'android', kind: 'parent_voice_reply' }, null);
-  assert.deepEqual(voiceDefault.message.notification, {
-    title: EVENT_PUSH_DEFAULTS.parent_voice_reply!.title,
-    body: EVENT_PUSH_DEFAULTS.parent_voice_reply!.body,
-  });
-  assert.equal(voiceDefault.message.android.notification.channel_id, 'family');
-  assert.deepEqual(voiceDefault.message.data, { kind: 'parent_voice_reply' });
-  assert.ok(!JSON.stringify(voiceDefault).includes('child-secret-id'), 'profile_id는 메시지에 노출되지 않는다');
-
-  const serverOverride = buildMessage({
-    profile_id: 'c1',
-    token: 'tok_c2',
+  const voiceMsg = buildMessage({
+    profile_id: 'child-secret-id',
+    token: 'tok_c',
     platform: 'android',
     kind: 'parent_voice_reply',
     channel: 'family',
     title: '엄마의 목소리가 왔어요',
     body: '앨범에서 엄마의 목소리를 들어 보세요',
   }, null);
-  assert.deepEqual(serverOverride.message.notification, {
+  assert.deepEqual(voiceMsg.message.notification, {
     title: '엄마의 목소리가 왔어요',
     body: '앨범에서 엄마의 목소리를 들어 보세요',
   });
-  assert.deepEqual(serverOverride.message.data, { kind: 'parent_voice_reply' });
+  assert.equal(voiceMsg.message.android.notification.channel_id, 'family');
+  assert.deepEqual(voiceMsg.message.data, { kind: 'parent_voice_reply' });
+  assert.ok(!JSON.stringify(voiceMsg).includes('child-secret-id'), 'profile_id는 메시지에 노출되지 않는다');
 
-  // 죄책감·의료·감시·광고 금지어 0 검증
-  const BANNED = /아직|못 ?했|미완료|\d+일째|틀렸|치매|치료|예방|진단|호전|감시|이상 ?감지|안부|안전|혜택|할인|이벤트|무료|유료|쿠폰|적립|포인트|경품|광고|다시 ?오세요/;
-  for (const [k, def] of Object.entries(EVENT_PUSH_DEFAULTS)) {
-    assert.ok(def, k);
-    assert.ok(def.title.length <= 30, `${k} title <= 30`);
-    assert.ok(def.body.length <= 60, `${k} body <= 60`);
-    assert.equal(BANNED.test(`${def.title} ${def.body}`), false, `${k} 금지어 없음`);
-  }
+  // 하드코딩 폴백 없음: 서버가 문구를 주지 않으면 임의 문구를 채우지 않는다
+  const emptyLetter = buildMessage({ profile_id: 'p', token: 'tok', platform: 'android', kind: 'family_letter', channel: 'cheer' }, null);
+  assert.deepEqual(emptyLetter.message.notification, { title: '' });
 });
 
 test('runEvents(0073 B3-1): family_letter·parent_voice_reply를 종류별로 발송·기록한다', async () => {
   const { sa } = await makeServiceAccount();
   const targets: Target[] = [
-    { profile_id: 'a1', token: 'ta', platform: 'android', kind: 'family_letter', channel: 'cheer' },
-    { profile_id: 'c1', token: 'tc', platform: 'android', kind: 'parent_voice_reply', channel: 'family' },
+    { profile_id: 'a1', token: 'ta', platform: 'android', kind: 'family_letter', channel: 'cheer', title: '가족이 보낸 편지가 왔어요', body: '따뜻한 편지를 열어 보세요' },
+    { profile_id: 'c1', token: 'tc', platform: 'android', kind: 'parent_voice_reply', channel: 'family', title: '엄마의 목소리가 왔어요', body: '앨범에서 들어 보세요' },
   ];
   const f = fakeRpc({ window_open: true, targets });
   const calls: string[] = [];
