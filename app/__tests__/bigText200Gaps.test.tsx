@@ -52,7 +52,7 @@ describe('M1 FS: 글자 1.6배 이상이면 질문 → 두 버튼 → 워드마�
 
   test.each([1.6, 2])('글자 %s배: 질문과 두 버튼이 워드마크보다 먼저', async scale => {
     await fs(scale);
-    const [q, parent, child, word] = orderOf('이 휴대폰은 누구 거예요?', '부모님 휴대폰이에요', '자녀 휴대폰이에요', '가화만사성');
+    const [q, parent, child, word] = orderOf('쓰실 분을 골라 주세요', '부모님 휴대폰이에요', '자녀 휴대폰이에요', '가화만사성');
     expect(q).toBeGreaterThanOrEqual(0);
     expect(q).toBeLessThan(parent);
     expect(parent).toBeLessThan(child);
@@ -62,7 +62,7 @@ describe('M1 FS: 글자 1.6배 이상이면 질문 → 두 버튼 → 워드마�
 
   test.each([1.5, 1.59])('글자 %s배: 예전 그대로 워드마크 → 소개 → 질문', async scale => {
     await fs(scale);
-    const [word, q] = orderOf('가화만사성', '이 휴대폰은 누구 거예요?');
+    const [word, q] = orderOf('가화만사성', '쓰실 분을 골라 주세요');
     expect(word).toBeLessThan(q);
     expect(screen.queryByTestId('first-brand-after')).toBeNull();
   });

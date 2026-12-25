@@ -110,11 +110,25 @@ const DOCK_CASES: Case[] = [
     dock: {primary: {label: copy.course.next.hangul, disabled: true, disabledReason: copy.keyboard.need_one, onPress: noop}, secondary: {kind: 'text', label: copy.keyboard.skip, onPress: noop}},
   },
   {
-    name: 'P3 코스 홈(지금 단계 이름)',
+    name: 'P3 코스 홈(지금 단계 이름 — 스위치 끔 폴백)',
     screen: 'CourseHome',
     variant: 'step',
     audience: 'elder',
     dock: {primary: {label: copy.course.step.hangul, onPress: noop}},
+  },
+  {
+    name: 'P3 코스 홈 B1(오늘 3분 놀이 시작하기)',
+    screen: 'CourseHome',
+    variant: 'step',
+    audience: 'elder',
+    dock: {primary: {label: copy.course.start_play, onPress: noop}},
+  },
+  {
+    name: 'P3 코스 홈 B1 진행 중(이어서 놀이하기 + 오늘은 여기까지 할게요)',
+    screen: 'CourseHome',
+    variant: 'step',
+    audience: 'elder',
+    dock: {primary: {label: copy.course.continue_play, onPress: noop}, secondary: {kind: 'text', label: copy.course.stop_here, onPress: noop}},
   },
   {
     name: 'P3 코스 홈 다 마침(오늘 코스 다시 보기, 보조 + 사진 아이콘)',
@@ -124,11 +138,11 @@ const DOCK_CASES: Case[] = [
     dock: {primary: {kind: 'secondary', label: copy.course.review_link, icon: 'icon-photo', onPress: noop}},
   },
   {
-    name: 'D-3 오늘 한 장(읽어 주세요 하나, 보조)',
+    name: 'D-3 오늘 한 장(읽어 주세요 하나, 보조 + 스피커 아이콘)',
     screen: 'TodayReviewScreen',
     variant: 'step',
     audience: 'elder',
-    dock: {primary: {kind: 'secondary', label: copy.tts.button, onPress: noop}},
+    dock: {primary: {kind: 'secondary', icon: 'icon-speaker', label: copy.tts.button, onPress: noop}},
   },
   {
     name: 'P7 완료(알겠어요)',

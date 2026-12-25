@@ -22,7 +22,7 @@ test('real 시작: 오프라인이라 whoAmI 가 실패하면 멈추지 않고 �
   render(<AppRoot api={api} restore />);
   await waitFor(() => screen.getByText('인터넷이 잠깐 끊겼어요'));
   await press('다시 하기');
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   expect(who).toHaveBeenCalledTimes(2);
 });
 
@@ -174,7 +174,7 @@ test('자녀 로그인에서 처음으로 돌아갈 수 있다', async () => {
   await pressLink('로그인으로'); // C0-b BackLink = 로그인 고르기(소셜) 화면
   await waitFor(() => screen.getByRole('button', {name: '카카오 로그인'}));
   await pressLink('처음으로'); // C0-a BackLink = 역할 선택
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
 });
 
 test('이미 어르신으로 연결된 폰은 자녀 로그인을 막는다', async () => {
@@ -186,7 +186,7 @@ test('이미 어르신으로 연결된 폰은 자녀 로그인을 막는다', as
   expect(screen.queryByLabelText('이메일 주소')).toBeNull();
   expect(send).not.toHaveBeenCalled();
   await press('처음으로');
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
 });
 
 test('이메일 입력은 자동 수정·대문자 변환을 끈다', async () => {

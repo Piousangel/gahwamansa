@@ -179,14 +179,14 @@ test("자판 '완료' 키 = 다 썼어요(한 글자 이상일 때만)", async (
   await act(async () => {
     fireEvent(input, 'submitEditing');
   });
-  expect(screen.queryByText('낱말을 한 번 더 볼까요?')).toBeNull(); // 빈칸이면 아무 일 없음
+  expect(screen.queryByText('낱말을 다시 확인해요')).toBeNull(); // 빈칸이면 아무 일 없음
   await act(async () => {
     fireEvent.changeText(input, '가');
   });
   await act(async () => {
     fireEvent(input, 'submitEditing');
   });
-  await waitFor(() => screen.getByText('낱말을 한 번 더 볼까요?'));
+  await waitFor(() => screen.getByText('낱말을 다시 확인해요'));
 });
 
 test('입력한 글자 위쪽이 잘리지 않는다 — 입력 칸은 줄높이를 고정하지 않고 세로 가운데(에뮬레이터 200% 실측: 글자 34×1.5=51 > 줄높이 44 라 위가 잘렸다)', async () => {

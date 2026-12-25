@@ -189,7 +189,8 @@ test('⑥ 여기까지가 stop_before_question(자정을 넘겨 새 날)이면 �
   expect(screen.queryByText('오늘 코스를 마쳤어요')).toBeNull();
   expect(screen.queryByText(copy.errors.server.title)).toBeNull();
   expect(screen.queryByTestId('course-stop-error')).toBeNull();
-  expect(within(screen.getByTestId('screen-dock')).getByText('낱말 쓰기')).toBeTruthy();
+  expect(within(screen.getByTestId('step-now-row')).getByText('낱말 쓰기')).toBeTruthy();
+  expect(within(screen.getByTestId('screen-dock')).getByText('이어서 놀이하기')).toBeTruthy();
 });
 
 test('QA-1 L1: course_completed 는 처음 완료될 때 한 번만 — 다 마친 뒤 넘긴 ④를 다시 해도(서버 completed=true) 다시 보내지 않는다', async () => {

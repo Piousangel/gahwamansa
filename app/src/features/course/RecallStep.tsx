@@ -11,6 +11,7 @@ import {StepErrorBanner, stepErrorDock, useErrorTop} from './StepError';
 import {errorMessage, useFinishStep, useStepStarted} from './useFinishStep';
 import {stepNumber} from './fiveSteps';
 import {FIVE_CARD_MIN_H, PhotoThumbRow, ReviewCards, SkipInline, saveAndFinish} from './FiveStepParts';
+import {ReadAloud, ttsText} from './ReadAloud';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const r = copy.recall;
@@ -98,6 +99,7 @@ export function RecallStep({navigation, route}: {navigation: Nav; route: {params
         dock={{primary: {label: copy.review.back, accessibilityHint: copy.nav.back_course_a11y, onPress: toCourseHome}}}>
         <PhotoThumbRow uri={photo.image_url} large={large} />
         <Text role="title">{r.question}</Text>
+        <ReadAloud testID="recall-read-aloud" text={ttsText.recall(r.question, r.hint)} />
         <ReviewCards items={items} chosen={saved != null ? String(saved) : null} />
       </DsScreen>
     );
@@ -126,6 +128,7 @@ export function RecallStep({navigation, route}: {navigation: Nav; route: {params
         <PhotoThumbRow key="photo" uri={photo.image_url} large={large} />
         <Text key="question" testID="recall-question" role="title">{r.question}</Text>
         <Text key="hint" testID="recall-hint" role="sub" tone="muted">{r.hint}</Text>
+        <ReadAloud key="read" testID="recall-read-aloud" text={ttsText.recall(r.question, r.hint)} />
         {hasOptions ? (
           <Choice
             key="choice"

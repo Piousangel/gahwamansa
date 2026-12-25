@@ -73,7 +73,9 @@ export function TodayReviewScreen({navigation}: {navigation: {goBack(): void}}) 
   const canZoom = !pending && loaded;
   const fitH = fontScale < 1.5 && fitM ? photoFit(viewport, fitM.photoTop, BODY_GAP, fitM.notice, 0) : undefined;
   const frame = photoFrame(boxW || Math.max(0, winW - ds.space.screenX[audience] * 2), aspect, winH, fitH);
-  const dock: DockProps | undefined = read.allowed ? {primary: {kind: 'secondary', label: read.label, loading: read.busy, onPress: read.onPress, testID: 'review-read'}} : undefined;
+  const dock: DockProps | undefined = read.allowed
+    ? {primary: {kind: 'secondary', icon: 'icon-speaker', label: read.label, loading: read.busy, onPress: read.onPress, testID: 'review-read'}}
+    : undefined;
   return (
     <DsScreen variant="step" back={{to: c.to_home, onPress: toCourseHome}} dock={dock} onViewport={setViewport}>
       {/* R-15(에뮬레이터 실측 11-25, S25급 200%): 팻말이 첫 화면 끝에 걸쳐 윗선만 보였다 → FoldStack 으로 걸치는 묶음을 통째로 민다.

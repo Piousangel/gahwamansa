@@ -480,7 +480,7 @@ describe('production 대역·fake 초기화', () => {
       await act(async () => {
         fireEvent.press(within(dialog).getByRole('button', {name: '로그아웃'}));
       });
-      await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+      await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
       expect(fn).toHaveBeenCalled();
     } finally {
       registerDevSessionCleaner(null);

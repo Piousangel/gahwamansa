@@ -115,7 +115,7 @@ test('끝까지 고르기: ② 고른 낱말이 ④ 본보기로, 저장은 동�
   expect(screen.getByText('떠올려 보기 · 2 / 4')).toBeTruthy();
   expect(screen.getByTestId('five-photo')).toBeTruthy();
   expect(within(screen.getByTestId('five-photo')).getByText('AI가 만든 그림·실제 장소가 아니에요')).toBeTruthy();
-  expect(screen.getByText('이 사진을 보면 무엇이 먼저 떠오르세요?')).toBeTruthy();
+  expect(screen.getByText('사진을 보고 떠오른 말을 골라 주세요')).toBeTruthy();
   expect(screen.getByText('정답은 없어요')).toBeTruthy();
   expect(['그늘', '참새', '산들바람'].map(w => !!screen.getByRole('radio', {name: w}))).toEqual([true, true, true]);
   // 100%도 넘어가기는 본문(#254 캡처 문제 4 — Dock 보조 줄만큼 창을 넓혀 첫 카드가 첫 화면에 들게)
@@ -319,7 +319,7 @@ test('QA-2 L4: ② 보기 묶음(radiogroup)은 질문으로 읽힌다', async (
   await pressCourseNext();
   await waitFor(() => screen.getByTestId('recall-choice'));
   expect(screen.getByTestId('recall-choice').props.accessibilityRole).toBe('radiogroup');
-  expect(screen.getByTestId('recall-choice').props.accessibilityLabel).toBe('이 사진을 보면 무엇이 먼저 떠오르세요?');
+  expect(screen.getByTestId('recall-choice').props.accessibilityLabel).toBe('사진을 보고 떠오른 말을 골라 주세요');
 });
 
 test('QA-1 L1: 켜짐에서 일일 알림을 열면 4단계 순서의 다음 단계(① 뒤 = ② 떠올려 보기)로', async () => {

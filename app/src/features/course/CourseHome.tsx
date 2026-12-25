@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {Animated, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
@@ -6,12 +6,16 @@ import {useSession} from '../../app/session';
 import {Button, DateStamp, DsScreen, Heading, ListRow, SettingsLink, Text, type DockProps} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {prefs} from '../../lib/prefs';
+import {isFeatureOn, subscribeFeatures} from '../../lib/features';
+import type {CachedCheer} from '../../lib/lastCheerCache';
 import {Icon} from '../../ui/assets/icons';
 import {useScreenTitleRef} from '../../ui/screenTitle';
 import {useMotionMode} from '../../ui/motion';
 import {appCopy, copy} from '../../copy/copy';
 import {useLoadTodayContent} from './useTodayContent';
 import {CheerDialog} from './CheerDialog';
+import {FamilyLetterHero} from './FamilyLetterHero';
+import {readLastCheerFor} from './lastCheer';
 import {kstDateLine, kstDayOfMonth, stampsFromDates} from './stamps';
 import {useWeekStamps} from './useWeekStamps';
 import {useAfterTransition} from './useAfterTransition';
@@ -28,6 +32,7 @@ import {useStopHere} from './useFinishStep';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const c = copy.course;
+const letterHomeOn = () => isFeatureOn('familyLetterHome');
 // 3단계(기본). 기능 스위치 fiveSteps 가 켜지면 fiveSteps.FIVE_STEP_ORDER(4행 — 기획 v2.1 Q7 로 ⑤ 뺌)
 const STEPS: StepEntry[] = [
   {step: 'photo', route: 'PhotoStep'},
@@ -44,6 +49,7 @@ const STEPS: StepEntry[] = [
 // - Dock: 지금 단계 이름(주). 다 마치면 보조 '오늘 코스 다시 보기' → '오늘 한 장'(TodayReviewScreen, D-3).
 export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'CourseHome'>) {
   const {api, done, content, consented, syncError, sync, startToday, five} = useSession();
+  const letterHome = useSyncExternalStore(subscribeFeatures, letterHomeOn, letterHomeOn);
   // 5단계 스위치 경로(기본 켬 O-11, 기획 v2.1 Q7 로 4행): 4행 · A′(다음 행은 이름만) · ③ 뒤 '오늘은 여기까지' · 다 마치면 제목 옆 도장 1개 · 열릴 때 지금 행으로 스크롤.
   // 꺼져 있으면 아래 five 분기는 모두 지나가고 3단계 화면 그대로다
   const steps = five ? FIVE_STEP_ORDER : STEPS;
@@ -68,6 +74,22 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   useBootLoading(content === undefined && !syncError); // 앱 시작 중이면 스플래시 대기 화면이 덮는다
   // 이번 주 도장: 연결 = 서버, 미연결 = 기기 로컬(useWeekStamps). 오늘 단계가 바뀌면 다시 받는다.
   const linked = content ? content.linked : undefined;
+  const [lastCheer, setLastCheer] = useState<CachedCheer | null>(null);
+  useEffect(() => {
+    if (!letterHome || linked !== true) {
+      setLastCheer(null);
+      return undefined;
+    }
+    let alive = true;
+    readLastCheerFor(api).then(saved => {
+      if (alive) {
+        setLastCheer(saved);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [api, letterHome, linked]);
   const week = useWeekStamps(api, linked, done.length);
   // 단계 체크 모션: 단계를 마치고 위 화면이 닫히는 전환이 끝난 뒤 그 행의 ✓ 만(처음 열 때는 움직이지 않는다)
   const [justDone, setJustDone] = useState<StepName | null>(null);
@@ -85,8 +107,8 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   const [viewH, setViewH] = useState(0); // R-15 접힘 기준 창(FoldBody)
   // 5단계: 홈이 열리거나 지금 행이 바뀌면 그 행이 보이게(시안 리스크 1 — 360×640 100%에서도 ③ 뒤 지금 행이 첫 화면 끝에 걸린다)
   const nowStep = five && content ? steps.find(s => !done.includes(s.step))?.step ?? null : null;
-  // 첫날 해님 인사 카드는 위 끝이 잘리게 내리지 않는다(대기열 54: 320×640 200%에서 카드 윗부분이 반쯤 잘린 채 멈췄다)
-  const greetKeep = firstGreeting ? 'greet' : undefined;
+  // 첫날 해님 인사 카드(또는 오늘의 가족 편지 카드 첫 진입)는 위 끝이 잘리게 내리지 않는다(대기열 54)
+  const greetKeep = firstGreeting ? 'greet' : letterHome && nowStep === 'photo' ? 'letter' : undefined;
   // 행 위치는 자연 위치(접힘 여백 없음). 내려야 하는 날은 아래 FoldStack 이 여백을 끄므로 실제 위치와 같다(#254 캡처 문제 1)
   const nowAt = (): ReturnType<typeof nowRowRange> =>
     nowStep && rowsAt ? nowRowRange(order.current, rowsAt.top, rowsAt.heights, BODY_GAP, nowStep, viewH, greetKeep) : null;
@@ -244,9 +266,17 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 다 마친 뒤 넘긴 ④는 다시 할 수 있게 연다(DECISIONS 5단계 화면 — 넘김도 '했어요'라 도장은 그대로). 넘긴 목록은 서버 skipped_steps(앱을 다시 켜도 남는다)
   // ⑤는 4단계(기획 v2.1 Q7)로 행이 없다. ②는 원래 다시 하기 대상이 아니다
   const reopen = (step: StepName) => five && all && step === 'hangul' && skippedOf(content).includes(step);
+  const playLabel = current ? (letterHome ? (done.length === 0 ? c.start_play : c.continue_play) : c.step[current.step]) : '';
+  const playHint = current && letterHome ? c.step[current.step] : undefined;
   const dock: DockProps | undefined = current
     ? {
-        primary: {label: c.step[current.step], testID: 'course-next', buttonRef: bind('dock'), onPress: () => go(current.route, 'dock')},
+        primary: {
+          label: playLabel,
+          accessibilityHint: playHint,
+          testID: 'course-next',
+          buttonRef: bind('dock'),
+          onPress: () => go(current.route, 'dock'),
+        },
         ...(canStop && !large ? {secondary: {kind: 'text' as const, label: c.stop_here, disabled: stopping, testID: 'course-stop', buttonRef: bind('stop'), onPress: onStop}} : {}),
       }
     : all
@@ -311,6 +341,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
             <Button kind="secondary" size="inline" label={syncError.button} onPress={sync} />
           </View>
         ) : null,
+        letterHome ? <FamilyLetterHero key="letter" cheer={lastCheer} preview={preview} /> : null,
         /* 첫날 해님 인사 카드 1개(V1, 알림 안내는 첫 도장 뒤 N1). 200%는 인사 둘째 줄 '하나씩 차례로 해요'를 카드 밖 제목으로(시안 200% 보드) */
         firstGreeting ? (
           <View key="greet" testID="first-greeting" style={styles.greet} accessible accessibilityLabel={large ? copy.connect.greeting : `${copy.connect.greeting}, ${c.greeting}`}>
@@ -436,7 +467,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   return (
     <DsScreen variant="step" header={header(kstDateLine())} dock={dock} onViewport={setViewH} scrollRef={five ? scrollRef : undefined}>
       {/* P8: 연결된 어르신에게 온 읽지 않은 응원(미연결 열람은 묻지 않음). V1: 첫 인사가 보이는 첫 P3 에서는 묻지 않고 첫 단계 뒤에 */}
-      <CheerDialog api={api} enabled={!preview && greetingDecided && !firstGreeting} returnFocusRef={titleRef} />
+      <CheerDialog api={api} enabled={!preview && greetingDecided && !firstGreeting} returnFocusRef={titleRef} onCheerUpdated={setLastCheer} />
       <FoldStack viewport={foldViewport} gap={BODY_GAP} testID="course-steps" onMeasure={five ? onRows : undefined}>
         {items}
       </FoldStack>

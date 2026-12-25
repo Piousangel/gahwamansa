@@ -152,7 +152,8 @@ describe('문제 1: 코스 홈 지금 행으로 스크롤', () => {
   });
 
 
-  // N54(에뮬레이터 320×640·130%): 단계를 마치면 기록이 위 화면이 닫히기 전에 바뀌어 지금 행이 바뀌는데, 그 순간 잰 값은 옛 높이다
+  // 이 블록은 단계 행 4개의 고정 좌표(10, 82, 154, 226…)로 스크롤·접힘 수학을 검증하므로 편지 카드 스위치를 끄고 행만 잰다
+  beforeEach(() => setFeature('familyLetterHome', false));
   //   (마친 행은 도장 자리로 커지고 새 지금 행은 태그로 커진다, Dock 은 '여기까지' 링크로 커진다). 옛 값으로 정해 고정하면 덜 내려
   //   지금 행 이름이 '더 있음' 띠 밑에 가렸다 → 바뀐 직후 판단은 임시, 그 뒤 처음 온 새 측정으로 한 번 다시 정하고 고정한다.
   async function skipQuestion() {
@@ -318,16 +319,16 @@ describe('문제 3(옛 건넨 날 P7): 4단계에서는 「가족에게 건넸�
     await waitFor(() => (hold ? screen.getByText('오늘 코스를 마쳤어요') : screen.getByText(/도장을 찍었어요/)));
   }
 
-  test('본문이 오기 전에도, 온 뒤에도 P7 묶음은 3단계와 같다(마운트 · 제목 · 둘째 줄)', async () => {
+  test('본문이 오기 전에도, 온 뒤에도 P7 묶음은 3단계와 같다(마운트 · 제목 · 둘째 줄 · 읽어 주세요)', async () => {
     await toP7(true);
-    expect(ids('p7-item-')).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text']);
+    expect(ids('p7-item-')).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text', 'p7-item-read']);
     screen.unmount();
     await toP7();
-    expect(ids('p7-item-')).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text']);
+    expect(ids('p7-item-')).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text', 'p7-item-read']);
     expect(screen.queryByText(/가족에게 건넸어요/)).toBeNull();
   });
 
-  test('스위치 꺼짐(3단계) P7 요소는 예전 그대로(마운트 · 제목 · 둘째 줄)', async () => {
+  test('스위치 꺼짐(3단계) P7 요소는 예전 그대로(마운트 · 제목 · 둘째 줄 · 읽어 주세요)', async () => {
     await home(false, {completedSteps: ['photo', 'question']});
     await pressCourseNext();
     await waitFor(() => screen.getByLabelText('낱말 쓰는 칸'));
@@ -337,7 +338,7 @@ describe('문제 3(옛 건넨 날 P7): 4단계에서는 「가족에게 건넸�
     await act(async () => new Promise<void>(r => setTimeout(() => r(), 1600)));
     await press('마칠게요');
     await waitFor(() => screen.getByText('오늘 코스를 마쳤어요'));
-    expect(ids('p7-item-')).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text']);
+    expect(ids('p7-item-')).toEqual(['p7-item-mount', 'p7-item-title', 'p7-item-text', 'p7-item-read']);
   });
 });
 

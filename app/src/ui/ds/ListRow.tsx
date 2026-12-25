@@ -6,7 +6,7 @@ import {ds, minTouch} from './roles';
  * 목록 행(list 틀, 시안 P3_P4_P5_ds4b 단계 행). 면·테두리는 tone 으로만:
  * - now: actionSoft 면 + action 테두리 3(누르는 행, '지금 할 차례')
  * - done: 흰 면 + line 테두리 1.5(누르면 다시 보기)
- * - wait: 흰 면 + line 테두리 1.5(누르지 않음)
+ * - wait: 연한 한지 면(paperSoft) + 테두리 없음(누르지 않는 행 — 토스 시니어 오인지 ① 경계 분리)
  * onPress 가 있으면 행 전체가 버튼(R-06: 면 + 오른쪽 › 를 호출부가 함께 둔다). 읽기 이름은 보이는 글과 같게 호출부가 준다(R-14).
  * 높이는 minHeight 만(R-09, 어르신 64).
  */
@@ -29,7 +29,7 @@ export function ListRow({
   testID?: string;
   pressRef?: React.Ref<React.ComponentRef<typeof Pressable>>;
 }) {
-  const style = [styles.row, tone === 'now' ? styles.now : styles.plain];
+  const style = [styles.row, tone === 'now' ? styles.now : tone === 'wait' ? styles.wait : styles.plain];
   if (onPress) {
     return (
       <Pressable
@@ -55,6 +55,7 @@ const styles = StyleSheet.create({
   row: {minHeight: minTouch('secondary', 'elder'), borderRadius: ds.radius.card, paddingVertical: 14, paddingHorizontal: 18, justifyContent: 'center'},
   now: {backgroundColor: ds.color.actionSoft, borderWidth: 3, borderColor: ds.color.action, gap: 6},
   plain: {backgroundColor: ds.color.card, borderWidth: 1.5, borderColor: ds.color.line, gap: 2},
+  wait: {backgroundColor: ds.color.paperSoft, gap: 2},
   pressed: {backgroundColor: ds.color.paperSoft},
   nowPressed: {backgroundColor: ds.color.noticeSoft},
 });

@@ -70,7 +70,7 @@ test('P-13: 부모님 출구는 제목 바로 다음(안내·약관보다 앞), 
   expect(StyleSheet.flatten(exit.props.style).minHeight).toBeGreaterThanOrEqual(64);
   expect(StyleSheet.flatten(within(exit).getByText(EXIT).props.style).fontSize).toBeGreaterThanOrEqual(20);
   await act(async () => fireEvent.press(exit));
-  await waitFor(() => screen.getByText(/이 휴대폰은 누구 거예요/));
+  await waitFor(() => screen.getByText(/쓰실 분을 골라 주세요/));
 });
 
 test('\'이런 앱이에요\' 카드는 키 760 이상에서만, 심볼·카드는 글자 150% 이상이면 숨김', async () => {

@@ -26,7 +26,7 @@ async function openSheet() {
   render(<AppRoot api={homeApi()} role="child" />);
   await waitFor(() => expect(screen.getByRole('button', {name: '응원 보내기'})).toBeEnabled()); // 불러오는 중의 꺼진 버튼이 아니라 켜진 버튼(대기열 46)
   await pressWhenEnabled('응원 보내기');
-  await waitFor(() => screen.getByText('어떤 말을 보낼까요?'));
+  await waitFor(() => screen.getByText('보낼 응원 말을 골라 주세요'));
 }
 
 test('시트 머리: 손잡이(끌기, 오너 C-3 — V14 ① 바뀜) + 제목(머리글) + 닫기 48×48 알약, 보조 한 줄', async () => {
@@ -44,7 +44,7 @@ test('시트 머리: 손잡이(끌기, 오너 C-3 — V14 ① 바뀜) + 제목(�
   expect(require('@gorhom/bottom-sheet').__last().props.maxDynamicContentSize).toBe(Math.floor(640 * SHEET_MAX_RATIO));
   expect(StyleSheet.flatten(handle.props.style).height).toBe(SHEET_HANDLE_H);
   await act(async () => fireEvent.press(close));
-  await waitFor(() => expect(screen.queryByText('어떤 말을 보낼까요?')).toBeNull());
+  await waitFor(() => expect(screen.queryByText('보낼 응원 말을 골라 주세요')).toBeNull());
 });
 
 test('선택지: 확정 문구 4개 1열 Choice(action, 버튼), 글자는 bodyLg 역할 상한(150%로 묶지 않음, V14 ③), 누르면 바로 보낸다', async () => {
@@ -60,7 +60,7 @@ test('선택지: 확정 문구 4개 1열 Choice(action, 버튼), 글자는 bodyL
   expect(label.props.maxFontSizeMultiplier).toBe(roleText('bodyLg', 'child').maxFontSizeMultiplier);
   expect(label.props.maxFontSizeMultiplier).toBeGreaterThan(1.5);
   await act(async () => fireEvent.press(items[2]));
-  await waitFor(() => expect(screen.queryByText('어떤 말을 보낼까요?')).toBeNull());
+  await waitFor(() => expect(screen.queryByText('보낼 응원 말을 골라 주세요')).toBeNull());
 });
 
 const sheetProps = {title: '제목', testID: 's'};

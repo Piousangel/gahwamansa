@@ -11,7 +11,7 @@ tags:
 - runFlow:
     file: ../common/dismiss-system-dialogs.yaml
 - extendedWaitUntil:
-    visible: '이 휴대폰은 누구.거예요\?'
+    visible: '쓰실 분을 골라.주세요'
     timeout: 60000
 - tapOn: '자녀 휴대폰이에요.*'
 - runFlow:
@@ -23,7 +23,7 @@ tags:
           timeout: 20000
       - tapOn: '응원 보내기'
       - extendedWaitUntil:
-          visible: '어떤 말을 보낼까요\?'
+          visible: '보낼 응원 말을 골라 주세요'
           timeout: 10000
 - runFlow:
     when:

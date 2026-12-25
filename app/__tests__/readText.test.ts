@@ -40,4 +40,19 @@ describe('readTextBuilders(copy tts.read)', () => {
   test('사진 질문 두 개는 두 문장', () => {
     expect(splitSentences(b.photo(['어디일까요?', '가 보셨어요?']))).toHaveLength(2);
   });
+  test('B안 확장 빌더(letter · recall · done)가 문장 단위로 자연스럽게 나뉜다', () => {
+    expect(splitSentences(b.letter(copy.cheers.love_you))).toEqual([
+      '오늘 가족이 보낸 따뜻한 편지예요.',
+      copy.cheers.love_you,
+    ]);
+    expect(splitSentences(b.recall(copy.recall.question, copy.recall.hint))).toEqual([
+      '사진을 보고 떠오른 말을 골라 주세요.',
+      '정답은 없어요.',
+    ]);
+    expect(splitSentences(b.done(copy.done.title, '도장을 찍었어요.\n내일 새 사진이 와요'))).toEqual([
+      '오늘 코스를 마쳤어요.',
+      '도장을 찍었어요.',
+      '내일 새 사진이 와요',
+    ]);
+  });
 });

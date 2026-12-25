@@ -117,8 +117,8 @@ describe('AP-11 포커스(D-10: 새로 들어오면 제목, 뒤로 돌아오면 
     send.mockClear();
     await pressBackLink();
     await waitFor(() => screen.getByTestId('date-line'));
-    await waitFor(() => expect(send.mock.calls.map(labelOf)).toContain('사진 보기'));
-    expect(send.mock.calls.map(labelOf).at(-1)).toBe('사진 보기');
+    await waitFor(() => expect(send.mock.calls.map(labelOf)).toContain('오늘 3분 놀이 시작하기'));
+    expect(send.mock.calls.map(labelOf).at(-1)).toBe('오늘 3분 놀이 시작하기');
   });
   test('단계를 마치고 돌아오면 같은 자리 주 버튼(다음 단계 이름)으로', async () => {
     readerOn();
@@ -129,7 +129,7 @@ describe('AP-11 포커스(D-10: 새로 들어오면 제목, 뒤로 돌아오면 
     send.mockClear();
     await press('다 봤어요');
     await waitFor(() => screen.getByTestId('date-line'));
-    await waitFor(() => expect(send.mock.calls.map(labelOf)).toContain('둘 중 고르기'));
+    await waitFor(() => expect(send.mock.calls.map(labelOf)).toContain('이어서 놀이하기'));
   });
   test('화면 읽기 켜짐 + 단계 완료 복귀: 체크 모션과 주 버튼 포커스가 둘 다 실행된다(리뷰 l2 M1)', async () => {
     readerOn();
@@ -140,7 +140,7 @@ describe('AP-11 포커스(D-10: 새로 들어오면 제목, 뒤로 돌아오면 
     await press('다 봤어요');
     await waitFor(() => screen.getByTestId('date-line'));
     await waitFor(() => screen.getByTestId('step-check-anim', {includeHiddenElements: true}));
-    await waitFor(() => expect(send.mock.calls.map(labelOf)).toContain('둘 중 고르기'));
+    await waitFor(() => expect(send.mock.calls.map(labelOf)).toContain('이어서 놀이하기'));
   });
   test('설정에서 돌아오면 설정 링크로 포커스', async () => {
     readerOn();

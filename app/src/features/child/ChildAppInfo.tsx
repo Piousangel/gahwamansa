@@ -11,7 +11,7 @@ import {copy} from '../../copy/copy';
 import {readAppInfo} from '../../lib/appInfo';
 import {getAppEnv} from '../../lib/env';
 import {useInAppWeb} from '../../shared/useInAppWeb';
-import {hasVoiceClips} from '../../audio/voiceClips';
+import {hasAiVoiceClips} from '../../audio/voiceClips';
 import {useAppVersionTaps} from '../../dev/devGate';
 
 const a = copy.child.app_info;
@@ -115,7 +115,7 @@ export function ChildAppInfo() {
         <Card tone="notice" testID="ai-notice">
           <Heading level={2}>{ai.ai_title}</Heading>
           <Text role="body">{ai.ai_photo}</Text>
-          {hasVoiceClips() ? <Text role="body">{ai.ai_voice}</Text> : null}
+          {hasAiVoiceClips() ? <Text role="body">{ai.ai_voice}</Text> : null}
         </Card>
         <Card tone="notice" testID="child-not-medical">
           <Text role="body">{ai.not_medical}</Text>

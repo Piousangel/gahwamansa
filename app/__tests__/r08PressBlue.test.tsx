@@ -107,7 +107,7 @@ test('대표 화면(첫 화면·코스 홈·P4·P1·설정·자녀 홈): 파랑 
   const seen: Record<string, string[]> = {};
   const look = (k: string) => (seen[k] = violations(screen.root as unknown as Node));
   render(<AppRoot api={createFakeApi()} />);
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   look('첫 화면');
   await press(/부모님 휴대폰이에요/);
   await waitFor(() => screen.getByLabelText('숫자 1'));

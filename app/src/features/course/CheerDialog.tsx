@@ -8,6 +8,8 @@ import {AFTER_FOCUS_FALLBACK_MS} from './useAfterTransition';
 import {focusNode, FOCUS_DELAY_MS, lastFocusSent} from '../../ui/screenTitle';
 import {copy} from '../../copy/copy';
 import {isCheerKey, type MyCheers} from '../../api/contract/cheers';
+import type {CachedCheer} from '../../lib/lastCheerCache';
+import {latestCheerFromBatch, saveLastCheerFor} from './lastCheer';
 import type {Api} from '../types';
 
 // P8 응원 도착(시안 P8_cheer): 코스 홈을 열면 안 읽은 응원(get_my_cheers)을 대화상자(U0 Dialog)로 한 번 보여 준다.
@@ -35,7 +37,17 @@ export const CHEER_QUIET_MS = AFTER_FOCUS_FALLBACK_MS + FOCUS_DELAY_MS + 100;
 /** D-13: 제목으로 포커스를 옮긴 뒤 TalkBack 이 자리 잡을 때까지 기다리는 시간. */
 export const CHEER_SETTLE_MS = 700;
 
-export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: boolean; returnFocusRef?: RefObject<unknown>}) {
+export function CheerDialog({
+  api,
+  enabled,
+  returnFocusRef,
+  onCheerUpdated,
+}: {
+  api: Api;
+  enabled: boolean;
+  returnFocusRef?: RefObject<unknown>;
+  onCheerUpdated?: (cheer: CachedCheer) => void;
+}) {
   const focused = useIsFocused();
   const [batch, setBatch] = useState<MyCheers['cheers']>([]);
   const [pending, setPending] = useState(false); // 받아 왔고 아직 띄우지 않음
@@ -74,6 +86,10 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
         const fresh = r.cheers.filter(c => !markingIds.current.has(c.id) && !markedReadIds.current.has(c.id));
         if (fresh.length === 0) {
           return; // 닫힌 뒤 returnFocusRef 복귀를 위해 기존 batch 의 visible=false Dialog 는 유지
+        }
+        const latest = latestCheerFromBatch(fresh);
+        if (latest) {
+          saveLastCheerFor(api, latest).catch(() => {});
         }
         marked.current = false;
         pendingRef.current = true;
@@ -157,6 +173,11 @@ export function CheerDialog({api, enabled, returnFocusRef}: {api: Api; enabled: 
     setOpen(false);
     if (audio().isSpeaking()) {
       audio().stopSpeaking(); // 대화상자를 닫으면 읽기도 멈춘다
+    }
+    const latest = latestCheerFromBatch(batch);
+    if (latest) {
+      saveLastCheerFor(api, latest).catch(() => {});
+      onCheerUpdated?.(latest);
     }
     const ids = batch.map(c => c.id);
     ids.forEach(id => markingIds.current.add(id));

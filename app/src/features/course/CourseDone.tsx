@@ -20,6 +20,7 @@ import {AlbumMount, type MountMotion} from './AlbumMount';
 import {WeekStampStrip, showWeekStrip} from './WeekStampStrip';
 import {BIG_TEXT_SCALE, isBigText} from '../../ui/bigText';
 import {markMonthPreview, monthPreviewDueFor} from './monthPreview';
+import {ReadAloudNotice, ttsText, useReadAloudAction} from './ReadAloud';
 
 const d = copy.done;
 const WEEK_WAIT_MS = 1500;
@@ -260,9 +261,10 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       : !linked
         ? d.unlinked_body.replace('. ', '.\n')
         : `${firstStamp ? d.first_stamp : d.stamped}.\n${d.next_photo}`;
+  const read = useReadAloudAction(ttsText.done(d.title, body ?? d.body));
   const strip = showWeekStrip() && days ? <WeekStampStrip key="week" testID="p7-week" days={days} /> : null;
-  // 본문 묶음(R-15 접힘 경계): 마운트 → 제목 → 도장 줄 → 둘째 줄. 첫 요소(from 1)는 밀지 않는다.
-  // 글자 1.6배 이상이면 제목 → 본문 → 마운트로 순서만 바꾼다(대기열 33, FS 200% '숨기지 말고 순서만' 선례): 마운트가 274(캡션 3줄 114)라
+  // 본문 묶음(R-15 접힘 경계): 마운트 → 제목 → 도장 줄 → 둘째 줄 → 읽어 주세요. 첫 요소(from 1)는 밀지 않는다.
+  // 글자 1.6배 이상이면 제목 → 본문 → 마운트 → 읽어 주세요 순서로 바꾼다(대기열 33, FS 200% '숨기지 말고 순서만' 선례): 마운트가 274(캡션 3줄 114)라
   // 320·360×640 에서 제목 뒤 남는 칸이 30뿐이고 본문(120~160)이 통째로 접힘 아래로 갔다. 캡션을 두 줄로 줄여도 38만 늘어 본문이 들지 않는다.
   // 이때 마운트는 R-15 대로 통째로 접힘 아래로 간다(스크롤하면 사진·도장·AI 고지가 함께 보인다)
   const mount = <AlbumMount key="mount" photoUrl={content?.photo?.image_url ?? null} large={large} motion={mountMotion(v, mode === 'full')} afterBody={bodyFirst} />;
@@ -285,6 +287,22 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       {body ? <Text role="bodyLg" style={styles.center}>{body}</Text> : null}
     </Animated.View>,
     ...(bodyFirst ? [mount] : []),
+    ...(read.allowed
+      ? [
+          <View key="read" testID="done-read-aloud" style={styles.readWrap}>
+            <Button
+              kind="secondary"
+              size="inline"
+              icon="icon-speaker"
+              label={read.label}
+              loading={read.busy}
+              onPress={read.onPress}
+              testID="done-read-button"
+            />
+            <ReadAloudNotice notice={read.notice} />
+          </View>,
+        ]
+      : []),
     // Q13 한 줄: 맨 아래(본문 먼저 배치면 마운트 아래). 누르면 실제 자녀 화면 미리보기(P13 재사용) + 같은 무게 두 버튼
     ...(monthShown && sharing
       ? [<Button key="month" kind="text" size="inline" style={styles.monthLine} testID="p7-month-preview" label={d.month_preview} onPress={() => navigation.navigate('FamilyPreview', {from: 'month'})} />]
@@ -358,5 +376,6 @@ const styles = StyleSheet.create({
   // 위 여백은 margin 으로(묶음 안 padding 은 useFoldGap 의 위치 계산에 들어가지 않아 접힘 판정이 어긋난다 — 에뮬레이터 실측 11-20)
   body: {gap: BODY_GAP, marginTop: ds.space.group},
   center: {textAlign: 'center'},
+  readWrap: {alignItems: 'center', gap: 8},
   monthLine: {alignSelf: 'center'}, // Q13 한 줄도 나머지 P7 내용처럼 가운데(#309 QA-2 L2)
 });

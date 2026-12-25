@@ -256,7 +256,7 @@ test('첫 화면 띠(FS_link): 번호가 들어왔을 때만, 질문은 그대�
   rerender(<RoleSelect onChoose={jest.fn()} codeFound />);
   expect(screen.getByText('가족이 보낸 번호가 있어요')).toBeTruthy();
   expect(screen.getByTestId('icon-mail', {includeHiddenElements: true})).toBeTruthy(); // 시안 봉투 아이콘
-  expect(screen.getByText('이 휴대폰은 누구 거예요?')).toBeTruthy();
+  expect(screen.getByText('쓰실 분을 골라 주세요')).toBeTruthy();
 });
 
 afterEach(() => {

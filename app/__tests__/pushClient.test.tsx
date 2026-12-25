@@ -583,7 +583,7 @@ describe('앱 조립(PushHost)', () => {
     const api = createFakeApi();
     const log = jest.spyOn(api, 'logEvent');
     render(<AppRoot api={api} />);
-    await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+    await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
     await act(async () => {
       src.emitOpen({kind: 'daily'});
     });

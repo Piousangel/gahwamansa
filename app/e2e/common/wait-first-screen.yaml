@@ -1,5 +1,5 @@
-# 공용: 새 실행 뒤 첫 화면('이 휴대폰은 누구 거예요?')까지 기다리기(F6 불안정 안정화, 2026-11-18).
-# D-45(12-16): 앱이 '누구'와 '거예요?' 사이를 줄바꿈 없는 빈칸(NBSP)으로 붙여 뜻 단위로 꺾는다. Maestro 정규식의 ' '는 NBSP와 맞지 않아 그 자리는 '.'(아무 글자)로 찾는다.
+# 공용: 새 실행 뒤 첫 화면('쓰실 분을 골라 주세요')까지 기다리기(F6 불안정 안정화, 2026-11-18).
+# D-45(12-16): 앱이 마지막 두 어절('골라'와 '주세요') 사이를 줄바꿈 없는 빈칸(NBSP)으로 붙여 뜻 단위로 꺾는다. Maestro 정규식의 ' '는 NBSP와 맞지 않아 그 자리는 '.'(아무 글자)로 찾는다.
 # 원인(캡처 out/20261118-212954 step-011): 첫 화면은 떴지만 에뮬레이터 시스템 ANR 창("Process system isn't responding")이 위를 덮어
 # 60초 대기가 실패했다. 창은 앱 실행 뒤에 뜨므로 시작 때 한 번 닫는 것으로는 못 막는다 → 10초씩 기다리며 그 사이 시스템 창을 닫는다(최대 120초).
 # 첫 실행의 Metro 첫 번들(새 worktree·캐시 없음)도 60초를 넘을 수 있어 총 대기를 늘렸다.
@@ -8,14 +8,14 @@ appId: com.bumojasik.app.staging
 - repeat:
     times: 12
     while:
-      notVisible: '이 휴대폰은 누구.거예요\?'
+      notVisible: '쓰실 분을 골라.주세요'
     commands:
       - runFlow:
           file: dismiss-system-dialogs.yaml
       - extendedWaitUntil:
-          visible: '이 휴대폰은 누구.거예요\?'
+          visible: '쓰실 분을 골라.주세요'
           timeout: 10000
           optional: true
 - runFlow:
     file: dismiss-system-dialogs.yaml
-- assertVisible: '이 휴대폰은 누구.거예요\?'
+- assertVisible: '쓰실 분을 골라.주세요'

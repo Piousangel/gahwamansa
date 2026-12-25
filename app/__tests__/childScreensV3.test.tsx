@@ -364,7 +364,7 @@ describe('C4 홈 · 응원', () => {
         expect(screen.queryByTestId('screen-dock')).toBeNull();
         expect(order(/^(child-home-card|child-home-cheer-inline)$/)).toEqual(['child-home-card', 'child-home-cheer-inline']);
         await pressWhenEnabled('응원 보내기'); // 시트가 열린다(닫히면 이 버튼으로 초점, PR #93 M1)
-        expect(within(screen.getByTestId('sheet')).getByText('어떤 말을 보낼까요?')).toBeTruthy();
+        expect(within(screen.getByTestId('sheet')).getByText('보낼 응원 말을 골라 주세요')).toBeTruthy();
         screen.unmount();
       }
     });
@@ -397,7 +397,7 @@ describe('C4 홈 · 응원', () => {
     await waitFor(() => expect(screen.getByRole('button', {name: '응원 보내기'})).toBeEnabled()); // 불러오는 중의 꺼진 버튼이 아니라 켜진 버튼(대기열 46)
     await pressWhenEnabled('응원 보내기');
     const sheet = screen.getByTestId('sheet');
-    expect(within(sheet).getByText('어떤 말을 보낼까요?')).toBeTruthy();
+    expect(within(sheet).getByText('보낼 응원 말을 골라 주세요')).toBeTruthy();
     expect(within(sheet).getByText('하나를 누르면 바로 보내요')).toBeTruthy();
     const options = ['사랑해요, 오늘도 좋은 하루예요', '덕분에 하루가 따뜻해요', '늘 고마워요', '오늘도 편안한 하루 보내세요'];
     for (const o of options) {
@@ -709,7 +709,7 @@ describe('C7 설정 v2', () => {
     expect(screen.queryByTestId('dialog')).toBeNull();
     await press('로그아웃');
     fireEvent.press(within(screen.getByTestId('dialog')).getByRole('button', {name: '로그아웃'}));
-    await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+    await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
     expect(out).toHaveBeenCalledTimes(1);
   });
 
@@ -763,7 +763,7 @@ describe('C7 설정 v2', () => {
     await act(async () => {
       resolveOut2();
     });
-    await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+    await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   });
 
   test('부르는 이름 저장 중에는 시트를 닫거나 다른 호칭으로 바꿀 수 없다', async () => {
@@ -858,7 +858,7 @@ describe('C7 설정 v2', () => {
     await act(async () => {
       resolveOut();
     });
-    await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+    await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   });
 
   test('호칭 저장 진행 중 화면이 언마운트돼도 resolve·reject 이후 상태 갱신이나 예외가 발생하지 않는다', async () => {

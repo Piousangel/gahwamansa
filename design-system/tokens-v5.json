@@ -1,73 +1,73 @@
 {
   "_meta": {
-    "name": "토큰 v5 (B2 v2 장날 팻말 값 매핑)",
-    "date": "2026-11-20",
-    "status": "오너 결정 11-20: O-1(팻말 = 고른 쪽)·O-2(B2 v2 채택)·O-6(도장 7칸 삭제)·O-8(장식 폐기). tokens-v4.json의 역할×면 체계는 그대로, 값만 교체",
+    "name": "토큰 v5.1 (따뜻한 한지·가족앨범 리프레시)",
+    "date": "2026-12-25",
+    "status": "B안 Phase B1(2026-12-25): 따뜻한 한지·가족앨범 팔레트(WCAG AAA 100%). O-1(sign 팻말 R-22)·R-07(danger) 계약 유지",
     "basis": "design-system/scripts/map-v5.py 가 tokens-v4.json 에서 생성, 대비는 contrast-v4.py tokens-v5.json 으로 계산",
-    "rule": "화면은 역할만 고른다. 노랑은 sign 전용. 갈색(v4 action)은 폐기, 누르는 것은 차일 파랑"
+    "rule": "화면은 역할만 고른다. 노랑은 sign 전용. 누르는 것은 깊은 호두갈색(action), 읽는 글은 따뜻한 먹색(inkBody)"
   },
   "color": {
     "paper": {
-      "value": "#F4F5F2",
-      "role": "종이(화면 바탕)"
+      "value": "#F7F3EC",
+      "role": "종이(따뜻한 한지 미색, 화면 바탕)"
     },
     "card": {
-      "value": "#FFFFFF",
-      "role": "카드·폴라로이드 흰색"
+      "value": "#FFFDF9",
+      "role": "카드·폴라로이드 미세 온기 백지"
     },
     "paperSoft": {
-      "value": "#E9EBE6",
-      "role": "연한 종이 면·로딩 자리"
+      "value": "#EFE8DC",
+      "role": "연한 한지 음영·비활성 단계 행·로딩 자리"
     },
     "paperEdge": {
-      "value": "#DADDD6",
-      "role": "종이 가장자리·얇은 구분"
+      "value": "#E2D7C6",
+      "role": "한지 테두리·종이 가장자리·얇은 구분"
     },
     "inkTitle": {
-      "value": "#151515",
-      "role": "제목 글씨(v2 제안 T3, 승인 대기)",
-      "note": "v2에 없던 신규. 제목·강조 글자 전용"
+      "value": "#2E1C0E",
+      "role": "제목 글씨(깊은 먹갈색)",
+      "note": "제목·강조 글자 전용(paper 위 14.73:1 AAA)"
     },
     "inkSub": {
-      "value": "#484B50",
-      "role": "보조 글(어르신 AAA)",
+      "value": "#594533",
+      "role": "보조 글(짙은 흙갈색, 어르신 AAA)",
       "v3From": "#85592F"
     },
     "action": {
-      "value": "#1A4C99",
-      "role": "누를 수 있는 것 전용(버튼 면·링크 글자·아이콘·선택 테두리). 누를 것은 면·밑줄·아이콘 중 하나를 반드시 함께 쓴다(컴포넌트 계약)",
-      "note": "누를 수 있는 것 전용(차일 파랑). v4 갈색 #744821에서 교체"
+      "value": "#6E3F19",
+      "role": "누를 수 있는 것 전용(깊은 호두갈색 — 버튼 면·링크 글자·아이콘·선택 테두리). 누를 것은 면·밑줄·아이콘 중 하나를 반드시 함께 쓴다(컴포넌트 계약)",
+      "note": "누를 수 있는 것 전용(깊은 호두갈색 #6E3F19, 따뜻한 한지·가족앨범 v5.1)"
     },
     "actionPressed": {
-      "value": "#123A78",
+      "value": "#512D10",
       "role": "주 버튼 눌림"
     },
     "actionSoft": {
-      "value": "#E4EAF4",
-      "role": "선택됨·지금 단계 면"
+      "value": "#F3E6D6",
+      "role": "선택됨·지금 단계·편지 헤더 살구한지 면"
     },
     "noticeSoft": {
-      "value": "#ECEEE9",
-      "role": "안내·입력 중 면"
+      "value": "#F2EBE0",
+      "role": "안내·입력 중 한지 면"
     },
     "line": {
-      "value": "#7A7E84",
-      "role": "누를 수 있는 것의 테두리(3:1 이상). lineSoft(1.44)는 장식 전용"
+      "value": "#8B6D52",
+      "role": "누를 수 있는 것의 테두리(3:1 이상). lineSoft는 장식 전용"
     },
     "lineSoft": {
-      "value": "#D2D5CF",
+      "value": "#DDD1BF",
       "role": "구분선(정보 전달 안 함)"
     },
     "lineGhost": {
-      "value": "#E0E2DC",
+      "value": "#EAE1D3",
       "role": "가장 연한 장식선"
     },
     "disabledBg": {
-      "value": "#E4E6E1",
+      "value": "#EAE3D8",
       "role": "비활성 면"
     },
     "disabledInk": {
-      "value": "#5F6368",
+      "value": "#5C4D3F",
       "role": "비활성 글자"
     },
     "done": {
@@ -79,7 +79,7 @@
       "role": "완료 글자"
     },
     "doneSoft": {
-      "value": "#CDEBDD",
+      "value": "#D6EFE0",
       "role": "완료 면"
     },
     "danger": {
@@ -95,29 +95,29 @@
       "role": "위험·오류 면"
     },
     "sky": {
-      "value": "#E4EAF4",
+      "value": "#E6EFF7",
       "role": "한글 쓰기 단계 면"
     },
     "inkBody": {
-      "value": "#151515",
-      "role": "본문(읽는 글 전부) 차콜"
+      "value": "#2B2118",
+      "role": "본문(읽는 글 전부) 따뜻한 먹색"
     },
     "inkSubChild": {
-      "value": "#5A5E64",
+      "value": "#645140",
       "role": "보조 글(자녀 AA)"
     },
     "accent": {
-      "value": "#151515",
+      "value": "#2E1C0E",
       "role": "강조: '지금 할 차례' 한 뜻, 화면당 1곳",
-      "rule": "'지금 할 차례' Tag 한 곳. 먹 면 + 흰 글자 + 글자('지금 할 차례')로 구분. 위험색과 같은 화면에서도 색이 겹치지 않는다"
+      "rule": "'지금 할 차례' Tag 한 곳. 깊은 먹갈색 면 + 흰 글자 + 글자('지금 할 차례')로 구분. 위험색과 같은 화면에서도 색이 겹치지 않는다"
     },
     "info": {
-      "value": "#484B50",
+      "value": "#594533",
       "role": "정보 글자·아이콘(안내 띠 한 뜻)",
-      "rule": "정보 띠: 시멘트 회 글자 + ⓘ 아이콘 + infoSoft 면. 파랑(action)은 누르는 것 전용이라 info에 쓰지 않는다(패널 5 겹침 해결)"
+      "rule": "정보 띠: 짙은 흙갈색 글자 + ⓘ 아이콘 + infoSoft 면. action(호두갈색)과 분리"
     },
     "infoSoft": {
-      "value": "#E6E8E3",
+      "value": "#EEE8DE",
       "role": "안내 띠 면(정보)"
     },
     "onAction": {
@@ -137,7 +137,7 @@
       "role": "팻말 테두리 2·끈·못. 테두리 없는 노랑 금지"
     },
     "stampInk": {
-      "value": "#151515",
+      "value": "#2E1C0E",
       "aliasOf": "inkTitle",
       "role": "P3 '했어요' 옆 날짜 도장(두 겹 원 + '24일') 선·글자. 값은 먹(inkTitle) 그대로 — 팔레트를 늘리지 않는다(docs/design/2026-11-24-d2-d3-c4)"
     }
@@ -957,357 +957,357 @@
       {
         "role": "inkTitle",
         "surface": "paper",
-        "ratio": 16.69
+        "ratio": 14.73
       },
       {
         "role": "inkTitle",
         "surface": "card",
-        "ratio": 18.26
+        "ratio": 16.04
       },
       {
         "role": "inkTitle",
         "surface": "paperSoft",
-        "ratio": 15.21
+        "ratio": 13.38
       },
       {
         "role": "inkTitle",
         "surface": "noticeSoft",
-        "ratio": 15.63
+        "ratio": 13.76
       },
       {
         "role": "inkTitle",
         "surface": "actionSoft",
-        "ratio": 15.11
+        "ratio": 13.27
       },
       {
         "role": "inkTitle",
         "surface": "infoSoft",
-        "ratio": 14.8
+        "ratio": 13.37
       },
       {
         "role": "inkTitle",
         "surface": "sky",
-        "ratio": 15.11
+        "ratio": 14.01
       },
       {
         "role": "inkTitle",
         "surface": "doneSoft",
-        "ratio": 14.37
+        "ratio": 13.41
       },
       {
         "role": "inkTitle",
         "surface": "dangerSoft",
-        "ratio": 14.95
+        "ratio": 13.34
       },
       {
         "role": "inkBody",
         "surface": "paper",
-        "ratio": 16.69
+        "ratio": 14.24
       },
       {
         "role": "inkBody",
         "surface": "card",
-        "ratio": 18.26
+        "ratio": 15.5
       },
       {
         "role": "inkBody",
         "surface": "paperSoft",
-        "ratio": 15.21
+        "ratio": 12.93
       },
       {
         "role": "inkBody",
         "surface": "noticeSoft",
-        "ratio": 15.63
+        "ratio": 13.3
       },
       {
         "role": "inkBody",
         "surface": "actionSoft",
-        "ratio": 15.11
+        "ratio": 12.82
       },
       {
         "role": "inkBody",
         "surface": "infoSoft",
-        "ratio": 14.8
+        "ratio": 12.92
       },
       {
         "role": "inkBody",
         "surface": "sky",
-        "ratio": 15.11
+        "ratio": 13.54
       },
       {
         "role": "inkBody",
         "surface": "doneSoft",
-        "ratio": 14.37
+        "ratio": 12.96
       },
       {
         "role": "inkBody",
         "surface": "dangerSoft",
-        "ratio": 14.95
+        "ratio": 12.89
       },
       {
         "role": "inkSub",
         "surface": "paper",
-        "ratio": 8.0
+        "ratio": 8.17
       },
       {
         "role": "inkSub",
         "surface": "card",
-        "ratio": 8.76
+        "ratio": 8.89
       },
       {
         "role": "inkSub",
         "surface": "paperSoft",
-        "ratio": 7.29
+        "ratio": 7.42
       },
       {
         "role": "inkSub",
         "surface": "noticeSoft",
-        "ratio": 7.5
+        "ratio": 7.63
       },
       {
         "role": "inkSub",
         "surface": "actionSoft",
-        "ratio": 7.25
+        "ratio": 7.36
       },
       {
         "role": "inkSub",
         "surface": "infoSoft",
-        "ratio": 7.1
+        "ratio": 7.42
       },
       {
         "role": "inkSub",
         "surface": "sky",
-        "ratio": 7.25
+        "ratio": 7.77
       },
       {
         "role": "inkSub",
         "surface": "doneSoft",
-        "ratio": 6.89
+        "ratio": 7.44
       },
       {
         "role": "inkSub",
         "surface": "dangerSoft",
-        "ratio": 7.17
+        "ratio": 7.4
       },
       {
         "role": "inkSubChild",
         "surface": "paper",
-        "ratio": 5.96
+        "ratio": 6.8
       },
       {
         "role": "inkSubChild",
         "surface": "card",
-        "ratio": 6.52
+        "ratio": 7.4
       },
       {
         "role": "inkSubChild",
         "surface": "paperSoft",
-        "ratio": 5.43
+        "ratio": 6.18
       },
       {
         "role": "inkSubChild",
         "surface": "noticeSoft",
-        "ratio": 5.58
+        "ratio": 6.35
       },
       {
         "role": "inkSubChild",
         "surface": "actionSoft",
-        "ratio": 5.4
+        "ratio": 6.12
       },
       {
         "role": "inkSubChild",
         "surface": "infoSoft",
-        "ratio": 5.28
+        "ratio": 6.17
       },
       {
         "role": "inkSubChild",
         "surface": "sky",
-        "ratio": 5.4
+        "ratio": 6.46
       },
       {
         "role": "inkSubChild",
         "surface": "doneSoft",
-        "ratio": 5.13
+        "ratio": 6.19
       },
       {
         "role": "inkSubChild",
         "surface": "dangerSoft",
-        "ratio": 5.34
+        "ratio": 6.16
       },
       {
         "role": "action",
         "surface": "paper",
+        "ratio": 7.95
+      },
+      {
+        "role": "action",
+        "surface": "card",
+        "ratio": 8.66
+      },
+      {
+        "role": "action",
+        "surface": "paperSoft",
+        "ratio": 7.22
+      },
+      {
+        "role": "action",
+        "surface": "noticeSoft",
+        "ratio": 7.43
+      },
+      {
+        "role": "action",
+        "surface": "actionSoft",
+        "ratio": 7.16
+      },
+      {
+        "role": "action",
+        "surface": "infoSoft",
+        "ratio": 7.22
+      },
+      {
+        "role": "action",
+        "surface": "sky",
         "ratio": 7.56
       },
       {
         "role": "action",
-        "surface": "card",
-        "ratio": 8.28
-      },
-      {
-        "role": "action",
-        "surface": "paperSoft",
-        "ratio": 6.89
-      },
-      {
-        "role": "action",
-        "surface": "noticeSoft",
-        "ratio": 7.08
-      },
-      {
-        "role": "action",
-        "surface": "actionSoft",
-        "ratio": 6.85
-      },
-      {
-        "role": "action",
-        "surface": "infoSoft",
-        "ratio": 6.71
-      },
-      {
-        "role": "action",
-        "surface": "sky",
-        "ratio": 6.85
-      },
-      {
-        "role": "action",
         "surface": "doneSoft",
-        "ratio": 6.51
+        "ratio": 7.24
       },
       {
         "role": "action",
         "surface": "dangerSoft",
-        "ratio": 6.77
+        "ratio": 7.2
       },
       {
         "role": "accent",
         "surface": "paper",
-        "ratio": 16.69
+        "ratio": 14.73
       },
       {
         "role": "accent",
         "surface": "card",
-        "ratio": 18.26
+        "ratio": 16.04
       },
       {
         "role": "accent",
         "surface": "paperSoft",
-        "ratio": 15.21
+        "ratio": 13.38
       },
       {
         "role": "accent",
         "surface": "noticeSoft",
-        "ratio": 15.63
+        "ratio": 13.76
       },
       {
         "role": "accent",
         "surface": "actionSoft",
-        "ratio": 15.11
+        "ratio": 13.27
       },
       {
         "role": "accent",
         "surface": "infoSoft",
-        "ratio": 14.8
+        "ratio": 13.37
       },
       {
         "role": "accent",
         "surface": "sky",
-        "ratio": 15.11
+        "ratio": 14.01
       },
       {
         "role": "accent",
         "surface": "doneSoft",
-        "ratio": 14.37
+        "ratio": 13.41
       },
       {
         "role": "accent",
         "surface": "dangerSoft",
-        "ratio": 14.95
+        "ratio": 13.34
       },
       {
         "role": "info",
         "surface": "paper",
-        "ratio": 8.0
+        "ratio": 8.17
       },
       {
         "role": "info",
         "surface": "card",
-        "ratio": 8.76
+        "ratio": 8.89
       },
       {
         "role": "info",
         "surface": "paperSoft",
-        "ratio": 7.29
+        "ratio": 7.42
       },
       {
         "role": "info",
         "surface": "noticeSoft",
+        "ratio": 7.63
+      },
+      {
+        "role": "info",
+        "surface": "actionSoft",
+        "ratio": 7.36
+      },
+      {
+        "role": "info",
+        "surface": "infoSoft",
+        "ratio": 7.42
+      },
+      {
+        "role": "info",
+        "surface": "sky",
+        "ratio": 7.77
+      },
+      {
+        "role": "info",
+        "surface": "doneSoft",
+        "ratio": 7.44
+      },
+      {
+        "role": "info",
+        "surface": "dangerSoft",
+        "ratio": 7.4
+      },
+      {
+        "role": "doneInk",
+        "surface": "paper",
+        "ratio": 8.24
+      },
+      {
+        "role": "doneInk",
+        "surface": "card",
+        "ratio": 8.97
+      },
+      {
+        "role": "doneInk",
+        "surface": "paperSoft",
+        "ratio": 7.48
+      },
+      {
+        "role": "doneInk",
+        "surface": "noticeSoft",
+        "ratio": 7.69
+      },
+      {
+        "role": "doneInk",
+        "surface": "actionSoft",
+        "ratio": 7.42
+      },
+      {
+        "role": "doneInk",
+        "surface": "infoSoft",
+        "ratio": 7.48
+      },
+      {
+        "role": "doneInk",
+        "surface": "sky",
+        "ratio": 7.83
+      },
+      {
+        "role": "doneInk",
+        "surface": "doneSoft",
         "ratio": 7.5
-      },
-      {
-        "role": "info",
-        "surface": "actionSoft",
-        "ratio": 7.25
-      },
-      {
-        "role": "info",
-        "surface": "infoSoft",
-        "ratio": 7.1
-      },
-      {
-        "role": "info",
-        "surface": "sky",
-        "ratio": 7.25
-      },
-      {
-        "role": "info",
-        "surface": "doneSoft",
-        "ratio": 6.89
-      },
-      {
-        "role": "info",
-        "surface": "dangerSoft",
-        "ratio": 7.17
-      },
-      {
-        "role": "doneInk",
-        "surface": "paper",
-        "ratio": 8.33
-      },
-      {
-        "role": "doneInk",
-        "surface": "card",
-        "ratio": 9.11
-      },
-      {
-        "role": "doneInk",
-        "surface": "paperSoft",
-        "ratio": 7.59
-      },
-      {
-        "role": "doneInk",
-        "surface": "noticeSoft",
-        "ratio": 7.8
-      },
-      {
-        "role": "doneInk",
-        "surface": "actionSoft",
-        "ratio": 7.54
-      },
-      {
-        "role": "doneInk",
-        "surface": "infoSoft",
-        "ratio": 7.38
-      },
-      {
-        "role": "doneInk",
-        "surface": "sky",
-        "ratio": 7.54
-      },
-      {
-        "role": "doneInk",
-        "surface": "doneSoft",
-        "ratio": 7.17
       },
       {
         "role": "doneInk",
@@ -1317,42 +1317,42 @@
       {
         "role": "dangerInk",
         "surface": "paper",
-        "ratio": 7.59
+        "ratio": 7.51
       },
       {
         "role": "dangerInk",
         "surface": "card",
-        "ratio": 8.31
+        "ratio": 8.18
       },
       {
         "role": "dangerInk",
         "surface": "paperSoft",
-        "ratio": 6.92
+        "ratio": 6.82
       },
       {
         "role": "dangerInk",
         "surface": "noticeSoft",
-        "ratio": 7.11
+        "ratio": 7.02
       },
       {
         "role": "dangerInk",
         "surface": "actionSoft",
-        "ratio": 6.88
+        "ratio": 6.77
       },
       {
         "role": "dangerInk",
         "surface": "infoSoft",
-        "ratio": 6.73
+        "ratio": 6.82
       },
       {
         "role": "dangerInk",
         "surface": "sky",
-        "ratio": 6.88
+        "ratio": 7.14
       },
       {
         "role": "dangerInk",
         "surface": "doneSoft",
-        "ratio": 6.54
+        "ratio": 6.84
       },
       {
         "role": "dangerInk",
@@ -1362,12 +1362,12 @@
       {
         "role": "onAction",
         "surface": "action",
-        "ratio": 8.28
+        "ratio": 8.79
       },
       {
         "role": "onAction",
         "surface": "inkTitle",
-        "ratio": 18.26
+        "ratio": 16.3
       },
       {
         "role": "onAction",
@@ -1377,7 +1377,7 @@
       {
         "role": "disabledInk",
         "surface": "disabledBg",
-        "ratio": 4.81
+        "ratio": 6.37
       },
       {
         "role": "signInk",
@@ -1387,149 +1387,149 @@
       {
         "role": "stampInk",
         "surface": "paper",
-        "ratio": 16.69
+        "ratio": 14.73
       },
       {
         "role": "stampInk",
         "surface": "card",
-        "ratio": 18.26
+        "ratio": 16.04
       },
       {
         "role": "stampInk",
         "surface": "paperSoft",
-        "ratio": 15.21
+        "ratio": 13.38
       },
       {
         "role": "stampInk",
         "surface": "noticeSoft",
-        "ratio": 15.63
+        "ratio": 13.76
       },
       {
         "role": "stampInk",
         "surface": "actionSoft",
-        "ratio": 15.11
+        "ratio": 13.27
       },
       {
         "role": "stampInk",
         "surface": "infoSoft",
-        "ratio": 14.8
+        "ratio": 13.37
       },
       {
         "role": "stampInk",
         "surface": "sky",
-        "ratio": 15.11
+        "ratio": 14.01
       },
       {
         "role": "stampInk",
         "surface": "doneSoft",
-        "ratio": 14.37
+        "ratio": 13.41
       },
       {
         "role": "stampInk",
         "surface": "dangerSoft",
-        "ratio": 14.95
+        "ratio": 13.34
       }
     ],
     "nonTextMatrix": [
       {
         "role": "line",
         "surface": "paper",
-        "ratio": 3.73
+        "ratio": 4.31
       },
       {
         "role": "line",
         "surface": "card",
-        "ratio": 4.08
+        "ratio": 4.69
       },
       {
         "role": "line",
         "surface": "paperSoft",
-        "ratio": 3.4
+        "ratio": 3.91
       },
       {
         "role": "line",
         "surface": "noticeSoft",
-        "ratio": 3.49
+        "ratio": 4.02
       },
       {
         "role": "line",
         "surface": "actionSoft",
-        "ratio": 3.38
+        "ratio": 3.88
       },
       {
         "role": "line",
         "surface": "infoSoft",
-        "ratio": 3.31
+        "ratio": 3.91
       },
       {
         "role": "line",
         "surface": "dangerSoft",
-        "ratio": 3.34
+        "ratio": 3.9
       },
       {
         "role": "action",
         "surface": "paper",
-        "ratio": 7.56
+        "ratio": 7.95
       },
       {
         "role": "action",
         "surface": "card",
-        "ratio": 8.28
+        "ratio": 8.66
       },
       {
         "role": "action",
         "surface": "paperSoft",
-        "ratio": 6.89
+        "ratio": 7.22
       },
       {
         "role": "action",
         "surface": "noticeSoft",
-        "ratio": 7.08
+        "ratio": 7.43
       },
       {
         "role": "action",
         "surface": "actionSoft",
-        "ratio": 6.85
+        "ratio": 7.16
       },
       {
         "role": "action",
         "surface": "infoSoft",
-        "ratio": 6.71
+        "ratio": 7.22
       },
       {
         "role": "action",
         "surface": "dangerSoft",
+        "ratio": 7.2
+      },
+      {
+        "role": "dangerInk",
+        "surface": "paper",
+        "ratio": 7.51
+      },
+      {
+        "role": "dangerInk",
+        "surface": "card",
+        "ratio": 8.18
+      },
+      {
+        "role": "dangerInk",
+        "surface": "paperSoft",
+        "ratio": 6.82
+      },
+      {
+        "role": "dangerInk",
+        "surface": "noticeSoft",
+        "ratio": 7.02
+      },
+      {
+        "role": "dangerInk",
+        "surface": "actionSoft",
         "ratio": 6.77
       },
       {
         "role": "dangerInk",
-        "surface": "paper",
-        "ratio": 7.59
-      },
-      {
-        "role": "dangerInk",
-        "surface": "card",
-        "ratio": 8.31
-      },
-      {
-        "role": "dangerInk",
-        "surface": "paperSoft",
-        "ratio": 6.92
-      },
-      {
-        "role": "dangerInk",
-        "surface": "noticeSoft",
-        "ratio": 7.11
-      },
-      {
-        "role": "dangerInk",
-        "surface": "actionSoft",
-        "ratio": 6.88
-      },
-      {
-        "role": "dangerInk",
         "surface": "infoSoft",
-        "ratio": 6.73
+        "ratio": 6.82
       },
       {
         "role": "dangerInk",
@@ -1539,32 +1539,32 @@
       {
         "role": "doneInk",
         "surface": "paper",
-        "ratio": 8.33
+        "ratio": 8.24
       },
       {
         "role": "doneInk",
         "surface": "card",
-        "ratio": 9.11
+        "ratio": 8.97
       },
       {
         "role": "doneInk",
         "surface": "paperSoft",
-        "ratio": 7.59
+        "ratio": 7.48
       },
       {
         "role": "doneInk",
         "surface": "noticeSoft",
-        "ratio": 7.8
+        "ratio": 7.69
       },
       {
         "role": "doneInk",
         "surface": "actionSoft",
-        "ratio": 7.54
+        "ratio": 7.42
       },
       {
         "role": "doneInk",
         "surface": "infoSoft",
-        "ratio": 7.38
+        "ratio": 7.48
       },
       {
         "role": "doneInk",
@@ -1574,137 +1574,137 @@
       {
         "role": "info",
         "surface": "paper",
-        "ratio": 8.0
+        "ratio": 8.17
       },
       {
         "role": "info",
         "surface": "card",
-        "ratio": 8.76
+        "ratio": 8.89
       },
       {
         "role": "info",
         "surface": "paperSoft",
-        "ratio": 7.29
+        "ratio": 7.42
       },
       {
         "role": "info",
         "surface": "noticeSoft",
-        "ratio": 7.5
+        "ratio": 7.63
       },
       {
         "role": "info",
         "surface": "actionSoft",
-        "ratio": 7.25
+        "ratio": 7.36
       },
       {
         "role": "info",
         "surface": "infoSoft",
-        "ratio": 7.1
+        "ratio": 7.42
       },
       {
         "role": "info",
         "surface": "dangerSoft",
-        "ratio": 7.17
+        "ratio": 7.4
       },
       {
         "role": "accent",
         "surface": "paper",
-        "ratio": 16.69
+        "ratio": 14.73
       },
       {
         "role": "accent",
         "surface": "card",
-        "ratio": 18.26
+        "ratio": 16.04
       },
       {
         "role": "accent",
         "surface": "paperSoft",
-        "ratio": 15.21
+        "ratio": 13.38
       },
       {
         "role": "accent",
         "surface": "noticeSoft",
-        "ratio": 15.63
+        "ratio": 13.76
       },
       {
         "role": "accent",
         "surface": "actionSoft",
-        "ratio": 15.11
+        "ratio": 13.27
       },
       {
         "role": "accent",
         "surface": "infoSoft",
-        "ratio": 14.8
+        "ratio": 13.37
       },
       {
         "role": "accent",
+        "surface": "dangerSoft",
+        "ratio": 13.34
+      },
+      {
+        "role": "signEdge",
+        "surface": "paper",
+        "ratio": 16.51
+      },
+      {
+        "role": "signEdge",
+        "surface": "card",
+        "ratio": 17.97
+      },
+      {
+        "role": "signEdge",
+        "surface": "paperSoft",
+        "ratio": 15.0
+      },
+      {
+        "role": "signEdge",
+        "surface": "noticeSoft",
+        "ratio": 15.42
+      },
+      {
+        "role": "signEdge",
+        "surface": "actionSoft",
+        "ratio": 14.87
+      },
+      {
+        "role": "signEdge",
+        "surface": "infoSoft",
+        "ratio": 14.99
+      },
+      {
+        "role": "signEdge",
         "surface": "dangerSoft",
         "ratio": 14.95
       },
       {
-        "role": "signEdge",
-        "surface": "paper",
-        "ratio": 16.69
-      },
-      {
-        "role": "signEdge",
-        "surface": "card",
-        "ratio": 18.26
-      },
-      {
-        "role": "signEdge",
-        "surface": "paperSoft",
-        "ratio": 15.21
-      },
-      {
-        "role": "signEdge",
-        "surface": "noticeSoft",
-        "ratio": 15.63
-      },
-      {
-        "role": "signEdge",
-        "surface": "actionSoft",
-        "ratio": 15.11
-      },
-      {
-        "role": "signEdge",
-        "surface": "infoSoft",
-        "ratio": 14.8
-      },
-      {
-        "role": "signEdge",
-        "surface": "dangerSoft",
-        "ratio": 14.95
-      },
-      {
         "role": "danger",
         "surface": "paper",
-        "ratio": 5.91
+        "ratio": 5.85
       },
       {
         "role": "danger",
         "surface": "card",
-        "ratio": 6.47
+        "ratio": 6.37
       },
       {
         "role": "danger",
         "surface": "paperSoft",
-        "ratio": 5.39
+        "ratio": 5.31
       },
       {
         "role": "danger",
         "surface": "noticeSoft",
-        "ratio": 5.54
+        "ratio": 5.46
       },
       {
         "role": "danger",
         "surface": "actionSoft",
-        "ratio": 5.35
+        "ratio": 5.27
       },
       {
         "role": "danger",
         "surface": "infoSoft",
-        "ratio": 5.24
+        "ratio": 5.31
       },
       {
         "role": "danger",
@@ -1714,37 +1714,37 @@
       {
         "role": "stampInk",
         "surface": "paper",
-        "ratio": 16.69
+        "ratio": 14.73
       },
       {
         "role": "stampInk",
         "surface": "card",
-        "ratio": 18.26
+        "ratio": 16.04
       },
       {
         "role": "stampInk",
         "surface": "paperSoft",
-        "ratio": 15.21
+        "ratio": 13.38
       },
       {
         "role": "stampInk",
         "surface": "noticeSoft",
-        "ratio": 15.63
+        "ratio": 13.76
       },
       {
         "role": "stampInk",
         "surface": "actionSoft",
-        "ratio": 15.11
+        "ratio": 13.27
       },
       {
         "role": "stampInk",
         "surface": "infoSoft",
-        "ratio": 14.8
+        "ratio": 13.37
       },
       {
         "role": "stampInk",
         "surface": "dangerSoft",
-        "ratio": 14.95
+        "ratio": 13.34
       }
     ],
     "note": "표는 전수 계산값. 화면·컴포넌트가 쓸 수 있는 조합은 allowed 만. disabledInk 는 WCAG 비활성 면제로 4.5 이상만 유지(ratio 5.29)."
@@ -1781,12 +1781,22 @@
         "actionSoft",
         "infoSoft",
         "sky",
+        "doneSoft",
         "dangerSoft"
+      ],
+      "inkSubChild": [
+        "card"
       ],
       "action": [
         "paper",
         "card",
-        "noticeSoft"
+        "paperSoft",
+        "noticeSoft",
+        "actionSoft",
+        "infoSoft",
+        "sky",
+        "doneSoft",
+        "dangerSoft"
       ],
       "accent": [
         "paper",
@@ -1807,6 +1817,7 @@
         "actionSoft",
         "infoSoft",
         "sky",
+        "doneSoft",
         "dangerSoft"
       ],
       "doneInk": [
@@ -1823,7 +1834,8 @@
       "dangerInk": [
         "paper",
         "card",
-        "noticeSoft"
+        "noticeSoft",
+        "sky"
       ],
       "onAction": [
         "action",

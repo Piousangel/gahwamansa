@@ -12,7 +12,18 @@ export const TERMS_PENDING_KEY = 'terms_pending_v1'; // 자녀 약관·방침 �
 export const ONCE_FIRST_ANSWER_VIEWED_KEY = 'pref_evt_once_child_first_answer_viewed';
 // 기획 v2.1 Q13: 어르신 P7 '가족에게 이렇게 보여요' 한 줄을 마지막으로 보인 KST 달(YYYY-MM). 그달 첫 P7 에 한 번
 export const MONTH_PREVIEW_KEY = 'p7_month_preview_v1';
-const ACCOUNT_KEYS = [SEEN_PARENTS_KEY, PAID_INTEREST_KEY, PUSH_PROMPT_KEY, PUSH_SKIP_DAY_KEY, TERMS_PENDING_KEY, ONCE_FIRST_ANSWER_VIEWED_KEY, MONTH_PREVIEW_KEY];
+// B안 Phase B1: 어르신 홈 '오늘의 가족 편지' 카드에 유지할 최근 수신 응원 로컬 캐시(DB 변경 0, 계정별 격리)
+export const LAST_CHEER_KEY = 'last_cheer_v1';
+const ACCOUNT_KEYS = [
+  SEEN_PARENTS_KEY,
+  PAID_INTEREST_KEY,
+  PUSH_PROMPT_KEY,
+  PUSH_SKIP_DAY_KEY,
+  TERMS_PENDING_KEY,
+  ONCE_FIRST_ANSWER_VIEWED_KEY,
+  MONTH_PREVIEW_KEY,
+  LAST_CHEER_KEY,
+];
 
 export const accountKey = (base: string, tag: string) => `${base}:${tag}`;
 

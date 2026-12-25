@@ -27,7 +27,7 @@ test('링크로 들어온 번호: 첫 화면 띠 → 부모님 → 바로 P1c(�
   const log = jest.spyOn(api, 'logEvent');
   render(<AppRoot api={api} />);
   await waitFor(() => screen.getByText('가족이 보낸 번호가 있어요'));
-  expect(screen.getByText('이 휴대폰은 누구 거예요?')).toBeTruthy(); // 질문은 건너뛰지 않음
+  expect(screen.getByText('쓰실 분을 골라 주세요')).toBeTruthy(); // 질문은 건너뛰지 않음
   await press(/부모님 휴대폰이에요/);
   await waitFor(() => screen.getByText('가족이 보낸 링크에 들어 있던 번호예요'));
   expect(screen.getByLabelText('연결 번호 1 2 3, 4 5 6')).toBeTruthy();
@@ -57,7 +57,7 @@ test('다른 번호 쓰기를 고르면 미리 채운 번호를 지우고 빈 �
 test('다른 도메인 링크는 무시(띠 없음)', async () => {
   withLink('https://evil.test/c#123456');
   render(<AppRoot api={createFakeApi()} />);
-  await waitFor(() => screen.getByText('이 휴대폰은 누구 거예요?'));
+  await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'));
   expect(screen.queryByText('가족이 보낸 번호가 있어요')).toBeNull();
 });
 

@@ -2,7 +2,7 @@
 import {Image} from 'react-native';
 import {createAudio, type ClipPlayer, type TtsEngine} from '../src/audio/audioCore';
 import {createClipPlayer} from '../src/audio/engines';
-import {hasVoiceClips, lookupClip, setVoiceClipsForTest} from '../src/audio/voiceClips';
+import {hasAiVoiceClips, hasVoiceClips, lookupClip, setVoiceClipsForTest, voiceClipSource} from '../src/audio/voiceClips';
 import {VOICE_CLIPS} from '../src/audio/voiceClips.generated';
 
 const Sound = require('react-native-sound').default;
@@ -137,12 +137,21 @@ describe('문장 → 자산 표(voiceClips)', () => {
   test('생성 파일이 비어 있으면 아무것도 없다(보이스를 고르기 전 = 모두 기기 TTS)', () => {
     expect(VOICE_CLIPS).toEqual({});
     expect(hasVoiceClips()).toBe(false);
+    expect(hasAiVoiceClips()).toBe(false);
+    expect(voiceClipSource()).toBeNull();
     expect(lookupClip('늘 고마워요')).toBeNull();
   });
-  test('공백을 맞춰 찾는다', () => {
+  test('공백을 맞춰 찾고, 출처(human vs ai)에 따라 AI 목소리 고지 여부가 나뉜다', () => {
     setVoiceClipsForTest({'늘 고마워요': 7});
     expect(hasVoiceClips()).toBe(true);
+    expect(hasAiVoiceClips()).toBe(true);
+    expect(voiceClipSource()).toBe('ai');
     expect(lookupClip('  늘   고마워요 ')).toBe(7);
+
+    setVoiceClipsForTest({'늘 고마워요': 9}, 'human');
+    expect(hasVoiceClips()).toBe(true);
+    expect(hasAiVoiceClips()).toBe(false);
+    expect(voiceClipSource()).toBe('human');
   });
 });
 
