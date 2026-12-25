@@ -10,6 +10,8 @@ import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {FamilyLetterHero} from '../src/features/course/FamilyLetterHero';
+import {latestCheerFromBatch} from '../src/features/course/lastCheer';
+import {ds} from '../src/ui/ds/roles';
 import {clearAccountKeys, LAST_CHEER_KEY, accountKey} from '../src/lib/accountStore';
 import {createLastCheerCache, setLastCheerCacheForTest, type CachedCheer} from '../src/lib/lastCheerCache';
 import {memoryStore} from '../src/lib/kvStore';
@@ -159,6 +161,8 @@ describe('FamilyLetterHero: 상태별 표시 · 200%/320dp 적응 · ReadAloud �
     expect(screen.getByTestId('family-letter-chip')).toHaveTextContent(copy.letter.today_chip);
     expect(screen.getByTestId('family-letter-body')).toHaveTextContent(`“${copy.cheers.love_you}”`);
     expect(screen.getByTestId('family-letter-icon')).toBeTruthy();
+    // L-3 (R-08): 비대화형 메일 배지 아이콘은 누름 전용 action 대신 info 색을 사용
+    expect(within(screen.getByTestId('family-letter-icon')).getByTestId('icon-mail', {includeHiddenElements: true}).props.color).toBe(ds.color.info);
 
     const btn = screen.getByTestId('family-letter-listen');
     const btnStyle = StyleSheet.flatten(typeof btn.props.style === 'function' ? btn.props.style({pressed: false}) : btn.props.style);
@@ -287,5 +291,63 @@ describe('CourseHome + CheerDialog + 핵심 화면 ReadAloud 통합', () => {
       fireEvent.press(screen.getByTestId('done-read-button'));
     });
     expect(fakeAudio.speak).toHaveBeenCalledWith(expect.stringContaining(copy.done.title), {screenReader: false});
+  });
+
+  test('[H-1] 4단계 완료 복귀 시 완료 제목(course-done-head)이 FamilyLetterHero 보다 먼저 배치된다', async () => {
+    const api = createFakeApi({linked: true, consented: true, completedSteps: ['photo', 'recall', 'question', 'hangul']});
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('course-done-head'));
+    const order = (screen.getByTestId('course-steps').children as unknown as {props: {testID?: string}}[]).map(k => k.props.testID);
+    expect(order.indexOf('course-steps:done-title')).toBe(0);
+    expect(order.indexOf('course-steps:letter')).toBeGreaterThan(order.indexOf('course-steps:done-title'));
+  });
+
+  test('[M-2] 첫 연결 방문(firstGreeting && letterHome)에서는 최상단 FamilyLetterHero 가 잘리지 않게 스크롤을 막는다', async () => {
+    const {ScrollView} = require('react-native');
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    setPrefsForTest(createPrefs(memoryStore())); // 첫 인사 미열람 상태
+    const api = createFakeApi({linked: true, consented: true});
+    render(<AppRoot api={api} role="parent" restore />);
+    await waitFor(() => screen.getByTestId('first-greeting'));
+    const order = (screen.getByTestId('course-steps').children as unknown as {props: {testID?: string}}[]).map(k => k.props.testID);
+    expect(order.slice(0, 3)).toEqual(['course-steps:letter', 'course-steps:greet', 'course-steps:photo']);
+    const lay = (id: string, y: number, h: number) =>
+      fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
+    await act(async () => {
+      lay('screen-body-area', 0, 324); // viewport 300
+      lay('course-steps', 10, 600);
+      for (const id of order) {
+        lay(id!, 0, 100);
+      }
+    });
+    // letter(10~110) → greet(122~222) → photo(234~334): keep='letter' 보호로 스크롤하지 않음
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  test('[L-2] latestCheerFromBatch: 타임존 오프셋 혼재 시 Date.parse 기준 정렬 및 아는 키 우선 선택', () => {
+    // 09:00+09:00 (= 00:00Z) 보다 01:00Z 가 실제로 더 늦음 (문자열 비교였다면 '09:00+09:00' 이 이김)
+    const tzPick = latestCheerFromBatch([
+      {id: 'c1', message_key: 'love_you', sent_at: '2026-12-25T09:00:00+09:00'},
+      {id: 'c2', message_key: 'thanks_always', sent_at: '2026-12-25T01:00:00Z'},
+    ]);
+    expect(tzPick?.id).toBe('c2');
+    expect(tzPick?.text).toBe(copy.cheers.thanks_always);
+
+    // 모르는 미래 키가 더 늦어도 아는 키가 있으면 아는 키를 우선 선택
+    const knownPick = latestCheerFromBatch([
+      {id: 'c1', message_key: 'warm_day', sent_at: '2026-12-25T00:00:00Z'},
+      {id: 'c2', message_key: 'future_unknown_key', sent_at: '2026-12-25T05:00:00Z'},
+    ]);
+    expect(knownPick?.id).toBe('c1');
+    expect(knownPick?.text).toBe(copy.cheers.warm_day);
+
+    // 모두 모르는 키뿐이면 기본 문구로 최신 1건 반환
+    const unknownOnly = latestCheerFromBatch([
+      {id: 'u1', message_key: 'future_a', sent_at: '2026-12-25T00:00:00Z'},
+      {id: 'u2', message_key: 'future_b', sent_at: '2026-12-25T02:00:00Z'},
+    ]);
+    expect(unknownOnly?.id).toBe('u2');
+    expect(unknownOnly?.text).toBe(copy.cheer.unknown);
   });
 });

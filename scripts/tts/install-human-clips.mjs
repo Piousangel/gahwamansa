@@ -25,7 +25,8 @@ export function buildHumanScript(copy) {
   const b = readTextBuilders(copy.tts.read);
   const letterHead = splitSentences(b.letter('X'))[0];
   const cheerHead = splitSentences(b.cheer('X'))[0];
-  const doneSentences = `${copy.done.title}. ${copy.done.body}`;
+  // CourseDone.tsx 의 실제 읽기 문자열(done.title + done.stamped + done.next_photo)과 일치시킨다
+  const doneSentences = b.done(copy.done.title, `${copy.done.stamped}.\n${copy.done.next_photo}`);
   return [
     {id: '01', key: 'connect.greeting', text: `${copy.connect.greeting}.`},
     {id: '02', key: 'tts.read.letter_head', text: letterHead},
@@ -182,14 +183,40 @@ export function installHumanClips({
   return {installed: entries.length, removed, missing, totalBytes, entries};
 }
 
-function main() {
-  const argv = process.argv.slice(2);
-  const opt = (flag, fallback) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : fallback);
-  const voice = opt('--voice', DEFAULT_HUMAN_VOICE);
-  const rate = Number(opt('--rate', '1.0'));
+/** CLI 인자 파싱 및 검증(옵션 값 누락·--rate 범위 0.25~2.0 검사) */
+export function parseCliArgs(argv) {
+  const readOpt = (flag, fallback) => {
+    const idx = argv.indexOf(flag);
+    if (idx === -1) {
+      return fallback;
+    }
+    const next = argv[idx + 1];
+    if (next === undefined || next.startsWith('--') || !next.trim()) {
+      throw new Error(`${flag} 옵션 값이 비어 있어요`);
+    }
+    return next.trim();
+  };
+  const voice = readOpt('--voice', DEFAULT_HUMAN_VOICE);
+  const rateRaw = readOpt('--rate', '1.0');
+  const rate = Number(rateRaw);
+  if (!Number.isFinite(rate) || rate < 0.25 || rate > 2) {
+    throw new Error(`--rate 는 0.25~2.0 사이의 숫자여야 해요(입력: ${rateRaw})`);
+  }
   const dry = argv.includes('--dry-run');
   const allowPartial = argv.includes('--allow-partial');
-  const inputDir = opt('--input', null);
+  const inputDir = readOpt('--input', null);
+  return {voice, rate, dry, allowPartial, inputDir};
+}
+
+function main() {
+  let opts;
+  try {
+    opts = parseCliArgs(process.argv.slice(2));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
+  const {voice, rate, dry, allowPartial, inputDir} = opts;
 
   const script = buildHumanScript(loadCopy());
   const plan = buildHumanPlan(script, {voice, rate});

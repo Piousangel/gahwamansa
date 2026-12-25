@@ -9,7 +9,7 @@
 // - 배경 음악: 읽어 주는 동안 5%(BGM_DUCK_VOLUME, 앱 안 덕킹). 트랙 열기·해제(release)는 useBgm 이 맡는다.
 // - stopAll: 앱이 뒤로 가면(bindAppLifecycle) 읽기·재생 중인 음악을 모두 멈춘다.
 import {BGM_DUCK_VOLUME, readAloudAllowed, type Ringer} from '../lib/audioPolicy';
-import {splitSentences} from './readText';
+import {normalizeSentence, splitSentences} from './readText';
 
 export type Unsubscribe = () => void;
 
@@ -84,7 +84,7 @@ export function createAudio(d: Deps) {
     }
   };
 
-  /** 문장마다 파일이 다 있으면 자산 목록, 아니면 null */
+  /** 문장마다 파일이 다 있으면 자산 목록, 아니면 null (전체 다중 문장 클립 키 우선 매칭) */
   const clipPlan = (text: string): {sentences: string[]; assets: (number | string)[]} | null => {
     if (!d.clips) {
       return null;
@@ -92,6 +92,11 @@ export function createAudio(d: Deps) {
     const sentences = splitSentences(text);
     if (sentences.length === 0) {
       return null;
+    }
+    const whole = normalizeSentence(sentences.join(' '));
+    const wholeAsset = d.clips.lookup(whole);
+    if (wholeAsset !== null) {
+      return {sentences: [whole], assets: [wholeAsset]};
     }
     const assets: (number | string)[] = [];
     for (const s of sentences) {

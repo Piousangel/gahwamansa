@@ -107,8 +107,8 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   const [viewH, setViewH] = useState(0); // R-15 접힘 기준 창(FoldBody)
   // 5단계: 홈이 열리거나 지금 행이 바뀌면 그 행이 보이게(시안 리스크 1 — 360×640 100%에서도 ③ 뒤 지금 행이 첫 화면 끝에 걸린다)
   const nowStep = five && content ? steps.find(s => !done.includes(s.step))?.step ?? null : null;
-  // 첫날 해님 인사 카드(또는 오늘의 가족 편지 카드 첫 진입)는 위 끝이 잘리게 내리지 않는다(대기열 54)
-  const greetKeep = firstGreeting ? 'greet' : letterHome && nowStep === 'photo' ? 'letter' : undefined;
+  // 첫날 해님 인사 카드·오늘의 가족 편지 카드(첫 진입)가 맨 위에서 잘리지 않게 최상단 카드를 우선 보호한다(대기열 54)
+  const greetKeep = letterHome && nowStep === 'photo' ? 'letter' : firstGreeting ? 'greet' : undefined;
   // 행 위치는 자연 위치(접힘 여백 없음). 내려야 하는 날은 아래 FoldStack 이 여백을 끄므로 실제 위치와 같다(#254 캡처 문제 1)
   const nowAt = (): ReturnType<typeof nowRowRange> =>
     nowStep && rowsAt ? nowRowRange(order.current, rowsAt.top, rowsAt.heights, BODY_GAP, nowStep, viewH, greetKeep) : null;
@@ -341,7 +341,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
             <Button kind="secondary" size="inline" label={syncError.button} onPress={sync} />
           </View>
         ) : null,
-        letterHome ? <FamilyLetterHero key="letter" cheer={lastCheer} preview={preview} /> : null,
+        letterHome && !all ? <FamilyLetterHero key="letter" cheer={lastCheer} preview={preview} /> : null,
         /* 첫날 해님 인사 카드 1개(V1, 알림 안내는 첫 도장 뒤 N1). 200%는 인사 둘째 줄 '하나씩 차례로 해요'를 카드 밖 제목으로(시안 200% 보드) */
         firstGreeting ? (
           <View key="greet" testID="first-greeting" style={styles.greet} accessible accessibilityLabel={large ? copy.connect.greeting : `${copy.connect.greeting}, ${c.greeting}`}>
@@ -367,6 +367,8 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
         ) : null,
         // 미연결 완료(11-7 #18): 가족에게 언제 보이는지 둘째 줄
         all && preview ? <Text key="done-sub" role="body">{c.done_unlinked_sub}</Text> : null,
+        // 완료 복귀 화면에서는 완료 제목(course-done-head)이 320×640 200% 첫 화면 접힘선 안에 먼저 보이고, 편지 카드는 바로 아래에 둔다
+        letterHome && all ? <FamilyLetterHero key="letter" cheer={lastCheer} preview={preview} /> : null,
         // 찍은 날이 0이면 도장 줄을 숨긴다(빈 칸 7개는 정보가 없고 '아직'으로 읽힘, 감사 M1)
         showWeekStrip() && days ? <WeekStampStrip key="week" testID="course-week" days={days} /> : null,
         ...steps.map((s, i) => {

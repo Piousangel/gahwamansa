@@ -5,12 +5,23 @@ import {copy} from '../../copy/copy';
 import {lastCheerCache, type CachedCheer, type LastCheerCache} from '../../lib/lastCheerCache';
 import type {Api} from '../types';
 
+function compareSentAt(a: string, b: string): number {
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
+  if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) {
+    return ta - tb;
+  }
+  return a.localeCompare(b);
+}
+
 /** 받은 응원 묶음에서 가장 최근 1건을 캐시 형식으로 고른다(아는 키 우선, 없으면 기본 문구). */
 export function latestCheerFromBatch(batch: MyCheers['cheers'], nowIso: string = new Date().toISOString()): CachedCheer | null {
   if (batch.length === 0) {
     return null;
   }
-  const sorted = [...batch].sort((a, b) => a.sent_at.localeCompare(b.sent_at));
+  const known = batch.filter(c => isCheerKey(c.message_key));
+  const pool = known.length > 0 ? known : batch;
+  const sorted = [...pool].sort((a, b) => compareSentAt(a.sent_at, b.sent_at));
   const latest = sorted[sorted.length - 1];
   const text = isCheerKey(latest.message_key) ? copy.cheers[latest.message_key] : copy.cheer.unknown;
   return {

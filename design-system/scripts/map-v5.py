@@ -61,7 +61,7 @@ d['shadow'] = {'none': '기본(그림자 없음). 단단한 판 느낌', 'sheet'
     'dialog': {'css': '0 8px 24px rgba(21,21,21,.24)', 'use': '대화상자'}, 'scrim': 'rgba(21,21,21,.58)',
     'rule': '2단만. 팻말·카드·버튼에는 그림자 없음(테두리로 구분)'}
 d['line'] = {'border': 1.5, 'now': 3, 'sign': 2, 'selected': 5, 'focus': 4,
-    'note': '조작 요소 테두리 1.5(line 색, 3:1), 지금 행 3(먹), 팻말 2(먹), 고른 쪽 5(파랑 + ✓ + 골랐어요), 포커스 4'}
+    'note': '조작 요소 테두리 1.5(line 색, 3:1), 지금 행 3(호두갈색 action), 팻말 2(먹), 고른 쪽 5(호두갈색 action + ✓ + 골랐어요), 포커스 4'}
 d['states']['selected'] = {'bg': 'actionSoft', 'border': '5px action', 'plus': '채운 체크 + 글자 "골랐어요"'}
 # 팻말(Sign) 컴포넌트 명세
 d['sign'] = {
@@ -70,7 +70,7 @@ d['sign'] = {
     'size': {'hero': {'width': '화면 너비 − 좌우 20(어르신 24)', 'minHeight': 120, 'padding': '12 16'}, 'row': {'minHeight': 56, 'padding': '8 12'}},
     'rope': {'present': 'hero만', 'nail': '지름 8 먹', 'string': '길이 24 선 2 먹', 'note': '끈·못은 움직이지 않고 판만 끈 끝에 매달린다. 목록(row)에는 끈 없음'},
     'tilt': {'hero': '-2°', 'row': '0°(목록은 기울이지 않음)', 'motion': '처음 볼 때 3°→-2° 한 번 600ms ease-out(동작 줄이기에서는 정지)'},
-    'edge': {'hero': '먹 2 테두리(바탕과 1.3이라 필수)', 'row': '먹 2', 'empty': '점선 시멘트 1.5, 흰 면'},
+    'edge': {'hero': '먹 2 테두리(바탕과 1.3이라 필수)', 'row': '먹 2', 'empty': '점선 line 1.5, 한지 카드 면'},
     'radius': 3,
     'type': {'handwriting': '글자 48dp 이상일 때만(나눔손글씨 붓, 어르신 60×1.18·자녀 52)', 'small': '48dp 미만은 Noto Sans KR 700(signSmall)'},
     'color': {'face': 'sign #FFD43B', 'ink': 'signInk 먹(12.81)', 'rule': "노랑은 'sign' 역할(부모님 답 전용)로만 허용"},
@@ -87,12 +87,12 @@ d['v3Aliases'] = d.get('v3Aliases', {})
 d['v3Aliases']['v4Deprecated'] = '해님(sun·sunRay·blush)·家 인장(brandSeal*)·테이프(tape)·accentSun·accentPeach 는 v5에서 삭제(O-8 장식 폐기)'
 d.pop('candidates', None)   # accentSun 후보(팻말 면)는 sign 으로 대체
 d['colorRules'] = [
-    '파랑(action)은 누르는 것에만. 읽는 글은 먹(inkBody), 제목도 먹(inkTitle, 위계는 크기·굵기)',
+    '깊은 호두갈색(action)은 누르는 것에만. 읽는 글은 따뜻한 먹색(inkBody), 제목은 깊은 먹갈색(inkTitle, 위계는 크기·굵기)',
     '노랑(sign)은 부모님이 고르신 쪽 팻말 전용. 다른 면·글자·버튼·장식에 쓰지 않는다. 팻말에는 먹 테두리 2를 항상 붙인다',
     '글자 대비 어르신 7:1·자녀 4.5:1, 경계·아이콘 3:1. 허용 조합은 allowed 표만',
-    'info는 시멘트 회 + ⓘ 아이콘 + 옅은 회 면. 파랑을 쓰지 않는다',
+    'info는 짙은 흙갈색 + ⓘ 아이콘 + 따뜻한 한지(infoSoft) 면. action(호두갈색)과 분리한다',
     '색만으로 상태를 구분하지 않음: 지금 행은 테두리 3 + 글자 + ›, 고른 쪽은 테두리 5 + ✓ + 글자',
-    '완료 초록(doneInk)·위험 빨강(dangerInk)은 기능 색으로 유지(팔레트 6색 밖, 의미 전용)',
+    '완료 초록(doneInk)·위험 빨강(dangerInk)은 기능 색으로 유지(팔레트 밖, 의미 전용)',
     '장식 폐기: 해님·스티치·테이프·폴라로이드 마운트·家 인장은 쓰지 않는다. 사진은 둘레 장식 없이 사진 그대로',
 ]
 json.dump(d, open(DST, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)

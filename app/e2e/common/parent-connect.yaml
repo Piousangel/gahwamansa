@@ -40,5 +40,6 @@ appId: com.bumojasik.app.staging
       TARGET: '보여 줄게요'
 - tapOn: '보여 줄게요'
 - extendedWaitUntil:
-    visible: '사진 보기.*'
+    visible:
+      id: 'date-line'
     timeout: 10000

@@ -38,7 +38,7 @@ export function FamilyLetterHero({cheer, preview}: {cheer: CachedCheer | null; p
       <View style={compact ? styles.headCol : styles.headRow} testID="family-letter-head">
         {compact ? null : (
           <View style={styles.badge} testID="family-letter-icon">
-            <Icon name="icon-mail" size={24} color={ds.color.action} />
+            <Icon name="icon-mail" size={24} color={ds.color.info} />
           </View>
         )}
         <View style={styles.titleRow}>

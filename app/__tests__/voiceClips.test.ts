@@ -2,8 +2,10 @@
 import {Image} from 'react-native';
 import {createAudio, type ClipPlayer, type TtsEngine} from '../src/audio/audioCore';
 import {createClipPlayer} from '../src/audio/engines';
+import {readTextBuilders} from '../src/audio/readText';
 import {hasAiVoiceClips, hasVoiceClips, lookupClip, setVoiceClipsForTest, voiceClipSource} from '../src/audio/voiceClips';
 import {VOICE_CLIPS} from '../src/audio/voiceClips.generated';
+import {copy} from '../src/copy/copy';
 
 const Sound = require('react-native-sound').default;
 const lastSound = () => Sound.__instances[Sound.__instances.length - 1];
@@ -129,6 +131,39 @@ describe('audioCore + 미리 생성 음성', () => {
   test('기기 TTS 가 없어도 파일이 있으면 읽는다', async () => {
     const a = createAudio({tts: null, clips: fakeClips(TABLE), loadSfx: () => null});
     expect(await a.speak('늘 고마워요', {screenReader: false})).toBe('spoken');
+  });
+
+  test('[M-1] 다중 문장 클립(오너 25문장 대본 17·20·24·25번)이 전체 문장 키로 우선 매칭돼 기기 TTS 없이 재생된다', async () => {
+    const b = readTextBuilders(copy.tts.read);
+    const recallText = b.recall(copy.recall.question, copy.recall.hint);
+    const doneText = b.done(copy.done.title, `${copy.done.stamped}.\n${copy.done.next_photo}`);
+    const offlineText = `${copy.errors.offline.title}.\n${copy.errors.offline.body}.`;
+    const connectText = `${copy.connect.success}. 이제 매일 편지를 주고받아요.`;
+
+    const humanTable: Record<string, string> = {
+      '사진을 보고 떠오른 말을 골라 주세요. 정답은 없어요.': '17.mp3',
+      '오늘 코스를 마쳤어요. 도장을 찍었어요. 내일 새 사진이 와요': '20.mp3',
+      '인터넷이 잠깐 끊겼어요. 연결되면 이어서 해요.': '24.mp3',
+      '연결됐어요. 이제 매일 편지를 주고받아요.': '25.mp3',
+    };
+    const tts = fakeTts();
+    const clips = fakeClips(humanTable);
+    const a = createAudio({tts, clips, loadSfx: () => null});
+
+    for (const [text, expectedAsset] of [
+      [recallText, '17.mp3'],
+      [doneText, '20.mp3'],
+      [offlineText, '24.mp3'],
+      [connectText, '25.mp3'],
+    ] as const) {
+      expect(await a.speak(text, {screenReader: false})).toBe('spoken');
+      await flush();
+      expect(clips.pending.map(p => p.asset)).toEqual([expectedAsset]);
+      clips.pending.shift()!.end(true);
+      await flush();
+      expect(a.isSpeaking()).toBe(false);
+    }
+    expect(tts.speak).not.toHaveBeenCalled();
   });
 });
 

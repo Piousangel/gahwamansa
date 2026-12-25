@@ -25,7 +25,8 @@ tags:
     visible: '번호를 받으면 답이 저장돼요'
     timeout: 10000
 - takeScreenshot: f2-p3-strip
-- tapOn: '사진 보기.*'
+- tapOn:
+    id: 'course-next'
 - extendedWaitUntil:
     visible: '다 봤어요'
     timeout: 10000
