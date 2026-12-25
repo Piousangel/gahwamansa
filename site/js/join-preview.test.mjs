@@ -101,6 +101,27 @@ test('배우자·형제 공유 URL은 허용된 무쿠키 UTM만 보존하고 �
     preview.buildShareUrl('https://gahwamansa.com/join/index.html?utm_source=family&extra=1'),
     'https://gahwamansa.com/join/index.html?utm_source=family',
   );
+  // 허용 호스트 외 임의 origin 및 비-HTTPS 공개 호스트는 DEFAULT_SHARE_ORIGIN으로 안전 폴백
+  assert.equal(
+    preview.buildShareUrl('https://evil.example/join?utm_source=kakao'),
+    'https://gahwamansa.com/join?utm_source=kakao',
+  );
+  assert.equal(
+    preview.buildShareUrl('https://gahwamansa.com.evil.example/join/?utm_source=kakao'),
+    'https://gahwamansa.com/join?utm_source=kakao',
+  );
+  assert.equal(
+    preview.buildShareUrl('http://gahwamansa.com/join?utm_source=kakao'),
+    'https://gahwamansa.com/join?utm_source=kakao',
+  );
+  assert.equal(
+    preview.buildShareUrl('https://www.gahwamansa.com/join?utm_source=kakao'),
+    'https://www.gahwamansa.com/join?utm_source=kakao',
+  );
+  assert.equal(
+    preview.buildShareUrl('http://localhost:8080/join/?utm_source=kakao'),
+    'http://localhost:8080/join/?utm_source=kakao',
+  );
 
   // 모든 허용 utm_source가 공유 링크 생성 → recruit-utm 읽기 → 신청서 URL 부착까지 무쿠키로 100% 왕복 정합한다
   const formUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform';

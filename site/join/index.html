@@ -80,8 +80,8 @@
   .letter-photo-frame{margin:10px 0 10px;padding:8px;border-radius:14px;background:#FAF6EE;border:1px solid #DFD2C0}
   .letter-photo-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
   .letter-photo-tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#EFE5D6;color:#4E341D;font-size:.875rem;font-weight:700;line-height:1.35}
-  .letter-photo-viewport{aspect-ratio:16/9;max-height:11.5rem;overflow:hidden;border-radius:10px;border:1px solid #E5D9C8;background:#F5EFE4}
-  .letter-photo-viewport img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 48%;transform:scale(1.26);transform-origin:50% 50%}
+  .letter-photo-viewport{aspect-ratio:16/10;max-height:12rem;overflow:hidden;border-radius:10px;border:1px solid #E5D9C8;background:#F5EFE4}
+  .letter-photo-viewport img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
   .letter-photo-caption{margin:6px 0 0;color:#4E341D;font-size:.9375rem;line-height:1.42}
   .screen-sub{margin:0;color:#4E341D;font-size:1rem;line-height:1.5}
 
@@ -144,19 +144,29 @@
   .info b{display:block}
   footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--sub);font-size:1.0625rem;line-height:1.6}
   @media (max-width:520px){
-    .wrap{padding:10px 16px 48px}
-    .brand{font-size:1.0625rem;padding:.125rem 0 .5rem}
-    h1{font-size:1.4375rem;line-height:1.3;margin:.75rem 0 .25rem}
-    .tags{font-size:1rem;line-height:1.4;margin:0 0 .45rem}
-    .hero-lead{font-size:1rem;line-height:1.48;margin:0}
-    .btn{min-height:3.25rem;margin:.75rem 0 .35rem;padding:10px 16px;font-size:1.1875rem}
+    .wrap{padding:6px 16px 44px}
+    .brand{font-size:1.0625rem;padding:0 0 .35rem}
+    h1{font-size:1.375rem;line-height:1.28;margin:.5rem 0 .2rem}
+    .tags{font-size:1rem;line-height:1.4;margin:0 0 .35rem}
+    .hero-lead{font-size:1rem;line-height:1.46;margin:0}
+    .btn{min-height:3.25rem;margin:.55rem 0 .25rem;padding:10px 16px;font-size:1.1875rem}
     .note{font-size:.9375rem;line-height:1.4}
-    .demo-section{margin:.875rem 0 1.5rem;padding:14px 12px 16px;border-radius:20px}
+    .demo-section{margin:.625rem 0 1.4rem;padding:11px 12px 14px;border-radius:20px}
     .demo-eyebrow{padding:2px 10px;font-size:.875rem}
-    .demo-section h2{margin:.4rem 0 .25rem;font-size:1.1875rem;line-height:1.35}
-    .demo-lead{margin:0 0 .75rem;font-size:.96875rem;line-height:1.45}
-    .step-tabs{gap:6px;margin:0 0 .75rem}
+    .demo-section h2{margin:.3rem 0 .2rem;font-size:1.15625rem;line-height:1.32}
+    .demo-lead{margin:0 0 .5rem;font-size:.96875rem;line-height:1.42}
+    .step-tabs{gap:6px;margin:0 0 .55rem}
     .step-tab{min-height:48px;padding:6px 4px;font-size:.90625rem}
+    .phone-frame{padding:8px;border-radius:26px}
+    .phone-speaker{margin:1px auto 6px}
+    .phone-screen{padding:10px 12px 14px;border-radius:20px}
+    .phone-status{margin-bottom:6px}
+    .phone-appbar{padding-bottom:6px;margin-bottom:8px}
+    .screen-card{padding:10px 12px 12px;margin-bottom:10px}
+    .badge-row{margin-bottom:5px}
+    .letter-quote{margin:2px 0 6px;font-size:1.1875rem;line-height:1.35}
+    .letter-photo-frame{margin:6px 0 8px;padding:6px}
+    .letter-photo-head{margin-bottom:4px}
   }
   @media (prefers-reduced-motion:reduce){.step-tab,.phone-btn,.promise-item{transition:none}}
   @media (forced-colors:active){.btn,.ask,.share-btn,.step-tab,.phone-btn,.promise-item{border:2px solid ButtonText}}
@@ -226,9 +236,9 @@
               <span class="letter-photo-tag">미리보기 예시 · AI 그림</span>
             </div>
             <div class="letter-photo-viewport">
-              <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 부모님 큰 글씨 한지 화면 미리보기 예시 — 오늘의 가족 편지와 오늘 코스 안내">
+              <img src="../img/step1-nostalgia-day01.jpg" width="720" height="580" alt="마을 어귀 큰 느티나무와 돌평상이 놓인 옛 시골길 풍경(미리보기 예시 · AI 그림)">
             </div>
-            <figcaption class="letter-photo-caption">실제 앱에서는 가족 편지 아래 옛날 사진 한 장과 큰 글씨 코스가 이어져요.</figcaption>
+            <figcaption class="letter-photo-caption">오늘의 옛날 사진(AI가 만든 그림) 예시예요. 가족 편지 아래에서 크게 보실 수 있어요.</figcaption>
           </figure>
           <p class="screen-sub">한 화면에 행동 하나만 두었어요. 원하시면 크게 읽어 주기 버튼으로 들으실 수 있어요.</p>
         </div>
@@ -342,9 +352,9 @@
 </section>
 
 <figure class="preview">
-  <p class="preview-label">실제 안드로이드 앱 전체 화면 캡처</p>
-  <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 실제 안드로이드 앱 부모님 전용 큰 글씨 한지 전체 화면 캡처 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
-  <figcaption>실제 안드로이드 앱 전체 화면 캡처 · 위 3단계 미리보기에서 눌러 보신 큰 글씨 한지 화면과 오늘 코스 전체 구성이에요.</figcaption>
+  <p class="preview-label">안드로이드 앱 화면 구성 미리보기</p>
+  <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 부모님 전용 큰 글씨 한지 홈 화면 구성 미리보기 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
+  <figcaption>안드로이드 앱 화면 구성 미리보기 — 큰 글씨와 넓은 버튼으로 한 화면에 행동 하나만 담았어요.</figcaption>
 </figure>
 
 <p>개인 개발자가 만들고 있어요. Play 스토어에 내기 전에 실제 가족이 2주 동안 써 보고 불편한 점을 알려 주시면, 고쳐서 내려고 해요.</p>

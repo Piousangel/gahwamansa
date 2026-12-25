@@ -35,6 +35,12 @@
   var SAFE_UTM_VALUE_RE = /^[a-z0-9_-]{1,48}$/;
   var DEFAULT_SHARE_ORIGIN = 'https://gahwamansa.com';
   var DEFAULT_SHARE_PATH = '/join';
+  var ALLOWED_SHARE_HOSTS = Object.freeze([
+    'gahwamansa.com',
+    'www.gahwamansa.com',
+    'localhost',
+    '127.0.0.1',
+  ]);
 
   var REPLY_OPTIONS = Object.freeze({
     well: Object.freeze({
@@ -105,6 +111,27 @@
     return out;
   }
 
+  function isAllowedShareOrigin(parsed) {
+    if (!parsed || typeof parsed.hostname !== 'string') {
+      return false;
+    }
+    var host = parsed.hostname.toLowerCase();
+    var allowed = false;
+    for (var idx = 0; idx < ALLOWED_SHARE_HOSTS.length; idx += 1) {
+      if (ALLOWED_SHARE_HOSTS[idx] === host) {
+        allowed = true;
+        break;
+      }
+    }
+    if (!allowed) {
+      return false;
+    }
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    }
+    return parsed.protocol === 'https:';
+  }
+
   function buildShareUrl(currentHref) {
     var baseOrigin = DEFAULT_SHARE_ORIGIN;
     var basePath = DEFAULT_SHARE_PATH;
@@ -114,7 +141,7 @@
       try {
         var parsed = new URL(currentHref.trim());
         searchStr = parsed.search || '';
-        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        if (isAllowedShareOrigin(parsed)) {
           baseOrigin = parsed.origin;
           if (parsed.pathname === '/join' || parsed.pathname === '/join/' || parsed.pathname === '/join/index.html') {
             basePath = parsed.pathname;
