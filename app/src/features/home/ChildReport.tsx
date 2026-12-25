@@ -1,11 +1,11 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {LayoutChangeEvent, Pressable, StyleSheet, View, type ViewStyle} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
 import {TopBar} from '../../ui/TopBar';
 import {Screen} from '../../ui/Screen';
-import {AudienceProvider, Heading, MoreBand, SignPair, StateView, Text} from '../../ui/ds';
+import {AudienceProvider, Heading, MoreBand, SignPair, StateView, Text, type ButtonHandle} from '../../ui/ds';
 import {useKeyedFold} from '../../ui/useKeyedFold';
 import {ds} from '../../ui/ds/roles';
 import {appCopy, copy, withTitle} from '../../copy/copy';
@@ -16,6 +16,9 @@ import {useAnswerHistory, useApi} from '../../shared/useChildData';
 import {PaidSheet} from './PaidSheet';
 import {track} from '../track';
 import {keepTail} from '../../lib/keepTail';
+import {isFeatureOn, subscribeFeatures} from '../../lib/features';
+import {buildWeeklyAlbumCard, weeklySourcesFromHistory} from '../../shared/weeklyAlbumCard';
+import {WeeklyAlbumCardSheet, WeeklyAlbumEntry} from './WeeklyAlbumCard';
 
 const c = copy.child;
 const p = c.past;
@@ -56,13 +59,22 @@ type UnitApi = {on: (key: string, extra?: number) => (e: LayoutChangeEvent) => v
 export function ChildReport() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
   const {info, error, loading, load} = useAnswerHistory();
-  const list = info ?? [];
+  const list = useMemo(() => info ?? [], [info]);
   const many = list.length > 1;
   const title = many ? p.title_many : withTitle(p.title, list[0]?.title ?? '부모님');
   const anyShared = list.length === 0 || list.some(x => x.shared);
   const api = useApi();
   const [paidOpen, setPaidOpen] = useState(false);
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [weeklyMounted, setWeeklyMounted] = useState(false);
+  const openWeekly = () => {
+    setWeeklyMounted(true);
+    setWeeklyOpen(true);
+  };
   const topicRef = useRef<React.ComponentRef<typeof View>>(null);
+  const weeklyButton = useRef<ButtonHandle | null>(null);
+  const weeklyCardOn = useSyncExternalStore(subscribeFeatures, () => isFeatureOn('weeklyAlbumCard'), () => isFeatureOn('weeklyAlbumCard'));
+  const weeklyCard = useMemo(() => buildWeeklyAlbumCard(weeklySourcesFromHistory(list)), [list]);
   // AC-05: 지난 답을 받아 보여 준 때, 화면에 들어올 때마다 한 번(child_report_viewed, 속성 없음)
   const loaded = !!info;
   useFocusEffect(
@@ -151,8 +163,15 @@ export function ChildReport() {
         {body}
         {/* AC-01: 이야기 주제 추천 행('곧 유료' 배지, AC-09)을 누르면 C6 곧 유료 시트. 목록이면 접힘 마지막 단위 안에 둔다 */}
         {showList ? null : topicRow}
+        {/* B안 Phase B4-A: 9:16 주간 가족 앨범 공유 카드 진입(child-past-fold 밖 배치로 기존 접힘 단위·R-22 구조 100% 보존) */}
+        {weeklyCardOn && showTopic ? (
+          <WeeklyAlbumEntry testID="child-past-weekly-entry" buttonRef={weeklyButton} onOpen={openWeekly} />
+        ) : null}
       </AudienceProvider>
       <PaidSheet api={api} visible={paidOpen} onClose={() => setPaidOpen(false)} returnFocusRef={topicRef} />
+      {weeklyMounted ? (
+        <WeeklyAlbumCardSheet visible={weeklyOpen} card={weeklyCard} onClose={() => setWeeklyOpen(false)} returnFocusRef={weeklyButton} />
+      ) : null}
     </Screen>
   );
 }

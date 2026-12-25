@@ -81,10 +81,17 @@ const rootDarkMatch = css.match(/@media\s*\(prefers-color-scheme:dark\)\{:root\{
 a.ok(rootLightMatch && rootDarkMatch, '라이트·다크 토큰 블록이 있어야 함');
 for (const [mode, raw] of [['light', rootLightMatch[1]], ['dark', rootDarkMatch[1]]]) {
   const t = extractTokens(raw);
-  a.ok(contrastRatio(t.ink, t.bg) >= 7.0, `${mode} ink/bg WCAG AAA(>=7): ${contrastRatio(t.ink, t.bg).toFixed(2)}`);
-  a.ok(contrastRatio(t.sub, t.bg) >= 7.0, `${mode} sub/bg WCAG AAA(>=7): ${contrastRatio(t.sub, t.bg).toFixed(2)}`);
-  a.ok(contrastRatio(t.sub, t.card) >= 7.0, `${mode} sub/card WCAG AAA(>=7): ${contrastRatio(t.sub, t.card).toFixed(2)}`);
-  a.ok(contrastRatio(t['on-btn'], t.btn) >= 7.0, `${mode} on-btn/btn WCAG AAA(>=7): ${contrastRatio(t['on-btn'], t.btn).toFixed(2)}`);
+  a.ok(contrastRatio(t.ink, t.bg) >= 7.5, `${mode} ink/bg WCAG AAA(>=7.50): ${contrastRatio(t.ink, t.bg).toFixed(2)}`);
+  a.ok(contrastRatio(t.sub, t.bg) >= 7.5, `${mode} sub/bg WCAG AAA(>=7.50): ${contrastRatio(t.sub, t.bg).toFixed(2)}`);
+  a.ok(contrastRatio(t.sub, t.card) >= 7.5, `${mode} sub/card WCAG AAA(>=7.50): ${contrastRatio(t.sub, t.card).toFixed(2)}`);
+  a.ok(contrastRatio(t['on-btn'], t.btn) >= 7.5, `${mode} on-btn/btn WCAG AAA(>=7.50): ${contrastRatio(t['on-btn'], t.btn).toFixed(2)}`);
 }
+
+// 5) B안 외부 테스터 12가족 모집 핵심 가치 정합화 점검
+a.ok(/12가족/.test(visible), '12가족 모집 안내가 포함되어야 함');
+a.ok(/가족의 따뜻한 편지|오늘의 가족 편지/.test(visible), 'B안 가족 편지 가치가 반영되어야 함');
+a.ok(/큰 글씨/.test(visible), '부모님 전용 큰 글씨 안내가 포함되어야 함');
+a.ok(/카카오톡 초대 링크/.test(visible), '카카오톡 초대 링크 1탭 연결 안내가 포함되어야 함');
+a.ok(/결제 유도/.test(visible) && /광고/.test(visible), '결제 유도·광고 없음 안내가 포함되어야 함');
 
 console.log('join page OK');

@@ -513,7 +513,7 @@ test('변이 7: 전체 공개 웹(privacy/terms/delete-account/c/style.css) 금�
       {
         name: 'site/join/index.html meta description 치매 치료 우회 주입',
         rel: 'site/join/index.html',
-        transform: (s) => s.replace('content="안드로이드 폰 · 14일 · 부모님과 함께. 광고도 점수도 없어요."', 'content="치매 치료 효과 체험 모집"'),
+        transform: (s) => s.replace(/<meta name="description" content="[^"]*">/, '<meta name="description" content="치매 치료 효과 체험 모집">'),
         expectRe: /치매|치료/,
         checkId: 'join_source_guardrails',
       },

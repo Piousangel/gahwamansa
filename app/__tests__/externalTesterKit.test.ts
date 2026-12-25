@@ -188,3 +188,14 @@ test('문안 블록에 개인정보·하드코딩 주소·금지 채널이 들�
     expect(findForbidden(`신청: ${leaked}`).length).toBeGreaterThan(0);
   }
 });
+
+test('B안 Phase B4-A 가치 정합화: 외부 모집·온보딩 문안에 가족 편지·큰 글씨·카톡 초대 링크·결제 유도 없음이 과장 없이 반영되어 있다', () => {
+  expect(BLOCKS['ext:cafe-dm']).toMatch(/가족의 따뜻한 편지/);
+  expect(BLOCKS['ext:cafe-dm']).toMatch(/큰 글씨/);
+  expect(BLOCKS['ext:cafe-dm']).toMatch(/결제 유도/);
+  expect(BLOCKS['ext:community-post']).toMatch(/가족의 따뜻한 편지/);
+  expect(BLOCKS['ext:community-post']).toMatch(/카톡 초대 링크/);
+  expect(BLOCKS['ext:community-post']).toMatch(/주간 우리 집 앨범 카드/);
+  expect(BLOCKS['ext:exchange-post']).toContain('[크게 듣기]');
+  expect(BLOCKS['ext:solo-mail']).toContain('[크게 듣기]');
+});
