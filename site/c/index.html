@@ -163,8 +163,9 @@
     if (dec === null) return null;
     var legacy = normalize(dec);
     if (legacy) return { code: legacy, titleKey: null, greetingKey: null };
-    if (h.indexOf('=') < 0) return null;
-    var parts = h.split('&'), code = null, t = null, g = null;
+    var query = h.indexOf('=') >= 0 ? h : dec;
+    if (query.indexOf('=') < 0) return null;
+    var parts = query.split('&'), code = null, t = null, g = null;
     for (var i = 0; i < parts.length; i++) {
       var eq = parts[i].indexOf('=');
       if (eq <= 0) continue;

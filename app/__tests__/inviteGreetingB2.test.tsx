@@ -18,10 +18,12 @@ import {
   INVITE_GREETING_ITEMS,
   INVITE_GREETING_KEYS,
   INVITE_GREETINGS,
+  INVITE_TITLE_KEYS,
   isInviteGreetingKey,
   isInviteTitleKey,
   parseInviteHash,
   titleKeyFromLabel,
+  titleLabelFromKey,
 } from '../src/shared/inviteGreeting';
 import {
   applyInvite,
@@ -144,6 +146,17 @@ describe('inviteGreeting: 닫힌 6종 프리셋 · 해시 빌더/파서 · 하�
       titleKey: null,
       greetingKey: 'love_you',
     });
+    // [H-1] 메신저/웹뷰/인텐트에서 퍼센트 인코딩된 해시(#c%3D123456%26t%3Dmom%26g%3Dmorning)도 정상 파싱한다
+    expect(parseInviteHash('#c%3D123456%26t%3Dmom%26g%3Dmorning')).toEqual({
+      code: '123456',
+      titleKey: 'mom',
+      greetingKey: 'morning',
+    });
+    expect(parseInviteHash('#c%3D123456%26t%3D%3Cscript%3E%26g%3D__proto__')).toEqual({
+      code: '123456',
+      titleKey: null,
+      greetingKey: null,
+    });
   });
 
   test('알 수 없는 키·프로토타입 키·XSS 페이로드·과도한 길이는 안전 무시하거나 차단한다', () => {
@@ -185,6 +198,12 @@ describe('inviteCode.ts: 링크·Install Referrer greetingKey 파싱 및 애널�
 
   test('inviteFromInviteLink / inviteFromInstallReferrer 가 닫힌 t·g 를 추출하고 알 수 없는 값은 무시한다', () => {
     expect(inviteFromInviteLink('https://example.test/c#c=123456&t=mom&g=morning', 'example.test')).toEqual({
+      code: '123456',
+      titleKey: 'mom',
+      greetingKey: 'morning',
+    });
+    // [H-1] 퍼센트 인코딩된 해시 링크도 정상 추출한다
+    expect(inviteFromInviteLink('https://example.test/c#c%3D123456%26t%3Dmom%26g%3Dmorning', 'example.test')).toEqual({
       code: '123456',
       titleKey: 'mom',
       greetingKey: 'morning',
@@ -282,7 +301,7 @@ describe('자녀 초대 플로우(ChildWaitScreen · ChildCodeScreen): 1탭 인�
 });
 
 describe('부모 3초 감동 진입(ConnectScreen): 프리필 편지 카드 · 64dp 크게 듣기 · ScreenReader · 200%/320dp', () => {
-  test('#c=123456&t=mom&g=morning 프리필 시 편지 카드 + 64dp 크게 듣기 + "연결하고 오늘 편지 열기" CTA 가 노출된다', async () => {
+  test('#c=123456&t=mom&g=morning 프리필 시 편지 카드 + 64dp 크게 듣기 + "연결하고 편지 열기" CTA 가 노출된다', async () => {
     const fakeAudio = makeFakeAudio();
     setAudioForTest(fakeAudio);
     withInitialLink('https://example.test/c#c=123456&t=mom&g=morning');
@@ -405,5 +424,55 @@ describe('CourseDone 완료 가족 앨범 카드: 연결+동의 시 노출 + Rea
 
     await waitFor(() => screen.getByTestId('p7-title'));
     expect(screen.queryByTestId('done-family-card')).toBeNull();
+  });
+});
+
+describe('[H-1 · L-1] 닫힌 6종 인사·7종 호칭 4중 정의 교차 동기화 및 InviteIntent.kt 인코딩 규칙', () => {
+  const fs = require('fs') as {readFileSync(p: string, e: 'utf8'): string};
+  const path = require('path') as {join(...p: string[]): string};
+  const repoRoot = path.join(__dirname, '../..');
+
+  function parseJsObjectLiteral(src: string, varName: string): Record<string, string> {
+    const m = new RegExp(`var\\s+${varName}\\s*=\\s*(\\{[\\s\\S]*?\\});`).exec(src);
+    expect(m).not.toBeNull();
+    // eslint-disable-next-line no-new-func
+    return new Function(`return (${m![1]});`)() as Record<string, string>;
+  }
+
+  function parseKotlinSetOf(src: string, name: string): string[] {
+    const m = new RegExp(`${name}\\s*=\\s*setOf\\(([^)]+)\\)`).exec(src);
+    expect(m).not.toBeNull();
+    return [...m![1].matchAll(/"([^"]+)"/g)].map(x => x[1]);
+  }
+
+  test('inviteGreeting.ts · site/c/platform.js · site/c/index.html · InviteIntent.kt 의 6종 인사·7종 호칭이 1:1 일치한다', () => {
+    const appTitles = Object.fromEntries(INVITE_TITLE_KEYS.map(k => [k, titleLabelFromKey(k)]));
+    const platform = require('../../site/c/platform.js') as {
+      INVITE_GREETINGS: Record<string, string>;
+      INVITE_TITLES: Record<string, string>;
+    };
+    const siteHtml = fs.readFileSync(path.join(repoRoot, 'site/c/index.html'), 'utf8');
+    const fallbackGreetings = parseJsObjectLiteral(siteHtml, 'FALLBACK_GREETINGS');
+    const fallbackTitles = parseJsObjectLiteral(siteHtml, 'FALLBACK_TITLES');
+    const kotlinSrc = fs.readFileSync(
+      path.join(repoRoot, 'app/android/app/src/main/java/com/bumojasik/app/invite/InviteIntent.kt'),
+      'utf8',
+    );
+    const ktTitles = parseKotlinSetOf(kotlinSrc, 'TITLE_KEYS');
+    const ktGreetings = parseKotlinSetOf(kotlinSrc, 'GREETING_KEYS');
+
+    // 문구 + 키 1:1 일치 (TS ↔ platform.js ↔ index.html 폴백)
+    expect(platform.INVITE_GREETINGS).toEqual(INVITE_GREETINGS);
+    expect(fallbackGreetings).toEqual(INVITE_GREETINGS);
+    expect(platform.INVITE_TITLES).toEqual(appTitles);
+    expect(fallbackTitles).toEqual(appTitles);
+
+    // 키 집합 1:1 일치 (TS ↔ InviteIntent.kt)
+    expect(ktGreetings).toEqual([...INVITE_GREETING_KEYS]);
+    expect(ktTitles).toEqual([...INVITE_TITLE_KEYS]);
+
+    // [H-1] InviteIntent.kt 는 '='·'&' 이중 인코딩을 막기 위해 encodedFragment 를 사용한다
+    expect(kotlinSrc).toMatch(/\.encodedFragment\(fragment\)/);
+    expect(kotlinSrc).not.toMatch(/\.fragment\(fragment\)/);
   });
 });

@@ -46,6 +46,6 @@ object InviteIntent {
         if (greeting != null) append("&g=").append(greeting)
       }
     }
-    intent.data = data.buildUpon().fragment(fragment).build()
+    intent.data = data.buildUpon().encodedFragment(fragment).build()
   }
 }

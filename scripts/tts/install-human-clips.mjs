@@ -48,7 +48,7 @@ export function buildHumanScript(copy) {
     {id: '18', key: 'question.headline', text: `${copy.question.headline}.`},
     {id: '19', key: 'keyboard.guide', text: `${copy.keyboard.guide}.`},
     {id: '20', key: 'done.title_body', text: doneSentences},
-    {id: '21', key: 'done.family_card', text: '고르신 답이 가족 앨범에 쏙 담겼어요.'},
+    {id: '21', key: 'done.family_card', text: `${copy.done.family_card}.`},
     {id: '22', key: 'voice_reply.guide', text: '동그란 버튼을 누르고 가족에게 한마디 말씀해 주세요.'},
     {id: '23', key: 'voice_reply.sent', text: '따뜻한 목소리를 가족에게 보냈어요.'},
     {id: '24', key: 'errors.offline', text: `${copy.errors.offline.title}. ${copy.errors.offline.body}.`},

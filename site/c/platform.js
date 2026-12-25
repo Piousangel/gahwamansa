@@ -58,8 +58,9 @@
     if (legacy) {
       return { code: legacy, titleKey: null, greetingKey: null };
     }
-    if (stripped.indexOf('=') < 0) return null;
-    var parts = stripped.split('&');
+    var query = stripped.indexOf('=') >= 0 ? stripped : decoded;
+    if (query.indexOf('=') < 0) return null;
+    var parts = query.split('&');
     var code = null;
     var titleKey = null;
     var greetingKey = null;

@@ -168,13 +168,14 @@ export function parseInviteHash(rawHash: unknown): ParsedInviteHash | null {
   if (legacy) {
     return {code: legacy, titleKey: null, greetingKey: null};
   }
-  if (!stripped.includes('=')) {
+  const query = stripped.includes('=') ? stripped : decoded;
+  if (!query.includes('=')) {
     return null;
   }
   let code: string | null = null;
   let titleKey: InviteTitleKey | null = null;
   let greetingKey: InviteGreetingKey | null = null;
-  for (const part of stripped.split('&')) {
+  for (const part of query.split('&')) {
     const eq = part.indexOf('=');
     if (eq <= 0) {
       continue;

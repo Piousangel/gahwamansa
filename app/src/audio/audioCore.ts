@@ -84,7 +84,7 @@ export function createAudio(d: Deps) {
     }
   };
 
-  /** 문장마다 파일이 다 있으면 자산 목록, 아니면 null (전체 다중 문장 클립 키 우선 매칭) */
+  /** 문장마다 파일이 다 있으면 자산 목록, 아니면 null (긴 다중 문장 클립 키부터 우선 매칭) */
   const clipPlan = (text: string): {sentences: string[]; assets: (number | string)[]} | null => {
     if (!d.clips) {
       return null;
@@ -93,20 +93,27 @@ export function createAudio(d: Deps) {
     if (sentences.length === 0) {
       return null;
     }
-    const whole = normalizeSentence(sentences.join(' '));
-    const wholeAsset = d.clips.lookup(whole);
-    if (wholeAsset !== null) {
-      return {sentences: [whole], assets: [wholeAsset]};
-    }
+    const matchedSentences: string[] = [];
     const assets: (number | string)[] = [];
-    for (const s of sentences) {
-      const a = d.clips.lookup(s);
-      if (a === null) {
+    let i = 0;
+    while (i < sentences.length) {
+      let found: {end: number; phrase: string; asset: number | string} | null = null;
+      for (let end = sentences.length; end > i; end--) {
+        const phrase = normalizeSentence(sentences.slice(i, end).join(' '));
+        const asset = d.clips.lookup(phrase);
+        if (asset !== null) {
+          found = {end, phrase, asset};
+          break;
+        }
+      }
+      if (!found) {
         return null;
       }
-      assets.push(a);
+      matchedSentences.push(found.phrase);
+      assets.push(found.asset);
+      i = found.end;
     }
-    return {sentences, assets};
+    return {sentences: matchedSentences, assets};
   };
 
   const playClips = async (plan: {sentences: string[]; assets: (number | string)[]}, gen: number) => {

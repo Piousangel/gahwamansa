@@ -37,6 +37,12 @@ a.deepStrictEqual(parseInviteHash('#c=654-321&g=love_you'), {
   titleKey: null,
   greetingKey: 'love_you',
 });
+// [H-1] 메신저·웹뷰가 퍼센트 인코딩된 해시를 넘기는 경우도 1회 안전 디코드해 파싱한다
+a.deepStrictEqual(parseInviteHash('#c%3D123456%26t%3Dmom%26g%3Dmorning'), {
+  code: '123456',
+  titleKey: 'mom',
+  greetingKey: 'morning',
+});
 // 알 수 없는 키·프로토타입 키·XSS 페이로드는 안전 무시
 a.deepStrictEqual(parseInviteHash('#c=123456&t=__proto__&g=<script>alert(1)</script>&x=evil'), {
   code: '123456',
@@ -94,5 +100,14 @@ a.ok(elsXss.install.href.endsWith('&referrer=code%3D123456'));
 const elsFallback = runPage('#c=123456&t=dad&g=thanks', 'Mozilla/5.0 (Linux; Android 14)', false);
 a.equal(elsFallback['greeting-card'].hidden, false);
 a.equal(elsFallback['greeting-text'].textContent, '“아빠, 늘 고마워요, 자주 소식 전할게요”');
+
+// [H-1] 퍼센트 인코딩된 해시도 platform.js 유무와 무관하게 편지 카드·인텐트·referrer 를 정상 생성한다
+for (const withPlatform of [true, false]) {
+  const elsEnc = runPage('#c%3D123456%26t%3Dmom%26g%3Dmorning', 'Mozilla/5.0 (Linux; Android 14)', withPlatform);
+  a.equal(elsEnc.code.textContent, '123 456');
+  a.equal(elsEnc['greeting-card'].hidden, false);
+  a.equal(elsEnc['greeting-text'].textContent, '“엄마, 매일 아침 인사 나눌게요”');
+  a.ok(elsEnc['open-app'].href.includes(';S.code=123456;S.t=mom;S.g=morning;'));
+}
 
 console.log('unit ok');
