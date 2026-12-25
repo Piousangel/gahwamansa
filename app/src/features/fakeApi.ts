@@ -8,8 +8,12 @@ import {isCheerKey, type MyCheers} from '../api/contract/cheers';
 import {
   clampVoiceReplyDays,
   FAMILY_LETTER_DAILY_LIMIT,
+  FAMILY_PHOTO_MIME,
+  isFamilyMediaMime,
   isFamilyPhotoPath,
   isFamilyVoicePath,
+  isMediaSizeOk,
+  isUuid,
   isVoiceDurationMs,
   PARENT_VOICE_REPLY_DAILY_LIMIT,
   type FamilyLetter,
@@ -18,6 +22,7 @@ import {
   type SaveParentVoiceReplyResult,
   type SendFamilyLetterResult,
 } from '../api/contract/familyLetters';
+import {uuidV4} from '../lib/uuid';
 import type {HistoryDay} from '../api/contract/history';
 import {CONSENT_VERSIONS, type FailReason} from '../copy/copy';
 import {pairShort} from '../lib/childFormat';
@@ -108,6 +113,8 @@ export type FakeOptions = {
   voiceReplies?: ParentVoiceReply[]; // 초기 어르신 음성 답장 목록
   failFamilyLetter?: number; // sendFamilyLetter·getParentLatestLetter 처음 N번 오프라인 실패
   failVoiceReply?: number; // saveParentVoiceReply·getChildVoiceReplies 처음 N번 오프라인 실패
+  failMediaUpload?: number; // uploadFamilyMedia 처음 N번 오프라인 실패
+  signedUrls?: Record<string, string>; // getFamilyMediaUrl 테스트용 서명 주소 재정의
 };
 export type FakeParent = {
   parentId?: string;
@@ -181,6 +188,7 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
   // 서버 0073: 가족 편지·어르신 음성 답장 상태
   let failFamilyLetter = opts.failFamilyLetter ?? 0;
   let failVoiceReply = opts.failVoiceReply ?? 0;
+  let failMediaUpload = opts.failMediaUpload ?? 0;
   const letterSentToday = new Map<string, number>();
   const letterByRequest = new Map<string, SendFamilyLetterResult>();
   let storedLetters: FamilyLetter[] = [...(opts.familyLetters ?? [])];
@@ -855,6 +863,24 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       return storedVoiceReplies
         .filter(r => consentedIds.has(r.parentId) && Date.parse(`${r.sessionDate}T00:00:00Z`) >= minDateMs)
         .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt));
+    },
+    async uploadFamilyMedia(input): Promise<{path: string}> {
+      if (failMediaUpload > 0) {
+        failMediaUpload -= 1;
+        throw new OfflineError('offline');
+      }
+      if (!isFamilyMediaMime(input.mimeType) || !isMediaSizeOk(input.sizeBytes) || !input.localUri.trim()) {
+        throw new ServerError('upload_family_media', 'invalid_media_path');
+      }
+      const ext = input.mimeType === FAMILY_PHOTO_MIME ? 'jpg' : 'm4a';
+      const objId = input.objectId && isUuid(input.objectId) ? input.objectId : uuidV4();
+      return {path: `11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/${objId}.${ext}`};
+    },
+    async getFamilyMediaUrl(path): Promise<string | null> {
+      if (!isFamilyPhotoPath(path) && !isFamilyVoicePath(path)) {
+        return null;
+      }
+      return opts.signedUrls?.[path] ?? `https://example.test/signed/${path}`;
     },
   };
 }

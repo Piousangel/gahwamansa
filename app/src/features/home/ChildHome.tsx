@@ -28,7 +28,12 @@ import {MonthList, useMonthFold} from '../../shared/MonthList';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 import {isFeatureOn, subscribeFeatures} from '../../lib/features';
 import {buildWeeklyAlbumCard, weeklySourcesFromSummary} from '../../shared/weeklyAlbumCard';
+import {VoicePlayBar} from '../../ui/VoicePlayBar';
+import {ChildCheerSheet} from './ChildCheerSheet';
+import {getLatestParentVoiceReply, type ResolvedParentVoiceReply} from './parentVoiceReplies';
 import {WeeklyAlbumCardSheet, WeeklyAlbumEntry} from './WeeklyAlbumCard';
+
+const voiceLettersOn = () => isFeatureOn('voicePhotoLetters');
 
 /** 접힘 단위 이름: 카드는 어르신마다, 큰 글자 응원 버튼은 하나(N51) */
 const CHEER_UNIT = 'cheer';
@@ -67,6 +72,8 @@ export function ChildHome() {
   const cheerButton = useRef<React.ComponentRef<typeof import('react-native').Pressable>>(null); // 시트가 닫히면 화면 읽기 포커스를 이 버튼으로(PR #93 M1)
   const weeklyButton = useRef<ButtonHandle | null>(null);
   const weeklyCardOn = useSyncExternalStore(subscribeFeatures, () => isFeatureOn('weeklyAlbumCard'), () => isFeatureOn('weeklyAlbumCard'));
+  const voiceLetters = useSyncExternalStore(subscribeFeatures, voiceLettersOn, voiceLettersOn);
+  const [voiceReplies, setVoiceReplies] = useState<Record<string, ResolvedParentVoiceReply>>({});
   const {busy: making, begin: beginMaking, end: endMaking} = useBusyLatch(); // 같은 틱 두 번 누름(중복 번호 발급·이전 번호 무효화) 차단(AP-14)
   const {show} = useToast();
   const {send, sending} = useSendCheer(api, load, cheerButton); // 토스트가 닫히면 초점을 응원 보내기로(#158 리뷰 M)
@@ -106,6 +113,29 @@ export function ChildHome() {
       cardsFold.onHeights(hs as number[]);
     }
   };
+
+  // B안 Phase B3-2: voicePhotoLetters 스위치 켬일 때만 어르신 최신 음성 답장 조회(꺼짐 시 호출 0)
+  useEffect(() => {
+    if (!voiceLetters || !info) {
+      setVoiceReplies({});
+      return undefined;
+    }
+    let alive = true;
+    getLatestParentVoiceReply(api)
+      .then(res => {
+        if (alive) {
+          setVoiceReplies(res);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setVoiceReplies({});
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [api, voiceLetters, info]);
 
   // AC-05 전환 분모: 이 기기에서 답 카드를 처음 본 때 한 번(child_first_answer_viewed{days_since_connect}). 답 내용·날짜는 싣지 않는다
   const firstSeen = list.find(p => p.shared && p.latest);
@@ -233,7 +263,7 @@ export function ChildHome() {
                       style={[styles.cardItem, cardsFold.gapStyle(unitKeys.indexOf(cardUnit(p)))]}
                       testID={`child-home-card-item-${i + 1}`}
                       onLayout={e => onUnitHeight(cardUnit(p), e.nativeEvent.layout.height)}>
-                      <AnswerCard parent={p} withHeader={many} />
+                      <AnswerCard parent={p} withHeader={many} voiceReply={voiceLetters ? voiceReplies[p.parentId] ?? null : null} />
                     </View>
                     {i === 0 && inline ? (
                       <View
@@ -260,20 +290,31 @@ export function ChildHome() {
         {!info || (!firstDay && list.length === 0) ? inline : null}
       </DsScreen>
       </AudienceProvider>
-      {/* 응원 시트 v4(시안 child/C4_cheer_sheet_ds4 #40): ds Sheet + Choice(action) 1열. 확정 문구 4개, 누르면 바로 보낸다 */}
-      <AudienceProvider value="child">
-        <Sheet visible={sheet} onClose={() => setSheet(false)} title={c.cheer.title} sub={c.cheer.hint} returnFocusRef={cheerButton} testID="sheet">
-          <Choice
-            mode="action"
-            testID="cheer"
-            items={CHILD_CHEER_KEYS.map(k => ({key: k, label: copy.cheers[k], icon: CHEER_ICON[k]}))}
-            onSelect={k => {
-              setSheet(false);
-              send(k as (typeof CHILD_CHEER_KEYS)[number], reachable);
-            }}
-          />
-        </Sheet>
-      </AudienceProvider>
+      {/* 응원 시트 v4(시안 child/C4_cheer_sheet_ds4 #40): voicePhotoLetters 꺼짐 시 기존 4문구 Choice 100% 유지, 켬 시 3탭 시트 */}
+      {voiceLetters ? (
+        <ChildCheerSheet
+          visible={sheet}
+          api={api}
+          targets={reachable}
+          onClose={() => setSheet(false)}
+          onSelectTextCheer={k => send(k, reachable)}
+          returnFocusRef={cheerButton}
+        />
+      ) : (
+        <AudienceProvider value="child">
+          <Sheet visible={sheet} onClose={() => setSheet(false)} title={c.cheer.title} sub={c.cheer.hint} returnFocusRef={cheerButton} testID="sheet">
+            <Choice
+              mode="action"
+              testID="cheer"
+              items={CHILD_CHEER_KEYS.map(k => ({key: k, label: copy.cheers[k], icon: CHEER_ICON[k]}))}
+              onSelect={k => {
+                setSheet(false);
+                send(k as (typeof CHILD_CHEER_KEYS)[number], reachable);
+              }}
+            />
+          </Sheet>
+        </AudienceProvider>
+      )}
       {weeklyMounted ? (
         <WeeklyAlbumCardSheet visible={weeklyOpen} card={weeklyCard} onClose={() => setWeeklyOpen(false)} returnFocusRef={weeklyButton} />
       ) : null}
@@ -283,9 +324,37 @@ export function ChildHome() {
 
 // 최근 답 카드(폴라로이드형 테이프 1곳 + 스티치 1줄). 어르신이 여럿이면 빈·나누지 않음 상태에도 호칭 머리를 단다.
 // v4(V4-INDEX '시안 없음, 토큰 효과만'): 배치는 v3 그대로, 글자는 ds 역할(호칭 sub·답 answer(#103)·날짜 body·이야기 bodyLg), 면·선은 v4 토큰
-function AnswerCard({parent: p, withHeader}: {parent: ChildParent; withHeader: boolean}) {
+function AnswerCard({
+  parent: p,
+  withHeader,
+  voiceReply = null,
+}: {
+  parent: ChildParent;
+  withHeader: boolean;
+  voiceReply?: ResolvedParentVoiceReply | null;
+}) {
   const head = `${p.title}${c.title_suffix}`;
   const headShown = keepTail(head); // N52: 좁은 칸·큰 글자에서 "엄마의 최근 / 답"이 되지 않게(읽기 이름은 head 그대로)
+  const voiceBlock =
+    p.shared && voiceReply ? (
+      <View testID="child-home-voice-reply" style={styles.voiceReply}>
+        <View style={styles.stitch} />
+        <Text role="sub" tone="muted" testID="child-home-voice-reply-title">
+          {withTitle(c.voice_reply.card_title, p.title)}
+        </Text>
+        <VoicePlayBar
+          audience="child"
+          sourceUri={voiceReply.url}
+          durationMs={voiceReply.reply.durationMs}
+          playLabel={c.voice_reply.play}
+          pauseLabel={c.voice_reply.pause}
+          loadingLabel={c.voice_reply.loading}
+          errorLabel={c.voice_reply.play_failed}
+          testID="child-home-voice-reply-play"
+        />
+      </View>
+    ) : null;
+
   if (!p.shared || !p.latest) {
     return (
       <View style={withHeader ? styles.card : styles.plain}>
@@ -300,36 +369,65 @@ function AnswerCard({parent: p, withHeader}: {parent: ChildParent; withHeader: b
         <Text role="bodyLg" style={withHeader ? undefined : styles.centerText}>
           {!p.shared ? c.not_shared : c.no_answer}
         </Text>
+        {voiceBlock}
       </View>
     );
   }
   const today = formatAnswerDate(p.latest.answeredDate) === '오늘';
+  const summaryLabel = [
+    head,
+    p.latest.choiceLabel,
+    formatAnswerDate(p.latest.answeredDate),
+    p.starter ? `${h.starter_label}, ${p.starter}` : today ? `${p.latest.choiceLabel}${c.talk}` : h.talk_old,
+  ].join(', ');
+  if (!voiceBlock) {
+    return (
+      // 리뷰 L6: 카드 한 장을 한 덩어리로 읽는다(호칭의 최근 답, 답, 날짜, 이야기 문장)
+      <View testID="child-home-card" style={styles.card} accessible accessibilityLabel={summaryLabel}>
+        <View style={styles.tape} />
+        <Text role="sub" tone="muted">
+          {headShown}
+        </Text>
+        {/* R-21: answer 는 화면에 1개 — 어르신 한 분일 때만. 여러 분(withHeader)이면 행마다 answerRow(#125 리뷰 M1) */}
+        <Text role={withHeader ? 'answerRow' : 'answer'}>{p.latest.choiceLabel}</Text>
+        <Text role="body">{formatAnswerDate(p.latest.answeredDate)}</Text>
+        <View style={styles.stitch} />
+        {p.starter ? (
+          // 기능 회의 B3(C4_starter): 첫마디가 있으면 기본 문장을 대체한다(둘 중 하나만)
+          <View testID="child-home-starter" style={styles.starter}>
+            <Text role="sub" tone="muted">
+              {h.starter_label}
+            </Text>
+            <Text role="bodyLg">{p.starter}</Text>
+          </View>
+        ) : (
+          <Text role="bodyLg">{today ? `${p.latest.choiceLabel}${c.talk}` : h.talk_old}</Text>
+        )}
+      </View>
+    );
+  }
   return (
-    // 리뷰 L6: 카드 한 장을 한 덩어리로 읽는다(호칭의 최근 답, 답, 날짜, 이야기 문장)
-    <View
-      testID="child-home-card"
-      style={styles.card}
-      accessible
-      accessibilityLabel={[head, p.latest.choiceLabel, formatAnswerDate(p.latest.answeredDate), p.starter ? `${h.starter_label}, ${p.starter}` : today ? `${p.latest.choiceLabel}${c.talk}` : h.talk_old].join(', ')}>
+    <View testID="child-home-card" style={styles.card}>
       <View style={styles.tape} />
-      <Text role="sub" tone="muted">
-        {headShown}
-      </Text>
-      {/* R-21: answer 는 화면에 1개 — 어르신 한 분일 때만. 여러 분(withHeader)이면 행마다 answerRow(#125 리뷰 M1) */}
-      <Text role={withHeader ? 'answerRow' : 'answer'}>{p.latest.choiceLabel}</Text>
-      <Text role="body">{formatAnswerDate(p.latest.answeredDate)}</Text>
-      <View style={styles.stitch} />
-      {p.starter ? (
-        // 기능 회의 B3(C4_starter): 첫마디가 있으면 기본 문장을 대체한다(둘 중 하나만)
-        <View testID="child-home-starter" style={styles.starter}>
-          <Text role="sub" tone="muted">
-            {h.starter_label}
-          </Text>
-          <Text role="bodyLg">{p.starter}</Text>
-        </View>
-      ) : (
-        <Text role="bodyLg">{today ? `${p.latest.choiceLabel}${c.talk}` : h.talk_old}</Text>
-      )}
+      <View accessible accessibilityLabel={summaryLabel} style={styles.cardSummary}>
+        <Text role="sub" tone="muted">
+          {headShown}
+        </Text>
+        <Text role={withHeader ? 'answerRow' : 'answer'}>{p.latest.choiceLabel}</Text>
+        <Text role="body">{formatAnswerDate(p.latest.answeredDate)}</Text>
+        <View style={styles.stitch} />
+        {p.starter ? (
+          <View testID="child-home-starter" style={styles.starter}>
+            <Text role="sub" tone="muted">
+              {h.starter_label}
+            </Text>
+            <Text role="bodyLg">{p.starter}</Text>
+          </View>
+        ) : (
+          <Text role="bodyLg">{today ? `${p.latest.choiceLabel}${c.talk}` : h.talk_old}</Text>
+        )}
+      </View>
+      {voiceBlock}
     </View>
   );
 }
@@ -345,6 +443,8 @@ const styles = StyleSheet.create({
   tape: {position: 'absolute', top: -10, alignSelf: 'center', width: 96, height: 24, backgroundColor: ds.deprecatedColor.tape, transform: [{rotate: '-3deg'}]},
   stitch: {borderTopWidth: 2, borderStyle: 'dashed', borderColor: ds.color.lineSoft, marginVertical: 8},
   starter: {gap: 4},
+  cardSummary: {gap: 6},
+  voiceReply: {alignSelf: 'stretch', gap: 8, marginTop: 4},
 });
 
 /** 하단 버튼 자리에 그릴 것이 있는지(받기 전 = 비활성 버튼, 연결된 분이 있으면 응원) */

@@ -1,10 +1,13 @@
-import React from 'react';
+import React, {useEffect, type RefObject} from 'react';
 import {StyleSheet, useWindowDimensions, View} from 'react-native';
-import {Button, Card, Text} from '../../ui/ds';
+import {Button, Card, Text, type ButtonHandle} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
+import {FamilyMediaPhoto} from '../../ui/FamilyMediaPhoto';
+import {VoicePlayBar} from '../../ui/VoicePlayBar';
 import {copy} from '../../copy/copy';
 import type {CachedCheer} from '../../lib/lastCheerCache';
+import type {FamilyLetter} from '../types';
 import {ReadAloudNotice, ttsText, useReadAloudAction} from './ReadAloud';
 import {kstYmd} from './stamps';
 
@@ -18,19 +21,57 @@ function isTodayKst(iso: string): boolean {
   return kstYmd(new Date(ms)) === kstYmd();
 }
 
-// B안 Phase B1: 어르신 홈 최상단 '오늘의 가족 편지' 카드.
-// - 최근 자녀 응원(로컬 캐시) / 미연결 안내 / 기본 따뜻한 인사를 한지 카드로 보여 준다.
-// - 64dp '크게 듣기' 보조 버튼(ScreenReader 켜짐 시 readAloudAllowed 규칙으로 자동 숨김).
+export type FamilyLetterHeroProps = {
+  cheer: CachedCheer | null;
+  preview: boolean;
+  /** B안 Phase B3-2: voicePhotoLetters 스위치 켬 시 수신된 가족 사진·음성 편지 */
+  familyLetter?: FamilyLetter | null;
+  photoUrl?: string | null;
+  voiceUrl?: string | null;
+  onMarkRead?: (letterId: string) => void;
+  /** 연결 + 동의 완료 어르신에게 64dp '목소리로 답장하기' 진입 버튼 제공 */
+  onVoiceReply?: () => void;
+  voiceReplyButtonRef?: RefObject<ButtonHandle | null>;
+};
+
+// B안 Phase B1 + B3-2: 어르신 홈 최상단 '오늘의 가족 편지' 카드.
+// - voicePhotoLetters === false: 최근 자녀 응원(로컬 캐시) / 미연결 안내 / 기본 따뜻한 인사 그대로 유지(100% 무변경).
+// - voicePhotoLetters === true: 수신된 가족 사진·음성(VoicePlayBar 64dp) 표시 + 열람/재생 시 1회 읽음 처리 + '목소리로 답장하기' 64dp 버튼.
 // - fontScale >= 1.5 또는 폭 <= 320dp 에서는 장식 아이콘을 숨기고 세로 스택으로 전환해 글자 꺾임을 막는다.
-// - 인물 예시 사진 금지(추상 편지봉투 아이콘만 사용 — 토스 시니어 오인지 ② 차단).
-// - 고정 height/maxHeight·numberOfLines·ellipsizeMode·하드코딩 색/글자 크기 0(ui/ds 컴포넌트만 사용).
-export function FamilyLetterHero({cheer, preview}: {cheer: CachedCheer | null; preview: boolean}) {
+// - 인물 예시 사진 금지(수신된 실제 가족 사진만 FamilyMediaPhoto 로 명확한 alt 와 함께 표시).
+export function FamilyLetterHero({
+  cheer,
+  preview,
+  familyLetter = null,
+  photoUrl = null,
+  voiceUrl = null,
+  onMarkRead,
+  onVoiceReply,
+  voiceReplyButtonRef,
+}: FamilyLetterHeroProps) {
   const {width, fontScale} = useWindowDimensions();
   const compact = fontScale >= 1.5 || width <= 320;
+  const activeLetter = preview ? null : familyLetter;
   const activeCheer = preview ? null : cheer;
-  const spokenBody = activeCheer ? activeCheer.text : preview ? l.unlinked_body : l.default_body;
-  const shownBody = activeCheer ? `“${activeCheer.text}”` : spokenBody;
-  const chipLabel = activeCheer ? (isTodayKst(activeCheer.sentAt) || isTodayKst(activeCheer.savedAt) ? l.today_chip : l.saved_chip) : null;
+
+  useEffect(() => {
+    if (activeLetter && activeLetter.readAt === null && onMarkRead) {
+      onMarkRead(activeLetter.id);
+    }
+  }, [activeLetter, onMarkRead]);
+
+  const letterText = activeLetter ? copy.cheers[activeLetter.messageKey] : null;
+  const spokenBody = letterText ?? (activeCheer ? activeCheer.text : preview ? l.unlinked_body : l.default_body);
+  const shownBody = letterText ? `“${letterText}”` : activeCheer ? `“${activeCheer.text}”` : spokenBody;
+  const chipLabel = activeLetter
+    ? isTodayKst(activeLetter.sentAt)
+      ? l.today_chip
+      : l.saved_chip
+    : activeCheer
+      ? isTodayKst(activeCheer.sentAt) || isTodayKst(activeCheer.savedAt)
+        ? l.today_chip
+        : l.saved_chip
+      : null;
   const read = useReadAloudAction(ttsText.letter(spokenBody), undefined, l.listen);
 
   return (
@@ -52,9 +93,25 @@ export function FamilyLetterHero({cheer, preview}: {cheer: CachedCheer | null; p
           ) : null}
         </View>
       </View>
+      {activeLetter && photoUrl ? (
+        <FamilyMediaPhoto uri={photoUrl} alt={l.photo_alt} testID="family-letter-photo" />
+      ) : null}
       <Text role="bodyLg" testID="family-letter-body">
         {shownBody}
       </Text>
+      {activeLetter && voiceUrl && activeLetter.voiceDurationMs ? (
+        <VoicePlayBar
+          audience="elder"
+          sourceUri={voiceUrl}
+          durationMs={activeLetter.voiceDurationMs}
+          playLabel={l.voice_play}
+          pauseLabel={l.voice_pause}
+          loadingLabel={l.voice_loading}
+          errorLabel={l.voice_play_failed}
+          onFirstPlay={() => onMarkRead?.(activeLetter.id)}
+          testID="family-letter-voice-play"
+        />
+      ) : null}
       {read.allowed ? (
         <View style={styles.listenWrap} testID="family-letter-listen-wrap">
           <Button
@@ -67,6 +124,18 @@ export function FamilyLetterHero({cheer, preview}: {cheer: CachedCheer | null; p
             testID="family-letter-listen"
           />
           <ReadAloudNotice notice={read.notice} />
+        </View>
+      ) : null}
+      {!preview && onVoiceReply ? (
+        <View style={styles.replyWrap} testID="family-letter-reply-wrap">
+          <Button
+            kind="secondary"
+            size="dock"
+            label={l.reply_button}
+            onPress={onVoiceReply}
+            buttonRef={voiceReplyButtonRef}
+            testID="family-letter-voice-reply"
+          />
         </View>
       ) : null}
     </Card>
@@ -89,4 +158,5 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   listenWrap: {gap: 8, marginTop: 4},
+  replyWrap: {marginTop: 4, alignSelf: 'stretch'},
 });

@@ -1,14 +1,15 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {Animated, Easing, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useBackAction} from '../../app/BackBar';
 import {useSession} from '../../app/session';
-import {Button, Card, DsScreen, Text} from '../../ui/ds';
+import {Button, Card, DsScreen, Text, type ButtonHandle} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {copy} from '../../copy/copy';
+import {isFeatureOn, subscribeFeatures} from '../../lib/features';
 import {kstWeekdayIndex, kstYmd, stampsFromDates} from './stamps';
 import {useWeekStamps} from './useWeekStamps';
 import {useMotionMode} from '../../ui/motion';
@@ -22,9 +23,11 @@ import {WeekStampStrip, showWeekStrip} from './WeekStampStrip';
 import {BIG_TEXT_SCALE, isBigText} from '../../ui/bigText';
 import {markMonthPreview, monthPreviewDueFor} from './monthPreview';
 import {ReadAloudNotice, ttsText, useReadAloudAction} from './ReadAloud';
+import {VoiceReplySheet} from './VoiceReplySheet';
 
 const d = copy.done;
 const WEEK_WAIT_MS = 1500;
+const voiceLettersOn = () => isFeatureOn('voicePhotoLetters');
 
 // 타임라인(시안 P7_album_ds4 주석, 새 모션 없음 = opacity·scale 만):
 // 0~300ms 사진 마운트·테이프 페이드 → 300ms 도장 scale 1.3→1(180ms) → 480ms 닿음(촉각·소리 1회) + 눌림 scaleY .94 70ms 뒤 복원
@@ -52,6 +55,9 @@ const tween = (val: Animated.Value, toValue: number, duration: number, delay = 0
 // - 미연결도 같은 연출(도장은 기기에 찍힘, 11-7 #19). 칭찬·연속·하트·숫자 없음.
 export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'CourseDone'>) {
   const {api, content, consented} = useSession();
+  const voiceLetters = useSyncExternalStore(subscribeFeatures, voiceLettersOn, voiceLettersOn);
+  const [voiceReplyOpen, setVoiceReplyOpen] = useState(false);
+  const voiceReplyButtonRef = useRef<ButtonHandle | null>(null);
   const linked = !!content?.linked;
   // 기획 v2.1 Q13: 그달(KST) 첫 P7 이면 맨 아래 '가족에게 이렇게 보여요' 한 줄(푸시 아님). 보여 주는 중(연결 + 동의)일 때만.
   // 판정(읽기)은 들어올 때 한 번, 그달 기록은 연출이 끝나 줄을 실제로 그릴 때(phase done) — 연출 중에 나가면 그달 몫이 쓰이지 않는다.
@@ -283,6 +289,16 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       <Text role="bodyLg" testID="done-family-body">
         {d.family_card}
       </Text>
+      {voiceLetters ? (
+        <Button
+          kind="secondary"
+          size="dock"
+          label={copy.letter.reply_button}
+          onPress={() => setVoiceReplyOpen(true)}
+          buttonRef={voiceReplyButtonRef}
+          testID="done-voice-reply-button"
+        />
+      ) : null}
     </Card>
   ) : null;
   // 본문 묶음(R-15 접힘 경계): 마운트 → 제목 → 도장 줄 → 둘째 줄 → (가족 앨범 카드) → 읽어 주세요. 첫 요소(from 1)는 밀지 않는다.
@@ -371,8 +387,26 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
     </>
   );
 
+  const voiceReplySheet =
+    voiceLetters && sharing ? (
+      <VoiceReplySheet
+        visible={voiceReplyOpen}
+        api={api}
+        consented={consented}
+        onClose={() => setVoiceReplyOpen(false)}
+        returnFocusRef={voiceReplyButtonRef}
+      />
+    ) : null;
+  const tail =
+    music.available || voiceReplySheet ? (
+      <>
+        {music.available ? bgmDialogs : null}
+        {voiceReplySheet}
+      </>
+    ) : undefined;
+
   return (
-    <DsScreen variant="step" dock={{primary: {label: d.button, onPress: toHome}}} onViewport={fold.onViewport} tail={music.available ? bgmDialogs : undefined}>
+    <DsScreen variant="step" dock={{primary: {label: d.button, onPress: toHome}}} onViewport={fold.onViewport} tail={tail}>
       <View testID="p7-stage" style={styles.body} onLayout={fold.onBlock}>
         {items.map((it, i) => (
           <View key={(it as React.ReactElement).key ?? i} testID={`p7-item-${(it as React.ReactElement).key}`} onLayout={fold.onItem(i)} style={fold.gapStyle(i)}>

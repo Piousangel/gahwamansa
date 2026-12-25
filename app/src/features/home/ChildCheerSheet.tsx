@@ -1,0 +1,544 @@
+// B안 Phase B3-2: 자녀 응원 시트 3탭([따뜻한 한마디] / [사진 + 한마디] / [목소리 응원 (15초)]).
+// - voicePhotoLetters === true 일 때만 ChildHome 에서 사용된다(꺼짐 시 기존 4문구 Choice 시트 100% 유지).
+// - 사진 탭: PhotoPickerModule(저장소 권한 0, EXIF 스트립 1080px JPEG) → mediaOutbox → uploadFamilyMedia + sendFamilyLetter.
+// - 목소리 탭: VoiceRecorderModule(15초 하드캡 .m4a, 미리듣기·다시녹음) → mediaOutbox → uploadFamilyMedia + sendFamilyLetter.
+// - DS v4 규칙 준수: ui/ds + ui/SegmentTabs + ui/FamilyMediaPhoto + ui/VoicePlayBar 만 사용(하드코딩 hex/fontSize/height 0).
+import React, {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
+import {StyleSheet, View} from 'react-native';
+import {audio} from '../../audio/instance';
+import {formatVoiceTime} from '../../audio/voicePlayer';
+import {copy, withTitle} from '../../copy/copy';
+import {FAMILY_PHOTO_MIME, FAMILY_VOICE_MIME} from '../../api/contract/familyLetters';
+import {deleteLocalMediaFile} from '../../native/mediaCache';
+import {photoPicker, type PickedPhoto} from '../../native/photoPicker';
+import {
+  MAX_VOICE_DURATION_MS,
+  VoiceRecorderError,
+  voiceRecorder,
+  type VoiceRecordingResult,
+} from '../../native/voiceRecorder';
+import {submitChildFamilyLetter} from '../../shared/familyMediaOutbox';
+import {announce} from '../../ui/a11y';
+import type {IconName} from '../../ui/assets/icons';
+import {AudienceProvider, Button, Choice, Sheet, Text} from '../../ui/ds';
+import {ds} from '../../ui/ds/roles';
+import {FamilyMediaPhoto} from '../../ui/FamilyMediaPhoto';
+import {SegmentTabs, type SegmentTabItem} from '../../ui/SegmentTabs';
+import {useToast} from '../../ui/Toast';
+import {VoicePlayBar} from '../../ui/VoicePlayBar';
+import {CHILD_CHEER_KEYS, type Api, type CheerKey, type ChildParent} from '../types';
+
+const c = copy.child;
+const l = c.letter;
+const TICK_MS = 200;
+
+export type CheerSheetTab = 'text' | 'photo' | 'voice';
+
+const TABS: readonly SegmentTabItem<CheerSheetTab>[] = [
+  {key: 'text', label: l.tab_text},
+  {key: 'photo', label: l.tab_photo},
+  {key: 'voice', label: l.tab_voice},
+];
+
+const CHEER_ICON = {
+  love_you: 'icon-sun',
+  warm_day: 'icon-teacup',
+  thanks_always: 'icon-sprout',
+  peaceful_day: 'icon-note',
+} as const satisfies Record<(typeof CHILD_CHEER_KEYS)[number], IconName>;
+
+export type ChildCheerSheetProps = {
+  visible: boolean;
+  api: Pick<Api, 'accountTag' | 'uploadFamilyMedia' | 'saveParentVoiceReply' | 'sendFamilyLetter'>;
+  targets: ChildParent[];
+  onClose: () => void;
+  onSelectTextCheer: (key: (typeof CHILD_CHEER_KEYS)[number]) => void;
+  returnFocusRef: RefObject<unknown>;
+  testID?: string;
+};
+
+export function ChildCheerSheet({
+  visible,
+  api,
+  targets,
+  onClose,
+  onSelectTextCheer,
+  returnFocusRef,
+  testID = 'sheet',
+}: ChildCheerSheetProps) {
+  const {show} = useToast();
+  const [tab, setTab] = useState<CheerSheetTab>('text');
+  const [caption, setCaption] = useState<CheerKey>('love_you');
+  const [targetId, setTargetId] = useState<string>(targets[0]?.parentId ?? '');
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [recorded, setRecorded] = useState<VoiceRecordingResult | null>(null);
+  const [sending, setSending] = useState(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
+
+  const photoRef = useRef<PickedPhoto | null>(null);
+  photoRef.current = photo;
+  const recordedRef = useRef<VoiceRecordingResult | null>(null);
+  recordedRef.current = recorded;
+  const recordingRef = useRef(false);
+  recordingRef.current = recording;
+  const queuedUriRef = useRef<string | null>(null);
+  const stoppingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const startedAtRef = useRef(0);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (tickRef.current !== null) {
+      clearInterval(tickRef.current);
+      tickRef.current = null;
+    }
+    if (autoStopRef.current !== null) {
+      clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+  }, []);
+
+  const cleanupTempMedia = useCallback(async () => {
+    clearTimers();
+    if (recordingRef.current) {
+      recordingRef.current = false;
+      await voiceRecorder().cancelRecording().catch(() => {});
+    }
+    const p = photoRef.current;
+    if (p && queuedUriRef.current !== p.uri) {
+      photoRef.current = null;
+      await deleteLocalMediaFile(p.uri).catch(() => {});
+    }
+    const r = recordedRef.current;
+    if (r && queuedUriRef.current !== r.uri) {
+      recordedRef.current = null;
+      await deleteLocalMediaFile(r.uri).catch(() => {});
+    }
+  }, [clearTimers]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cleanupTempMedia().catch(() => {});
+    };
+  }, [cleanupTempMedia]);
+
+  useEffect(() => {
+    if (visible) {
+      queuedUriRef.current = null;
+      stoppingRef.current = false;
+      setTab('text');
+      setCaption('love_you');
+      setTargetId(targets[0]?.parentId ?? '');
+      setPhoto(null);
+      setRecording(false);
+      setElapsedMs(0);
+      setRecorded(null);
+      setSending(false);
+      setErrorText(null);
+    } else {
+      cleanupTempMedia().catch(() => {});
+    }
+  }, [visible, targets, cleanupTempMedia]);
+
+  const handleClose = useCallback(() => {
+    cleanupTempMedia().catch(() => {});
+    onClose();
+  }, [cleanupTempMedia, onClose]);
+
+  const handleSelectTab = useCallback(
+    (next: CheerSheetTab) => {
+      if (next === tab || sending) {
+        return;
+      }
+      setErrorText(null);
+      if (recordingRef.current) {
+        clearTimers();
+        setRecording(false);
+        voiceRecorder().cancelRecording().catch(() => {});
+      }
+      setTab(next);
+    },
+    [tab, sending, clearTimers],
+  );
+
+  const handlePickPhoto = useCallback(async () => {
+    setErrorText(null);
+    try {
+      const picked = await photoPicker().pickPhoto();
+      if (!mountedRef.current || !picked) {
+        return;
+      }
+      const prev = photoRef.current;
+      setPhoto(picked);
+      if (prev && prev.uri !== picked.uri) {
+        await deleteLocalMediaFile(prev.uri).catch(() => {});
+      }
+    } catch {
+      if (mountedRef.current) {
+        setErrorText(l.media_failed);
+        announce(l.media_failed);
+      }
+    }
+  }, []);
+
+  const handleRemovePhoto = useCallback(async () => {
+    const prev = photoRef.current;
+    setPhoto(null);
+    photoRef.current = null;
+    setErrorText(null);
+    if (prev) {
+      await deleteLocalMediaFile(prev.uri).catch(() => {});
+    }
+  }, []);
+
+  const handleStopVoice = useCallback(async () => {
+    if (stoppingRef.current || !recordingRef.current) {
+      return;
+    }
+    stoppingRef.current = true;
+    clearTimers();
+    try {
+      const res = await voiceRecorder().stopRecording();
+      if (!mountedRef.current) {
+        await deleteLocalMediaFile(res.uri).catch(() => {});
+        return;
+      }
+      setRecording(false);
+      setRecorded(res);
+      setElapsedMs(res.durationMs);
+      setErrorText(null);
+    } catch (err) {
+      if (!mountedRef.current) {
+        return;
+      }
+      setRecording(false);
+      setElapsedMs(0);
+      const msg = err instanceof VoiceRecorderError && err.code === 'too_short' ? l.too_short : l.media_failed;
+      setErrorText(msg);
+      announce(msg);
+    } finally {
+      stoppingRef.current = false;
+    }
+  }, [clearTimers]);
+
+  const handleStartVoice = useCallback(async () => {
+    if (recordingRef.current) {
+      return;
+    }
+    setErrorText(null);
+    const prev = recordedRef.current;
+    if (prev) {
+      setRecorded(null);
+      recordedRef.current = null;
+      await deleteLocalMediaFile(prev.uri).catch(() => {});
+    }
+    await audio().stopAll().catch(() => {});
+    try {
+      await voiceRecorder().startRecording(MAX_VOICE_DURATION_MS);
+      if (!mountedRef.current) {
+        await voiceRecorder().cancelRecording().catch(() => {});
+        return;
+      }
+      startedAtRef.current = Date.now();
+      setElapsedMs(0);
+      setRecording(true);
+      tickRef.current = setInterval(() => {
+        const next = Math.min(MAX_VOICE_DURATION_MS, Math.max(0, Date.now() - startedAtRef.current));
+        setElapsedMs(next);
+      }, TICK_MS);
+      autoStopRef.current = setTimeout(() => {
+        handleStopVoice().catch(() => {});
+      }, MAX_VOICE_DURATION_MS);
+    } catch (err) {
+      if (!mountedRef.current) {
+        return;
+      }
+      const denied = err instanceof VoiceRecorderError && err.code === 'permission_denied';
+      const msg = denied ? l.permission_denied : l.media_failed;
+      setErrorText(msg);
+      announce(msg);
+    }
+  }, [handleStopVoice]);
+
+  const handleSendMedia = useCallback(async () => {
+    if (sending || targets.length === 0) {
+      return;
+    }
+    const isPhoto = tab === 'photo';
+    const media = isPhoto ? photoRef.current : recordedRef.current;
+    if (!media) {
+      return;
+    }
+    setSending(true);
+    setErrorText(null);
+    const target = targets.find(t => t.parentId === targetId) ?? targets[0];
+    const titleLabel = target.title;
+    try {
+      const res = await submitChildFamilyLetter(api, {
+        targetParentId: target.parentId,
+        captionKey: caption,
+        localUri: media.uri,
+        mimeType: isPhoto ? FAMILY_PHOTO_MIME : FAMILY_VOICE_MIME,
+        sizeBytes: media.sizeBytes,
+        durationMs: isPhoto ? undefined : (media as VoiceRecordingResult).durationMs,
+      });
+      if (!mountedRef.current) {
+        return;
+      }
+      if (res.status === 'sent') {
+        queuedUriRef.current = media.uri;
+        setPhoto(null);
+        setRecorded(null);
+        onClose();
+        show({text: withTitle(l.sent, titleLabel)});
+      } else if (res.status === 'queued') {
+        queuedUriRef.current = media.uri;
+        setPhoto(null);
+        setRecorded(null);
+        onClose();
+        show({text: withTitle(l.queued_offline, titleLabel)});
+      } else {
+        if (isPhoto) {
+          setPhoto(null);
+        } else {
+          setRecorded(null);
+        }
+        const msg = res.reason === 'daily_limit' ? l.daily_limit : l.media_failed;
+        setErrorText(msg);
+        announce(msg);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setSending(false);
+      }
+    }
+  }, [api, caption, onClose, sending, show, tab, targetId, targets]);
+
+  const footer =
+    tab === 'photo' ? (
+      <Button
+        kind="primary"
+        size="dock"
+        label={l.send_photo}
+        loading={sending}
+        loadingLabel={l.sending}
+        disabled={!photo}
+        disabledReason={!photo ? l.need_photo : undefined}
+        onPress={handleSendMedia}
+        testID="cheer-send-photo"
+      />
+    ) : tab === 'voice' ? (
+      <Button
+        kind="primary"
+        size="dock"
+        label={l.send_voice}
+        loading={sending}
+        loadingLabel={l.sending}
+        disabled={!recorded || recording}
+        disabledReason={!recorded ? l.need_voice : undefined}
+        onPress={handleSendMedia}
+        testID="cheer-send-voice"
+      />
+    ) : undefined;
+
+  return (
+    <AudienceProvider value="child">
+      <Sheet
+        visible={visible}
+        onClose={handleClose}
+        title={c.cheer.title}
+        sub={tab === 'text' ? c.cheer.hint : l.daily_limit_note}
+        returnFocusRef={returnFocusRef}
+        footer={footer}
+        testID={testID}>
+        <SegmentTabs items={TABS} selected={tab} onSelect={handleSelectTab} testID="cheer-tabs" />
+
+        {errorText ? (
+          <View testID="cheer-media-error" style={styles.errorBox} accessibilityLiveRegion="polite">
+            <Text role="body" tone="danger">
+              {errorText}
+            </Text>
+          </View>
+        ) : null}
+
+        {tab === 'text' ? (
+          <Choice
+            mode="action"
+            testID="cheer"
+            items={CHILD_CHEER_KEYS.map(k => ({key: k, label: copy.cheers[k], icon: CHEER_ICON[k]}))}
+            onSelect={k => {
+              onClose();
+              onSelectTextCheer(k as (typeof CHILD_CHEER_KEYS)[number]);
+            }}
+          />
+        ) : null}
+
+        {tab === 'photo' ? (
+          <View style={styles.pane} testID="cheer-tab-panel-photo">
+            <Text role="sub" tone="muted">
+              {l.photo_hint}
+            </Text>
+            {targets.length > 1 ? (
+              <Choice
+                mode="radio"
+                testID="cheer-photo-target"
+                value={targetId}
+                items={targets.map(t => ({key: t.parentId, label: t.title}))}
+                onSelect={k => setTargetId(k)}
+              />
+            ) : null}
+            {photo ? (
+              <View style={styles.previewWrap}>
+                <FamilyMediaPhoto uri={photo.uri} alt={l.photo_preview_alt} testID="cheer-photo-preview" />
+                <View style={styles.photoActions}>
+                  <Button
+                    kind="secondary"
+                    size="inline"
+                    label={l.change_photo}
+                    disabled={sending}
+                    onPress={handlePickPhoto}
+                    testID="cheer-photo-change"
+                  />
+                  <Button
+                    kind="text"
+                    size="inline"
+                    label={l.remove_photo}
+                    disabled={sending}
+                    onPress={handleRemovePhoto}
+                    testID="cheer-photo-remove"
+                  />
+                </View>
+              </View>
+            ) : (
+              <Button
+                kind="secondary"
+                size="dock"
+                icon="icon-photo"
+                label={l.pick_photo}
+                onPress={handlePickPhoto}
+                testID="cheer-photo-pick"
+              />
+            )}
+            <Text role="sub" tone="muted">
+              {l.caption_label}
+            </Text>
+            <Choice
+              mode="radio"
+              testID="cheer-photo-caption"
+              value={caption}
+              items={CHILD_CHEER_KEYS.map(k => ({key: k, label: copy.cheers[k], icon: CHEER_ICON[k]}))}
+              onSelect={k => setCaption(k as CheerKey)}
+            />
+          </View>
+        ) : null}
+
+        {tab === 'voice' ? (
+          <View style={styles.pane} testID="cheer-tab-panel-voice">
+            <Text role="sub" tone="muted">
+              {l.voice_hint}
+            </Text>
+            {targets.length > 1 ? (
+              <Choice
+                mode="radio"
+                testID="cheer-voice-target"
+                value={targetId}
+                items={targets.map(t => ({key: t.parentId, label: t.title}))}
+                onSelect={k => setTargetId(k)}
+              />
+            ) : null}
+            {recording ? (
+              <View style={styles.recordingBox} testID="cheer-voice-recording">
+                <Text role="numeral" testID="cheer-voice-timer">
+                  {`${formatVoiceTime(elapsedMs)} / ${formatVoiceTime(MAX_VOICE_DURATION_MS)}`}
+                </Text>
+                <Button
+                  kind="primary"
+                  size="dock"
+                  label={l.record_stop}
+                  onPress={handleStopVoice}
+                  testID="cheer-voice-stop"
+                />
+              </View>
+            ) : recorded ? (
+              <View style={styles.previewWrap} testID="cheer-voice-ready">
+                <VoicePlayBar
+                  audience="child"
+                  sourceUri={recorded.uri}
+                  durationMs={recorded.durationMs}
+                  playLabel={l.preview_voice}
+                  pauseLabel={l.pause_voice}
+                  errorLabel={c.voice_reply.play_failed}
+                  testID="cheer-voice-preview"
+                />
+                <Button
+                  kind="secondary"
+                  size="dock"
+                  label={l.record_retry}
+                  disabled={sending}
+                  onPress={handleStartVoice}
+                  testID="cheer-voice-retry"
+                />
+              </View>
+            ) : (
+              <Button
+                kind="secondary"
+                size="dock"
+                icon="icon-speaker"
+                label={l.record_start}
+                onPress={handleStartVoice}
+                testID="cheer-voice-start"
+              />
+            )}
+            <Text role="sub" tone="muted">
+              {l.caption_label}
+            </Text>
+            <Choice
+              mode="radio"
+              testID="cheer-voice-caption"
+              value={caption}
+              items={CHILD_CHEER_KEYS.map(k => ({key: k, label: copy.cheers[k], icon: CHEER_ICON[k]}))}
+              onSelect={k => setCaption(k as CheerKey)}
+            />
+          </View>
+        ) : null}
+      </Sheet>
+    </AudienceProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  pane: {
+    alignSelf: 'stretch',
+    gap: 12,
+  },
+  previewWrap: {
+    alignSelf: 'stretch',
+    gap: 10,
+  },
+  photoActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+  },
+  recordingBox: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: ds.color.actionSoft,
+    borderRadius: ds.radius.row,
+    padding: 14,
+  },
+  errorBox: {
+    alignSelf: 'stretch',
+    backgroundColor: ds.color.dangerSoft,
+    borderRadius: ds.radius.row,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+});

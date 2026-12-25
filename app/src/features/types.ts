@@ -9,6 +9,7 @@ import type {MonthItem} from '../api/contract/month';
 import type {CourseStep, SavePassOnResult, SaveRecallResult, TodayFiveSteps, PassOnKey} from '../api/contract/fiveSteps';
 import type {
   FamilyLetter,
+  FamilyMediaMime,
   ParentLatestLetter,
   ParentVoiceReply,
   SaveParentVoiceReplyInput,
@@ -20,12 +21,20 @@ export type {DeleteScope};
 export type {MonthItem};
 export type {
   FamilyLetter,
+  FamilyMediaMime,
   ParentLatestLetter,
   ParentVoiceReply,
   SaveParentVoiceReplyInput,
   SaveParentVoiceReplyResult,
   SendFamilyLetterInput,
   SendFamilyLetterResult,
+};
+
+export type UploadFamilyMediaInput = {
+  localUri: string;
+  mimeType: FamilyMediaMime;
+  sizeBytes: number;
+  objectId?: string;
 };
 
 // 서버 RPC 형태와 맞춤 (리드 확인: 2026-11-17)
@@ -201,4 +210,7 @@ export interface Api {
   markFamilyLettersRead(ids: string[] | null): Promise<number>;
   saveParentVoiceReply(input: SaveParentVoiceReplyInput): Promise<SaveParentVoiceReplyResult>;
   getChildVoiceReplies(days?: number): Promise<ParentVoiceReply[]>;
+  // B안 Phase B3-2: Private Storage(family-media) 업로드 및 Signed URL 발급(voicePhotoLetters 기본 꺼짐 시 호출 0)
+  uploadFamilyMedia(input: UploadFamilyMediaInput): Promise<{path: string}>;
+  getFamilyMediaUrl(path: string): Promise<string | null>;
 }

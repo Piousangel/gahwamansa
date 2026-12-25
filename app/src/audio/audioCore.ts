@@ -72,6 +72,17 @@ export function createAudio(d: Deps) {
   const sfxCache = new Map<SfxName, SoundHandle | null>();
   /** 재생 중인 배경 음악(stopAll 대상) */
   const playing = new Set<{stop(): void}>();
+  /** 외부 음성 재생기(voicePlayer 등) 상호 배타 정지 콜백 */
+  const externalStoppers = new Set<() => void>();
+  const stopExternal = () => {
+    [...externalStoppers].forEach(fn => {
+      try {
+        fn();
+      } catch {
+        // 무시
+      }
+    });
+  };
 
   // 미리 생성 음성 재생 차례 번호: 멈추거나 새로 읽으면 올라가 이전 재생 고리를 끝낸다
   let clipGen = 0;
@@ -169,6 +180,7 @@ export function createAudio(d: Deps) {
       if (!readAloudAllowed(o.screenReader)) {
         return 'blocked';
       }
+      stopExternal();
       const plan = clipPlan(text);
       if (plan) {
         if (speaking) {
@@ -202,10 +214,19 @@ export function createAudio(d: Deps) {
 
     stopSpeaking,
 
-    /** 앱이 뒤로 갈 때 등: 읽기와 재생 중인 배경 음악을 모두 멈춘다. */
+    /** 앱이 뒤로 갈 때 등: 읽기와 재생 중인 배경 음악·외부 음성 재생기를 모두 멈춘다. */
     async stopAll(): Promise<void> {
+      stopExternal();
       [...playing].forEach(p => p.stop());
       await stopSpeaking();
+    },
+
+    /** 외부 음성 재생기(voicePlayer)를 등록해 BGM·TTS 시작 또는 stopAll 시 자동 정지시킨다. */
+    registerExclusivePlayer(stopFn: () => void): Unsubscribe {
+      externalStoppers.add(stopFn);
+      return () => {
+        externalStoppers.delete(stopFn);
+      };
     },
 
     /** 이름별 효과음 소리 장치(한 번만 열어 같이 씀). 낼지 말지는 호출부가 sfxAllowed 로 정한다. 못 열면 null. */
@@ -231,6 +252,7 @@ export function createAudio(d: Deps) {
           if (unsub) {
             return;
           }
+          stopExternal();
           track.setLoops(-1);
           track.setVolume(volume());
           track.play();
@@ -254,4 +276,7 @@ export function createAudio(d: Deps) {
   };
 }
 
-export type Audio = ReturnType<typeof createAudio>;
+type CreatedAudio = ReturnType<typeof createAudio>;
+export type Audio = Omit<CreatedAudio, 'registerExclusivePlayer'> & {
+  registerExclusivePlayer?: CreatedAudio['registerExclusivePlayer'];
+};

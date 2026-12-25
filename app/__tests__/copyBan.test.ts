@@ -183,6 +183,14 @@ test('B안 토스 시니어 오인지 ④: 교정된 핵심 안내·행동 버�
     ['code.greeting_title', copy.code.greeting_title],
     ['connect_confirm.yes_letter', copy.connect_confirm.yes_letter],
     ['done.family_card', copy.done.family_card],
+    ['letter.voice_play', copy.letter.voice_play],
+    ['letter.reply_button', copy.letter.reply_button],
+    ['voice_reply.title', copy.voice_reply.title],
+    ['voice_reply.tap_to_speak', copy.voice_reply.tap_to_speak],
+    ['voice_reply.done_speaking', copy.voice_reply.done_speaking],
+    ['voice_reply.send_to_family', copy.voice_reply.send_to_family],
+    ['child.letter.send_photo', copy.child.letter.send_photo],
+    ['child.letter.send_voice', copy.child.letter.send_voice],
   ];
   const questions = actionTexts.filter(([, text]) => /\?\s*$/.test(text));
   expect(questions).toEqual([]);

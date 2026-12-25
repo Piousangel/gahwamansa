@@ -17,8 +17,14 @@ import {parseDeleteScope, type DeleteScope} from '../api/contract/deleteScope';
 import {FOUR_STEP_COURSE_LEN, TODAY_FIVE_STEP_KEYS, parseSavePassOnResult, parseSaveRecallResult, parseTodayFiveSteps, type TodayFiveSteps} from '../api/contract/fiveSteps';
 import {
   clampVoiceReplyDays,
+  FAMILY_MEDIA_BUCKET,
   FAMILY_PHOTO_MIME,
   FAMILY_VOICE_MIME,
+  isFamilyMediaMime,
+  isFamilyPhotoPath,
+  isFamilyVoicePath,
+  isMediaSizeOk,
+  isUuid,
   mimeTypeForFamilyMediaPath,
   parseChildVoiceReplies,
   parseMarkFamilyLettersRead,
@@ -27,6 +33,7 @@ import {
   parseSendFamilyLetterResult,
 } from '../api/contract/familyLetters';
 import {isFeatureOn} from '../lib/features';
+import {uuidV4} from '../lib/uuid';
 import type {
   Api, ChildParent, PeekResult, ChildState, ChildSummary, CreateFamilyResult, LoginMethod, ParentHistory, RecordStepResult, RedeemResult,
   SendCheerResult, StepName, TodayContent,
@@ -690,6 +697,70 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       const r = parseChildVoiceReplies(data);
       if (!r) throw new ServerError('get_child_voice_replies', 'contract_mismatch');
       return r;
+    },
+    async uploadFamilyMedia(input) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        throw new ServerError('upload_family_media', 'feature_disabled');
+      }
+      if (!isFamilyMediaMime(input.mimeType) || !isMediaSizeOk(input.sizeBytes) || !input.localUri.trim()) {
+        throw new ServerError('upload_family_media', 'invalid_media_path');
+      }
+      const {data: sess, error: sessErr} = await sb.auth.getSession();
+      if (sessErr) fail('upload_family_media', sessErr);
+      const uid = sess.session?.user?.id;
+      if (!uid) {
+        throw new ServerError('upload_family_media', 'auth_required');
+      }
+      const {data: prof, error: profErr} = await sb
+        .from('profiles')
+        .select('id, family_id')
+        .eq('user_id', uid)
+        .maybeSingle();
+      if (profErr) fail('upload_family_media', profErr);
+      if (!prof || !isUuid(prof.id) || !isUuid(prof.family_id)) {
+        throw new ServerError('upload_family_media', 'profile_required');
+      }
+      const objectId = input.objectId && isUuid(input.objectId) ? input.objectId : uuidV4();
+      const ext = input.mimeType === FAMILY_PHOTO_MIME ? 'jpg' : 'm4a';
+      const path = `${prof.family_id}/${prof.id}/${objectId}.${ext}`;
+      let body: ArrayBuffer;
+      try {
+        const resp = await fetch(input.localUri);
+        if (!resp.ok) {
+          throw new Error(`local_read_${resp.status}`);
+        }
+        body = await resp.arrayBuffer();
+      } catch (err) {
+        throw new ServerError('upload_family_media', err instanceof Error ? err.message : 'invalid_media_path');
+      }
+      if (!isMediaSizeOk(body.byteLength)) {
+        throw new ServerError('upload_family_media', 'invalid_media_size');
+      }
+      const {error: upErr} = await sb.storage.from(FAMILY_MEDIA_BUCKET).upload(path, body, {
+        contentType: input.mimeType,
+        upsert: false,
+      });
+      if (upErr) {
+        const status = (upErr as {statusCode?: string | number; status?: number}).statusCode ?? (upErr as {status?: number}).status;
+        const alreadyExists = status === 409 || status === '409' || /already exists|duplicate/i.test(upErr.message ?? '');
+        if (!alreadyExists) {
+          fail('upload_family_media', upErr as SbError);
+        }
+      }
+      return {path};
+    },
+    async getFamilyMediaUrl(path) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        return null;
+      }
+      if (!isFamilyPhotoPath(path) && !isFamilyVoicePath(path)) {
+        return null;
+      }
+      const {data, error} = await sb.storage.from(FAMILY_MEDIA_BUCKET).createSignedUrl(path, 3600);
+      if (error || !data?.signedUrl) {
+        return null;
+      }
+      return data.signedUrl;
     },
   };
 }

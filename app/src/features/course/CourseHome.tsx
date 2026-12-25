@@ -3,7 +3,7 @@ import {Animated, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
-import {Button, DateStamp, DsScreen, Heading, ListRow, SettingsLink, Text, type DockProps} from '../../ui/ds';
+import {Button, DateStamp, DsScreen, Heading, ListRow, SettingsLink, Text, type ButtonHandle, type DockProps} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {prefs} from '../../lib/prefs';
 import {isFeatureOn, subscribeFeatures} from '../../lib/features';
@@ -15,6 +15,7 @@ import {appCopy, copy} from '../../copy/copy';
 import {useLoadTodayContent} from './useTodayContent';
 import {CheerDialog} from './CheerDialog';
 import {FamilyLetterHero} from './FamilyLetterHero';
+import {VoiceReplySheet} from './VoiceReplySheet';
 import {readLastCheerFor} from './lastCheer';
 import {kstDateLine, kstDayOfMonth, stampsFromDates} from './stamps';
 import {useWeekStamps} from './useWeekStamps';
@@ -25,7 +26,7 @@ import {Stitch} from '../../ui/assets/album';
 import {FoldStack} from '../../ui/FoldStack';
 import {useBootLoading} from '../../app/splash';
 import {WeekStampStrip, showWeekStrip} from './WeekStampStrip';
-import type {StepName} from '../types';
+import type {FamilyLetter, StepName} from '../types';
 import {allStepsDone, FIVE_STEP_ORDER, nowRowRange, skippedOf, type StepEntry, type StepRoute} from './fiveSteps';
 import {stepA11y} from './StepHeader';
 import {useStopHere} from './useFinishStep';
@@ -33,6 +34,7 @@ import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const c = copy.course;
 const letterHomeOn = () => isFeatureOn('familyLetterHome');
+const voiceLettersOn = () => isFeatureOn('voicePhotoLetters');
 // 3단계(기본). 기능 스위치 fiveSteps 가 켜지면 fiveSteps.FIVE_STEP_ORDER(4행 — 기획 v2.1 Q7 로 ⑤ 뺌)
 const STEPS: StepEntry[] = [
   {step: 'photo', route: 'PhotoStep'},
@@ -50,6 +52,7 @@ const STEPS: StepEntry[] = [
 export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'CourseHome'>) {
   const {api, done, content, consented, syncError, sync, startToday, five} = useSession();
   const letterHome = useSyncExternalStore(subscribeFeatures, letterHomeOn, letterHomeOn);
+  const voiceLetters = useSyncExternalStore(subscribeFeatures, voiceLettersOn, voiceLettersOn);
   // 5단계 스위치 경로(기본 켬 O-11, 기획 v2.1 Q7 로 4행): 4행 · A′(다음 행은 이름만) · ③ 뒤 '오늘은 여기까지' · 다 마치면 제목 옆 도장 1개 · 열릴 때 지금 행으로 스크롤.
   // 꺼져 있으면 아래 five 분기는 모두 지나가고 3단계 화면 그대로다
   const steps = five ? FIVE_STEP_ORDER : STEPS;
@@ -75,6 +78,11 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // 이번 주 도장: 연결 = 서버, 미연결 = 기기 로컬(useWeekStamps). 오늘 단계가 바뀌면 다시 받는다.
   const linked = content ? content.linked : undefined;
   const [lastCheer, setLastCheer] = useState<CachedCheer | null>(null);
+  const [familyLetter, setFamilyLetter] = useState<FamilyLetter | null>(null);
+  const [letterMedia, setLetterMedia] = useState<{photoUrl: string | null; voiceUrl: string | null}>({photoUrl: null, voiceUrl: null});
+  const [voiceReplyOpen, setVoiceReplyOpen] = useState(false);
+  const voiceReplyButtonRef = useRef<ButtonHandle | null>(null);
+  const markedLetterIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!letterHome || linked !== true) {
       setLastCheer(null);
@@ -90,6 +98,56 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
       alive = false;
     };
   }, [api, letterHome, linked]);
+  // B안 Phase B3-2: voicePhotoLetters 스위치 켬일 때만 최신 가족 사진·음성 편지 조회(꺼짐 시 호출 0, 실패·미수신 시 lastCheer 폴백)
+  useEffect(() => {
+    if (!voiceLetters || !letterHome || linked !== true) {
+      setFamilyLetter(null);
+      setLetterMedia({photoUrl: null, voiceUrl: null});
+      return undefined;
+    }
+    let alive = true;
+    api
+      .getParentLatestLetter()
+      .then(async res => {
+        if (!alive) {
+          return;
+        }
+        const latest = res.letter;
+        setFamilyLetter(latest);
+        if (!latest) {
+          setLetterMedia({photoUrl: null, voiceUrl: null});
+          return;
+        }
+        const [photoUrl, voiceUrl] = await Promise.all([
+          latest.photoPath ? api.getFamilyMediaUrl(latest.photoPath).catch(() => null) : Promise.resolve(null),
+          latest.voicePath ? api.getFamilyMediaUrl(latest.voicePath).catch(() => null) : Promise.resolve(null),
+        ]);
+        if (alive) {
+          setLetterMedia({photoUrl, voiceUrl});
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setFamilyLetter(null);
+          setLetterMedia({photoUrl: null, voiceUrl: null});
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [api, voiceLetters, letterHome, linked]);
+  const markLetterRead = useCallback(
+    (letterId: string) => {
+      if (!voiceLetters || markedLetterIdsRef.current.has(letterId)) {
+        return;
+      }
+      markedLetterIdsRef.current.add(letterId);
+      api.markFamilyLettersRead([letterId]).catch(() => {
+        markedLetterIdsRef.current.delete(letterId);
+      });
+    },
+    [api, voiceLetters],
+  );
   const week = useWeekStamps(api, linked, done.length);
   // 단계 체크 모션: 단계를 마치고 위 화면이 닫히는 전환이 끝난 뒤 그 행의 ✓ 만(처음 열 때는 움직이지 않는다)
   const [justDone, setJustDone] = useState<StepName | null>(null);
@@ -341,7 +399,19 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
             <Button kind="secondary" size="inline" label={syncError.button} onPress={sync} />
           </View>
         ) : null,
-        letterHome && !all ? <FamilyLetterHero key="letter" cheer={lastCheer} preview={preview} /> : null,
+        letterHome && !all ? (
+          <FamilyLetterHero
+            key="letter"
+            cheer={lastCheer}
+            preview={preview}
+            familyLetter={voiceLetters ? familyLetter : null}
+            photoUrl={voiceLetters ? letterMedia.photoUrl : null}
+            voiceUrl={voiceLetters ? letterMedia.voiceUrl : null}
+            onMarkRead={voiceLetters ? markLetterRead : undefined}
+            onVoiceReply={voiceLetters && !preview && consented ? () => setVoiceReplyOpen(true) : undefined}
+            voiceReplyButtonRef={voiceReplyButtonRef}
+          />
+        ) : null,
         /* 첫날 해님 인사 카드 1개(V1, 알림 안내는 첫 도장 뒤 N1). 200%는 인사 둘째 줄 '하나씩 차례로 해요'를 카드 밖 제목으로(시안 200% 보드) */
         firstGreeting ? (
           <View key="greet" testID="first-greeting" style={styles.greet} accessible accessibilityLabel={large ? copy.connect.greeting : `${copy.connect.greeting}, ${c.greeting}`}>
@@ -368,7 +438,19 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
         // 미연결 완료(11-7 #18): 가족에게 언제 보이는지 둘째 줄
         all && preview ? <Text key="done-sub" role="body">{c.done_unlinked_sub}</Text> : null,
         // 완료 복귀 화면에서는 완료 제목(course-done-head)이 320×640 200% 첫 화면 접힘선 안에 먼저 보이고, 편지 카드는 바로 아래에 둔다
-        letterHome && all ? <FamilyLetterHero key="letter" cheer={lastCheer} preview={preview} /> : null,
+        letterHome && all ? (
+          <FamilyLetterHero
+            key="letter"
+            cheer={lastCheer}
+            preview={preview}
+            familyLetter={voiceLetters ? familyLetter : null}
+            photoUrl={voiceLetters ? letterMedia.photoUrl : null}
+            voiceUrl={voiceLetters ? letterMedia.voiceUrl : null}
+            onMarkRead={voiceLetters ? markLetterRead : undefined}
+            onVoiceReply={voiceLetters && !preview && consented ? () => setVoiceReplyOpen(true) : undefined}
+            voiceReplyButtonRef={voiceReplyButtonRef}
+          />
+        ) : null,
         // 찍은 날이 0이면 도장 줄을 숨긴다(빈 칸 7개는 정보가 없고 '아직'으로 읽힘, 감사 M1)
         showWeekStrip() && days ? <WeekStampStrip key="week" testID="course-week" days={days} /> : null,
         ...steps.map((s, i) => {
@@ -467,7 +549,23 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   const foldViewport = nowStep && (decided?.step === nowStep ? decided.scrolled : offBeforeDecide) ? 0 : viewH;
 
   return (
-    <DsScreen variant="step" header={header(kstDateLine())} dock={dock} onViewport={setViewH} scrollRef={five ? scrollRef : undefined}>
+    <DsScreen
+      variant="step"
+      header={header(kstDateLine())}
+      dock={dock}
+      onViewport={setViewH}
+      scrollRef={five ? scrollRef : undefined}
+      tail={
+        voiceLetters && !preview && consented ? (
+          <VoiceReplySheet
+            visible={voiceReplyOpen}
+            api={api}
+            consented={consented}
+            onClose={() => setVoiceReplyOpen(false)}
+            returnFocusRef={voiceReplyButtonRef}
+          />
+        ) : undefined
+      }>
       {/* P8: 연결된 어르신에게 온 읽지 않은 응원(미연결 열람은 묻지 않음). V1: 첫 인사가 보이는 첫 P3 에서는 묻지 않고 첫 단계 뒤에 */}
       <CheerDialog api={api} enabled={!preview && greetingDecided && !firstGreeting} returnFocusRef={titleRef} onCheerUpdated={setLastCheer} />
       <FoldStack viewport={foldViewport} gap={BODY_GAP} testID="course-steps" onMeasure={five ? onRows : undefined}>

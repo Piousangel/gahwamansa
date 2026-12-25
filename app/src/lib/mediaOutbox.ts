@@ -16,6 +16,7 @@ import {
 import {accountKey, MEDIA_OUTBOX_KEY} from './accountStore';
 import {defaultStore, type KeyValueStore} from './kvStore';
 import {uuidV4} from './uuid';
+import {deleteLocalMediaFile} from '../native/mediaCache';
 
 export const OUTBOX_BACKOFF_MS = [5_000, 30_000, 120_000] as const;
 export const OUTBOX_TTL_MS = 24 * 60 * 60 * 1000;
@@ -388,9 +389,22 @@ export function createMediaOutbox(
     let expired = initial.expired;
 
     for (const candidate of due) {
+      // Phase B3-1 델타 리뷰 권고: 다건 대기열 전송 중 선행 항목 await send() 사이에 cancel/clear/만료된
+      // 후속 항목이 전송되지 않도록 await send() 직전 저장소에서 requestId 존재 여부를 1회 재확인한다.
+      const preCheck = await withTagLock(tag, async () => {
+        const current = await readPrunedLocked(tag);
+        expired += current.expired;
+        const match = current.items.find(x => x.requestId === candidate.requestId) ?? null;
+        return {item: match, expiredUris: current.expiredUris};
+      });
+      await cleanupUris(preCheck.expiredUris);
+      if (!preCheck.item) {
+        continue;
+      }
+
       let outcome: MediaOutboxSendOutcome;
       try {
-        outcome = await send(candidate);
+        outcome = await send(preCheck.item);
       } catch (err) {
         outcome = classifyMediaOutboxError(err);
       }
@@ -576,7 +590,12 @@ export function createMediaOutbox(
 let current: MediaOutbox | null = null;
 export function mediaOutbox(): MediaOutbox {
   if (!current) {
-    current = createMediaOutbox();
+    // Phase B3-2: 네이티브 캐시 삭제기(deleteLocalMediaFile)를 기본 파일 정리 핸들러로 배선
+    current = createMediaOutbox(defaultStore(), {
+      onCleanupFile: async uri => {
+        await deleteLocalMediaFile(uri);
+      },
+    });
   }
   return current;
 }

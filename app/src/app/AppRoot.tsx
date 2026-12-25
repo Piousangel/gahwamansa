@@ -35,6 +35,8 @@ import {PushHost} from './PushHost';
 import {trackOnce} from '../features/track';
 import {configureCoverQueue} from '../ui/ds/coverQueue';
 import {prefs} from '../lib/prefs';
+import {isFeatureOn} from '../lib/features';
+import {flushFamilyMediaOutbox} from '../shared/familyMediaOutbox';
 import {EMPTY_PICKS, fiveStepsActive, useFiveSteps, type CoursePicks} from '../features/course/fiveSteps';
 import type {PassOnKey} from '../api/contract/fiveSteps';
 
@@ -175,6 +177,23 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
     });
     return () => sub.remove();
   }, [who, load]);
+
+  // B안 Phase B3-2: 앱 포그라운드('active') 복귀 시 오프라인 가족 미디어 아웃박스 자동 플러시
+  // (voicePhotoLetters 스위치가 켜지고 로그인된 상태일 때만 동작 — 꺼져 있으면 호출 0)
+  useEffect(() => {
+    if (who !== 'parent' && who !== 'child') {
+      return;
+    }
+    if (isFeatureOn('voicePhotoLetters')) {
+      flushFamilyMediaOutbox(api).catch(() => {});
+    }
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active' && isFeatureOn('voicePhotoLetters')) {
+        flushFamilyMediaOutbox(api).catch(() => {});
+      }
+    });
+    return () => sub.remove();
+  }, [who, api]);
 
   const value = useMemo(
     () => ({
