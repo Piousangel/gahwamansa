@@ -1,7 +1,7 @@
 // push-daily 단위 테스트. 실행: node --test supabase/functions/_shared/push.test.mts (Node 23.6+ 타입 제거 실행)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMessage, classifyFcmError, getAccessToken, runDaily, runEvents, safeEqual, sendAll, ANDROID_CHANNEL_ID, type Target } from './push.mts';
+import { buildMessage, classifyFcmError, EVENT_PUSH_DEFAULTS, getAccessToken, runDaily, runEvents, safeEqual, sendAll, ANDROID_CHANNEL_ID, type Target } from './push.mts';
 
 const copy = { title: '가화만사성', body: '오늘의 사진이 왔어요' };
 const t1: Target = { profile_id: 'p1', token: 'tok1', platform: 'android' };
@@ -228,4 +228,83 @@ test('runEvents: 종류별로 결과를 기록한다', async () => {
   const r = await runEvents({ rpc, serviceAccount: sa, fetchFn });
   assert.equal(r.status, 'done');
   assert.deepEqual(calls, ['push_events_claim', 'push_record:cheer_arrived', 'push_record:parent_connected']);
+});
+
+test('buildMessage(0073 B3-1): family_letter·parent_voice_reply 분기·채널·기본 문구·PII/금지어 0', () => {
+  const letterDefault = buildMessage({ profile_id: 'parent-secret-id', token: 'tok_p', platform: 'android', kind: 'family_letter' }, null);
+  assert.deepEqual(letterDefault.message.notification, {
+    title: EVENT_PUSH_DEFAULTS.family_letter!.title,
+    body: EVENT_PUSH_DEFAULTS.family_letter!.body,
+  });
+  assert.equal(letterDefault.message.android.notification.channel_id, 'cheer');
+  assert.deepEqual(letterDefault.message.data, { kind: 'family_letter' });
+  assert.ok(!JSON.stringify(letterDefault).includes('parent-secret-id'), 'profile_id는 메시지에 노출되지 않는다');
+
+  const voiceDefault = buildMessage({ profile_id: 'child-secret-id', token: 'tok_c', platform: 'android', kind: 'parent_voice_reply' }, null);
+  assert.deepEqual(voiceDefault.message.notification, {
+    title: EVENT_PUSH_DEFAULTS.parent_voice_reply!.title,
+    body: EVENT_PUSH_DEFAULTS.parent_voice_reply!.body,
+  });
+  assert.equal(voiceDefault.message.android.notification.channel_id, 'family');
+  assert.deepEqual(voiceDefault.message.data, { kind: 'parent_voice_reply' });
+  assert.ok(!JSON.stringify(voiceDefault).includes('child-secret-id'), 'profile_id는 메시지에 노출되지 않는다');
+
+  const serverOverride = buildMessage({
+    profile_id: 'c1',
+    token: 'tok_c2',
+    platform: 'android',
+    kind: 'parent_voice_reply',
+    channel: 'family',
+    title: '엄마의 목소리가 왔어요',
+    body: '앨범에서 엄마의 목소리를 들어 보세요',
+  }, null);
+  assert.deepEqual(serverOverride.message.notification, {
+    title: '엄마의 목소리가 왔어요',
+    body: '앨범에서 엄마의 목소리를 들어 보세요',
+  });
+  assert.deepEqual(serverOverride.message.data, { kind: 'parent_voice_reply' });
+
+  // 죄책감·의료·감시·광고 금지어 0 검증
+  const BANNED = /아직|못 ?했|미완료|\d+일째|틀렸|치매|치료|예방|진단|호전|감시|이상 ?감지|안부|안전|혜택|할인|이벤트|무료|유료|쿠폰|적립|포인트|경품|광고|다시 ?오세요/;
+  for (const [k, def] of Object.entries(EVENT_PUSH_DEFAULTS)) {
+    assert.ok(def, k);
+    assert.ok(def.title.length <= 30, `${k} title <= 30`);
+    assert.ok(def.body.length <= 60, `${k} body <= 60`);
+    assert.equal(BANNED.test(`${def.title} ${def.body}`), false, `${k} 금지어 없음`);
+  }
+});
+
+test('runEvents(0073 B3-1): family_letter·parent_voice_reply를 종류별로 발송·기록한다', async () => {
+  const { sa } = await makeServiceAccount();
+  const targets: Target[] = [
+    { profile_id: 'a1', token: 'ta', platform: 'android', kind: 'family_letter', channel: 'cheer' },
+    { profile_id: 'c1', token: 'tc', platform: 'android', kind: 'parent_voice_reply', channel: 'family' },
+  ];
+  const f = fakeRpc({ window_open: true, targets });
+  const calls: string[] = [];
+  const payloads: unknown[] = [];
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    calls.push(name + (args.p_kind ? ':' + args.p_kind : ''));
+    return f.rpc(name === 'push_events_claim' ? 'push_daily_claim' : name, args);
+  };
+  const fetchFn = (async (url: string, init?: RequestInit) => {
+    if (url.includes('oauth2')) return new Response(JSON.stringify({ access_token: 'at' }));
+    payloads.push(JSON.parse(String(init?.body)));
+    return new Response('{}');
+  }) as unknown as typeof fetch;
+  const r = await runEvents({ rpc, serviceAccount: sa, fetchFn });
+  assert.equal(r.status, 'done');
+  assert.equal(r.sent, 2);
+  assert.deepEqual(calls, ['push_events_claim', 'push_record:family_letter', 'push_record:parent_voice_reply']);
+  assert.equal(payloads.length, 2);
+  assert.deepEqual(
+    (payloads as { message: { data: { kind: string }; android: { notification: { channel_id: string } } } }[]).map((p) => [
+      p.message.data.kind,
+      p.message.android.notification.channel_id,
+    ]),
+    [
+      ['family_letter', 'cheer'],
+      ['parent_voice_reply', 'family'],
+    ],
+  );
 });

@@ -1,6 +1,7 @@
-// Edge Function push-events: pg_cron 5분(0038 push_events_kick — 창 안이고 보낼 것이 있을 때만) → 여기 → FCM.
-// 응원 도착(N2, 어르신)·연결/재연결(N3, 자녀). x-cron-secret 헤더로만 연다(config.toml verify_jwt=false).
-// secrets는 push-daily와 같다: PUSH_CRON_SECRET, FCM_SERVICE_ACCOUNT, 선택 PUSH_DRY_RUN=1. 로그에 토큰·개인 id를 찍지 않는다.
+// Edge Function push-events: pg_cron 5분(0038·0052·0073 push_events_kick — 창 안이고 보낼 것이 있을 때만) → 여기 → FCM.
+// 응원 도착(N2, 어르신)·연결/재연결(N3, 자녀)·첫 답(N4, 자녀)·가족 편지(N5, family_letter, 어르신)·어르신 음성 답장(N6, parent_voice_reply, 자녀).
+// x-cron-secret 헤더로만 연다(config.toml verify_jwt=false).
+// secrets는 push-daily와 같다: PUSH_CRON_SECRET, FCM_SERVICE_ACCOUNT, 선택 PUSH_DRY_RUN=1. 로그에 토큰·개인 id·원문을 찍지 않는다.
 import { runEvents, safeEqual, type ServiceAccount } from '../_shared/push.mts';
 import { makeRpc, pickServiceKey, serviceKeyLog } from '../_shared/service.mts';
 

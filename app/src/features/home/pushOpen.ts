@@ -4,7 +4,15 @@ import {isQuietEventFailure, type EventProps} from '../../api/contract/events';
 import type {Api} from '../types';
 
 export type PushKind = NonNullable<EventProps['push_kind']>;
-const KINDS: readonly PushKind[] = ['daily', 'cheer_arrived', 'parent_connected', 'parent_reconnected', 'parent_first_answer'];
+const KINDS: readonly PushKind[] = [
+  'daily',
+  'cheer_arrived',
+  'parent_connected',
+  'parent_reconnected',
+  'parent_first_answer',
+  'family_letter',
+  'parent_voice_reply',
+];
 
 export function parsePushKind(data: unknown): PushKind | null {
   const k = data && typeof data === 'object' ? (data as {kind?: unknown}).kind : null;
@@ -36,8 +44,8 @@ export function handleChildPushOpen(api: Api, data: unknown, toAlbum: () => void
   if (kind === 'parent_connected' || kind === 'parent_reconnected') {
     skipBanner = true;
     toAlbum();
-  } else if (kind === 'parent_first_answer') {
-    toAlbum(); // 0052 연결 뒤 첫 답 알림 → 앨범(답 카드). 연결 배너와는 관계없어 건너뛰지 않는다(PR #61 리뷰 L4)
+  } else if (kind === 'parent_first_answer' || kind === 'parent_voice_reply') {
+    toAlbum(); // 0052 연결 뒤 첫 답·0073 어르신 음성 답장 알림 → 앨범. 연결 배너와는 관계없어 건너뛰지 않는다(PR #61 리뷰 L4)
   }
   return kind;
 }

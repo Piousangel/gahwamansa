@@ -15,7 +15,7 @@ export const COURSE_ORDER: {step: StepName; route: ParentStepRoute}[] = [
 ];
 
 /** 어르신 기기에서 처리할 알림인가(아니면 무시) */
-export const isParentKind = (k: PushKind) => k === 'daily' || k === 'cheer_arrived';
+export const isParentKind = (k: PushKind) => k === 'daily' || k === 'cheer_arrived' || k === 'family_letter';
 
 type ContentLike = {photo: unknown; question: unknown; completed_steps: readonly string[]} | null;
 

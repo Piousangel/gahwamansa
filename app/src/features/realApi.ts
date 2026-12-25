@@ -15,6 +15,13 @@ import {parseMyTermsStatus, parseRecordTerms} from '../api/contract/terms';
 import {parseMonth} from '../api/contract/month';
 import {parseDeleteScope, type DeleteScope} from '../api/contract/deleteScope';
 import {FOUR_STEP_COURSE_LEN, TODAY_FIVE_STEP_KEYS, parseSavePassOnResult, parseSaveRecallResult, parseTodayFiveSteps, type TodayFiveSteps} from '../api/contract/fiveSteps';
+import {
+  clampVoiceReplyDays,
+  parseChildVoiceReplies,
+  parseParentLatestLetter,
+  parseSaveParentVoiceReplyResult,
+  parseSendFamilyLetterResult,
+} from '../api/contract/familyLetters';
 import {isFeatureOn} from '../lib/features';
 import type {
   Api, ChildParent, PeekResult, ChildState, ChildSummary, CreateFamilyResult, LoginMethod, ParentHistory, RecordStepResult, RedeemResult,
@@ -605,6 +612,48 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       if (error) fail('my_terms_status', error);
       const r = parseMyTermsStatus(data);
       if (!r) throw new ServerError('my_terms_status', 'contract_mismatch');
+      return r;
+    },
+    // 0073 가족 편지·어르신 음성 답장(계약 api/contract/familyLetters.ts, 표 직접 접근 0건 — RPC 전용)
+    async sendFamilyLetter(input) {
+      const {data, error} = await sb.rpc('send_family_letter', {
+        p_parent: input.parentId,
+        p_key: input.messageKey,
+        p_photo_path: input.photoPath ?? null,
+        p_voice_path: input.voicePath ?? null,
+        p_duration_ms: input.voiceDurationMs ?? null,
+        p_request_id: input.requestId ?? null,
+      });
+      if (error) fail('send_family_letter', error);
+      const r = parseSendFamilyLetterResult(data);
+      if (!r) throw new ServerError('send_family_letter', 'contract_mismatch');
+      return r;
+    },
+    async getParentLatestLetter() {
+      const {data, error} = await sb.rpc('get_parent_latest_letter');
+      if (error) fail('get_parent_latest_letter', error);
+      const r = parseParentLatestLetter(data);
+      if (!r) throw new ServerError('get_parent_latest_letter', 'contract_mismatch');
+      return r;
+    },
+    async saveParentVoiceReply(input) {
+      const {data, error} = await sb.rpc('save_parent_voice_reply', {
+        p_voice_path: input.voicePath,
+        p_duration_ms: input.durationMs,
+        p_request_id: input.requestId ?? null,
+      });
+      if (error) fail('save_parent_voice_reply', error);
+      const r = parseSaveParentVoiceReplyResult(data);
+      if (!r) throw new ServerError('save_parent_voice_reply', 'contract_mismatch');
+      return r;
+    },
+    async getChildVoiceReplies(days) {
+      const {data, error} = await sb.rpc('get_child_voice_replies', {
+        p_days: clampVoiceReplyDays(days),
+      });
+      if (error) fail('get_child_voice_replies', error);
+      const r = parseChildVoiceReplies(data);
+      if (!r) throw new ServerError('get_child_voice_replies', 'contract_mismatch');
       return r;
     },
   };

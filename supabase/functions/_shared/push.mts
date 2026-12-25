@@ -3,7 +3,14 @@
 // 계약: 0036 push_daily_claim()(선점)·push_record(…, p_note). FCM HTTP v1(https://firebase.google.com/docs/cloud-messaging/send/v1-api).
 // 리뷰 반영(2026-11-18-push-tokens-review): M3 무효 토큰은 UNREGISTERED·message.token 오류만, 설정 오류는 즉시 중단·기록, L6 해시 비교.
 
-export type Kind = 'daily' | 'cheer_arrived' | 'parent_connected' | 'parent_reconnected' | 'parent_first_answer'; // 0052 첫 답(자녀, 채널 family)
+export type Kind =
+  | 'daily'
+  | 'cheer_arrived'
+  | 'parent_connected'
+  | 'parent_reconnected'
+  | 'parent_first_answer' // 0052 첫 답(자녀, 채널 family)
+  | 'family_letter' // 0073 자녀 → 어르신 가족 편지(채널 cheer, 원문·PII 미노출)
+  | 'parent_voice_reply'; // 0073 어르신 → 자녀 1탭 음성 답장(채널 family, 원문·PII 미노출)
 export type Target = { profile_id: string; token: string; platform: string; kind?: Kind; channel?: string; title?: string; body?: string | null };
 export type Copy = { title: string; body: string };
 export type Targets = { window_open: boolean; copy: Copy | null; targets: Target[]; excluded: number };
@@ -11,19 +18,35 @@ export type Status = 'sent' | 'failed' | 'invalid_token';
 export type Result = { profile_id: string; token: string; status: Status; kind?: Kind };
 export type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
-/** 앱 알림 채널 id(AU-04가 같은 id로 만든다): daily·cheer·family. 서버가 대상마다 channel을 주고, 없으면 daily. */
+/** 앱 알림 채널 id(AU-04가 같은 id로 만든다): daily·cheer·family. 서버가 대상마다 channel을 주고, 없으면 kind 기본·daily. */
 export const ANDROID_CHANNEL_ID = 'daily';
 
-/** FCM v1 메시지 본문. 대상의 채운 문구(없으면 copy)·채널·종류만(개인 id·번호 없음). 본문이 비면 제목만. */
+/** 0073 B3-1 푸시 이벤트 2종 기본 문구·채널(죄책감·의료·감시·광고·PII·원문 0). 서버가 채운 문구가 있으면 서버 값을 우선한다. */
+export const EVENT_PUSH_DEFAULTS: Partial<Record<Kind, { channel: 'cheer' | 'family'; title: string; body: string }>> = {
+  family_letter: {
+    channel: 'cheer',
+    title: '가족이 보낸 편지가 왔어요',
+    body: '따뜻한 편지를 열어 보세요',
+  },
+  parent_voice_reply: {
+    channel: 'family',
+    title: '가족의 목소리가 왔어요',
+    body: '앨범에서 따뜻한 목소리를 들어 보세요',
+  },
+};
+
+/** FCM v1 메시지 본문. 대상의 채운 문구(없으면 copy → 0073 이벤트 기본값)·채널·종류만(개인 id·번호·원문·미디어 경로 없음). 본문이 비면 제목만. */
 export function buildMessage(t: Target, copy: Copy | null, kind: Kind = 'daily') {
-  const title = t.title ?? copy?.title ?? '';
-  const body = t.body === undefined ? copy?.body : t.body ?? undefined;
+  const resolvedKind: Kind = t.kind ?? kind;
+  const fallback = EVENT_PUSH_DEFAULTS[resolvedKind];
+  const title = t.title ?? copy?.title ?? fallback?.title ?? '';
+  const body = t.body === undefined ? (copy?.body ?? fallback?.body) : t.body ?? undefined;
   return {
     message: {
       token: t.token,
       notification: body ? { title, body } : { title },
-      android: { priority: 'normal', notification: { channel_id: t.channel ?? ANDROID_CHANNEL_ID } },
-      data: { kind: t.kind ?? kind },
+      android: { priority: 'normal', notification: { channel_id: t.channel ?? fallback?.channel ?? ANDROID_CHANNEL_ID } },
+      data: { kind: resolvedKind },
     },
   };
 }
@@ -181,7 +204,8 @@ export type EventsSummary =
   | { status: 'done' | 'config_error'; sent: number; failed: number; invalid: number; note?: string | null };
 
 /**
- * 응원 도착(N2)·연결/재연결(N3) 실행(0038 push_events_claim). 선점(=처리 표시)은 서버가 하므로 dry-run이면 아무것도 부르지 않는다.
+ * 이벤트 푸시 실행(0038·0052·0073 push_events_claim): 응원 도착(N2)·연결/재연결(N3)·첫 답(N4)·가족 편지(N5)·어르신 음성 답장(N6).
+ * 선점(=처리 표시)은 서버가 하므로 dry-run이면 아무것도 부르지 않는다.
  * 결과는 종류별로 push_record에 남긴다. 설정 오류·OAuth 실패 처리는 일일 알림과 같다.
  */
 export async function runEvents(deps: RunDeps): Promise<EventsSummary> {

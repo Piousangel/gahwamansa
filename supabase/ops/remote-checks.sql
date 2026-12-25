@@ -6,7 +6,7 @@
 -- 반영 순서·명령: docs/team/dev-server-notes.md §18.
 with checks(check_name, ok, detail) as (
   -- 1. 마이그레이션 적용 범위
-  select '마이그레이션 최신 번호', max(version) >= '20261116000072', max(version)
+  select '마이그레이션 최신 번호', max(version) >= '20261116000073', max(version)
     from supabase_migrations.schema_migrations
   union all
   -- 2. 확장
@@ -38,9 +38,9 @@ with checks(check_name, ok, detail) as (
          (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')) = 0, null
   union all
-  select '앱 실행 가능 definer 40개(허용 목록과 같은 수, 0061 기준 — save_recall·save_pass_on)',
+  select '앱 실행 가능 definer 44개(허용 목록과 같은 수, 0073 기준 — family_letters·parent_voice_replies)',
          (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')) = 40,
+           where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute')) = 44,
          (select count(*)::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.prosecdef and has_function_privilege('authenticated', p.oid, 'execute'))
   union all
@@ -55,6 +55,23 @@ with checks(check_name, ok, detail) as (
            and not exists (select 1 from pg_policies
                             where schemaname = 'public' and tablename = 'answers' and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')),
          'false면 save_answer(넘김 거부·31일 파기) 불변식을 표 직접 쓰기로 우회할 수 있음'
+  union all
+  select 'family_letters·parent_voice_replies 직접 쓰기 불가(앱·anon, 0073)',
+         not exists (select 1 from unnest(array['authenticated', 'anon']) r(role),
+                                   unnest(array['public.family_letters', 'public.parent_voice_replies']) tbl(name),
+                                   unnest(array['insert', 'update', 'delete', 'truncate']) pr(priv)
+                      where has_table_privilege(r.role, tbl.name, pr.priv))
+           and not exists (select 1 from pg_policies
+                            where schemaname = 'public' and tablename in ('family_letters', 'parent_voice_replies')
+                              and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')),
+         'false면 0073 편지·음성 답장의 일일 한도·동의·31일 파기 불변식을 표 직접 쓰기로 우회할 수 있음'
+  union all
+  select 'family-media 비공개 버킷(512KB·m4a/jpg, 0073)',
+         exists (select 1 from storage.buckets
+                  where id = 'family-media' and not public and file_size_limit = 524288
+                    and allowed_mime_types @> array['audio/mp4', 'image/jpeg']
+                    and array_length(allowed_mime_types, 1) = 2),
+         'false면 가족 사진·음성 버킷이 공개되거나 용량·MIME 제한이 풀림'
   union all
   select 'content_questions care 열 직접 읽기 불가(앱·anon, 0065)',
          not exists (select 1 from unnest(array['authenticated', 'anon']) r(role),
