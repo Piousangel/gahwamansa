@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   DEFAULT_ROOT,
   EXPECTED_GRAPHICS,
+  GRAPHICS_EXTRA_BANNED_PATTERNS,
   charLen,
   extractMarkedBlock,
   readPngDimensions,
@@ -14,7 +15,6 @@ import {
 } from './check-play-dday-kit.mjs';
 
 function makeMinimalPng(width, height) {
-  // 최소 유효 PNG 헤더 + 10KB 이상 패딩으로 치수 검사 테스트 픽스처 생성
   const buf = Buffer.alloc(12_000, 0);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
   buf.writeUInt32BE(13, 8);
@@ -36,24 +36,44 @@ test('현재 저장소 D-Day 10분 턴키 키트 전수 검증 PASS', () => {
 });
 
 test('extractMarkedBlock 및 charLen 정확 동작', () => {
-  const md = '<!-- play:title:start -->\n```\n가화만사성\n```\n<!-- play:title:end -->';
+  const md = '<!-- play:title:start -->\n```\n가화만사성 - 부모님과 옛날 사진 이야기\n```\n<!-- play:title:end -->';
   const val = extractMarkedBlock(md, 'play:title');
-  assert.equal(val, '가화만사성');
-  assert.equal(charLen(val), 5);
+  assert.equal(val, '가화만사성 - 부모님과 옛날 사진 이야기');
+  assert.equal(charLen(val), 22);
 });
 
-test('scanBanned는 의료 단정어·죄책감·스트릭 금지어를 정확히 검출한다', () => {
+test('scanBanned는 의료 단정어·죄책감·스트릭·압박어(매일)·시간 약속(하루 N·N초)·가드레일 금지어를 정확히 차단한다', () => {
+  const cases = [
+    ['치매 예방에 좋습니다.', '금지어(치매)'],
+    ['아직 안 하셨나요? 3일째입니다.', '금지어(아직)'],
+    ['틀렸어요. 미완료 상태입니다.', '금지어(틀렸)'],
+    ['매일 아침 보내세요.', '압박어(매일)'],
+    ['하루 3분만 써 보세요.', '미검증 시간 약속(하루 N)'],
+    ['카톡 3초 만에 연결됩니다.', '미검증 시간 약속(N초)'],
+    ['효도 앱으로 부모님 안부와 안심을 챙겨요.', '가드레일 금지어(효도)'],
+    ['실버 케어와 두뇌 기억력 훈련을 돕습니다.', '가드레일 금지어(실버)'],
+  ];
+  for (const [sample, expectedTag] of cases) {
+    const hits = scanBanned(sample, 'sample.md');
+    assert.ok(
+      hits.some((h) => h.includes(expectedTag)),
+      `누락된 차단(${expectedTag}) -> ${hits.join('; ')}`,
+    );
+  }
+});
+
+test('그래픽 전용 추가 가드레일은 개발 스펙 용어·특정 날짜·미출시 기능·발신자 표기를 차단한다', () => {
   const sample = [
-    '안전한 문장입니다.',
-    '치매 예방에 좋습니다.',
-    '아직 안 하셨나요? 3일째입니다.',
-    '틀렸어요. 미완료 상태입니다.',
+    '7:1+ 고대비 한지 화면',
+    '오늘 · 12월 25일',
+    '엄마의 목소리 답장',
+    '보낸 이 · 큰딸',
   ].join('\n');
-  const hits = scanBanned(sample, 'sample.md');
-  assert.ok(hits.length >= 6, `검출 개수 부족: ${hits.length}`);
+  const hits = scanBanned(sample, 'render.py', GRAPHICS_EXTRA_BANNED_PATTERNS);
+  assert.equal(hits.length, 4, `기대 4건, 실제 ${hits.length}: ${hits.join('; ')}`);
 });
 
-test('글자 수 초과·치수 불일치·금지어 주입 시 runChecks 실패 반환', () => {
+test('글자 수 초과·치수 불일치·금지어 주입·미사용 PNG 잔존 시 runChecks 실패 반환', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-dday-kit-test-'));
   try {
     fs.mkdirSync(path.join(tmpDir, 'docs/release/store-graphics'), { recursive: true });
@@ -62,7 +82,7 @@ test('글자 수 초과·치수 불일치·금지어 주입 시 runChecks 실패
 
     fs.writeFileSync(
       path.join(tmpDir, 'docs/release/FAMILY-TODAY-APK-GUIDE.md'),
-      'API_MODE=fake eigocuecmaapxnmhttwj voicePhotoLetters scripts/build-staging.sh Q1 Q10\n',
+      'API_MODE=fake eigocuecmaapxnmhttwj voicePhotoLetters scripts/build-staging.sh ParentSettings.tsx ChildAppInfo.tsx Q1 Q10\n',
     );
     fs.writeFileSync(
       path.join(tmpDir, 'docs/release/PLAY-DDAY-10MIN-CLOSED-TEST-KIT.md'),
@@ -74,7 +94,7 @@ test('글자 수 초과·치수 불일치·금지어 주입 시 runChecks 실패
         '<!-- play:title:end -->',
         '<!-- play:short-desc:start -->',
         '```',
-        '짧은 설명',
+        '매일 하루 3분 카톡 3초 연결 효도 앱',
         '```',
         '<!-- play:short-desc:end -->',
         '<!-- play:full-desc:start -->',
@@ -87,7 +107,7 @@ test('글자 수 초과·치수 불일치·금지어 주입 시 runChecks 실패
         '출시 노트',
         '```',
         '<!-- play:release-notes:end -->',
-        '건강 기능 없음 RECORD_AUDIO Android System Photo Picker READ_MEDIA_IMAGES delete_my_account 31일 scripts/build-production.sh',
+        '건강 기능 없음 RECORD_AUDIO Android System Photo Picker READ_MEDIA_IMAGES delete_my_account 31일 scripts/build-production.sh 0072 0073 0074',
       ].join('\n'),
     );
     fs.writeFileSync(
@@ -100,18 +120,26 @@ test('글자 수 초과·치수 불일치·금지어 주입 시 runChecks 실패
       'APP_ENV=staging\nAPI_MODE=real\nSUPABASE_PROJECT_REF=eigocuecmaapxnmhttwj\n',
     );
 
-    // 의도적으로 잘못된 치수(800x600) 생성
     for (const spec of EXPECTED_GRAPHICS) {
       const w = spec.file === 'feature-graphic-1024x500.png' ? 800 : spec.width;
       const h = spec.file === 'feature-graphic-1024x500.png' ? 600 : spec.height;
       fs.writeFileSync(path.join(tmpDir, 'docs/release/store-graphics', spec.file), makeMinimalPng(w, h));
     }
+    fs.writeFileSync(
+      path.join(tmpDir, 'docs/release/store-graphics/phone-03-voice-reply-15s.png'),
+      makeMinimalPng(1080, 1920),
+    );
 
     const bad = runChecks(tmpDir);
     assert.equal(bad.ok, false);
     assert.ok(bad.errors.some((e) => e.includes('글자 수 초과')));
+    assert.ok(bad.errors.some((e) => e.includes('압박어(매일)')));
+    assert.ok(bad.errors.some((e) => e.includes('미검증 시간 약속(하루 N)')));
+    assert.ok(bad.errors.some((e) => e.includes('미검증 시간 약속(N초)')));
+    assert.ok(bad.errors.some((e) => e.includes('가드레일 금지어(효도)')));
     assert.ok(bad.errors.some((e) => e.includes('금지어(치매)')));
     assert.ok(bad.errors.some((e) => e.includes('치수 불일치')));
+    assert.ok(bad.errors.some((e) => e.includes('미사용 구버전 PNG 잔존')));
 
     const dims = readPngDimensions(path.join(tmpDir, 'docs/release/store-graphics/feature-graphic-1024x500.png'));
     assert.equal(dims.width, 800);

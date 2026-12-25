@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BANNED_WORDS as PREFLIGHT_BANNED_WORDS } from './day0-play-preflight.mjs';
 
 const THIS_FILE = fs.realpathSync(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(path.dirname(THIS_FILE), '..');
@@ -20,7 +21,12 @@ export const PLAY_LIMITS = {
   releaseNotes: { marker: 'play:release-notes', label: 'Play 출시 노트', max: 500 },
 };
 
-export const BANNED_PATTERNS = [
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// day0-play-preflight.mjs의 guardrails 금지어 목록을 단일 원천으로 통합 + 압박어·미검증 시간 약속·앱 금지어 통합
+export const CORE_BANNED_PATTERNS = [
   { label: '금지어(치매)', re: /치매/ },
   { label: '금지어(예방)', re: /예방/ },
   { label: '금지어(치료)', re: /치료/ },
@@ -36,13 +42,31 @@ export const BANNED_PATTERNS = [
   { label: '금지어(일째)', re: /일째/ },
   { label: '금지어(틀렸)', re: /틀렸/ },
   { label: '판단어(취향·좋아하시·알아서·마음 가는)', re: /취향|좋아하시|알아서|마음 ?가는/ },
+  { label: '압박어(매일)', re: /매일/ },
+  { label: '미검증 시간 약속(하루 N)', re: /하루\s*\d/ },
+  { label: '미검증 시간 약속(N초)', re: /\d+\s*초/ },
+];
+
+export const PREFLIGHT_BANNED_PATTERNS = PREFLIGHT_BANNED_WORDS.map((word) => ({
+  label: `가드레일 금지어(${word})`,
+  re: new RegExp(escapeRegExp(word)),
+}));
+
+export const BANNED_PATTERNS = [...CORE_BANNED_PATTERNS, ...PREFLIGHT_BANNED_PATTERNS];
+
+export const GRAPHICS_EXTRA_BANNED_PATTERNS = [
+  { label: '개발 스펙 용어(7:1·고대비)', re: /7\s*:\s*1|고대비|WCAG/i },
+  { label: '특정 기념일 날짜(12월 25일)', re: /12월\s*25일/ },
+  { label: 'v1 미출시 기능(목소리 답장)', re: /목소리\s*답장|눌러서\s*말하기/ },
+  { label: '실제 앱 미존재 발신자 표기(보낸 이)', re: /보낸\s*이/ },
+  { label: '스토어·자녀 화면 금지어(어르신)', re: /어르신/ },
 ];
 
 export const EXPECTED_GRAPHICS = [
   { file: 'feature-graphic-1024x500.png', width: 1024, height: 500 },
   { file: 'phone-01-family-letter-home.png', width: 1080, height: 1920 },
-  { file: 'phone-02-big-screen-3min.png', width: 1080, height: 1920 },
-  { file: 'phone-03-voice-reply-15s.png', width: 1080, height: 1920 },
+  { file: 'phone-02-big-photo-read.png', width: 1080, height: 1920 },
+  { file: 'phone-03-easy-choice.png', width: 1080, height: 1920 },
   { file: 'phone-04-child-album-home.png', width: 1080, height: 1920 },
   { file: 'phone-05-weekly-album-share.png', width: 1080, height: 1920 },
   { file: 'phone-06-easy-connect-privacy.png', width: 1080, height: 1920 },
@@ -81,12 +105,13 @@ export function readPngDimensions(filePath) {
   return { width, height, bytes: buf.length };
 }
 
-export function scanBanned(content, relPath) {
+export function scanBanned(content, relPath, extraPatterns = []) {
   const hits = [];
+  const patterns = [...BANNED_PATTERNS, ...extraPatterns];
   const lines = content.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    for (const { label, re } of BANNED_PATTERNS) {
+    for (const { label, re } of patterns) {
       if (re.test(line)) {
         hits.push(`${relPath}:${i + 1} ${label}: ${line.trim().slice(0, 80)}`);
       }
@@ -152,29 +177,26 @@ export function runChecks(root = DEFAULT_ROOT) {
     }
   }
 
-  // 2. 3개 핵심 파일 전수 금지어 0건 검증
-  for (const [rel, text] of [
-    [apkGuideRel, apkGuide],
-    [playKitRel, playKit],
-    [renderScriptRel, renderScript],
+  // 2. 3개 핵심 파일 전수 통합 금지어 0건 검증 (day0-play-preflight 금지어 + 압박어/시간약속 포함)
+  for (const [rel, text, extra] of [
+    [apkGuideRel, apkGuide, []],
+    [playKitRel, playKit, []],
+    [renderScriptRel, renderScript, GRAPHICS_EXTRA_BANNED_PATTERNS],
   ]) {
-    const hits = scanBanned(text, rel);
+    const hits = scanBanned(text, rel, extra);
     summary.bannedHits += hits.length;
     errors.push(...hits);
   }
 
-  // 3. 스토어 그래픽 스크립트 추가 안전 검증 (어르신 0건, 이모지 0건, AI 고지 포함)
-  if (/어르신/.test(renderScript)) {
-    errors.push(`${renderScriptRel}: 스토어 그래픽 스크립트에 '어르신' 단어가 포함되어 있습니다`);
-  }
+  // 3. 스토어 그래픽 스크립트 추가 안전 검증 (이모지 0건, AI 고지 포함)
   if (EMOJI_RE.test(renderScript)) {
-    errors.push(`${renderScriptRel}: AppleSDGothicNeo 두부 방지를 위해 이모지 문자를 사용할 수 없습니다`);
+    errors.push(`${renderScriptRel}: 두부 방지를 위해 이모지 문자를 사용할 수 없습니다`);
   }
   if (!renderScript.includes('AI가 만든 그림·실제 장소가 아니에요')) {
     errors.push(`${renderScriptRel}: 필수 AI 그림 고지 문구가 누락되었습니다`);
   }
 
-  // 4. 필수 섹션·안전 경계 포함 여부 확인
+  // 4. 필수 섹션·안전 경계·마이그레이션 최신화 포함 여부 확인
   const playKitRequiredSnippets = [
     '건강 기능 없음',
     'RECORD_AUDIO',
@@ -183,6 +205,9 @@ export function runChecks(root = DEFAULT_ROOT) {
     'delete_my_account',
     '31일',
     'scripts/build-production.sh',
+    '0072',
+    '0073',
+    '0074',
   ];
   for (const snippet of playKitRequiredSnippets) {
     if (!playKit.includes(snippet)) {
@@ -195,6 +220,8 @@ export function runChecks(root = DEFAULT_ROOT) {
     'eigocuecmaapxnmhttwj',
     'voicePhotoLetters',
     'scripts/build-staging.sh',
+    'ParentSettings.tsx',
+    'ChildAppInfo.tsx',
     'Q1',
     'Q10',
   ];
@@ -212,8 +239,16 @@ export function runChecks(root = DEFAULT_ROOT) {
     errors.push('app/env/staging.env: SUPABASE_PROJECT_REF=eigocuecmaapxnmhttwj 확인 실패');
   }
 
-  // 6. 스토어 그래픽 7장 존재 및 정확 치수 검증
+  // 6. 스토어 그래픽 7장 존재 및 정확 치수 검증 (+ 구버전 미사용 파일 잔존 차단)
   const graphicsDir = path.join(root, 'docs/release/store-graphics');
+  const expectedNames = new Set(EXPECTED_GRAPHICS.map((g) => g.file));
+  if (fs.existsSync(graphicsDir)) {
+    for (const entry of fs.readdirSync(graphicsDir)) {
+      if (entry.endsWith('.png') && !expectedNames.has(entry)) {
+        errors.push(`미사용 구버전 PNG 잔존: docs/release/store-graphics/${entry}`);
+      }
+    }
+  }
   for (const spec of EXPECTED_GRAPHICS) {
     const filePath = path.join(graphicsDir, spec.file);
     if (!fs.existsSync(filePath)) {
@@ -262,13 +297,13 @@ function main() {
         console.log(`- ${cfg.label}: ${info.chars} / ${info.max}자`);
       }
     }
-    console.log(`- 금지어 검출: ${bannedHits}건`);
+    console.log(`- 통합 금지어 검출: ${bannedHits}건`);
     console.log(`- 스토어 그래픽 검증: ${graphics.length} / ${EXPECTED_GRAPHICS.length}장`);
     for (const g of graphics) {
       console.log(`  · ${g.file}: ${g.width}x${g.height} (${g.bytes} bytes)`);
     }
     if (result.ok) {
-      console.log('PASS: 모든 글자 수 상한 · 금지어 0건 · 7장 치수 검증 통과');
+      console.log('PASS: 모든 글자 수 상한 · 통합 금지어 0건 · 7장 치수 검증 통과');
     } else {
       console.error('FAIL:');
       for (const err of result.errors) {
