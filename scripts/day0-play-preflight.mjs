@@ -124,6 +124,9 @@ const PUBLISHED_STATIC_FILES = new Set([
   'c/index.html',
   'c/platform.js',
   'join/index.html',
+  'img/og-join.png',
+  'img/parent-preview.png',
+  'js/recruit-utm.js',
 ]);
 
 function stripAllowedLegalDisclaimers(text) {
@@ -468,16 +471,37 @@ function checkExternalTesterKit(rootDir) {
   };
 }
 
+function checkJoinAllowedScripts(html) {
+  const errors = [];
+  const networkFound = html.match(INVITE_NETWORK_RE) || [];
+  if (networkFound.length > 0) {
+    errors.push(`외부 자원·네트워크 호출 검출: ${networkFound.join(' | ')}`);
+  }
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  for (const m of scripts) {
+    const attrs = m[1] || '';
+    const body = (m[2] || '').trim();
+    const isAllowedSelfUtm =
+      /\bsrc="\.\.\/js\/recruit-utm\.js"/.test(attrs) &&
+      /\bdefer\b/.test(attrs) &&
+      body === '';
+    if (!isAllowedSelfUtm) {
+      errors.push(`허용되지 않은 스크립트 검출: ${m[0].slice(0, 80)}`);
+    }
+  }
+  return errors;
+}
+
 function checkJoinHtmlInvariants(html, { isRendered = false } = {}) {
   const errors = [];
   const externalFound = [
     ...(html.match(JOIN_EXTERNAL_TAG_RE) || []),
     ...(html.match(JOIN_EXTERNAL_CSS_RE) || []),
-    ...(html.match(JOIN_SCRIPT_RE) || []),
   ];
   if (externalFound.length > 0) {
     errors.push(`외부 자원·스크립트 검출: ${externalFound.join(' | ')}`);
   }
+  errors.push(...checkJoinAllowedScripts(html));
 
   const visible = visibleHtmlText(html);
   const bannedHits = scanBanned(visible);
@@ -558,6 +582,14 @@ function checkJoinSource(rootDir) {
   } else {
     const html = fs.readFileSync(joinPath, 'utf8');
     errors.push(...checkJoinHtmlInvariants(html, { isRendered: false }));
+  }
+  const utmPath = path.join(rootDir, 'site/js/recruit-utm.js');
+  if (fs.existsSync(utmPath)) {
+    const utmSrc = fs.readFileSync(utmPath, 'utf8');
+    const bad = utmSrc.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [];
+    if (bad.length > 0) {
+      errors.push(`site/js/recruit-utm.js 금지 API 검출: ${bad.join(', ')}`);
+    }
   }
   return {
     id: 'join_source_guardrails',

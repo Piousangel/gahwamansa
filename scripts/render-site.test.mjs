@@ -48,6 +48,10 @@ test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에
   assert.equal(join.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, '').match(/\{[^{}]*\}/g), null);
   assert.ok(join.includes('href="https://forms.example.com/abc?x=1&amp;y=2"'), '신청서 링크가 href 에 들어감');
   assert.ok(!fs.existsSync(path.join(dir, 'join/page.test.js')));
+  assert.ok(fs.existsSync(path.join(dir, 'img/og-join.png')), 'site/img/og-join.png 가 복사됨');
+  assert.ok(fs.existsSync(path.join(dir, 'img/parent-preview.png')), 'site/img/parent-preview.png 가 복사됨');
+  assert.ok(fs.existsSync(path.join(dir, 'js/recruit-utm.js')), 'site/js/recruit-utm.js 가 복사됨');
+  assert.ok(!fs.existsSync(path.join(dir, 'js/recruit-utm.test.mjs')), '테스트 파일은 복사되지 않음');
 });
 
 test('신청 페이지는 빈칸이 하나라도 남으면 게시하지 않고, 법률 문서 게시는 막지 않는다', () => {

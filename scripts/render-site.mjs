@@ -168,6 +168,15 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     fs.writeFileSync(path.join(outDir, rel), r.html);
   }
   fs.copyFileSync(path.join(SITE, 'style.css'), path.join(outDir, 'style.css'));
+  if (fs.existsSync(path.join(SITE, 'img'))) {
+    fs.cpSync(path.join(SITE, 'img'), path.join(outDir, 'img'), { recursive: true });
+  }
+  if (fs.existsSync(path.join(SITE, 'js'))) {
+    fs.cpSync(path.join(SITE, 'js'), path.join(outDir, 'js'), {
+      recursive: true,
+      filter: (p) => !/\.test\.m?js$/.test(p),
+    });
+  }
   fs.cpSync(path.join(SITE, 'c'), path.join(outDir, 'c'), {
     recursive: true,
     filter: (p) => !p.endsWith('.test.js'),

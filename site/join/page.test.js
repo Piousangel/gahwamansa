@@ -1,6 +1,6 @@
 // 테스터 모집 페이지 점검: node site/join/page.test.js
-// 1) 외부 자원 금지(/c 와 같은 규칙): 방문자 IP·UA가 제3자에게 가지 않게. 사용자가 누르는 <a href>는 허용.
-// 2) 마케팅 가드레일 금지어(docs/team/marketing/guardrails.md §1) — 보이는 글에서만 센다(주석·style 제외).
+// 1) 외부 자원 금지(/c 와 같은 규칙): 방문자 IP·UA가 제3자에게 가지 않게. 사용자가 누르는 <a href>와 자체 무쿠키 스크립트(../js/recruit-utm.js)만 허용.
+// 2) 마케팅 가드레일 금지어(docs/team/marketing/guardrails.md §1) — 보이는 글 및 OG 메타에서 검사.
 // 3) 신청 버튼은 빈칸(신청서 링크)을 가리킨다 — scripts/render-site.mjs 가 https 주소로 채우고, 비면 게시하지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -9,22 +9,45 @@ const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 
 const tagAttr = /<(?!a[\s>])[a-z][^>]*?\b(?:src|srcset|href|action|poster|data|formaction)\s*=\s*["']?\s*(?:https?:)?\/\/[^\s"'>]*/gi;
 const cssExternal = /@import|url\(\s*["']?\s*(?:https?:)?\/\//gi;
-const other = /<script\b|http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b|new\s+Image\b/gi;
-const found = [...(html.match(tagAttr) || []), ...(html.match(cssExternal) || []), ...(html.match(other) || [])];
-a.deepStrictEqual(found, [], '외부 자원·스크립트: ' + found.join(' | '));
+const networkOrRefresh = /http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b|new\s+Image\b/gi;
+const found = [...(html.match(tagAttr) || []), ...(html.match(cssExternal) || []), ...(html.match(networkOrRefresh) || [])];
+a.deepStrictEqual(found, [], '외부 자원·네트워크 호출: ' + found.join(' | '));
+
+// 스크립트는 자체 무쿠키 ../js/recruit-utm.js (defer, 빈 본문) 1개만 허용(인라인 스크립트 0건)
+const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+a.strictEqual(scriptTags.length, 1, '자체 무쿠키 recruit-utm.js 스크립트 1개만 포함해야 함');
+a.ok(/\bsrc="\.\.\/js\/recruit-utm\.js"/.test(scriptTags[0][1]) && /\bdefer\b/.test(scriptTags[0][1]), '스크립트는 ../js/recruit-utm.js defer 이어야 함');
+a.strictEqual(scriptTags[0][2].trim(), '', '인라인 스크립트 금지');
+
+// CSP script-src 'self' 및 default-src 'none' 확인
+a.ok(/<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self';/.test(html), 'CSP script-src self 선언 필요');
+
+// 자체 UTM 스크립트 무쿠키·무네트워크 검증
+const utmJsPath = path.join(__dirname, '../js/recruit-utm.js');
+a.ok(fs.existsSync(utmJsPath), 'site/js/recruit-utm.js 파일이 존재해야 함');
+const utmJs = fs.readFileSync(utmJsPath, 'utf8');
+a.deepStrictEqual(
+  utmJs.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [],
+  [],
+  'recruit-utm.js 는 쿠키·네트워크·스토리지·innerHTML 을 사용할 수 없음',
+);
 
 const visible = html
   .replace(/<!--[\s\S]*?-->/g, '')
   .replace(/<style[\s\S]*?<\/style>/g, '')
+  .replace(/<script[\s\S]*?<\/script>/g, '')
   .replace(/<[^>]+>/g, ' ');
+const metaContent = [...html.matchAll(/<meta\b[^>]*\bcontent="([^"]*)"/gi)].map((m) => m[1]).join(' ');
+const copySurface = `${visible} ${metaContent}`;
+
 const banned = [
   '효도', '불효', '후회하기 전에', '안부', '안심', '실시간', '지켜', '했는지 확인', '소식 없음', '연속',
   '치매', '두뇌', '뇌 건강', '인지 기능', '기억력', '노인', '깜빡', '잘하셨어요', '숙제', '귀여워',
-  '무조건', '평생', '1위', '효과 보장', '돌봄', '실버', '케어',
+  '무조건', '평생', '1위', '효과 보장', '돌봄', '실버', '케어', '매일',
 ];
-const hits = banned.filter((w) => visible.includes(w));
+const hits = banned.filter((w) => copySurface.includes(w));
 a.deepStrictEqual(hits, [], '가드레일 금지어: ' + hits.join(', '));
-a.ok(!/치료|예방/.test(visible), '의료·효능 금지 표현(치료·예방) 금지');
+a.ok(!/치료|예방|하루\s*\d|\d+\s*초|\d+일째/.test(copySurface), '의료·효능·시간 약속·연속 압박 표현 금지');
 
 const buttons = [...html.matchAll(/<a class="btn" href="([^"]*)"/g)].map((m) => m[1]);
 a.ok(buttons.length >= 1, '신청 버튼이 있어야 함');
@@ -32,6 +55,19 @@ a.ok(buttons.every((h) => h === '{신청서 링크}'), '신청 버튼은 모두 
 
 a.ok(/<meta name="robots" content="noindex">/.test(html), '검색에 올리지 않음');
 a.ok(/<meta name="referrer" content="no-referrer">/.test(html), '리퍼러 비전송');
+
+// OG / Twitter 공유 메타 & 정적 이미지 존재 검증
+a.ok(/<meta property="og:type" content="website">/.test(html), 'og:type 메타 필요');
+a.ok(/<meta property="og:title" content="[^"]+">/.test(html), 'og:title 메타 필요');
+a.ok(/<meta property="og:description" content="[^"]+">/.test(html), 'og:description 메타 필요');
+a.ok(/<meta property="og:image" content="https:\/\/gahwamansa\.com\/img\/og-join\.png">/.test(html), 'og:image 메타 필요');
+a.ok(/<meta property="og:image:width" content="1200">/.test(html), 'og:image:width 1200 필요');
+a.ok(/<meta property="og:image:height" content="630">/.test(html), 'og:image:height 630 필요');
+a.ok(/<meta name="twitter:card" content="summary_large_image">/.test(html), 'twitter:card 메타 필요');
+a.ok(fs.existsSync(path.join(__dirname, '../img/og-join.png')), 'site/img/og-join.png 파일이 존재해야 함');
+a.ok(fs.existsSync(path.join(__dirname, '../img/parent-preview.png')), 'site/img/parent-preview.png 파일이 존재해야 함');
+a.ok(/<figure class="preview">[\s\S]*?<img src="\.\.\/img\/parent-preview\.png"[^>]*\balt="[^"]{10,}"/.test(html), '첫 화면 실앱 미리보기 figure 및 접근성 alt 필요');
+
 a.ok(/만 19세 이상/.test(visible), '성인만 모집 고지(guardrails §4)');
 a.ok(/30일 안에 지워요/.test(visible), '지우는 때 고지(guardrails §4)');
 // 국외 이전·거부권 고지(개인정보 보호법 제28조의8 공개 항목, CHANGES.md LG-12 거부 문장): 보관 나라 빈칸이 비면 게시되지 않는다
