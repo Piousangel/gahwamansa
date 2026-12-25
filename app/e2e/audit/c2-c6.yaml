@@ -37,9 +37,9 @@ tags:
     timeout: 10000
 - tapOn: '지난 날'
 - scrollUntilVisible:
-    element: '이야기 주제 추천.*'
+    element: '가족 영구 보관함.*'
     direction: DOWN
-- tapOn: '이야기 주제 추천.*'
+- tapOn: '가족 영구 보관함.*'
 - extendedWaitUntil:
     visible: '관심 있어요'
     timeout: 10000

@@ -195,3 +195,16 @@ test('B안 토스 시니어 오인지 ④: 교정된 핵심 안내·행동 버�
   const questions = actionTexts.filter(([, text]) => /\?\s*$/.test(text));
   expect(questions).toEqual([]);
 });
+
+test('Studio OS v5 Wave 3 paid.* 문구: 의료·감시·불효·인질극·어르신 금지어 0건 및 핵심 신뢰 약속 포함', () => {
+  const paidEntries = all.filter(([p]) => p.startsWith('paid.') && !p.startsWith('paid._'));
+  expect(paidEntries.length).toBeGreaterThanOrEqual(15);
+  const PAID_FORBIDDEN = /치매|치료|예방|진단|호전|기억력|인지 ?기능|감시|추적|불효|후회|안심|자동 ?결제|무료 ?체험|어르신/;
+  const hits = paidEntries.filter(([, s]) => PAID_FORBIDDEN.test(s));
+  expect(hits).toEqual([]);
+  expect(copy.paid.parent_promise).toContain('부모님 화면은 평생 0원');
+  expect(copy.paid.parent_promise).toMatch(/광고와 결제창이 절대 뜨지 않아요/);
+  expect(copy.paid.free_save_body).toMatch(/31일이 지나기 전에.*누구나 무료로 휴대폰에 직접 저장/);
+  expect(copy.paid.benefit_vault_title).toContain('영구 보관함');
+  expect(copy.paid.benefit_album_title).toContain('월간 PDF 가족 앨범');
+});
