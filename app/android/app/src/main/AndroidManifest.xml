@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 알림(AU-04): Android 13 이상 런타임 권한. 요청은 N1 '알려 주세요'(어르신)·C3 '알림 켜기'(자녀)에서만, 앱 시작 때 묻지 않는다 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- B안 Phase B3-2: 1탭 15초 음성 답장·목소리 응원 녹음 전용 런타임 권한. 녹음 버튼 첫 탭 시에만 요청(사전 요청 0). 저장소 권한은 일절 추가하지 않는다(System Photo Picker) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
       android:name=".MainApplication"

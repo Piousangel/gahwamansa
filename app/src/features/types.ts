@@ -9,6 +9,7 @@ import type {MonthItem} from '../api/contract/month';
 import type {CourseStep, SavePassOnResult, SaveRecallResult, TodayFiveSteps, PassOnKey} from '../api/contract/fiveSteps';
 import type {
   FamilyLetter,
+  FamilyMediaMime,
   ParentLatestLetter,
   ParentVoiceReply,
   SaveParentVoiceReplyInput,
@@ -20,12 +21,20 @@ export type {DeleteScope};
 export type {MonthItem};
 export type {
   FamilyLetter,
+  FamilyMediaMime,
   ParentLatestLetter,
   ParentVoiceReply,
   SaveParentVoiceReplyInput,
   SaveParentVoiceReplyResult,
   SendFamilyLetterInput,
   SendFamilyLetterResult,
+};
+
+export type UploadFamilyMediaInput = {
+  localUri: string;
+  mimeType: FamilyMediaMime;
+  sizeBytes: number;
+  objectId?: string;
 };
 
 // 서버 RPC 형태와 맞춤 (리드 확인: 2026-11-17)
@@ -108,7 +117,7 @@ export const isOffline = (e: unknown): boolean => e instanceof OfflineError;
 // 서버가 응답한 오류. code 는 Postgres 오류 코드(예: P0001 = raise exception, 42501 = 권한 없음),
 // reason 은 서버가 raise 한 예외 이름(예: 'consent_required'). 판별은 부분 문자열이 아니라 이 둘로 한다.
 export class ServerError extends Error {
-  constructor(what: string, public reason: string, public code?: string) {
+  constructor(what: string, public reason: string, public code?: string, public status?: number) {
     super(`${what}: ${reason}`);
   }
 }
@@ -201,4 +210,7 @@ export interface Api {
   markFamilyLettersRead(ids: string[] | null): Promise<number>;
   saveParentVoiceReply(input: SaveParentVoiceReplyInput): Promise<SaveParentVoiceReplyResult>;
   getChildVoiceReplies(days?: number): Promise<ParentVoiceReply[]>;
+  // B안 Phase B3-2: Private Storage(family-media) 업로드 및 Signed URL 발급(voicePhotoLetters 기본 꺼짐 시 호출 0)
+  uploadFamilyMedia(input: UploadFamilyMediaInput): Promise<{path: string}>;
+  getFamilyMediaUrl(path: string): Promise<string | null>;
 }

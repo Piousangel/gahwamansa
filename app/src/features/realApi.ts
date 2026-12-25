@@ -17,8 +17,14 @@ import {parseDeleteScope, type DeleteScope} from '../api/contract/deleteScope';
 import {FOUR_STEP_COURSE_LEN, TODAY_FIVE_STEP_KEYS, parseSavePassOnResult, parseSaveRecallResult, parseTodayFiveSteps, type TodayFiveSteps} from '../api/contract/fiveSteps';
 import {
   clampVoiceReplyDays,
+  FAMILY_MEDIA_BUCKET,
   FAMILY_PHOTO_MIME,
   FAMILY_VOICE_MIME,
+  isFamilyMediaMime,
+  isFamilyPhotoPath,
+  isFamilyVoicePath,
+  isMediaSizeOk,
+  isUuid,
   mimeTypeForFamilyMediaPath,
   parseChildVoiceReplies,
   parseMarkFamilyLettersRead,
@@ -27,6 +33,7 @@ import {
   parseSendFamilyLetterResult,
 } from '../api/contract/familyLetters';
 import {isFeatureOn} from '../lib/features';
+import {uuidV4} from '../lib/uuid';
 import type {
   Api, ChildParent, PeekResult, ChildState, ChildSummary, CreateFamilyResult, LoginMethod, ParentHistory, RecordStepResult, RedeemResult,
   SendCheerResult, StepName, TodayContent,
@@ -690,6 +697,96 @@ export function createRealApi(sb: SupabaseClient, social?: SocialAuth, platform:
       const r = parseChildVoiceReplies(data);
       if (!r) throw new ServerError('get_child_voice_replies', 'contract_mismatch');
       return r;
+    },
+    async uploadFamilyMedia(input) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        throw new ServerError('upload_family_media', 'feature_disabled');
+      }
+      if (!isFamilyMediaMime(input.mimeType) || !isMediaSizeOk(input.sizeBytes) || !input.localUri.trim()) {
+        throw new ServerError('upload_family_media', 'invalid_media_path');
+      }
+      const {data: sess, error: sessErr} = await sb.auth.getSession();
+      if (sessErr) fail('upload_family_media', sessErr);
+      const uid = sess.session?.user?.id;
+      if (!uid) {
+        throw new ServerError('upload_family_media', 'auth_required');
+      }
+      const {data: prof, error: profErr} = await sb
+        .from('profiles')
+        .select('id, family_id')
+        .eq('user_id', uid)
+        .maybeSingle();
+      if (profErr) fail('upload_family_media', profErr);
+      if (!prof || !isUuid(prof.id) || !isUuid(prof.family_id)) {
+        throw new ServerError('upload_family_media', 'profile_required');
+      }
+      const objectId = input.objectId && isUuid(input.objectId) ? input.objectId : uuidV4();
+      const ext = input.mimeType === FAMILY_PHOTO_MIME ? 'jpg' : 'm4a';
+      const path = `${prof.family_id}/${prof.id}/${objectId}.${ext}`;
+      let body: ArrayBuffer;
+      try {
+        const resp = await fetch(input.localUri);
+        if (!resp.ok) {
+          throw new ServerError('upload_family_media', 'invalid_media_path', undefined, 404);
+        }
+        body = await resp.arrayBuffer();
+      } catch (err) {
+        if (err instanceof ServerError) {
+          throw err;
+        }
+        // M-2: 로컬 임시 파일 유실·읽기 실패는 재시도로 복구 불가 → 영구 실패(invalid_media_path)로 정규화
+        throw new ServerError('upload_family_media', 'invalid_media_path');
+      }
+      if (!isMediaSizeOk(body.byteLength)) {
+        throw new ServerError('upload_family_media', 'invalid_media_size', undefined, 413);
+      }
+      const {error: upErr} = await sb.storage.from(FAMILY_MEDIA_BUCKET).upload(path, body, {
+        contentType: input.mimeType,
+        upsert: false,
+      });
+      if (upErr) {
+        const rawStatus =
+          (upErr as {statusCode?: string | number; status?: number}).statusCode ??
+          (upErr as {status?: number}).status;
+        const httpStatus =
+          typeof rawStatus === 'number'
+            ? rawStatus
+            : typeof rawStatus === 'string' && /^\d+$/.test(rawStatus)
+              ? Number(rawStatus)
+              : undefined;
+        const alreadyExists = httpStatus === 409 || /already exists|duplicate/i.test(upErr.message ?? '');
+        if (!alreadyExists) {
+          // M-2: Storage 4xx(408·429 제외)는 HTTP status 와 도메인 영구 사유를 보존해 mediaOutbox 가 permanent 로 판정하게 한다
+          if (httpStatus !== undefined && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 408 && httpStatus !== 429) {
+            const msg = upErr.message ?? '';
+            const permanentReason =
+              httpStatus === 413
+                ? 'invalid_media_size'
+                : httpStatus === 403 && /consent/i.test(msg)
+                  ? 'consent_required'
+                  : 'invalid_media_path';
+            throw new ServerError('upload_family_media', permanentReason, undefined, httpStatus);
+          }
+          if (httpStatus !== undefined && (httpStatus === 408 || httpStatus === 429 || httpStatus >= 500)) {
+            throw new ServerError('upload_family_media', upErr.message ?? 'storage_retry', undefined, httpStatus);
+          }
+          fail('upload_family_media', upErr as SbError);
+        }
+      }
+      return {path};
+    },
+    async getFamilyMediaUrl(path) {
+      if (!isFeatureOn('voicePhotoLetters')) {
+        return null;
+      }
+      if (!isFamilyPhotoPath(path) && !isFamilyVoicePath(path)) {
+        return null;
+      }
+      const {data, error} = await sb.storage.from(FAMILY_MEDIA_BUCKET).createSignedUrl(path, 3600);
+      if (error || !data?.signedUrl) {
+        return null;
+      }
+      return data.signedUrl;
     },
   };
 }

@@ -9,6 +9,7 @@ import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.bumojasik.app.haptic.HapticPackage
 import com.bumojasik.app.invite.InvitePackage
+import com.bumojasik.app.media.FamilyMediaPackage
 import com.bumojasik.app.push.PushPackage
 import com.bumojasik.app.splash.SplashPackage
 
@@ -27,6 +28,8 @@ class MainApplication : Application(), ReactApplication {
           add(HapticPackage())
           // 알림 채널 3개(daily·cheer·family)·앱 알림 상태·채널 설정 열기(AU-04, 권한 없음)
           add(PushPackage())
+          // B안 Phase B3-2: 1탭 15초 음성 녹음·저장소 권한 0 System Photo Picker 경량 모듈
+          add(FamilyMediaPackage())
         },
     )
   }
