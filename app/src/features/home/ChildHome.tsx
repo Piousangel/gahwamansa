@@ -54,8 +54,7 @@ import {getChildConversationChipsForAnswer, getStampSummary} from '../../shared/
 import {getTodayGreetingStamp, subscribeGreetingStamp} from '../../shared/greetingStampStore';
 import {ChildCheerSheet, type CheerSheetTab} from './ChildCheerSheet';
 import {
-  getLatestParentVoiceReply,
-  getWeekParentVoiceRepliesByDate,
+  getChildParentVoiceRepliesBundle,
   type ResolvedParentVoiceReply,
 } from './parentVoiceReplies';
 import {WeeklyAlbumCardSheet, WeeklyAlbumEntry} from './WeeklyAlbumCard';
@@ -98,7 +97,7 @@ function buildWeekFamilyDays(
   list: ChildParent[],
   voiceByDate: Record<string, ResolvedParentVoiceReply>,
   sentLetterDates: ReadonlySet<string>,
-  todayStampLabel: string,
+  todayStampLabel: string | null,
 ): WeekFamilyDay[] {
   const kst = new Date(Date.now() + 9 * 3600e3);
   const todayIdx = (kst.getUTCDay() + 6) % 7;
@@ -130,8 +129,8 @@ function buildWeekFamilyDays(
     const summary = match
       ? `${dayLabel}요일 · ${match.choiceLabel}${match.care ? ` — ${match.care}` : ''}`
       : isToday && todayLatest
-        ? `${dayLabel}요일 · ${todayLatest.choiceLabel} · ${todayStampLabel}`
-        : isToday
+        ? `${dayLabel}요일 · ${todayLatest.choiceLabel}${todayStampLabel ? ` · ${todayStampLabel}` : ''}`
+        : isToday && todayStampLabel
           ? `${dayLabel}요일 · ${todayStampLabel}`
           : h.week_empty_body;
 
@@ -143,7 +142,7 @@ function buildWeekFamilyDays(
       hasPlay,
       hasChildLetter,
       hasParentVoice,
-      stampBadge: isToday ? todayStampLabel : null,
+      stampBadge: isToday && todayStampLabel ? todayStampLabel : null,
       choiceLabel,
       promptShort: match?.promptShort ?? null,
       careHint,
@@ -201,7 +200,10 @@ export function ChildHome() {
     () => getTodayGreetingStamp(todayYmd),
     () => getTodayGreetingStamp(todayYmd),
   );
-  const todayStamp = getStampSummary(todayStampId ?? 'fresh');
+  // L4: 실사용(realApi)에서는 도장 미설정 시 가짜 '상쾌해요' 배지를 띄우지 않고 생략(데모/fakeApi 모드에서만 시드 폴백 유지)
+  const isDemoApi = '__dev' in api;
+  const effectiveStampId = todayStampId ?? (isDemoApi ? 'fresh' : null);
+  const todayStampBadge = effectiveStampId ? getStampSummary(effectiveStampId).childToneBadge : null;
   const [voiceReplies, setVoiceReplies] = useState<Record<string, ResolvedParentVoiceReply>>({});
   const [voiceRepliesByDate, setVoiceRepliesByDate] = useState<Record<string, ResolvedParentVoiceReply>>({});
   const {busy: making, begin: beginMaking, end: endMaking} = useBusyLatch(); // 같은 틱 두 번 누름(중복 번호 발급·이전 번호 무효화) 차단(AP-14)
@@ -238,7 +240,7 @@ export function ChildHome() {
     }
   };
 
-  // B안 Phase B3-2 + v7 7일 타임라인: voicePhotoLetters 스위치 켬일 때만 어르신 음성 답장 조회(꺼짐 시 호출 0)
+  // B안 Phase B3-2 + v7 L2: voicePhotoLetters 켬일 때 1회 RPC·중복 URL 제거로 byParent/byDate 함께 파생
   useEffect(() => {
     if (!voiceLetters || !info) {
       setVoiceReplies({});
@@ -246,15 +248,19 @@ export function ChildHome() {
       return undefined;
     }
     let alive = true;
-    Promise.all([
-      getLatestParentVoiceReply(api).catch(() => ({})),
-      getWeekParentVoiceRepliesByDate(api, 7).catch(() => ({})),
-    ]).then(([byParent, byDate]) => {
-      if (alive) {
-        setVoiceReplies(byParent);
-        setVoiceRepliesByDate(byDate);
-      }
-    });
+    getChildParentVoiceRepliesBundle(api, 7)
+      .then(({byParent, byDate}) => {
+        if (alive) {
+          setVoiceReplies(byParent);
+          setVoiceRepliesByDate(byDate);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setVoiceReplies({});
+          setVoiceRepliesByDate({});
+        }
+      });
     return () => {
       alive = false;
     };
@@ -303,8 +309,8 @@ export function ChildHome() {
   );
   const visiblePromptChips = showAllPrompts ? promptChips : promptChips.slice(0, 2);
   const weekDays = useMemo(
-    () => (hasAnswer ? buildWeekFamilyDays(list, voiceRepliesByDate, sentLetterDates, todayStamp.childToneBadge) : []),
-    [hasAnswer, list, voiceRepliesByDate, sentLetterDates, todayStamp.childToneBadge],
+    () => (hasAnswer ? buildWeekFamilyDays(list, voiceRepliesByDate, sentLetterDates, todayStampBadge) : []),
+    [hasAnswer, list, voiceRepliesByDate, sentLetterDates, todayStampBadge],
   );
   const gazetteCuts = useMemo<GazetteStoryCut[]>(() => {
     const monthItems = list.flatMap(p => (p.shared && Array.isArray(p.month) ? p.month : [])).slice(0, 4);
@@ -369,12 +375,34 @@ export function ChildHome() {
       if (quickReactedIds[parent.parentId]) {
         return;
       }
+      const hadLetterToday = sentLetterDates.has(todayYmd);
+      const rollback = () => {
+        setQuickReactedIds(prev => {
+          const next = {...prev};
+          delete next[parent.parentId];
+          return next;
+        });
+        if (!hadLetterToday) {
+          setSentLetterDates(prev => {
+            if (!prev.has(todayYmd)) {
+              return prev;
+            }
+            const next = new Set(prev);
+            next.delete(todayYmd);
+            return next;
+          });
+        }
+      };
       hapticConfirm();
       setQuickReactedIds(prev => ({...prev, [parent.parentId]: true}));
       markLetterSentToday();
-      send('warm_day', [parent]);
+      send('warm_day', [parent], {
+        toastText: withTitle(h.quick_react_toast, parent.title),
+        onUndo: rollback,
+        onFail: rollback,
+      });
     },
-    [quickReactedIds, markLetterSentToday, send],
+    [quickReactedIds, sentLetterDates, todayYmd, markLetterSentToday, send],
   );
 
   const handleInviteSibling = useCallback(async () => {
@@ -486,7 +514,7 @@ export function ChildHome() {
                         parent={p}
                         withHeader={many}
                         voiceReply={voiceLetters ? voiceReplies[p.parentId] ?? null : null}
-                        statusBadge={todayStamp.childToneBadge}
+                        statusBadge={todayStampBadge}
                         reacted={!!quickReactedIds[p.parentId]}
                         onQuickReact={reachable.length > 0 && p.connected && p.parentId ? () => handleQuickReact(p) : undefined}
                         onQuickVoiceReply={
@@ -580,6 +608,9 @@ export function ChildHome() {
                   pauseLabel={c.voice_reply.pause}
                   loadingLabel={c.voice_reply.loading}
                   errorLabel={c.voice_reply.play_failed}
+                  autoPlay
+                  closeLabel={copy.dismiss.close}
+                  onClose={() => setSelectedDayVoice(null)}
                   testID="child-home-week-voice-card"
                 />
               </View>
@@ -621,6 +652,7 @@ export function ChildHome() {
             markLetterSentToday();
             send(k, reachable);
           }}
+          onMediaSent={markLetterSentToday}
           returnFocusRef={cheerButton}
         />
       ) : (
@@ -677,7 +709,7 @@ function AnswerCard({
   parent: ChildParent;
   withHeader: boolean;
   voiceReply?: ResolvedParentVoiceReply | null;
-  statusBadge: string;
+  statusBadge: string | null;
   reacted?: boolean;
   onQuickReact?: () => void;
   onQuickVoiceReply?: () => void;
@@ -812,11 +844,13 @@ function AnswerCard({
         <Text role="sub" tone="muted">
           {headShown}
         </Text>
-        <View style={styles.statusPill} testID="child-home-status-pill">
-          <Text role="sub" tone="done">
-            {statusBadge}
-          </Text>
-        </View>
+        {statusBadge ? (
+          <View style={styles.statusPill} testID="child-home-status-pill">
+            <Text role="sub" tone="done">
+              {statusBadge}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={compact ? styles.heroCol : styles.heroRow}>

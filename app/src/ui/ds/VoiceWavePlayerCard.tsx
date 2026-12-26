@@ -44,6 +44,11 @@ export type VoiceWavePlayerCardProps = {
   /** 어르신 카드 내 1탭 테라코타 답장 CTA (선택) */
   replyLabel?: string;
   onReply?: () => void;
+  /** 마운트·sourceUri 변경 시 즉시 재생 시작(예: 7일 타임라인 '바로 듣기') */
+  autoPlay?: boolean;
+  /** 인라인 닫기 버튼 (제공 시 정지 후 onClose 호출) */
+  closeLabel?: string;
+  onClose?: () => void;
   testID?: string;
 };
 
@@ -96,6 +101,9 @@ export function VoiceWavePlayerCard({
   onFirstPlay,
   replyLabel,
   onReply,
+  autoPlay = false,
+  closeLabel,
+  onClose,
   testID = 'voice-wave-card',
 }: VoiceWavePlayerCardProps) {
   const ctxAudience = useAudience();
@@ -105,6 +113,7 @@ export function VoiceWavePlayerCard({
   const largeFont = fontScale >= 1.5;
   const playerRef = useRef<VoicePlayer | null>(null);
   const firstPlayedRef = useRef<string | null>(null);
+  const autoPlayedRef = useRef<string | null>(null);
   const demoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [state, setState] = useState<VoicePlayerState>({status: 'idle', positionMs: 0, durationMs});
   const [loudOn, setLoudOn] = useState(false);
@@ -201,6 +210,59 @@ export function VoiceWavePlayerCard({
     }
   };
 
+  const startDemoPlayback = (durMs: number, slow: boolean) => {
+    if (demoTimerRef.current) {
+      clearInterval(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
+    setState(prev => ({...prev, status: 'playing', durationMs: durMs}));
+    const stepMs = Math.round(250 * (slow ? 0.85 : 1.0));
+    demoTimerRef.current = setInterval(() => {
+      setState(prev => {
+        const nextPos = prev.positionMs + stepMs;
+        if (nextPos >= durMs) {
+          if (demoTimerRef.current) {
+            clearInterval(demoTimerRef.current);
+            demoTimerRef.current = null;
+          }
+          return {status: 'idle', positionMs: 0, durationMs: durMs};
+        }
+        return {status: 'playing', positionMs: nextPos, durationMs: durMs};
+      });
+    }, 250);
+  };
+
+  useEffect(() => {
+    if (!autoPlay || !sourceUri) {
+      return;
+    }
+    if (autoPlayedRef.current === sourceUri) {
+      return;
+    }
+    autoPlayedRef.current = sourceUri;
+    if (firstPlayedRef.current !== sourceUri) {
+      firstPlayedRef.current = sourceUri;
+      onFirstPlay?.();
+    }
+    if (isBundledDemo) {
+      startDemoPlayback(durationMs, slowOn);
+    } else {
+      playerRef.current?.setRate?.(slowOn ? 0.85 : 1.0);
+      playerRef.current?.setVolume?.(1.0);
+      playerRef.current?.play(sourceUri, durationMs).catch(() => {});
+    }
+  }, [autoPlay, sourceUri, durationMs, isBundledDemo, slowOn, onFirstPlay]);
+
+  const handleClose = () => {
+    if (demoTimerRef.current) {
+      clearInterval(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
+    playerRef.current?.stop().catch(() => {});
+    setState(prev => ({...prev, status: 'idle', positionMs: 0}));
+    onClose?.();
+  };
+
   const togglePlay = () => {
     if (!sourceUri || loading) {
       return;
@@ -217,21 +279,7 @@ export function VoiceWavePlayerCard({
         }
         setState(prev => ({...prev, status: 'paused'}));
       } else {
-        setState(prev => ({...prev, status: 'playing', durationMs: totalMs}));
-        const stepMs = Math.round(250 * (slowOn ? 0.85 : 1.0));
-        demoTimerRef.current = setInterval(() => {
-          setState(prev => {
-            const nextPos = prev.positionMs + stepMs;
-            if (nextPos >= totalMs) {
-              if (demoTimerRef.current) {
-                clearInterval(demoTimerRef.current);
-                demoTimerRef.current = null;
-              }
-              return {status: 'idle', positionMs: 0, durationMs: totalMs};
-            }
-            return {status: 'playing', positionMs: nextPos, durationMs: totalMs};
-          });
-        }, 250);
+        startDemoPlayback(totalMs, slowOn);
       }
       return;
     }
@@ -312,6 +360,16 @@ export function VoiceWavePlayerCard({
             {keepAllChildren(timeText)}
           </RNText>
         </View>
+        {onClose && closeLabel ? (
+          <Pressable
+            testID={`${testID}-close`}
+            accessibilityRole="button"
+            accessibilityLabel={closeLabel}
+            onPress={handleClose}
+            style={styles.closeBtn}>
+            <Icon name="icon-close" size={18} color={ds.color.inkSub} />
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -569,5 +627,16 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontWeight: '700',
+  },
+  closeBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: 22,
+    backgroundColor: ds.color.card,
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
 });

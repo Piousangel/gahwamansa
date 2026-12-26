@@ -53,6 +53,7 @@ export type ChildCheerSheetProps = {
   targets: ChildParent[];
   onClose: () => void;
   onSelectTextCheer: (key: (typeof CHILD_CHEER_KEYS)[number]) => void;
+  onMediaSent?: () => void;
   returnFocusRef: RefObject<unknown>;
   /** 초기 선택 탭 (기본 'text', 10초 사진·목소리 보내기 및 대화 소재 넣기에서 'photo'/'voice' 지정) */
   initialTab?: CheerSheetTab;
@@ -67,6 +68,7 @@ export function ChildCheerSheet({
   targets,
   onClose,
   onSelectTextCheer,
+  onMediaSent,
   returnFocusRef,
   initialTab = 'text',
   voiceScriptPrompt = null,
@@ -364,12 +366,14 @@ export function ChildCheerSheet({
         queuedUriRef.current = media.uri;
         setPhoto(null);
         setRecorded(null);
+        onMediaSent?.();
         onClose();
         show({text: withTitle(l.sent, titleLabel)});
       } else if (res.status === 'queued') {
         queuedUriRef.current = media.uri;
         setPhoto(null);
         setRecorded(null);
+        onMediaSent?.();
         onClose();
         show({text: withTitle(l.queued_offline, titleLabel)});
       } else {
@@ -388,7 +392,7 @@ export function ChildCheerSheet({
         setSending(false);
       }
     }
-  }, [api, caption, onClose, sending, show, tab, targetId, targets]);
+  }, [api, caption, onClose, onMediaSent, sending, show, tab, targetId, targets]);
 
   const footer =
     tab === 'photo' ? (

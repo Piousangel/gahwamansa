@@ -31,6 +31,58 @@ export function pickLatestVoiceRepliesByDate(replies: readonly ParentVoiceReply[
   return map;
 }
 
+export type ChildParentVoiceRepliesBundle = {
+  byParent: Record<string, ResolvedParentVoiceReply>;
+  byDate: Record<string, ResolvedParentVoiceReply>;
+};
+
+/**
+ * 최근 7일 어르신 음성 답장을 1회 RPC 호출로 조회해
+ * 어르신별 최신(byParent) + 날짜별 최신(byDate) 맵을 중복 URL 발급 없이 함께 파생한다.
+ */
+export async function getChildParentVoiceRepliesBundle(
+  api: Pick<Api, 'getChildVoiceReplies' | 'getFamilyMediaUrl'>,
+  days = 7,
+): Promise<ChildParentVoiceRepliesBundle> {
+  const replies = await api.getChildVoiceReplies(days);
+  const latestByParent = pickLatestVoiceRepliesByParent(replies);
+  const latestByDate = pickLatestVoiceRepliesByDate(replies);
+  const uniquePaths = new Set<string>();
+  for (const r of Object.values(latestByParent)) {
+    uniquePaths.add(r.voicePath);
+  }
+  for (const r of Object.values(latestByDate)) {
+    uniquePaths.add(r.voicePath);
+  }
+  if (uniquePaths.size === 0) {
+    return {byParent: {}, byDate: {}};
+  }
+  const urlMap = new Map<string, string>();
+  await Promise.all(
+    [...uniquePaths].map(async voicePath => {
+      const url = await api.getFamilyMediaUrl(voicePath).catch(() => null);
+      if (url) {
+        urlMap.set(voicePath, url);
+      }
+    }),
+  );
+  const byParent: Record<string, ResolvedParentVoiceReply> = {};
+  for (const [parentId, reply] of Object.entries(latestByParent)) {
+    const url = urlMap.get(reply.voicePath);
+    if (url) {
+      byParent[parentId] = {reply, url};
+    }
+  }
+  const byDate: Record<string, ResolvedParentVoiceReply> = {};
+  for (const [sessionDate, reply] of Object.entries(latestByDate)) {
+    const url = urlMap.get(reply.voicePath);
+    if (url) {
+      byDate[sessionDate] = {reply, url};
+    }
+  }
+  return {byParent, byDate};
+}
+
 /**
  * 최근 7일 어르신 음성 답장 중 각 어르신의 최신 1건과 Signed URL을 조회한다.
  */
@@ -38,25 +90,8 @@ export async function getLatestParentVoiceReply(
   api: Pick<Api, 'getChildVoiceReplies' | 'getFamilyMediaUrl'>,
   days = 7,
 ): Promise<Record<string, ResolvedParentVoiceReply>> {
-  const replies = await api.getChildVoiceReplies(days);
-  const latestByParent = pickLatestVoiceRepliesByParent(replies);
-  const entries = Object.entries(latestByParent);
-  if (entries.length === 0) {
-    return {};
-  }
-  const resolved = await Promise.all(
-    entries.map(async ([parentId, reply]) => {
-      const url = await api.getFamilyMediaUrl(reply.voicePath).catch(() => null);
-      return url ? ([parentId, {reply, url}] as const) : null;
-    }),
-  );
-  const out: Record<string, ResolvedParentVoiceReply> = {};
-  for (const item of resolved) {
-    if (item) {
-      out[item[0]] = item[1];
-    }
-  }
-  return out;
+  const {byParent} = await getChildParentVoiceRepliesBundle(api, days);
+  return byParent;
 }
 
 /**
@@ -67,23 +102,6 @@ export async function getWeekParentVoiceRepliesByDate(
   api: Pick<Api, 'getChildVoiceReplies' | 'getFamilyMediaUrl'>,
   days = 7,
 ): Promise<Record<string, ResolvedParentVoiceReply>> {
-  const replies = await api.getChildVoiceReplies(days);
-  const latestByDate = pickLatestVoiceRepliesByDate(replies);
-  const entries = Object.entries(latestByDate);
-  if (entries.length === 0) {
-    return {};
-  }
-  const resolved = await Promise.all(
-    entries.map(async ([sessionDate, reply]) => {
-      const url = await api.getFamilyMediaUrl(reply.voicePath).catch(() => null);
-      return url ? ([sessionDate, {reply, url}] as const) : null;
-    }),
-  );
-  const out: Record<string, ResolvedParentVoiceReply> = {};
-  for (const item of resolved) {
-    if (item) {
-      out[item[0]] = item[1];
-    }
-  }
-  return out;
+  const {byDate} = await getChildParentVoiceRepliesBundle(api, days);
+  return byDate;
 }

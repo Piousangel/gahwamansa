@@ -81,8 +81,9 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
     [gap],
   );
   const oneLine = Number(roleText('bodyLg', audience).style.lineHeight ?? 0) * fontScale; // 글자 확대만큼 줄 높이도 커진다
-  const fitH = !large && measure ? photoFit(viewport, measure.photoTop, gap, measure.notice, measure.q0 ?? oneLine) : undefined;
-  const frame = photoFrame(boxW || Math.max(0, winW - ds.space.screenX[audience] * 2), aspect, winH, fitH);
+  const innerBoxW = Math.max(0, (boxW || Math.max(0, winW - ds.space.screenX[audience] * 2)) - PHOTO_MATTE_CHROME.x);
+  const fitH = !large && measure ? photoFit(viewport, measure.photoTop + PHOTO_MATTE_CHROME.y, gap, measure.notice, measure.q0 ?? oneLine) : undefined;
+  const frame = photoFrame(innerBoxW, aspect, winH, fitH);
   // 100%라도 질문이 길어 '읽어 주세요'가 첫 화면에 못 들면 설명 줄을 읽어 주세요 아래로(200% 순서, 시안 '질문·읽어 주세요가 첫 화면')
   // 정한 순서는 그 화면 크기·배율에서만 유지(창이 바뀌면 다시 잰다)
   const fit = `${viewport}|${large}`;
@@ -228,6 +229,8 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
 /** P4 배치 값 한 곳. 사진 틀 크기는 photoFrame(원본 비율, 오너 S25 11-24 — 옛 고정 높이 124/88/80 폐기). 본문 간격 8 / 6.
  *  시안의 질문 사이 2(100%)는 쓰지 않는다: 질문을 문장마다 접힘 단위로 나눠 본문 간격(8)을 쓴다(위 주석) */
 export const P4_LAYOUT = {gap: {base: 8, large: 6}} as const;
+/** v7 L1: photoMatte 외곽 프레임(padding 8×2 + 좌우 border 1.5×2 ≈ 20dp, 상하 padding 16 + border 1.5 + bottomLip 4 ≈ 22dp) */
+export const PHOTO_MATTE_CHROME = {x: 20, y: 22} as const;
 
 // 사진(시안 ds4c): 둘레 카드·테두리 없이 반경 22 + 그림자. 본문 간격은 P4_LAYOUT.gap — FoldStack gap
 const styles = StyleSheet.create({

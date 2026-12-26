@@ -7,7 +7,7 @@ import {Image, StyleSheet, Text as RNText, useWindowDimensions, View, type Image
 import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useReduceMotion} from '../motion';
 import {useAudience} from './audience';
-import {ds, roleText} from './roles';
+import {ds} from './roles';
 import {Text} from './Text';
 
 export type PolaroidPhotoCardProps = {
@@ -71,8 +71,12 @@ export function PolaroidPhotoCard({
     );
   }
 
-  const chipStyle = roleText('sub', audience).style;
   const photoRatioStyle = aspect === '16/10' ? styles.photo16x10 : styles.photo4x3;
+  const chipTextSizeStyle = compactSpread
+    ? styles.glassChipTextSpread
+    : audience === 'elder'
+      ? styles.glassChipTextElder
+      : styles.glassChipTextChild;
   return (
     <View
       testID={`${testID}-wrap`}
@@ -96,13 +100,7 @@ export function PolaroidPhotoCard({
             <RNText
               {...koreanTextProps}
               maxFontSizeMultiplier={1.5}
-              style={[
-                styles.glassChipText,
-                {
-                  fontSize: compactSpread ? 12 : audience === 'elder' ? Math.max(20, Number(chipStyle.fontSize ?? 20)) : 13,
-                  lineHeight: compactSpread ? 16 : audience === 'elder' ? 26 : 18,
-                },
-              ]}>
+              style={[styles.glassChipText, chipTextSizeStyle]}>
               {keepAllChildren(glassChip)}
             </RNText>
           </View>
@@ -193,6 +191,18 @@ const styles = StyleSheet.create({
   glassChipText: {
     color: ds.color.onAction,
     fontWeight: '700',
+  },
+  glassChipTextSpread: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  glassChipTextElder: {
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  glassChipTextChild: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   captionBox: {
     paddingHorizontal: 4,
