@@ -147,17 +147,19 @@ export function MonthlyGazetteSheet({
 
   const renderPage = (pageCuts: readonly GazetteStoryCut[], masthead: string, pageId: string, showFoot = false) => (
     <View style={styles.page} testID={`${testID}-${pageId}`}>
-      <View style={styles.masthead}>
-        <Text role="sub" tone="muted">
-          {masthead}
-        </Text>
-      </View>
+      {usePager ? null : (
+        <View style={styles.masthead}>
+          <Text role="sub" tone="muted">
+            {masthead}
+          </Text>
+        </View>
+      )}
       {pageCuts.map(cut => (
         <View key={cut.key} style={styles.cutCard}>
           <PolaroidPhotoCard
             source={resolveCutSource(cut)}
             alt={cut.title}
-            aspect="16/10"
+            aspect={usePager ? '16/9' : '16/10'}
             compactSpread={!usePager}
             embedded
             glassChip={cut.dateLabel}
@@ -218,7 +220,7 @@ export function MonthlyGazetteSheet({
         testID={testID}
         visible={visible}
         title={keepTail(h.gazette_sheet_title)}
-        sub={h.gazette_sheet_sub}
+        sub={compactFooter ? undefined : h.gazette_sheet_sub}
         onClose={onClose}
         returnFocusRef={returnFocusRef}
         footer={
@@ -335,8 +337,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     backgroundColor: ds.color.paperSoft,
     borderRadius: ds.radius.row + 10,
-    padding: 12,
-    gap: 10,
+    padding: 10,
+    gap: 8,
   },
   issueBar: {
     flexDirection: 'row',
@@ -347,7 +349,7 @@ const styles = StyleSheet.create({
   },
   pagerWrap: {
     alignSelf: 'stretch',
-    gap: 10,
+    gap: 8,
   },
   spreadRow: {
     flexDirection: 'row',
@@ -361,8 +363,8 @@ const styles = StyleSheet.create({
     borderRadius: ds.radius.row + 4,
     borderWidth: 1.5,
     borderColor: ds.color.paperEdge,
-    padding: 10,
-    gap: 8,
+    padding: 8,
+    gap: 6,
   },
   masthead: {
     borderBottomWidth: 1,

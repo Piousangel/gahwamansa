@@ -52,9 +52,20 @@ export function BackBar({onBack, course, to}: {onBack?: () => void; course?: boo
 }
 
 const styles = StyleSheet.create({
-  // S25 실기기(11-19) '뒤로 링크가 작다' 최소 수정: 누름 영역 64 이상(높이·폭), 글자 본문(22) 이상. 디자인 규칙 v4 결과가 나오면 맞춘다
-  bar: {minHeight: size.touchMin, minWidth: size.touchMin, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 20, paddingVertical: 4},
-  pressed: {opacity: 0.6},
-  // R-08(v5): 누르는 파랑 글자는 밑줄·면·아이콘 중 하나와 함께. **임시 조치**: 옛 뒤로 바는 밑줄 — 화면이 ds BackLink(면·아이콘)로 옮겨 가면 이 컴포넌트와 함께 지운다(#179 리뷰 L3)
-  text: {fontSize: 24, color: color.ink, fontWeight: 'bold', textDecorationLine: 'underline'},
+  // v3 단일 팔레트 알약 스타일(밑줄 제거): 누름 영역 64 이상 + 균일 1px 호두 테두리 + 소프트 그림자(R-08 테두리 단서 충족)
+  bar: {
+    minHeight: size.touchMin,
+    minWidth: size.touchMin,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 18,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: color.action,
+    boxShadow: '0px 2px 6px rgba(38, 28, 20, 0.06)',
+  },
+  pressed: {backgroundColor: color.actionSoft},
+  text: {fontSize: 22, color: color.ink, fontWeight: 'bold'},
 });

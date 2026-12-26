@@ -20,8 +20,8 @@ export type PolaroidPhotoCardProps = {
   captionTestID?: string;
   /** AI 그림 고지 1줄 (필요 시) */
   aiNotice?: string | null;
-  /** 사진 비율 (기본 4/3, 거실 홈·소식지 펼침면 16/10) */
-  aspect?: '4/3' | '16/10';
+  /** 사진 비율 (기본 4/3, 거실 홈·소식지 펼침면 16/10, 컴팩트 시트 페이저 16/9) */
+  aspect?: '4/3' | '16/10' | '16/9';
   /** 월간 소식지 A4 2쪽 펼침면용 컴팩트 마트(여백 축소 · 0deg 직립) */
   compactSpread?: boolean;
   /** 카드/페이지 내부 삽입용 무테 모드(box-in-box 중첩 테두리 제거) */
@@ -76,7 +76,7 @@ export function PolaroidPhotoCard({
     );
   }
 
-  const photoRatioStyle = aspect === '16/10' ? styles.photo16x10 : styles.photo4x3;
+  const photoRatioStyle = aspect === '16/9' ? styles.photo16x9 : aspect === '16/10' ? styles.photo16x10 : styles.photo4x3;
   const chipTextSizeStyle = compactSpread
     ? styles.glassChipTextSpread
     : audience === 'elder'
@@ -182,6 +182,9 @@ const styles = StyleSheet.create({
   },
   photo16x10: {
     aspectRatio: 16 / 10,
+  },
+  photo16x9: {
+    aspectRatio: 16 / 9,
   },
   glassChip: {
     position: 'absolute',
