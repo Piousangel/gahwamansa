@@ -208,3 +208,16 @@ test('Studio OS v5 Wave 3 paid.* 문구: 의료·감시·불효·인질극·어�
   expect(copy.paid.benefit_vault_title).toContain('영구 보관함');
   expect(copy.paid.benefit_album_title).toContain('월간 PDF 가족 앨범');
 });
+
+test('Studio OS v5 Wave 5 child.expiry_banner.* 문구: 의료·공포·인질극·불효·감시·어르신 금지어 0건 및 무료 직접 저장 동등 안내 포함', () => {
+  const bannerEntries = all.filter(([p]) => p.startsWith('child.expiry_banner.') && !p.startsWith('child.expiry_banner._'));
+  expect(bannerEntries.length).toBeGreaterThanOrEqual(5);
+  const BANNER_FORBIDDEN =
+    /치매|치료|예방|진단|호전|기억력|인지 ?기능|인지 ?개선|감시|추적|불효|후회|안심|자동 ?결제|무료 ?체험|영원히 ?사라|지금 ?결제|마지막 ?기회|놓치지|어르신/;
+  const hits = bannerEntries.filter(([, s]) => BANNER_FORBIDDEN.test(s));
+  expect(hits).toEqual([]);
+  expect(copy.child.expiry_banner.body).toMatch(/휴대폰에 무료로 직접 저장/);
+  expect(copy.child.expiry_banner.body).toContain('영구 보관함');
+  expect(copy.child.expiry_banner.body).toContain('월간 PDF 앨범');
+  expect(copy.child.expiry_banner.cta).not.toMatch(/\?\s*$/);
+});

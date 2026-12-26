@@ -258,6 +258,15 @@
       "retry": "다시 하기",
       "row_a11y": "{날짜}, {질문}, 고르신 답 {답}"
     },
+    "expiry_banner": {
+      "_src": "Studio OS v5 Wave 5 Stage 2: 자녀 지난 날(ChildReport) D-7 보관 마무리 안내 배너 → 1탭 PaidSheet 연결 (공포·인질극 0%, 무료 직접 저장 동등 안내)",
+      "badge": "보관 안내 · D-{n}",
+      "title": "부모님 목소리·사진 보관 기간이 곧 마무리돼요 (D-{n})",
+      "title_named": "{호칭}의 목소리·사진 보관 기간이 곧 마무리돼요 (D-{n})",
+      "body": "31일이 지나기 전에 휴대폰에 무료로 직접 저장하거나, 영구 보관함과 월간 PDF 앨범을 살펴보세요",
+      "cta": "영구 보관함 · 무료 저장 안내 보기",
+      "a11y": "{제목}. {본문}. {버튼}"
+    },
     "settings": {
       "_src": "copy-v3 6·10절 C7, 시안 C7_settings·C7_settings_v2",
       "title": "설정",

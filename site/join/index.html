@@ -114,7 +114,8 @@
   .phone-btn[hidden]{display:none}
 
   /* 3단계 신뢰 약속 카드 */
-  .promise-banner{padding:12px 14px;margin-bottom:12px;border-radius:16px;background:#EDF4EC;border:2px solid #1C4B24;color:#1C4B24;font-size:1.0625rem;font-weight:700;line-height:1.45;text-align:center}
+  .nowrap{white-space:nowrap}
+  .promise-banner{padding:12px 14px;margin-bottom:12px;border-radius:16px;background:#EDF4EC;border:2px solid #1C4B24;color:#1C4B24;font-size:1.0625rem;font-weight:700;line-height:1.45;text-align:center;text-wrap:balance}
   .promise-item{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:54px;margin-bottom:10px;padding:12px 13px;border:2px solid #DFD2C0;border-radius:16px;background:#FFFFFF;color:#1C1917;text-align:left;transition:border-color .15s ease,background-color .15s ease}
   .promise-item.is-checked{border-color:#1C4B24;background:#F3F8F2}
   .promise-item:focus-visible{outline:3px solid #1C1917;outline-offset:2px}
@@ -131,6 +132,7 @@
   .share-box p{margin:0 0 12px;color:var(--sub);font-size:1.03125rem;line-height:1.55}
   .share-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:12px 16px;border:2px solid var(--btn);border-radius:999px;background:var(--card);color:var(--ink);font-size:1.125rem;font-weight:700;line-height:1.35;text-align:center}
   .share-box .share-status{margin:12px 0 0;min-height:1.5em;color:var(--sub);font-size:1rem;font-weight:700;line-height:1.5;text-align:center}
+  .share-box .share-status:empty{margin-top:0;min-height:0}
 
   .preview{margin:1.5rem 0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;text-align:center}
   .preview-label{display:inline-block;margin:0 0 10px;padding:3px 12px;border-radius:999px;background:var(--soft);color:var(--ink);font-size:.9375rem;font-weight:700;line-height:1.4}
@@ -307,7 +309,7 @@
 
       <!-- 3단계: 부모님 화면 계속 무료 약속 & 가족 신뢰 확인 -->
       <div id="panel-step-3" class="screen-panel" role="tabpanel" aria-labelledby="tab-step-3" data-step-panel="3" hidden>
-        <div class="promise-banner">부모님 화면 계속 0원 · 광고·결제 유도 0</div>
+        <div class="promise-banner">부모님 화면 계속 <span class="nowrap">0원</span> · 광고·결제 <span class="nowrap">유도 0건</span></div>
 
         <button type="button" class="promise-item is-checked" aria-pressed="true" data-promise-key="noAdsPaywall">
           <span class="promise-check" aria-hidden="true"></span>

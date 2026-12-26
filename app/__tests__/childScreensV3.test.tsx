@@ -518,7 +518,7 @@ describe('C5 지난 답', () => {
     {answeredDate: '2020-11-15', promptShort: '라디오와 텔레비전 중', choiceLabel: '라디오'},
   ];
 
-  test('어르신 1명: 제목에 호칭, 최근 한 달 안내, 날짜·짧은 질문·고른 답 행, 이야기 주제 추천', async () => {
+  test('어르신 1명: 제목에 호칭, 최근 한 달 안내, 날짜·짧은 질문·고른 답 행, 영구 보관함·월간 앨범 행', async () => {
     render(<AppRoot api={createFakeApi({consented: true, parentTitle: '엄마', history: items})} role="child" />);
     await openTab('지난 날');
     await waitFor(() => screen.getByText('엄마의 지난 날'));

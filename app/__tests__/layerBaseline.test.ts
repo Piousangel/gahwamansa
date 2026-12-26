@@ -23,13 +23,18 @@ const path: {dirname(p: string): string; join(...p: string[]): string; relative(
 
 const BASELINE = {app: 61, crossFeature: 5, uiDeps: 1}; // app 59→61: 5단계 ②·⑤ RecallStep·PassOnStep 의 app/session(다른 단계 화면과 같은 세션 읽기 — 내비·뒤로는 app/ 없이, AU-10 에서 함께 옮길 대상); // app 58→59: D-3 TodayReviewScreen 의 app/session(다른 단계 화면과 같은 콘텐츠 읽기, AU-10 에서 함께 옮길 대상); // crossFeature 6→5: P3 v4 가 link/TextLink 대신 ui/ds Button; // app 59→58: CG v4 가 app/BackBar 대신 DsScreen back; // app 61→59: C1 v4 가 app/ChildStack 타입·app/BackBar 대신 CommonActions·DsScreen back; // crossFeature 7→6: C0 v4 가 link/TextLink 대신 ui/ds Button; // app 59→61: features/account/FamilyPreview 의 session·BackBar(PR #11 리뷰 L1 권고, AU-10 에서 ui/shared 로 옮길 대상)
 
-// Studio OS v5 Wave 3 Stage 2: ParentStack 영구 0원·무광고·결제 모듈 침투 0건 정적 의존성 가드.
-const MONETIZATION_MODULE_RE = /(?:^|\/)(?:PaidSheet|Paywall|Supporter|Billing|Purchase|Entitlement|InAppPurchase|Subscription|FamilyVault|AdBanner|AdMob)[^/]*$/i;
+// Studio OS v5 Wave 3 & Wave 5 Stage 2: ParentStack 영구 0원·무광고·결제·만료 유료배너 모듈 침투 0건 정적/동적 의존성 가드.
+const MONETIZATION_MODULE_RE =
+  /(?:^|\/)(?:PaidSheet|ExpiryVaultBanner|Paywall|Supporter|Billing|Purchase|Entitlement|InAppPurchase|Subscription|FamilyVault|AdBanner|AdMob)[^/]*$/i;
 const MONETIZATION_PKG_RE = /^(?:react-native-iap|react-native-purchases|@revenuecat\/|expo-in-app-purchases|@stripe\/|react-native-google-mobile-ads|expo-ads-|react-native-admob)/i;
-const PARENT_DIRECT_FORBIDDEN_REF_RE = /\b(?:PaidSheet|PAID_PRICES|PAID_INTEREST_KEY|paid_sheet_opened|paid_interest_tapped)\b|copy\.paid\b/;
-// 런타임 의존성(import/export type 제외)만 전이 탐색: 공용 backDestination.ts 의 `import type {ChildParams}` 같은 컴파일 타임 소거 타입 참조로 ChildStack 전체가 딸려오는 오탐을 막는다.
-const RUNTIME_SPECIFIER_RE = /(?:^|[;\n])\s*(?:import|export)\s+(?!type\b)(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|require\(\s*['"]([^'"]+)['"]\s*\)/g;
-const ANY_SPECIFIER_RE = /(?:^|[;\n])\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|require\(\s*['"]([^'"]+)['"]\s*\)/g;
+const PARENT_DIRECT_FORBIDDEN_REF_RE =
+  /\b(?:PaidSheet|ExpiryVaultBanner|evaluateExpiryVaultBanner|resolveExpiryDaysFromHistory|resolveExpiryCandidateFromHistory|PAID_PRICES|PAID_INTEREST_KEY|paid_sheet_opened|paid_interest_tapped)\b|copy\.(?:paid|child\.expiry_banner)\b/;
+// 런타임 의존성(import/export type 제외)만 전이 탐색: 정적 import/export · require() · 동적 import('...') 까지 모두 탐지한다.
+// 공용 backDestination.ts 의 `import type {ChildParams}` 같은 컴파일 타임 소거 타입 참조로 ChildStack 전체가 딸려오는 오탐은 막는다.
+const RUNTIME_SPECIFIER_RE =
+  /(?:^|[;\n])\s*(?:import|export)\s+(?!type\b)(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|\brequire\(\s*['"]([^'"]+)['"]\s*\)|(?<![.\w$])import\(\s*['"`]([^'"`$]+)['"`]\s*\)/g;
+const ANY_SPECIFIER_RE =
+  /(?:^|[;\n])\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|\brequire\(\s*['"]([^'"]+)['"]\s*\)|(?<![.\w$])import\(\s*['"`]([^'"`$]+)['"`]\s*\)/g;
 
 const PARENT_DEDICATED_DIRS = ['features/course', 'features/family'] as const;
 const PARENT_DEDICATED_FILES = [
@@ -67,7 +72,7 @@ function resolveLocalModule(fromFile: string, spec: string): string | null {
 function extractSpecifiers(source: string, re: RegExp): string[] {
   const out: string[] = [];
   for (const m of source.matchAll(re)) {
-    const spec = m[1] ?? m[2];
+    const spec = m[1] ?? m[2] ?? m[3];
     if (spec) {
       out.push(spec);
     }
@@ -174,19 +179,29 @@ test('레이어 위반 수가 기준선과 같다', async () => {
   expect(msgs.length).toBe(BASELINE.app + BASELINE.crossFeature + BASELINE.uiDeps);
 });
 
-test('ParentStack 및 모든 부모님 전용 화면/컴포넌트는 PaidSheet·결제·후원·유료·광고 모듈을 0건 참조한다', () => {
+test('ParentStack 및 모든 부모님 전용 화면/컴포넌트는 PaidSheet·ExpiryVaultBanner·결제·후원·유료·광고 모듈을 0건 참조한다', () => {
   const srcDir = path.join(__dirname, '../src');
   expect(findParentStackMonetizationViolations(srcDir)).toEqual([]);
 });
 
-test('ParentStack 침투 가드는 직접·전이 import, 결제 SDK, copy.paid 참조를 실제로 차단한다', () => {
+test('ParentStack 침투 가드는 직접·전이·동적 import(), ExpiryVaultBanner, 결제 SDK, copy.paid 참조를 실제로 차단한다', () => {
   const tmp = path.join(os.tmpdir(), `parent-stack-guard-${process.pid}-${Date.now()}`);
   fs.mkdirSync(path.join(tmp, 'app'), {recursive: true});
+  fs.mkdirSync(path.join(tmp, 'shared'), {recursive: true});
   fs.mkdirSync(path.join(tmp, 'features/home'), {recursive: true});
   fs.mkdirSync(path.join(tmp, 'features/course'), {recursive: true});
   fs.writeFileSync(path.join(tmp, 'features/home/PaidSheet.tsx'), 'export const PaidSheet = () => null;\n');
+  fs.writeFileSync(path.join(tmp, 'features/home/ExpiryVaultBanner.tsx'), 'export const ExpiryVaultBanner = () => null;\n');
+  fs.writeFileSync(path.join(tmp, 'shared/expiryVaultBanner.ts'), 'export const helper = () => false;\n');
   fs.writeFileSync(path.join(tmp, 'features/course/Helper.ts'), "import {PaidSheet} from '../home/PaidSheet';\nexport const x = PaidSheet;\n");
-  fs.writeFileSync(path.join(tmp, 'features/course/CourseHome.tsx'), "import Purchases from 'react-native-purchases';\nimport {x} from './Helper';\nexport const a = [Purchases, x, copy.paid.title];\n");
+  fs.writeFileSync(
+    path.join(tmp, 'features/course/LazyLeak.ts'),
+    "export const loadBanner = () => import('../home/ExpiryVaultBanner');\nexport const loadLogic = () => import('../../shared/expiryVaultBanner');\nexport const loadIap = () => import('react-native-iap');\n",
+  );
+  fs.writeFileSync(
+    path.join(tmp, 'features/course/CourseHome.tsx'),
+    "import Purchases from 'react-native-purchases';\nimport {x} from './Helper';\nimport {loadBanner} from './LazyLeak';\nexport const a = [Purchases, x, loadBanner, copy.paid.title];\n",
+  );
   fs.writeFileSync(path.join(tmp, 'app/ParentStack.tsx'), "import {a} from '../features/course/CourseHome';\nexport const ParentStack = () => a;\n");
   try {
     const hits = findParentStackMonetizationViolations(tmp);
@@ -194,6 +209,11 @@ test('ParentStack 침투 가드는 직접·전이 import, 결제 SDK, copy.paid 
       expect.arrayContaining([
         '[monetization-import] features/course/Helper.ts -> features/home/PaidSheet',
         '[transitive-module] features/home/PaidSheet.tsx',
+        '[monetization-import] features/course/LazyLeak.ts -> features/home/ExpiryVaultBanner',
+        '[monetization-import] features/course/LazyLeak.ts -> shared/expiryVaultBanner',
+        '[transitive-module] features/home/ExpiryVaultBanner.tsx',
+        '[transitive-module] shared/expiryVaultBanner.ts',
+        '[external-sdk] features/course/LazyLeak.ts -> react-native-iap',
         '[external-sdk] features/course/CourseHome.tsx -> react-native-purchases',
         '[parent-direct-ref] features/course/CourseHome.tsx',
         '[parent-direct-ref] features/course/Helper.ts',

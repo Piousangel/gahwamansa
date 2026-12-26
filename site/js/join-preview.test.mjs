@@ -342,3 +342,64 @@ test('부모님 폰 프레임 내부 한지·먹색·버튼·배지·자녀 토�
     assert.ok(ratio >= 7.0, `${name} (${fg} on ${bg}) 대비 ${ratio.toFixed(2)}:1 < 7.0:1`);
   }
 });
+
+test('initJoinPreview 공유 버튼 연속 클릭 경합 시 마지막 요청 결과만 #share-status에 반영한다', async () => {
+  const listeners = Object.create(null);
+  const shareBtn = {
+    addEventListener(type, fn) {
+      listeners[type] = fn;
+    },
+  };
+  const shareStatus = { textContent: '' };
+  const section = {
+    querySelectorAll() {
+      return [];
+    },
+    querySelector() {
+      return null;
+    },
+  };
+  const doc = {
+    getElementById(id) {
+      if (id === 'parent-demo') return section;
+      if (id === 'share-family-btn') return shareBtn;
+      if (id === 'share-status') return shareStatus;
+      return null;
+    },
+  };
+
+  const resolvers = [];
+  const win = {
+    location: { href: 'https://gahwamansa.com/join?utm_source=kakao' },
+    matchMedia: () => ({ matches: false }),
+    navigator: {
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+      clipboard: {
+        writeText() {
+          return new Promise((resolve, reject) => {
+            resolvers.push({ resolve, reject });
+          });
+        },
+      },
+    },
+  };
+
+  preview.initJoinPreview(doc, win);
+  assert.equal(typeof listeners.click, 'function');
+
+  // 1차 클릭(실패 예정) 후 즉시 2차 클릭(성공 예정)
+  listeners.click();
+  listeners.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(resolvers.length, 2);
+
+  // 2차가 먼저 완료 → 성공 문구 반영
+  resolvers[1].resolve();
+  await new Promise((r) => setImmediate(r));
+  assert.match(shareStatus.textContent, /복사했어요/);
+
+  // 1차가 뒤늦게 실패해도 최신 성공 문구를 덮어쓰지 않아야 함
+  resolvers[0].reject(new Error('stale failure'));
+  await new Promise((r) => setImmediate(r));
+  assert.match(shareStatus.textContent, /복사했어요/);
+});

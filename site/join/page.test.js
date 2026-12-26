@@ -142,4 +142,16 @@ a.ok(/큰 글씨/.test(visible), '부모님 전용 큰 글씨 안내가 포함�
 a.ok(/카카오톡 초대 링크/.test(visible), '카카오톡 초대 링크 1탭 연결 안내가 포함되어야 함');
 a.ok(/결제 유도/.test(visible) && /광고/.test(visible), '결제 유도·광고 없음 안내가 포함되어야 함');
 
+// 6) Wave 5 /join 잔여 Low 2건 해소: 3단계 .promise-banner '0' 고아 줄바꿈 방지(0건 + nowrap) 및 빈 #share-status 여백 축소
+a.ok(/\.nowrap\{[^}]*white-space\s*:\s*nowrap/.test(css), '.nowrap white-space: nowrap 스타일 선언');
+a.ok(
+  /<div class="promise-banner">[\s\S]*?<span class="nowrap">유도 0건<\/span><\/div>/.test(html),
+  '3단계 .promise-banner 끝 0 고아 줄바꿈 방지(0건 + nowrap)',
+);
+a.ok(!/광고·결제 유도 0</.test(html), '3단계 .promise-banner 끝 단독 숫자 0 금지');
+a.ok(
+  /\.share-box \.share-status:empty\{[^}]*margin-top\s*:\s*0[^}]*min-height\s*:\s*0/.test(css),
+  '공유 전 빈 #share-status 불필요 하단 여백 제거(:empty)',
+);
+
 console.log('join page OK');

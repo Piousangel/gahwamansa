@@ -126,6 +126,7 @@ const PUBLISHED_STATIC_FILES = new Set([
   'join/index.html',
   'img/og-join.png',
   'img/parent-preview.png',
+  'img/step1-nostalgia-day01.jpg',
   'js/recruit-utm.js',
   'js/join-preview.js',
 ]);

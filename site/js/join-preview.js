@@ -640,15 +640,31 @@
       });
     }
 
+    var shareReqId = 0;
     if (shareBtn) {
       shareBtn.addEventListener('click', function () {
+        shareReqId += 1;
+        var reqId = shareReqId;
         var href = win && win.location ? win.location.href : '';
         var nav = win && win.navigator ? win.navigator : null;
-        shareOrCopyFamilyLink({ nav: nav, doc: doc, win: win, currentHref: href }).then(function (result) {
-          if (shareStatus) {
-            shareStatus.textContent = result.message;
-          }
-        });
+        shareOrCopyFamilyLink({ nav: nav, doc: doc, win: win, currentHref: href })
+          .then(function (result) {
+            if (reqId !== shareReqId) {
+              return;
+            }
+            if (shareStatus) {
+              shareStatus.textContent = result.message;
+            }
+          })
+          .catch(function () {
+            if (reqId !== shareReqId) {
+              return;
+            }
+            if (shareStatus) {
+              shareStatus.textContent =
+                '아래 주소를 길게 눌러 복사해 가족에게 보내 보세요: ' + buildShareUrl(href);
+            }
+          });
       });
     }
 

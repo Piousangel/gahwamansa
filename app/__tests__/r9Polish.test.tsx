@@ -412,7 +412,7 @@ describe('3. NewConnectionBanner 200% wrap·접근성·중복 탭·언마운트'
 });
 
 describe('4. 잔여 자녀 화면 200% wrap 및 모달 저장 중 닫힘 차단', () => {
-  test('ChildReport 이야기 주제 추천 행은 200%·320dp 에서 flexWrap 으로 줄바꿈된다', async () => {
+  test('ChildReport 가족 영구 보관함·월간 앨범 행은 200%·320dp 에서 flexWrap 으로 줄바꿈된다', async () => {
     mockWin = {width: 320, height: 640, scale: 2.75, fontScale: 2};
     const api = createFakeApi({
       consented: true,
