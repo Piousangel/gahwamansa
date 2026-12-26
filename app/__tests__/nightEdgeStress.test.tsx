@@ -337,6 +337,9 @@ describe('1. 시니어 200% 초고배율 & 소형 화면(360×640 / 320×640) �
       expect(within(bodyActions).getByTestId('stress-gaz-sheet-vault')).toBeTruthy();
       // 주 공유 버튼은 고정 footer에 유지
       expect(screen.getByTestId('stress-gaz-sheet-share')).toBeTruthy();
+      // M1: 소식지 페이지 내부 PolaroidPhotoCard는 embedded 무테 모드(box-in-box 0건)
+      const cutWrap = StyleSheet.flatten(screen.getByTestId('stress-gaz-sheet-cut-c1-wrap').props.style);
+      expect(cutWrap).toMatchObject({borderWidth: 0, boxShadow: 'none', backgroundColor: 'transparent', padding: 0});
     } finally {
       winSpy.mockRestore();
     }
@@ -644,6 +647,14 @@ describe('5. AI 디자인 티 7종 0% 영구 가드(플라스틱 3D 립 · 이�
       }
       if (/borderBottomWidth\s*:\s*(?:[2-9]|\d{2,}|1\.5|ds\.)/.test(stripped)) {
         hits.push(`[rounded-borderBottomWidth] ${rel}`);
+      }
+      if (
+        (rel === 'features/course/FiveStepParts.tsx' ||
+          rel === 'ui/ds/Choice.tsx' ||
+          rel === 'features/home/TitleDupNotice.tsx') &&
+        /borderWidth\s*:\s*[45]\b/.test(stripped)
+      ) {
+        hits.push(`[thick-selection-border] ${rel}`);
       }
     }
     expect(hits).toEqual([]);

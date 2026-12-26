@@ -1,6 +1,6 @@
-// v5.1 3D 촉각 폴라로이드 사진 카드 (어르신 홈·가족 앨범·자녀 홈·월간 소식지 공용).
-// - -1.5deg 기울기(useReduceMotion() 또는 fontScale >= 1.5 또는 compactSpread 시 0deg 자동 수평 보정).
-// - 4:3 / 16:10 비율, 반투명 글래스 칩(AAA), E3 그림자, 3D 하단 립.
+// v5.1 폴라로이드 사진 카드 (어르신 홈·가족 앨범·자녀 홈·월간 소식지 공용).
+// - -1.5deg 기울기(useReduceMotion() 또는 fontScale >= 1.5 또는 compactSpread/embedded 시 0deg 자동 수평 보정).
+// - 4:3 / 16:10 비율, 반투명 글래스 칩(AAA), 단일 라운드 서피스 + 소프트 그림자(embedded 시 무테·무그림자).
 // - ui/ 레이어 규칙 준수(copy·features·app import 0건).
 import React from 'react';
 import {Image, StyleSheet, Text as RNText, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
@@ -24,6 +24,8 @@ export type PolaroidPhotoCardProps = {
   aspect?: '4/3' | '16/10';
   /** 월간 소식지 A4 2쪽 펼침면용 컴팩트 마트(여백 축소 · 0deg 직립) */
   compactSpread?: boolean;
+  /** 카드/페이지 내부 삽입용 무테 모드(box-in-box 중첩 테두리 제거) */
+  embedded?: boolean;
   /** 컴팩트 썸네일 모드(자녀 홈 76×76 / 어르신 앨범 96×96) */
   compactThumb?: boolean;
   thumbSize?: 'child' | 'elder' | 'mini';
@@ -39,6 +41,7 @@ export function PolaroidPhotoCard({
   aiNotice,
   aspect = '4/3',
   compactSpread = false,
+  embedded = false,
   compactThumb = false,
   thumbSize = 'child',
   testID = 'polaroid-photo-card',
@@ -46,7 +49,7 @@ export function PolaroidPhotoCard({
   const audience = useAudience();
   const reduceMotion = useReduceMotion();
   const {fontScale} = useWindowDimensions();
-  const tiltOff = reduceMotion || fontScale >= 1.5 || compactThumb || compactSpread;
+  const tiltOff = reduceMotion || fontScale >= 1.5 || compactThumb || compactSpread || embedded;
 
   if (compactThumb) {
     const sizeStyle =
@@ -81,8 +84,8 @@ export function PolaroidPhotoCard({
     <View
       testID={`${testID}-wrap`}
       style={[
-        styles.frame,
-        compactSpread ? styles.frameSpread : aspect === '16/10' ? styles.frameSlim : null,
+        embedded ? styles.frameEmbedded : styles.frame,
+        !embedded && (compactSpread ? styles.frameSpread : aspect === '16/10' ? styles.frameSlim : null),
         tiltOff ? styles.flat : styles.tilted,
       ]}>
       <View style={styles.photoWrap}>
@@ -146,6 +149,14 @@ const styles = StyleSheet.create({
     paddingBottom: 7,
     gap: 5,
     boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.06)',
+  },
+  frameEmbedded: {
+    alignSelf: 'stretch',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    gap: 6,
+    boxShadow: 'none',
   },
   tilted: {
     transform: [{rotate: '-1.5deg'}],

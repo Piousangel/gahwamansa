@@ -1062,7 +1062,7 @@ def build_phone_06(assets: dict[str, str]) -> str:
               <span class="code-badge" style="margin-bottom:0">목소리 기록 함께 보관</span>
             </div>
           </div>
-          <div class="trust-bar">{SVG_SHIELD}<span>부모님 화면 광고 · 결제창 없음 · 비공개 선택 존중</span></div>
+          <div class="trust-bar">{SVG_SHIELD}<span>부모님 화면 광고 · 결제창 없음 · 우리 가족만의 공간</span></div>
         </div>
       </div>
     </div>

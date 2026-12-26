@@ -162,5 +162,5 @@ const styles = StyleSheet.create({
     minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18,
     borderRadius: ds.radius.chip, borderWidth: 2, borderColor: ds.color.line, backgroundColor: ds.color.card,
   },
-  chipOn: {backgroundColor: ds.color.actionSoft, borderColor: ds.color.action, borderWidth: 4, paddingHorizontal: 16},
+  chipOn: {backgroundColor: ds.color.actionSoft, borderColor: ds.color.action, borderWidth: 2, paddingHorizontal: 18},
 });

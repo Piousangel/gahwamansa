@@ -229,7 +229,7 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
 /** P4 배치 값 한 곳. 사진 틀 크기는 photoFrame(원본 비율, 오너 S25 11-24 — 옛 고정 높이 124/88/80 폐기). 본문 간격 8 / 6.
  *  시안의 질문 사이 2(100%)는 쓰지 않는다: 질문을 문장마다 접힘 단위로 나눠 본문 간격(8)을 쓴다(위 주석) */
 export const P4_LAYOUT = {gap: {base: 8, large: 6}} as const;
-/** v7 L1: photoMatte 외곽 프레임(padding 8×2 + 좌우 border 1.5×2 ≈ 20dp, 상하 padding 16 + border 1.5 + bottomLip 4 ≈ 22dp) */
+/** photoMatte 외곽 프레임(padding 8×2 + 균일 1px border×2 ≈ 18~20dp) */
 export const PHOTO_MATTE_CHROME = {x: 20, y: 22} as const;
 
 // 사진(시안 ds4c): 둘레 카드·테두리 없이 반경 22 + 그림자. 본문 간격은 P4_LAYOUT.gap — FoldStack gap

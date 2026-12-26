@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   itemChild: {borderRadius: ds.radius.childCard, borderWidth: 1.5},
   pressed: {backgroundColor: c.paperSoft},
   pressScale: {transform: [{scale: 0.985}]},
-  selected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 4},
+  selected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 2},
   body: {flex: 1, gap: 2},
   answerBody: {flexGrow: 1, flexShrink: 1, flexBasis: 120, gap: 2},
   // 한 줄 전체 + 줄어들지 않음: flexShrink 1 이면 Yoga 가 줄을 바꾸지 않고 글 칸을 줄여 한 글자씩 꺾는다(#254 실기기 320×640 200% 캡처)

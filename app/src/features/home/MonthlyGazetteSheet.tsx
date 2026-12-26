@@ -158,6 +158,7 @@ export function MonthlyGazetteSheet({
             alt={cut.title}
             aspect="16/10"
             compactSpread={!usePager}
+            embedded
             glassChip={cut.dateLabel}
             caption={cut.title}
             testID={`${testID}-cut-${cut.key}`}
@@ -391,8 +392,6 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     backgroundColor: ds.color.actionBlueSoft,
     borderRadius: ds.radius.row + 8,
-    borderWidth: 1.5,
-    borderColor: ds.color.actionBlue,
     paddingHorizontal: 14,
   },
 });
