@@ -776,10 +776,12 @@ function AnswerCard({
       `${p.latest.questionId ?? ''} ${p.latest.choiceLabel} ${p.latest.prompt ?? ''}`,
     ) ?? resolvePhotoForQuestion(p.latest.questionId ?? p.latest.choiceLabel, p.latest.prompt, 0);
 
+  const quickCellStyle = quickStack ? styles.quickFlex : styles.quickCellGrid;
+
   const reactionBar =
     onQuickReact && onQuickVoiceReply && !withHeader ? (
       <View style={quickStack ? styles.quickCol : styles.quickRow} testID="child-home-quick-reaction">
-        <View style={styles.quickFlex}>
+        <View style={quickCellStyle}>
           <Button
             kind={reacted ? 'primary' : 'secondary'}
             accent={reacted ? 'forest' : 'wood'}
@@ -787,13 +789,12 @@ function AnswerCard({
             even
             fillHeight
             compactPadding
-            icon={reacted ? 'icon-check' : 'icon-sun'}
             label={reacted ? h.quick_react_done : voiceReply ? h.quick_react_voice : h.quick_react_story}
             onPress={onQuickReact}
             testID="child-home-quick-react"
           />
         </View>
-        <View style={styles.quickFlex}>
+        <View style={quickCellStyle}>
           <Button
             kind="primary"
             accent="blue"
@@ -801,7 +802,6 @@ function AnswerCard({
             even
             fillHeight
             compactPadding
-            icon="icon-speaker"
             label={h.quick_reply_voice}
             onPress={onQuickVoiceReply}
             testID="child-home-quick-reply"
@@ -813,7 +813,7 @@ function AnswerCard({
   const quickBar =
     onSendMedia && onCall && !withHeader ? (
       <View style={quickStack ? styles.quickCol : styles.quickRow} testID="child-home-quick-actions">
-        <View style={styles.quickFlex}>
+        <View style={quickCellStyle}>
           <Button
             kind="primary"
             accent="blue"
@@ -826,7 +826,7 @@ function AnswerCard({
             testID="child-home-send-media"
           />
         </View>
-        <View style={styles.quickFlex}>
+        <View style={quickCellStyle}>
           <Button
             kind="secondary"
             size="dock"
@@ -945,6 +945,7 @@ const styles = StyleSheet.create({
   quickRow: {flexDirection: 'row', alignItems: 'stretch', gap: 10, marginTop: 6},
   quickCol: {flexDirection: 'column', gap: 8, marginTop: 6},
   quickFlex: {flex: 1, minWidth: 0},
+  quickCellGrid: {flex: 1, minWidth: 0, minHeight: 78},
 });
 
 /** 하단 버튼 자리에 그릴 것이 있는지(받기 전 = 비활성 버튼, 연결된 분이 있으면 응원) */

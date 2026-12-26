@@ -366,6 +366,29 @@ describe('1. 시니어 200% 초고배율 & 소형 화면(360×640 / 320×640) �
       winSpy.mockRestore();
     }
   });
+
+  test('H3: FamilyLetterHero 내부 PolaroidPhotoCard 는 embedded 무테 모드(box-in-box 0건)를 사용한다', () => {
+    render(
+      <AudienceProvider value="elder">
+        <FamilyLetterHero
+          cheer={null}
+          preview={false}
+          familyLetter={{
+            id: 'fl-embed-1',
+            messageKey: 'warm_day',
+            photoPath: 'bundled://photo-01',
+            voicePath: null,
+            voiceDurationMs: null,
+            sentAt: new Date().toISOString(),
+            readAt: null,
+          }}
+          photoUrl="bundled://photo-01"
+        />
+      </AudienceProvider>,
+    );
+    const photoWrap = StyleSheet.flatten(screen.getByTestId('family-letter-photo-wrap').props.style);
+    expect(photoWrap).toMatchObject({borderWidth: 0, boxShadow: 'none', backgroundColor: 'transparent', padding: 0});
+  });
 });
 
 describe('2. 오프라인 · 네트워크 오류 · 빈 상태 · 초장문 이름 · 빠른 연타 스트레스 검증', () => {
@@ -648,12 +671,7 @@ describe('5. AI 디자인 티 7종 0% 영구 가드(플라스틱 3D 립 · 이�
       if (/borderBottomWidth\s*:\s*(?:[2-9]|\d{2,}|1\.5|ds\.)/.test(stripped)) {
         hits.push(`[rounded-borderBottomWidth] ${rel}`);
       }
-      if (
-        (rel === 'features/course/FiveStepParts.tsx' ||
-          rel === 'ui/ds/Choice.tsx' ||
-          rel === 'features/home/TitleDupNotice.tsx') &&
-        /borderWidth\s*:\s*[45]\b/.test(stripped)
-      ) {
+      if (/borderWidth\s*:\s*[45]\b/.test(stripped)) {
         hits.push(`[thick-selection-border] ${rel}`);
       }
     }

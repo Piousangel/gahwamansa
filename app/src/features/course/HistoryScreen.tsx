@@ -135,7 +135,7 @@ function DayCard({day, onPress, stack}: {day: HistoryDay; onPress: () => void; s
     <View style={stack ? styles.cardTextStack : styles.cardText}>
       <Text role="heading">{date}</Text>
       {day.choice_label ? (
-        <Pair label={sameWord ? `${h.chosen} · ${h.word}` : h.chosen} value={day.choice_label} />
+        <Pair label={h.chosen} value={day.choice_label} />
       ) : null}
       {sameWord ? null : <Pair label={h.word} value={day.photo.keyword} />}
     </View>

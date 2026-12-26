@@ -78,18 +78,18 @@ describe('C-4 두 칸 나란히', () => {
     expect(screen.getByLabelText('2020년 11월 23일, 국밥과 칼국수 중, 고르신 답 칼국수')).toBeTruthy();
   });
 
-  test('고른 칸 = 팻말 row(노랑 + 먹 테두리 2·반경 3, 글자 20/700 상한 1.5), 안 고른 칸 = 면 없음·옅은 선 1.5·inkSubChild 16/400 상한 1.5', async () => {
+  test('고른 칸 = 부드러운 라운드 팻말 row(actionSoft + action 2px·반경 16, 글자 20/700 inkTitle 상한 1.5), 안 고른 칸 = 면 없음·옅은 선 1.5·반경 16·inkSubChild 16/400 상한 1.5', async () => {
     setScale(1);
     const [card] = await openPast();
     const sign = within(card).getByTestId('sign');
-    expect(flat(sign)).toMatchObject({backgroundColor: t.color.sign, borderColor: t.color.signEdge, borderWidth: 2, borderRadius: 3, minHeight: 56});
+    expect(flat(sign)).toMatchObject({backgroundColor: t.color.actionSoft, borderColor: t.color.action, borderWidth: 2, borderRadius: 16, minHeight: 56});
     const signText = within(card).getByText('곱게 차려입기');
-    expect(flat(signText)).toMatchObject({fontSize: 20, fontWeight: '700', color: t.color.signInk});
+    expect(flat(signText)).toMatchObject({fontSize: 20, fontWeight: '700', color: t.color.inkTitle});
     expect(signText.props.maxFontSizeMultiplier).toBe(1.5);
 
     const ghost = within(card).getByTestId('sign-other');
     const g = flat(ghost);
-    expect(g).toMatchObject({borderColor: t.color.lineSoft, borderWidth: 1.5, borderRadius: 3, minHeight: 56});
+    expect(g).toMatchObject({borderColor: t.color.lineSoft, borderWidth: 1.5, borderRadius: 16, minHeight: 56});
     expect(g.backgroundColor ?? 'transparent').toBe('transparent'); // 면 없음(불투명도로 흐리게 하지 않는다)
     expect(g.opacity ?? 1).toBe(1);
     const otherText = within(card).getByText('편하게 입기');

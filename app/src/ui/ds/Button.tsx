@@ -170,7 +170,7 @@ export function Button({
       ]}>
       {({pressed}) => (
         <View style={[styles.inner, align === 'start' ? styles.innerStart : null]}>
-          {icon ? <Icon name={icon} size={text.icon ?? 32} color={roleText('link', a, pressedInk(pressed)).style.color as string} /> : null}
+          {icon ? <Icon name={icon} size={text.icon ?? (compactPadding ? 18 : a === 'child' ? 20 : 28)} color={roleText('link', a, pressedInk(pressed)).style.color as string} /> : null}
           <RNText
             {...koreanTextProps}
             {...roleMark(textRole)}
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   },
   secondaryPressed: {backgroundColor: PRESSED_LOOK.secondary.bg},
   danger: {backgroundColor: c.card, borderWidth: 3, borderColor: c.dangerInk},
-  dangerPressed: {backgroundColor: PRESSED_LOOK.danger.bg, borderWidth: 4, paddingHorizontal: 19, paddingVertical: 11},
+  dangerPressed: {backgroundColor: PRESSED_LOOK.danger.bg, borderWidth: 2, paddingHorizontal: 21, paddingVertical: 13},
   text: {backgroundColor: 'transparent', paddingHorizontal: 8},
   // 비활성 면은 바탕 대비 1.10이라 녹는다 → line 테두리 1.5(3:1)를 둔다(tokens-v4 colorRules)
   disabled: {backgroundColor: c.disabledBg, borderWidth: 1.5, borderColor: c.line, boxShadow: 'none'},

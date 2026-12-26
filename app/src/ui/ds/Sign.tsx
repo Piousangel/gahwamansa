@@ -70,13 +70,18 @@ export function Sign({label, size, state = 'filled', readLabel, testID = 'sign',
         accessibilityLabel={readLabel}
         style={[
           styles.board,
+          hero ? styles.boardHero : styles.boardRow,
           {minHeight: hero ? sg.hero.minHeight : sg.row.minHeight, paddingVertical: pad[0], paddingHorizontal: pad[1] ?? pad[0]},
-          empty ? styles.empty : styles.filled,
+          empty ? styles.empty : hero ? styles.filled : styles.filledRow,
           !hero && stretch ? styles.grow : null,
           {transform: [{rotate}]},
         ]}>
         {empty ? null : (
-          <RNText {...koreanTextProps} {...roleMark(role)} maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, face, styles.label]}>
+          <RNText
+            {...koreanTextProps}
+            {...roleMark(role)}
+            maxFontSizeMultiplier={r.maxFontSizeMultiplier}
+            style={[r.style, face, hero ? styles.label : styles.labelRow]}>
             {keepAllChildren(label)}
           </RNText>
         )}
@@ -91,8 +96,12 @@ const styles = StyleSheet.create({
   rope: {alignItems: 'center'},
   nail: {width: sg.rope.nail, height: sg.rope.nail, borderRadius: sg.rope.nail / 2, backgroundColor: c.signEdge},
   string: {width: ds.line.sign, height: sg.rope.string, backgroundColor: c.signEdge},
-  board: {alignSelf: 'stretch', borderRadius: sg.radius, alignItems: 'center', justifyContent: 'center'},
+  board: {alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center'},
+  boardHero: {borderRadius: sg.radius},
+  boardRow: {borderRadius: 16},
   filled: {backgroundColor: c.sign, borderWidth: ds.line.sign, borderColor: c.signEdge},
+  filledRow: {backgroundColor: c.actionSoft, borderWidth: 2, borderColor: c.action},
   empty: {backgroundColor: c.card, borderWidth: ds.line.border, borderColor: c.line, borderStyle: 'dashed'},
   label: {textAlign: 'center', color: c.signInk},
+  labelRow: {textAlign: 'center', color: c.inkTitle},
 });

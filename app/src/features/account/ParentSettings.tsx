@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
   resumePointText: {flex: 1},
   error: {backgroundColor: color.dangerSoft, borderRadius: radius.card, borderWidth: 3, borderColor: color.dangerInk, paddingVertical: 10, paddingHorizontal: 16, gap: 4},
   errorTitle: {color: color.dangerInk},
-  confirm: {backgroundColor: color.noticeSoft, borderRadius: radius.card, borderWidth: 4, borderColor: color.action, padding: 14, gap: 12},
+  confirm: {backgroundColor: color.noticeSoft, borderRadius: radius.card, borderWidth: 2, borderColor: color.action, padding: 14, gap: 12},
   sub: {color: color.inkSub},
 });
 

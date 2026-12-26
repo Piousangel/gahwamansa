@@ -96,6 +96,7 @@ export function FamilyLetterHero({
           source={photoSource}
           alt={l.photo_alt}
           aspect="16/10"
+          embedded
           glassChip={l.photo_chip}
           caption={shownBody}
           captionTestID="family-letter-body"
