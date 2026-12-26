@@ -98,9 +98,13 @@ export function ChildReport(props?: ChildReportProps) {
   const weeklyCard = useMemo(() => buildWeeklyAlbumCard(weeklySourcesFromHistory(list)), [list]);
   const expiryBanner = useMemo(() => {
     if (expiryDaysRemaining !== undefined) {
+      const sharedList = list.filter(h => h.shared);
+      if (sharedList.length === 0) {
+        return evaluateExpiryVaultBanner(null);
+      }
       return evaluateExpiryVaultBanner({
         daysRemaining: expiryDaysRemaining,
-        parentTitle: many ? null : list[0]?.title ?? null,
+        parentTitle: many ? null : sharedList[0]?.title ?? null,
       });
     }
     const candidate = resolveExpiryCandidateFromHistory(list, nowMs);

@@ -1,9 +1,10 @@
 import React, {useEffect, useRef, useState, type RefObject} from 'react';
-import {StyleSheet, useWindowDimensions, View} from 'react-native';
+import {Animated, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {AudienceProvider, Button, Sheet, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
 import {announce} from '../../ui/a11y';
+import {fadeMs, useReduceMotion} from '../../ui/motion';
 import {copy} from '../../copy/copy';
 import {keepTail} from '../../lib/keepTail';
 import {defaultStore, type KeyValueStore} from '../../lib/kvStore';
@@ -59,8 +60,11 @@ export function PaidSheet({
   const [done, setDone] = useState(false);
   const [justNow, setJustNow] = useState(false);
   const fallbackFocus = useRef(null); // ds Sheet 는 돌려줄 포커스가 필수 — 호출부가 안 주면(단독 테스트) 빈 ref
-  const {fontScale, width} = useWindowDimensions();
+  const {fontScale, width, height} = useWindowDimensions();
   const compact = fontScale >= 1.5 || width <= 340;
+  const tightVertical = compact || height <= 660;
+  const reduceMotion = useReduceMotion();
+  const doneOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     let alive = true;
@@ -84,6 +88,21 @@ export function PaidSheet({
       track(api, 'paid_sheet_opened');
     }
   }, [visible, api]);
+
+  useEffect(() => {
+    if (!justNow) {
+      doneOpacity.stopAnimation();
+      doneOpacity.setValue(0);
+      return;
+    }
+    const ms = fadeMs(reduceMotion);
+    if (ms === 0) {
+      doneOpacity.setValue(1);
+      return;
+    }
+    doneOpacity.setValue(0);
+    Animated.timing(doneOpacity, {toValue: 1, duration: ms, useNativeDriver: true}).start();
+  }, [justNow, reduceMotion, doneOpacity]);
 
   const interest = () => {
     if (done) {
@@ -109,19 +128,21 @@ export function PaidSheet({
         onClose={onClose}
         returnFocusRef={returnFocusRef ?? fallbackFocus}
         footer={
-          <>
+          <View testID="paid-footer-actions" style={[styles.footerActions, tightVertical ? styles.footerActionsCompact : null]}>
             {justNow ? (
-              // 디자인 판정 11-18 ③: 버튼 바로 위 초록 면 + 체크 한 줄. 화면 읽기는 announce 1회(포커스 이동 없음), 다시 열면 없음
-              <View testID="paid-done" style={styles.done}>
-                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Icon name="icon-check" size={22} color={ds.color.doneInk} />
-                </View>
+              // 디자인 판정 11-18 ③: 버튼 바로 위 초록 면 + 체크 한 줄. 동작 줄이기면 즉시(0ms) 표시, 화면 읽기는 announce 1회
+              <Animated.View testID="paid-done" style={[styles.done, {opacity: doneOpacity}]}>
+                {compact ? null : (
+                  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Icon name="icon-check" size={22} color={ds.color.doneInk} />
+                  </View>
+                )}
                 <View style={styles.doneText}>
                   <Text role="body" tone="done">
                     {t.toast}
                   </Text>
                 </View>
-              </View>
+              </Animated.View>
             ) : null}
             <Button
               testID="paid-interest-button"
@@ -139,98 +160,214 @@ export function PaidSheet({
               label={t.continue_free}
               onPress={onClose}
             />
-          </>
+          </View>
         }>
-        {/* ① 최상단 비대칭 신뢰 약속: 부모님 화면 평생 0원 · 무광고 · 무결제창 */}
-        <View testID="paid-parent-promise" style={styles.promiseBox} accessible>
-          <View style={styles.promiseHead}>
-            {compact ? null : (
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Icon name="icon-check" size={20} color={ds.color.doneInk} />
+        <View testID="paid-content" style={[styles.content, tightVertical ? styles.contentCompact : null]}>
+          {/* ① 최상단 비대칭 신뢰 약속: 부모님 화면 평생 0원 · 무광고 · 무결제창 */}
+          <View testID="paid-parent-promise" style={[styles.promiseBox, compact ? styles.cardCompact : null]} accessible>
+            <View style={styles.promiseHead}>
+              {compact ? null : (
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Icon name="icon-check" size={20} color={ds.color.doneInk} />
+                </View>
+              )}
+              <View style={styles.flexText}>
+                <Text role="sub" tone="done">
+                  {t.parent_promise_badge}
+                </Text>
               </View>
-            )}
-            <View style={styles.flexText}>
-              <Text role="sub" tone="done">
-                {t.parent_promise_badge}
+            </View>
+            <Text role="bodyLg">{keepTail(t.parent_promise)}</Text>
+          </View>
+
+          {/* ② 핵심 지갑 가치 2가지: 영구 보관함 + 월간 PDF 가족 앨범 & 실물 펼침면 미니 견본 */}
+          <View testID="paid-benefits" style={[styles.benefits, compact ? styles.benefitsCompact : null]}>
+            <View
+              testID="paid-benefit-vault"
+              style={[styles.benefitCard, compact ? styles.col : null, compact ? styles.cardCompact : null]}
+              accessible>
+              {compact ? null : (
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Icon name="icon-speaker" size={22} color={ds.color.info} />
+                </View>
+              )}
+              <View style={compact ? styles.fullText : styles.flexText}>
+                <Text role="bodyLg">{keepTail(t.benefit_vault_title)}</Text>
+                <Text role="sub" tone="muted">
+                  {keepTail(t.benefit_vault_body)}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              testID="paid-benefit-album"
+              style={[styles.benefitCard, compact ? styles.col : null, compact ? styles.cardCompact : null]}
+              accessible>
+              {compact ? null : (
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Icon name="icon-photo" size={22} color={ds.color.info} />
+                </View>
+              )}
+              <View style={compact ? styles.fullText : styles.flexText}>
+                <Text role="bodyLg">{keepTail(t.benefit_album_title)}</Text>
+                <Text role="sub" tone="muted">
+                  {keepTail(t.benefit_album_body)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Studio OS v5.5 Wave 6 Stage 2: 비강요형 월간 PDF 가족 앨범 실물 스프레드 미니 견본 (순수 RN + tokens-v5) */}
+            <View
+              testID="paid-album-sample"
+              style={[styles.albumSample, compact ? styles.cardCompact : null]}
+              accessible
+              accessibilityLabel={[
+                t.album_sample_badge,
+                t.album_sample_issue,
+                t.album_sample_left_date,
+                t.album_sample_left_quote,
+                t.album_sample_left_voice,
+                t.album_sample_right_label,
+                t.album_sample_right_letter,
+                t.album_sample_right_footer,
+                t.album_sample_note,
+              ].join('. ')}>
+              <View style={styles.albumSampleHead}>
+                <View testID="paid-album-sample-badge" style={styles.albumSampleBadge}>
+                  <Text role="sub" tone="done">
+                    {t.album_sample_badge}
+                  </Text>
+                </View>
+                <Text role="sub" tone="muted">
+                  {t.album_sample_issue}
+                </Text>
+              </View>
+
+              <View testID="paid-album-spread" style={compact ? styles.albumSpreadCol : styles.albumSpread}>
+                <View testID="paid-album-spread-left" style={compact ? styles.albumPageCol : styles.albumPage}>
+                  <View style={styles.albumPhotoBand}>
+                    {compact ? null : (
+                      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <Icon name="icon-photo" size={16} color={ds.color.info} />
+                      </View>
+                    )}
+                    <View style={styles.flexText}>
+                      <Text role="sub" tone="muted">
+                        {t.album_sample_left_date}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text role="body">{keepTail(t.album_sample_left_quote)}</Text>
+                  <View style={styles.albumVoiceTag}>
+                    {compact ? null : (
+                      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <Icon name="icon-speaker" size={14} color={ds.color.doneInk} />
+                      </View>
+                    )}
+                    <View style={styles.shrinkText}>
+                      <Text role="sub" tone="done">
+                        {t.album_sample_left_voice}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View
+                  testID="paid-album-spread-spine"
+                  style={compact ? styles.albumSpineH : styles.albumSpineV}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+
+                <View testID="paid-album-spread-right" style={compact ? styles.albumPageCol : styles.albumPage}>
+                  <View style={styles.albumRightHead}>
+                    {compact ? null : (
+                      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <Icon name="icon-mail" size={16} color={ds.color.info} />
+                      </View>
+                    )}
+                    <View style={styles.flexText}>
+                      <Text role="sub" tone="muted">
+                        {t.album_sample_right_label}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text role="body">{keepTail(t.album_sample_right_letter)}</Text>
+                  <View style={styles.albumRightFoot}>
+                    <Text role="sub" tone="muted">
+                      {t.album_sample_right_footer}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <Text role="sub" tone="muted">
+                {keepTail(t.album_sample_note)}
               </Text>
             </View>
           </View>
-          <Text role="bodyLg">{keepTail(t.parent_promise)}</Text>
-        </View>
 
-        {/* ② 핵심 지갑 가치 2가지: 영구 보관함 + 월간 PDF 가족 앨범 */}
-        <View testID="paid-benefits" style={styles.benefits}>
-          <View testID="paid-benefit-vault" style={[styles.benefitCard, compact ? styles.col : null]} accessible>
+          {/* ③ 인질극 0% 무료 수동 저장 보장 */}
+          <View
+            testID="paid-free-save"
+            style={[styles.freeSaveBox, compact ? styles.col : null, compact ? styles.cardCompact : null]}
+            accessible>
             {compact ? null : (
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Icon name="icon-speaker" size={22} color={ds.color.info} />
+                <Icon name="icon-info" size={20} color={ds.color.info} />
               </View>
             )}
             <View style={compact ? styles.fullText : styles.flexText}>
-              <Text role="bodyLg">{keepTail(t.benefit_vault_title)}</Text>
+              <Text role="body">{keepTail(t.free_save_title)}</Text>
               <Text role="sub" tone="muted">
-                {keepTail(t.benefit_vault_body)}
+                {keepTail(t.free_save_body)}
               </Text>
             </View>
           </View>
 
-          <View testID="paid-benefit-album" style={[styles.benefitCard, compact ? styles.col : null]} accessible>
-            {compact ? null : (
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Icon name="icon-photo" size={22} color={ds.color.info} />
-              </View>
-            )}
-            <View style={compact ? styles.fullText : styles.flexText}>
-              <Text role="bodyLg">{keepTail(t.benefit_album_title)}</Text>
-              <Text role="sub" tone="muted">
-                {keepTail(t.benefit_album_body)}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* ③ 인질극 0% 무료 수동 저장 보장 */}
-        <View testID="paid-free-save" style={[styles.freeSaveBox, compact ? styles.col : null]} accessible>
-          {compact ? null : (
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Icon name="icon-info" size={20} color={ds.color.info} />
-            </View>
-          )}
-          <View style={compact ? styles.fullText : styles.flexText}>
-            <Text role="body">{keepTail(t.free_save_title)}</Text>
+          {/* ④ 투명한 예상 후원가 (고르기/결제 없음 — 사전 수요 확인) */}
+          <View testID="paid-prices" style={[styles.prices, compact ? styles.cardCompact : null]} accessible>
             <Text role="sub" tone="muted">
-              {keepTail(t.free_save_body)}
+              {t.price_label}
+            </Text>
+            <Text role="body">{price(t.plan_month, PAID_PRICES.monthly)}</Text>
+            <Text role="body">{price(t.plan_year, PAID_PRICES.yearly)}</Text>
+            <View testID="paid-early-bird" style={styles.earlyBird}>
+              <Text role="body" tone="done">
+                {price(t.plan_early_bird, PAID_PRICES.earlyBirdYearly)}
+              </Text>
+            </View>
+            <Text role="body">{price(t.plan_gift, PAID_PRICES.gift)}</Text>
+            <Text role="sub" tone="muted">
+              {keepTail(t.plan_gift_sub)}
             </Text>
           </View>
-        </View>
 
-        {/* ④ 투명한 예상 후원가 (고르기/결제 없음 — 사전 수요 확인) */}
-        <View testID="paid-prices" style={styles.prices} accessible>
-          <Text role="sub" tone="muted">
-            {t.price_label}
-          </Text>
-          <Text role="body">{price(t.plan_month, PAID_PRICES.monthly)}</Text>
-          <Text role="body">{price(t.plan_year, PAID_PRICES.yearly)}</Text>
-          <View testID="paid-early-bird" style={styles.earlyBird}>
-            <Text role="body" tone="done">
-              {price(t.plan_early_bird, PAID_PRICES.earlyBirdYearly)}
-            </Text>
-          </View>
-          <Text role="body">{price(t.plan_gift, PAID_PRICES.gift)}</Text>
-          <Text role="sub" tone="muted">
-            {keepTail(t.plan_gift_sub)}
+          <Text testID="paid-notice" role="sub" tone="muted">
+            {keepTail(t.notice)}
           </Text>
         </View>
-
-        <Text testID="paid-notice" role="sub" tone="muted">
-          {keepTail(t.notice)}
-        </Text>
       </Sheet>
     </AudienceProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  content: {
+    alignSelf: 'stretch',
+    gap: 12,
+  },
+  contentCompact: {
+    gap: 10,
+    paddingBottom: 4,
+  },
+  footerActions: {
+    alignSelf: 'stretch',
+    gap: 10,
+  },
+  footerActionsCompact: {
+    gap: 8,
+  },
   promiseBox: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.doneSoft,
@@ -240,6 +377,10 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 6,
   },
+  cardCompact: {
+    padding: 12,
+    gap: 8,
+  },
   promiseHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -248,6 +389,9 @@ const styles = StyleSheet.create({
   benefits: {
     alignSelf: 'stretch',
     gap: 10,
+  },
+  benefitsCompact: {
+    gap: 8,
   },
   benefitCard: {
     flexDirection: 'row',
@@ -259,6 +403,99 @@ const styles = StyleSheet.create({
     borderColor: ds.color.paperEdge,
     borderRadius: ds.radius.row,
     padding: 16,
+  },
+  albumSample: {
+    alignSelf: 'stretch',
+    backgroundColor: ds.color.paperSoft,
+    borderWidth: 1.5,
+    borderColor: ds.color.line,
+    borderRadius: ds.radius.row,
+    padding: 12,
+    gap: 10,
+  },
+  albumSampleHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  albumSampleBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: ds.color.doneSoft,
+    borderRadius: ds.radius.row,
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+  },
+  albumSpread: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 8,
+  },
+  albumSpreadCol: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 8,
+  },
+  albumPage: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: ds.color.card,
+    borderWidth: 1.5,
+    borderColor: ds.color.paperEdge,
+    borderRadius: ds.radius.row,
+    padding: 10,
+    gap: 6,
+  },
+  albumPageCol: {
+    alignSelf: 'stretch',
+    backgroundColor: ds.color.card,
+    borderWidth: 1.5,
+    borderColor: ds.color.paperEdge,
+    borderRadius: ds.radius.row,
+    padding: 12,
+    gap: 6,
+  },
+  albumSpineV: {
+    borderLeftWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: ds.color.lineSoft,
+    alignSelf: 'stretch',
+  },
+  albumSpineH: {
+    borderTopWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: ds.color.lineSoft,
+    alignSelf: 'stretch',
+  },
+  albumPhotoBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: ds.color.noticeSoft,
+    borderRadius: ds.radius.row,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+  },
+  albumVoiceTag: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: ds.color.doneSoft,
+    borderRadius: ds.radius.row,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
+  albumRightHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  albumRightFoot: {
+    borderTopWidth: 1,
+    borderColor: ds.color.lineGhost,
+    paddingTop: 6,
   },
   freeSaveBox: {
     flexDirection: 'row',
@@ -276,10 +513,17 @@ const styles = StyleSheet.create({
   },
   flexText: {
     flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
     gap: 4,
+  },
+  shrinkText: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   fullText: {
     alignSelf: 'stretch',
+    flexShrink: 1,
     gap: 4,
   },
   prices: {
@@ -307,5 +551,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
   },
-  doneText: {flex: 1},
+  doneText: {flex: 1, minWidth: 0, flexShrink: 1},
 });

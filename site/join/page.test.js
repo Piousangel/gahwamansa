@@ -154,4 +154,13 @@ a.ok(
   '공유 전 빈 #share-status 불필요 하단 여백 제거(:empty)',
 );
 
+// 7) Wave 6 /join 데스크톱(>=1024px) 2열 히어로 정합 (모바일 390px 폴드·WCAG AAA 불변 보호)
+a.ok(/@media\s*\(min-width\s*:\s*1024px\)/.test(css), '데스크톱 2열 히어로 미디어 쿼리(@media (min-width:1024px)) 필요');
+a.ok(/\.hero-stage\{[^}]*display\s*:\s*grid[^}]*grid-template-columns\s*:/.test(css), '데스크톱 .hero-stage 2열 grid 선언 필요');
+a.ok(/<div class="hero-stage">[\s\S]*?<div class="hero-copy">[\s\S]*?<div class="hero-promise">[\s\S]*?<section id="parent-demo"/.test(html), '좌측 hero-copy·hero-promise + 우측 #parent-demo 2열 구조 필요');
+a.ok(contrastRatio('#1C4B24', '#EDF4EC') >= 7.5, '데스크톱 hero-promise 라이트 제목 AAA(>=7.50)');
+a.ok(contrastRatio('#1C1917', '#EDF4EC') >= 7.5, '데스크톱 hero-promise 라이트 본문 AAA(>=7.50)');
+a.ok(contrastRatio('#DCF5DE', '#1D2E20') >= 7.5, '데스크톱 hero-promise 다크 제목 AAA(>=7.50)');
+a.ok(contrastRatio('#F1ECE0', '#1D2E20') >= 7.5, '데스크톱 hero-promise 다크 본문 AAA(>=7.50)');
+
 console.log('join page OK');

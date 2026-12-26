@@ -35,7 +35,7 @@ function contrastRatio(hexA: string, hexB: string): number {
       const s = parseInt(clean.slice(i, i + 2), 16) / 255;
       return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
     });
-    return 0.2126 * r + 0.7152 * g + 0.7152 * 0 + 0.0722 * b;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const l1 = lum(hexA);
   const l2 = lum(hexB);
@@ -312,5 +312,40 @@ describe('Studio OS v5 Wave 5 Stage 2: ExpiryVaultBanner & ChildReport 1탭 Paid
     expect(within(banner).getByText(/부모님 목소리·사진 보관 기간이 곧 마무리돼요 \(D-4\)/)).toBeTruthy();
     expect(boldRoleCount(screen.UNSAFE_root)).toBeLessThanOrEqual(3);
     expect(signViolations(screen.UNSAFE_root)).toEqual([]);
+  });
+
+  test('⑤ ChildReport 테스트 주입 expiryDaysRemaining 경로도 shared=false 비공개 부모님에게는 배너를 노출하지 않고, shared=true 에서는 200%/320×640에서도 PaidSheet 월간 PDF 견본까지 연결된다', async () => {
+    // 비공개(shared=false) 부모님은 expiryDaysRemaining 이 주입되어도 배너 숨김(프라이버시 fail-closed)
+    const privateApi = createFakeApi({
+      consented: false,
+      parentTitle: '엄마',
+      history: [{answeredDate: '2026-12-20', promptShort: '봄과 가을 중', choiceLabel: '가을', optionA: '봄', optionB: '가을'}],
+    });
+    const viewPrivate = renderChildReport(privateApi, {expiryDaysRemaining: 3});
+    await screen.findByTestId('child-past-empty');
+    expect(screen.queryByTestId('child-expiry-vault-banner')).toBeNull();
+    viewPrivate.unmount();
+
+    // 공개(shared=true) + 320×640 200% 글자 확대 환경에서 expiryDaysRemaining=3 배너 노출 → 1탭 PaidSheet 월간 PDF 앨범 견본 연결
+    const RN = require('react-native');
+    const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({width: 320, height: 640, scale: 2.75, fontScale: 2});
+    try {
+      const sharedApi = createFakeApi({
+        consented: true,
+        parentTitle: '엄마',
+        history: [{answeredDate: '2026-12-20', promptShort: '봄과 가을 중', choiceLabel: '가을', optionA: '봄', optionB: '가을'}],
+      });
+      renderChildReport(sharedApi, {expiryDaysRemaining: 3});
+      const banner = await screen.findByTestId('child-expiry-vault-banner');
+      expect(within(banner).getByText('보관 안내 · D-3')).toBeTruthy();
+      expect(within(banner).getByText(/엄마의 목소리·사진 보관 기간이 곧 마무리돼요 \(D-3\)/)).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId('child-expiry-vault-banner-cta'));
+      const sheet = await screen.findByTestId('paid-sheet');
+      expect(within(sheet).getByTestId('paid-album-sample')).toBeTruthy();
+      expect(StyleSheet.flatten(within(sheet).getByTestId('paid-album-spread').props.style).flexDirection).toBe('column');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

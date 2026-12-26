@@ -3,12 +3,13 @@
 // ② paid_sheet_opened / paid_interest_tapped 계측 호출 및 PII 0건 확인
 // ③ 동등 시인성(48dp+, even 56dp) 닫기/무료 계속하기 버튼, WCAG 대비, R-04 굵기 상한, 200%/320dp 대응 확인
 import React from 'react';
-import {AccessibilityInfo, StyleSheet} from 'react-native';
+import {AccessibilityInfo, Animated, StyleSheet} from 'react-native';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import {PAID_PRICES, PaidSheet} from '../src/features/home/PaidSheet';
 import {createFakeApi} from '../src/features/fakeApi';
 import {memoryStore} from '../src/lib/kvStore';
 import {ds} from '../src/ui/ds/roles';
+import {FADE_MS} from '../src/ui/motion';
 import {boldRoleCount, signViolations} from '../testUtils/designRules';
 
 function contrastRatio(hexA: string, hexB: string): number {
@@ -27,39 +28,61 @@ function contrastRatio(hexA: string, hexB: string): number {
 
 describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', () => {
   test('① 부모님 평생 0원·무광고·무결제창 약속, 영구 보관함, 월간 PDF 가족 앨범, 무료 수동 저장 보장, 투명 예상 후원가를 렌더링한다', async () => {
-    const api = createFakeApi({accountTag: 'acc-vault-1'});
-    const store = memoryStore();
-    render(<PaidSheet api={api} visible onClose={() => {}} store={store} />);
-    await act(async () => {});
+    const RN = require('react-native');
+    const winSpy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({width: 390, height: 844, scale: 3, fontScale: 1});
+    try {
+      const api = createFakeApi({accountTag: 'acc-vault-1'});
+      const store = memoryStore();
+      render(<PaidSheet api={api} visible onClose={() => {}} store={store} />);
+      await act(async () => {});
 
-    const sheet = screen.getByTestId('paid-sheet');
-    const promise = within(sheet).getByTestId('paid-parent-promise');
-    expect(within(promise).getByText('부모님 화면 영구 무료 약속')).toBeTruthy();
-    expect(within(promise).getByText('부모님 화면은 평생 0원 · 광고와 결제창이 절대 뜨지 않아요')).toBeTruthy();
+      const sheet = screen.getByTestId('paid-sheet');
+      const promise = within(sheet).getByTestId('paid-parent-promise');
+      expect(within(promise).getByText('부모님 화면 영구 무료 약속')).toBeTruthy();
+      expect(within(promise).getByText('부모님 화면은 평생 0원 · 광고와 결제창이 절대 뜨지 않아요')).toBeTruthy();
 
-    const vault = within(sheet).getByTestId('paid-benefit-vault');
-    expect(within(vault).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
-    expect(within(vault).getByText(/기본 31일 자동 정리에서 제외/)).toBeTruthy();
+      const vault = within(sheet).getByTestId('paid-benefit-vault');
+      expect(within(vault).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
+      expect(within(vault).getByText(/기본 31일 자동 정리에서 제외/)).toBeTruthy();
 
-    const album = within(sheet).getByTestId('paid-benefit-album');
-    expect(within(album).getByText('월간 PDF 가족 앨범')).toBeTruthy();
-    expect(within(album).getByText(/인쇄하고 소장할 수 있는 월간 가족 앨범/)).toBeTruthy();
+      const album = within(sheet).getByTestId('paid-benefit-album');
+      expect(within(album).getByText('월간 PDF 가족 앨범')).toBeTruthy();
+      expect(within(album).getByText(/인쇄하고 소장할 수 있는 월간 가족 앨범/)).toBeTruthy();
 
-    const freeSave = within(sheet).getByTestId('paid-free-save');
-    expect(within(freeSave).getByText('31일이 지나기 전에 원하시는 사진과 음성은 누구나 무료로 휴대폰에 직접 저장하실 수 있어요')).toBeTruthy();
+      // Studio OS v5.5 Wave 6: 월간 PDF 가족 앨범 실물 스프레드 미니 견본 (순수 RN + tokens-v5)
+      const sample = within(sheet).getByTestId('paid-album-sample');
+      expect(within(sample).getByText('견본 미리보기 · 소장용 PDF')).toBeTruthy();
+      expect(within(sample).getByText('우리 집 12월호')).toBeTruthy();
+      const spread = within(sample).getByTestId('paid-album-spread');
+      expect(StyleSheet.flatten(spread.props.style).flexDirection).toBe('row');
+      const leftPage = within(sample).getByTestId('paid-album-spread-left');
+      expect(within(leftPage).getByText('12월 14일 · 옛날 사진')).toBeTruthy();
+      expect(within(leftPage).getByText(/느티나무 평상에서 참외 나눠 먹던 여름/)).toBeTruthy();
+      expect(within(leftPage).getByText('목소리 기록 함께 보관')).toBeTruthy();
+      const rightPage = within(sample).getByTestId('paid-album-spread-right');
+      expect(within(rightPage).getByText('가족 편지')).toBeTruthy();
+      expect(within(rightPage).getByText(/주말에 국수 먹을 때 그 이야기 또 들려주세요/)).toBeTruthy();
+      expect(within(rightPage).getByText('한 달 이야기 · PDF 소장')).toBeTruthy();
+      expect(within(sample).getByText(/한 달 치 부모님 목소리·사진 이야기와 가족 편지가/)).toBeTruthy();
 
-    const prices = within(sheet).getByTestId('paid-prices');
-    expect(PAID_PRICES).toEqual({
-      monthly: '4,900원',
-      yearly: '39,000원',
-      earlyBirdYearly: '29,000원',
-      gift: '39,000원',
-    });
-    expect(within(prices).getByText('한 달 4,900원')).toBeTruthy();
-    expect(within(prices).getByText('일 년 39,000원')).toBeTruthy();
-    expect(within(prices).getByText('초기 가족 얼리버드 일 년 29,000원')).toBeTruthy();
-    expect(within(prices).getByText('선물 이용권 39,000원')).toBeTruthy();
-    expect(within(sheet).queryAllByRole('radio')).toHaveLength(0);
+      const freeSave = within(sheet).getByTestId('paid-free-save');
+      expect(within(freeSave).getByText('31일이 지나기 전에 원하시는 사진과 음성은 누구나 무료로 휴대폰에 직접 저장하실 수 있어요')).toBeTruthy();
+
+      const prices = within(sheet).getByTestId('paid-prices');
+      expect(PAID_PRICES).toEqual({
+        monthly: '4,900원',
+        yearly: '39,000원',
+        earlyBirdYearly: '29,000원',
+        gift: '39,000원',
+      });
+      expect(within(prices).getByText('한 달 4,900원')).toBeTruthy();
+      expect(within(prices).getByText('일 년 39,000원')).toBeTruthy();
+      expect(within(prices).getByText('초기 가족 얼리버드 일 년 29,000원')).toBeTruthy();
+      expect(within(prices).getByText('선물 이용권 39,000원')).toBeTruthy();
+      expect(within(sheet).queryAllByRole('radio')).toHaveLength(0);
+    } finally {
+      winSpy.mockRestore();
+    }
   });
 
   test('② paid_sheet_opened / paid_interest_tapped 계측은 기존 시그니처(인자 1개, PII 0건)를 보존한다', async () => {
@@ -142,7 +165,7 @@ describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', ()
     }
   });
 
-  test('④ 200% 글자 확대·320dp 좁은 화면(compact)에서도 핵심 안내와 두 버튼이 정상 렌더된다', async () => {
+  test('④ 200% 글자 확대·320×640 좁은 화면(compact)에서도 월간 PDF 앨범 견본이 세로 스택으로 정돈되고 56dp 동등 시인성 두 버튼이 정상 렌더된다', async () => {
     const RN = require('react-native');
     const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({width: 320, height: 640, scale: 2.75, fontScale: 2});
     try {
@@ -151,11 +174,48 @@ describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', ()
       expect(screen.getByTestId('paid-parent-promise')).toBeTruthy();
       expect(screen.getByTestId('paid-benefit-vault')).toBeTruthy();
       expect(screen.getByTestId('paid-benefit-album')).toBeTruthy();
+      expect(screen.getByTestId('paid-album-sample')).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByTestId('paid-album-spread').props.style).flexDirection).toBe('column');
       expect(screen.getByTestId('paid-free-save')).toBeTruthy();
-      expect(screen.getByTestId('paid-interest-button')).toBeTruthy();
-      expect(screen.getByTestId('paid-continue-free')).toBeTruthy();
+
+      const primaryBtn = screen.getByTestId('paid-interest-button');
+      const freeBtn = screen.getByTestId('paid-continue-free');
+      expect(StyleSheet.flatten(primaryBtn.props.style).minHeight).toBeGreaterThanOrEqual(56);
+      expect(StyleSheet.flatten(freeBtn.props.style).minHeight).toBe(StyleSheet.flatten(primaryBtn.props.style).minHeight);
+      expect(boldRoleCount(screen.UNSAFE_root)).toBeLessThanOrEqual(3);
+      expect(signViolations(screen.UNSAFE_root)).toEqual([]);
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  test('⑤ Reduce Motion: 동작 줄이기 켜짐이면 paid-done 확인 배너가 애니메이션 없이 즉시(opacity=1) 표시되고, 꺼짐이면 FADE_MS 로 페이드한다', async () => {
+    const rmSpy = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const timingSpy = jest.spyOn(Animated, 'timing');
+    try {
+      const view1 = render(<PaidSheet api={createFakeApi({accountTag: 'acc-rm-on'})} visible onClose={() => {}} store={memoryStore()} />);
+      await act(async () => {});
+      timingSpy.mockClear();
+
+      fireEvent.press(screen.getByTestId('paid-interest-button'));
+      await waitFor(() => expect(screen.getByTestId('paid-done')).toBeTruthy());
+      expect(timingSpy).not.toHaveBeenCalled();
+      const doneStyle = StyleSheet.flatten(screen.getByTestId('paid-done').props.style);
+      const opacityVal = typeof doneStyle.opacity === 'number' ? doneStyle.opacity : doneStyle.opacity?.__getValue?.();
+      expect(opacityVal).toBe(1);
+      view1.unmount();
+
+      rmSpy.mockResolvedValue(false);
+      render(<PaidSheet api={createFakeApi({accountTag: 'acc-rm-off'})} visible onClose={() => {}} store={memoryStore()} />);
+      await act(async () => {});
+      timingSpy.mockClear();
+
+      fireEvent.press(screen.getByTestId('paid-interest-button'));
+      await waitFor(() => expect(screen.getByTestId('paid-done')).toBeTruthy());
+      expect(timingSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({toValue: 1, duration: FADE_MS}));
+    } finally {
+      rmSpy.mockRestore();
+      timingSpy.mockRestore();
     }
   });
 });
