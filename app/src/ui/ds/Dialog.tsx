@@ -10,7 +10,6 @@ import {Text} from './Text';
 import {dismissLabel, type Dismiss} from './dismiss';
 import {ds} from './roles';
 import {Tag} from './Tag';
-import {MoreBand} from './MoreBand';
 
 const c = ds.color;
 
@@ -101,6 +100,7 @@ function DialogInner({visible, title, body, children, action, actionHint, dismis
     const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent;
     measure({view: layoutMeasurement.height, content: contentSize.height, y: contentOffset.y});
   };
+  void more;
   const danger = action?.kind === 'danger';
   const doIt = action ? (
     <Button
@@ -157,8 +157,6 @@ function DialogInner({visible, title, body, children, action, actionHint, dismis
             {body ? <Text role="bodyLg">{body}</Text> : null}
             {hintInBody ? hintLine : null}
           </ScrollView>
-          {/* 200% 등에서 넘치면 '더 있음' 띠(R-19). 끝까지 내리면 사라진다 */}
-          {more ? <MoreBand /> : null}
           {/* 오류가 없으면 칸이 간격을 차지하지 않게 display none(#217 리뷰 L) — 알림 영역(live region)은 그대로 두어 오류가 생길 때 읽힌다 */}
           <View testID={`${testID}-error-region`} accessibilityLiveRegion="polite" style={error ? null : styles.none}>
             {error ? (

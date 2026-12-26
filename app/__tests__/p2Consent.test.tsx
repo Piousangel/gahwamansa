@@ -182,7 +182,7 @@ describe('넘쳐 본문 끝으로 내린 두 버튼 — 첫 화면 끝에 걸치
   test('걸치면 버튼 묶음을 접힘 밖으로 민다', async () => {
     await toInline();
     await act(async () => {
-      lay('screen-body-area', 0, 724); // 접힘 700
+      lay('screen-body-area', 0, 700); // 접힘 700
       lay('consent-actions-fold', 680, 200); // 버튼 묶음 680~880 → 700 에 걸림
       lay('consent-actions', 0, 200);
     });
@@ -192,7 +192,7 @@ describe('넘쳐 본문 끝으로 내린 두 버튼 — 첫 화면 끝에 걸치
   test('다 들면 밀지 않는다', async () => {
     await toInline();
     await act(async () => {
-      lay('screen-body-area', 0, 1024); // 접힘 1000
+      lay('screen-body-area', 0, 1000); // 접힘 1000
       lay('consent-actions-fold', 680, 200);
       lay('consent-actions', 0, 200);
     });

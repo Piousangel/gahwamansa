@@ -58,9 +58,11 @@ export function PolaroidPhotoCard({
         : thumbSize === 'mini'
           ? styles.thumbMini
           : styles.thumbChild;
-    const thumbTilt = thumbSize === 'elder' && !reduceMotion && fontScale < 1.5 ? styles.tilted : styles.flat;
+    const thumbTilt = !embedded && thumbSize === 'elder' && !reduceMotion && fontScale < 1.5 ? styles.tilted : styles.flat;
     return (
-      <View testID={`${testID}-wrap`} style={[styles.thumbFrame, sizeStyle, thumbTilt]}>
+      <View
+        testID={`${testID}-wrap`}
+        style={[embedded ? styles.thumbEmbedded : styles.thumbFrame, sizeStyle, thumbTilt]}>
         <Image
           testID={testID}
           source={source}
@@ -68,7 +70,7 @@ export function PolaroidPhotoCard({
           accessible
           accessibilityRole="image"
           accessibilityLabel={alt}
-          style={styles.thumbImg}
+          style={[styles.thumbImg, embedded ? styles.thumbImgEmbedded : null]}
         />
       </View>
     );
@@ -228,16 +230,22 @@ const styles = StyleSheet.create({
     boxShadow: '0px 3px 8px rgba(45, 34, 24, 0.08)',
     flexShrink: 0,
   },
+  thumbEmbedded: {
+    borderWidth: 0,
+    padding: 0,
+    boxShadow: 'none',
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
   thumbChild: {
-    width: 76,
-    height: 76,
-    borderRadius: 12,
+    width: 84,
+    height: 84,
+    borderRadius: 14,
   },
   thumbElder: {
     width: 96,
-    height: 92,
-    borderRadius: 14,
-    paddingBottom: 8,
+    height: 96,
+    borderRadius: 12,
   },
   thumbMini: {
     width: 52,
@@ -249,5 +257,8 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     borderRadius: 8,
+  },
+  thumbImgEmbedded: {
+    borderRadius: 12,
   },
 });

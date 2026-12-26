@@ -75,6 +75,7 @@ export function MonthlyGazettePreviewCard({
             source={thumbSource}
             alt={h.gazette_badge}
             compactThumb
+            embedded
             testID={`${testID}-thumb`}
           />
         )}
@@ -225,7 +226,7 @@ export function MonthlyGazetteSheet({
             <Button
               testID={`${testID}-share`}
               kind="primary"
-              accent="blue"
+              accent="wood"
               size="dock"
               even
               label={h.gazette_share}
@@ -369,9 +370,8 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   spineV: {
-    borderLeftWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: ds.color.lineSoft,
+    borderLeftWidth: 1,
+    borderColor: ds.color.paperEdge,
   },
   cutCard: {
     gap: 4,
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   },
   ctaPill: {
     alignSelf: 'stretch',
-    backgroundColor: ds.color.actionBlueSoft,
+    backgroundColor: ds.color.actionSoft,
     borderRadius: ds.radius.row + 8,
     paddingHorizontal: 14,
   },

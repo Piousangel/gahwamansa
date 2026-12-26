@@ -71,6 +71,7 @@ export function FamilyLetterHero({
       : null;
   const read = useReadAloudAction(ttsText.letter(spokenBody), undefined, l.listen);
   const photoSource = activeLetter && photoUrl ? resolveBundledPhotoSource(photoUrl) : null;
+  const hasVoiceAudio = !!(activeLetter && voiceUrl && activeLetter.voiceDurationMs);
 
   return (
     <Card tone="paper" testID="family-letter-hero">
@@ -86,7 +87,7 @@ export function FamilyLetterHero({
           </Text>
           {chipLabel ? (
             <View style={styles.chip} testID="family-letter-chip">
-              <Text role="sub">{chipLabel}</Text>
+              <Text role="sub" tone="done">{chipLabel}</Text>
             </View>
           ) : null}
         </View>
@@ -107,7 +108,7 @@ export function FamilyLetterHero({
           {shownBody}
         </Text>
       )}
-      {activeLetter && voiceUrl && activeLetter.voiceDurationMs ? (
+      {hasVoiceAudio && activeLetter && voiceUrl && activeLetter.voiceDurationMs ? (
         <VoiceWavePlayerCard
           audience="elder"
           sourceUri={voiceUrl}
@@ -128,7 +129,7 @@ export function FamilyLetterHero({
           testID="family-letter-voice-play"
         />
       ) : null}
-      {read.allowed ? (
+      {read.allowed && !hasVoiceAudio ? (
         <View style={styles.listenWrap} testID="family-letter-listen-wrap">
           <Button
             kind="secondary"
@@ -146,7 +147,7 @@ export function FamilyLetterHero({
         <View style={styles.replyWrap} testID="family-letter-reply-wrap">
           <Button
             kind="primary"
-            accent="terracotta"
+            accent="wood"
             size="dock"
             label={l.reply_button}
             onPress={onVoiceReply}

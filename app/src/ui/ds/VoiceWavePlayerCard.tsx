@@ -303,9 +303,9 @@ export function VoiceWavePlayerCard({
           ? Math.max(6, Math.min(svgHeight - 2, Math.round(baseH * breathAmp)))
           : baseH;
       const fill = isHead
-        ? ds.color.warmTerracotta
+        ? ds.color.action
         : isPassed
-          ? ds.color.actionBlue
+          ? ds.color.done
           : ds.color.cardLip;
       return (
         <Rect
@@ -455,7 +455,7 @@ export function VoiceWavePlayerCard({
             accessibilityLabel={loudLabel}
             onPress={toggleLoud}
             style={[styles.toggleBtn, loudOn ? styles.toggleOn : styles.toggleOff]}>
-            {loudOn ? <Icon name="icon-check" size={18} color={ds.color.actionBlue} /> : null}
+            {loudOn ? <Icon name="icon-check" size={18} color={ds.color.doneInk} /> : null}
             <RNText
               {...koreanTextProps}
               maxFontSizeMultiplier={elderToggleRole.maxFontSizeMultiplier}
@@ -470,7 +470,7 @@ export function VoiceWavePlayerCard({
             accessibilityLabel={slowLabel}
             onPress={toggleSlow}
             style={[styles.toggleBtn, slowOn ? styles.toggleOn : styles.toggleOff]}>
-            {slowOn ? <Icon name="icon-check" size={18} color={ds.color.actionBlue} /> : null}
+            {slowOn ? <Icon name="icon-check" size={18} color={ds.color.doneInk} /> : null}
             <RNText
               {...koreanTextProps}
               maxFontSizeMultiplier={elderToggleRole.maxFontSizeMultiplier}
@@ -483,7 +483,7 @@ export function VoiceWavePlayerCard({
       <Button
         testID={`${testID}-play`}
         kind="primary"
-        accent="blue"
+        accent="forest"
         size="dock"
         icon="icon-speaker"
         label={actionLabel}
@@ -495,7 +495,7 @@ export function VoiceWavePlayerCard({
         <Button
           testID={`${testID}-reply`}
           kind="primary"
-          accent="terracotta"
+          accent="wood"
           size="dock"
           label={replyLabel}
           onPress={onReply}
@@ -574,8 +574,8 @@ const styles = StyleSheet.create({
     borderColor: ds.color.paperEdge,
   },
   toggleOn: {
-    backgroundColor: ds.color.actionBlueSoft,
-    borderColor: ds.color.actionBlue,
+    backgroundColor: ds.color.doneSoft,
+    borderColor: ds.color.done,
   },
   toggleText: {
     fontWeight: '700',
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
     color: ds.color.inkBody,
   },
   toggleTextOn: {
-    color: ds.color.actionBlue,
+    color: ds.color.doneInk,
   },
   childCardOuter: {
     alignSelf: 'stretch',
@@ -642,14 +642,14 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: ds.color.actionBlue,
+    backgroundColor: ds.color.done,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0px 3px 8px rgba(23, 74, 139, 0.22)',
+    boxShadow: '0px 3px 8px rgba(45, 90, 61, 0.22)',
     flexShrink: 0,
   },
   childPlayPressed: {
-    backgroundColor: ds.color.actionBlueLip,
+    backgroundColor: ds.color.doneLip,
   },
   pressScale: {
     transform: [{scale: 0.96}],

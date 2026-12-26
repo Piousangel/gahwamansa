@@ -40,14 +40,14 @@ const BASELINE: Record<string, number> = {
   lineHeight: 2,
   color: 0,
   height: 0, // 글자 상자 후보(가로는 늘고 높이만 고정). AU-10 에 error
-  fixedBox: 11, // 가로·세로 고정(아이콘·이미지·원·도장·테이프). warn 유지(PR #31 리뷰 L1)
+  fixedBox: 10, // v3 ChildHome tape · RoleSelect circle 제거(−1)
   numberOfLines: 0,
   fontScale: 11,
   placeholder: 0,
-  text20Size: 41,
+  text20Size: 40, // v3 RoleSelect 소개 간소화(−1)
   rnImport: 21,
   ellipsis: 0,
-  v3Color: 16, // v7 HistoryScreen·HistoryDayScreen v5.1 승격(text20Size −8, v3Color −5)
+  v3Color: 14, // v3 RoleChoiceButton color.ink 제거(−2)
   sign: 0, // R-22 v5: 화면은 Sign 컴포넌트로만 노랑
 };
 
@@ -175,14 +175,13 @@ test('가로·세로 고정 상자는 height 로 세지 않는다(오탐 제외,
 // #179 리뷰 M2: v5 이행 잔재가 줄기만 하게 — 쓰는 곳 수 기준선(늘면 실패, 줄면 숫자를 내린다). 0 이 되면 생성기의 표와 별칭을 지운다(DECISIONS 11-20)
 // #179 리뷰 M1: v3 color.ink(= v5 action 파랑)는 누를 수 있는 것에만 — 쓰는 파일·횟수 화이트리스트(읽는 글은 inkBody·inkTitle)
 const V5_LEFTOVER: Record<string, number> = {
-  deprecatedColor: 10, // tokens.ts 7(v3 별칭) + AlbumMount 1 + ChildHome 1 + CourseHome 해님 1(main 병합) — R-23 장식 걷어 내기
+  deprecatedColor: 9, // v3 ChildHome tape 제거(10→9)
   radiusAlias: 56, // v7 HistoryScreen·PhotoStep radiusAlias −2
 };
 const INK_PRESSABLE: Record<string, number> = {
   'app/BackBar.tsx': 1, // 뒤로 바 글자(밑줄)
   'features/course/KeyboardStep.tsx': 1, // '넘어가기' 링크(밑줄)
   'features/course/PhotoZoom.tsx': 1, // '닫기'(밑줄)
-  'features/link/RoleChoiceButton.tsx': 2, // 누름 카드 테두리·chevron
   'ui/SettingsRow.tsx': 1, // 행 chevron
   'ui/TextLink.tsx': 2, // 링크 글자(밑줄)·아이콘
 };

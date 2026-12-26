@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {MoreBand, MORE_BAND_H, type ButtonHandle} from '../../ui/ds';
+import {type ButtonHandle} from '../../ui/ds';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {useSession} from '../../app/session';
@@ -205,10 +205,7 @@ export function FamilyPreviewScreen() {
   return (
     <Screen
       scrollRef={scroll}
-      // #309 QA-2 L: 200%에서 결정 두 버튼이 본문 끝에만 있어 옛 28 흐림으로는 '아래 더 있음'이 약했다 →
-      // ds 공용 '더 있음' 띠(R-19, 스크롤 영역 밖 — 글자에 겹치지 않음, DsScreen 과 같은 부품). showRange 는 띠를 뺀 실제 창(onLayout)으로 잰다
-      moreBand={<MoreBand />}
-      onBodyArea={h => fold.onViewport(Math.max(0, h - MORE_BAND_H - bandInset))}
+      onBodyArea={h => fold.onViewport(Math.max(0, h - bandInset))}
       top={
         <>
           <BackBar />

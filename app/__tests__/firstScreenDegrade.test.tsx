@@ -37,10 +37,10 @@ test('줄이는 순서: 넓으면 기본(9°/8°·펼침 31%·뒤 2장), 좁아�
   expect(stackLayout(328, 40)).toBeNull(); // 그래도 안 되면 숨김
 });
 
-test('화면: 150dp 영역에서 사진 묶음이 그려진다', async () => {
+test('화면: 150dp 영역에서 웰컴 히어로 사진이 그려진다', async () => {
   render(<AppRoot api={createFakeApi()} />);
   await act(async () => {
     fireEvent(screen.getByTestId('polaroid-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 328, height: 150}}});
   });
-  expect(screen.getByTestId('intro-photo')).toBeTruthy();
+  expect(screen.getByTestId('welcome-hero-photo')).toBeTruthy();
 });

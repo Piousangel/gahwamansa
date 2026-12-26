@@ -459,7 +459,8 @@ describe('Dialog(어르신 대화상자)', () => {
 
     fireEvent(scroll, 'layout', {nativeEvent: {layout: {width: 280, height: 200}}});
     fireEvent(scroll, 'contentSizeChange', 280, 420);
-    expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
+    // v3: MoreBand 영구 제거 — 넘침 시에도 갈색 띠가 나타나지 않는다
+    expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
 
     fireEvent.scroll(scroll, {nativeEvent: {contentOffset: {x: 0, y: 220}, contentSize: {width: 280, height: 420}, layoutMeasurement: {width: 280, height: 200}}});
     expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();

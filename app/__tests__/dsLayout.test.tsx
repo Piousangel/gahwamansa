@@ -146,7 +146,7 @@ describe('DsScreen', () => {
   });
 
   // 결정적 검사(#190, 리드 11-20): 어떤 틀이든 글자 200%에서 본문이 창보다 길면 스크롤로 닿아야 한다. 스크롤을 막는 틀이 다시 생기면 여기서 실패한다
-  test.each(Object.keys(VARIANT) as ScreenVariant[])('틀 %s: fontScale 2.0에서 본문이 창보다 길면 스크롤된다(+ 더 있음 띠)', variant => {
+  test.each(Object.keys(VARIANT) as ScreenVariant[])('틀 %s: fontScale 2.0에서 본문이 창보다 길면 스크롤된다(v3 MoreBand 없음)', variant => {
     const RN = require('react-native');
     const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({width: 320, height: 640, scale: 3, fontScale: 2});
     try {
@@ -161,7 +161,7 @@ describe('DsScreen', () => {
         fireEvent(body, 'contentSizeChange', 320, 1200);
       });
       expect(body.props.scrollEnabled).not.toBe(false);
-      expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
+      expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
     } finally {
       spy.mockRestore();
     }
@@ -312,25 +312,21 @@ describe('DsScreen', () => {
     expect(screen.queryByTestId('dock-spill')).toBeNull();
   });
 
-  test("'더 있음' 띠(R-19): 넘칠 때만, 스크롤 영역 밖에, 높이 24, 화면 읽기 제외", () => {
+  test("v3: MoreBand 영구 제거(높이 0 · 비렌더 — 갈색 가로 스크롤 띠 0건)", () => {
     render(
       <DsScreen variant="form" dock={{primary: {label: '다 썼어요', onPress: noop}}}>
         <Text role="body">본문</Text>
       </DsScreen>,
     );
     const body = screen.getByTestId('screen-body');
+    expect(MORE_BAND_H).toBe(0);
     expect(screen.queryByTestId('more-band', H_ALL)).toBeNull();
     act(() => {
       fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: W, height: 300}}});
       fireEvent(body, 'contentSizeChange', W, 900);
     });
-    const band = screen.getByTestId('more-band', H_ALL);
-    expect(flat(band.props.style).height).toBe(MORE_BAND_H);
-    expect(within(body).queryByTestId('more-band', H_ALL)).toBeNull(); // 스크롤 영역 밖
-    expect(screen.queryByTestId('screen-more', H_ALL)).toBeNull(); // 글자 위 페이드 없음
-    // 끝까지 내리면 사라진다
-    act(() => fireEvent.scroll(body, {nativeEvent: {contentOffset: {y: 600}, contentSize: {height: 900}, layoutMeasurement: {height: 300}}}));
     expect(screen.queryByTestId('more-band', H_ALL)).toBeNull();
+    expect(screen.queryByTestId('screen-more-band', H_ALL)).toBeNull();
   });
 });
 

@@ -229,24 +229,23 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
 /** P4 배치 값 한 곳. 사진 틀 크기는 photoFrame(원본 비율, 오너 S25 11-24 — 옛 고정 높이 124/88/80 폐기). 본문 간격 8 / 6.
  *  시안의 질문 사이 2(100%)는 쓰지 않는다: 질문을 문장마다 접힘 단위로 나눠 본문 간격(8)을 쓴다(위 주석) */
 export const P4_LAYOUT = {gap: {base: 8, large: 6}} as const;
-/** photoMatte 외곽 프레임(padding 8×2 + 균일 1px border×2 ≈ 18~20dp) */
-export const PHOTO_MATTE_CHROME = {x: 20, y: 22} as const;
+/** v3: 이중 흰 액자 제거 — 얇은 1px 외곽 테두리만(2dp) */
+export const PHOTO_MATTE_CHROME = {x: 2, y: 2} as const;
 
-// 사진(시안 ds4c): 둘레 카드·테두리 없이 반경 22 + 그림자. 본문 간격은 P4_LAYOUT.gap — FoldStack gap
+// 사진(v3): 이중 액자(box-in-box) 제거 — 본문 폭을 채우는 깔끔한 라운드 사진 + 1px 테두리 + 소프트 그림자
 const styles = StyleSheet.create({
   // 읽어 주는 중 표시: 옅은 하늘 면(글 폭·줄바꿈이 움직이지 않게 여백 없이 면만, 리뷰). 글자 inkBody 는 infoSoft 위 허용 짝
   readBar: {borderRadius: 8},
   reading: {backgroundColor: ds.color.infoSoft},
   photoMatte: {
     alignSelf: 'center',
-    backgroundColor: ds.color.card,
-    borderRadius: ds.radius.row + 14,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    padding: 8,
-    boxShadow: '0px 6px 18px rgba(45, 34, 24, 0.10)',
+    overflow: 'hidden',
+    boxShadow: '0px 6px 18px rgba(38, 28, 20, 0.09)',
   },
-  photo: {alignSelf: 'center', borderRadius: ds.radius.row + 4, overflow: 'hidden', backgroundColor: ds.color.paperSoft},
+  photo: {alignSelf: 'center', borderRadius: 17, overflow: 'hidden', backgroundColor: ds.color.paperSoft},
   zoomChip: {
     position: 'absolute',
     right: 10,

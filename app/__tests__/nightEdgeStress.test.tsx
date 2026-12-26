@@ -99,7 +99,7 @@ describe('1. 시니어 200% 초고배율 & 소형 화면(360×640 / 320×640) �
     }
   });
 
-  test('GreetingStampCard: 표준 390×844·100%에서는 가로 wrap 그리드를 유지한다', () => {
+  test('GreetingStampCard: 표준 390×844·100%에서도 균등 풀폭 3행(column) 레이아웃과 미선택 라디오 원 0건을 유지한다', () => {
     const winSpy = mockWindow(390, 844, 1.0);
     try {
       render(
@@ -110,6 +110,7 @@ describe('1. 시니어 200% 초고배율 & 소형 화면(360×640 / 320×640) �
             options={[
               {id: 'fresh', label: '상쾌해요', confirmMessage: '오늘도 상쾌한 하루예요'},
               {id: 'calm', label: '평온해요', confirmMessage: '편안한 하루 보내세요'},
+              {id: 'tired', label: '조금 피곤해요', confirmMessage: '오늘은 천천히 쉬어 가세요'},
             ]}
             selectedId={null}
             onSelect={() => {}}
@@ -117,7 +118,8 @@ describe('1. 시니어 200% 초고배율 & 소형 화면(360×640 / 320×640) �
           />
         </AudienceProvider>,
       );
-      expect(StyleSheet.flatten(screen.getByTestId('normal-stamp-grid').props.style).flexDirection).toBe('row');
+      expect(StyleSheet.flatten(screen.getByTestId('normal-stamp-grid').props.style).flexDirection).toBe('column');
+      expect(screen.queryByTestId('normal-stamp-opt-fresh-check')).toBeNull();
     } finally {
       winSpy.mockRestore();
     }

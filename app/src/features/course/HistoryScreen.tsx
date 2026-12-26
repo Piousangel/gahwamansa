@@ -183,7 +183,7 @@ function DayThumb({day}: {day: HistoryDay}) {
           <Icon name="icon-photo" size={28} color={ds.color.inkSub} />
         </View>
       ) : (
-        <PolaroidPhotoCard source={src} alt={day.photo.caption} compactThumb thumbSize="elder" testID={`history-thumb-${day.session_date}`} />
+        <PolaroidPhotoCard source={src} alt={day.photo.caption} compactThumb embedded thumbSize="elder" testID={`history-thumb-${day.session_date}`} />
       )}
     </View>
   );

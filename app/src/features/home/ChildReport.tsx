@@ -5,7 +5,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
 import {TopBar} from '../../ui/TopBar';
 import {Screen} from '../../ui/Screen';
-import {AudienceProvider, Heading, MoreBand, SignPair, StateView, Text, type ButtonHandle} from '../../ui/ds';
+import {AudienceProvider, Heading, SignPair, StateView, Text, type ButtonHandle} from '../../ui/ds';
 import {useKeyedFold} from '../../ui/useKeyedFold';
 import {ds} from '../../ui/ds/roles';
 import {appCopy, copy, withTitle} from '../../copy/copy';
@@ -214,8 +214,6 @@ export function ChildReport(props?: ChildReportProps) {
     <Screen
       // N62: 제목 끝 두 어절을 붙인다(360×780 200% "엄마의 지난 / 날" 방지)
       top={<TopBar title={keepTail(title)} settingsLabel={copy.settings.open} onSettings={() => navigation.navigate('Settings')} />}
-      // 띠·본문 영역 재기는 늘 단다(리뷰): 본문 영역은 불러오는 중에 한 번 재지고 크기가 같으면 다시 안 온다 — 목록일 때만 달면 접힘 창을 못 받는다
-      moreBand={<MoreBand />}
       onBodyArea={onBodyArea}>
       <AudienceProvider value="child">
         <View testID="child-past" />

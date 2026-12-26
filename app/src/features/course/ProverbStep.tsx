@@ -124,8 +124,8 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: ds.color.doneSoft,
     borderRadius: ds.radius.row + 10,
-    borderWidth: 1.5,
-    borderColor: ds.color.doneInk,
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
     padding: 14,
   },
   reactionText: {

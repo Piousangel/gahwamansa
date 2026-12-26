@@ -279,7 +279,7 @@ describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
     );
     send.mockRestore();
   });
-  test('200%: 결정 두 버튼이 본문 끝에 있으면 ds \'더 있음\' 띠(옛 흐림 아님), 끝까지 내리면 사라짐 + 확인 칸 showRange 그대로(#309 QA-2 L)', async () => {
+  test('200%: 결정 두 버튼이 본문 끝에 있으면 v3 MoreBand 갈색 띠 없음 + 확인 칸 showRange 그대로(#309 QA-2 L)', async () => {
     mockFontScale = 2;
     await openFromLine();
     const {ScrollView} = require('react-native');
@@ -290,13 +290,8 @@ describe('미리보기(P13 재사용) + 같은 무게 두 버튼', () => {
       fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 300}}});
       fireEvent(body, 'contentSizeChange', 320, 1200);
     });
-    expect(screen.getByTestId('more-band', H)).toBeTruthy();
-    expect(screen.queryByTestId('screen-more', H)).toBeNull();
-    // 끝까지 내리면 띠가 없어진다
-    await act(async () => {
-      fireEvent(body, 'momentumScrollEnd', {nativeEvent: {contentOffset: {y: 900}, contentSize: {height: 1200}, layoutMeasurement: {height: 300}}});
-    });
     expect(screen.queryByTestId('more-band', H)).toBeNull();
+    expect(screen.queryByTestId('screen-more-band', H)).toBeNull();
     // 위로 돌아가 확인 칸을 열면 칸 끝까지 보이게 스크롤한다(showRange 회귀 없음)
     await act(async () => {
       fireEvent(body, 'momentumScrollEnd', {nativeEvent: {contentOffset: {y: 0}, contentSize: {height: 1200}, layoutMeasurement: {height: 300}}});

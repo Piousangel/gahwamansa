@@ -158,6 +158,7 @@ export function WeekFamilyStrip({
                     source={selected.photoSource}
                     alt={selected.choiceLabel ?? selected.dayLabel}
                     compactThumb
+                    embedded
                     thumbSize="mini"
                     testID={`${testID}-detail-thumb`}
                   />
@@ -182,7 +183,7 @@ export function WeekFamilyStrip({
               {selected.hasParentVoice && selected.voiceDurationLabel ? (
                 <View style={styles.voiceRow} testID={`${testID}-detail-voice`}>
                   <View style={styles.voiceMeta}>
-                    <Icon name="icon-speaker" size={16} color={ds.color.warmTerracotta} />
+                    <Icon name="icon-speaker" size={16} color={ds.color.action} />
                     <Text role="sub" tone="default">
                       {selected.voiceDurationLabel}
                     </Text>
@@ -214,7 +215,7 @@ export function WeekFamilyStrip({
                   accessibilityLabel={emptyCtaLabel}
                   onPress={() => onSendLetterForDay(selected.key)}
                   style={styles.inlineActionBtn}>
-                  <Icon name="icon-mail" size={16} color={ds.color.actionBlue} />
+                  <Icon name="icon-mail" size={16} color={ds.color.done} />
                   <Text role="sub" tone="default" style={styles.btnLabel}>
                     {emptyCtaLabel}
                   </Text>
@@ -286,13 +287,13 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   dotPlay: {
-    backgroundColor: ds.color.doneInk,
+    backgroundColor: ds.color.done,
   },
   dotLetter: {
-    backgroundColor: ds.color.actionBlue,
+    backgroundColor: ds.color.action,
   },
   dotVoice: {
-    backgroundColor: ds.color.warmTerracotta,
+    backgroundColor: ds.color.line,
   },
   dotOff: {
     backgroundColor: ds.color.paperEdge,

@@ -185,7 +185,8 @@ describe('ds Dialog', () => {
       fireEvent(scroll, 'layout', {nativeEvent: {layout: {width: 280, height: 200}}});
       fireEvent(scroll, 'contentSizeChange', 280, 800);
     });
-    expect(screen.getByTestId('more-band', H)).toBeTruthy();
+    // v3: MoreBand 영구 제거 — 200% 넘침 시에도 갈색 띠 없이 버튼이 스크롤 밖에 유지된다
+    expect(screen.queryByTestId('more-band', H)).toBeNull();
     act(() => {
       fireEvent.scroll(scroll, {nativeEvent: {contentOffset: {y: 600}, contentSize: {height: 800, width: 280}, layoutMeasurement: {height: 200, width: 280}}});
     });

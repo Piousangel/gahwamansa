@@ -102,7 +102,7 @@ describe('N53(R-15): 첫 화면 끝에 걸친 소개문 문장·기기 틀 머�
   test('걸친 문장을 민다(200%)', async () => {
     await openPreview({consented: true, ...DATA});
     await act(async () => {
-      lay('screen-body-area', 0, 424); // 접힘 = 424 − 띠 24 (하단 [알겠어요]가 있어 띠 아래 여백 0)
+      lay('screen-body-area', 0, 400); // 접힘 = 424 − 띠 24 (하단 [알겠어요]가 있어 띠 아래 여백 0)
       lay('preview-fold', 60, 2000);
       lay('preview-sub-0', 0, 120); // 60~180
       lay('preview-sub-1', 0, 120); // 180~300
@@ -116,7 +116,7 @@ describe('N53(R-15): 첫 화면 끝에 걸친 소개문 문장·기기 틀 머�
   test('기기 틀 머리가 걸치면 틀째 민다(150%) — 틀 전체가 한 화면보다 커도', async () => {
     await openPreview({consented: true, ...DATA});
     await act(async () => {
-      lay('screen-body-area', 0, 424);
+      lay('screen-body-area', 0, 400);
       lay('preview-fold', 60, 2000);
       lay('preview-sub-0', 0, 60);
       lay('preview-sub-1', 0, 60);
@@ -135,7 +135,7 @@ describe('N53(R-15): 첫 화면 끝에 걸친 소개문 문장·기기 틀 머�
   async function monthLayout(titleH: number, rowH: number) {
     await openPreview({consented: true, consentVersion: 'v6', latest: LATEST, month: MONTH});
     await act(async () => {
-      lay('screen-body-area', 0, 424);
+      lay('screen-body-area', 0, 400);
       lay('preview-fold', 60, 2000);
       lay('preview-sub-0', 0, 40);
       lay('preview-sub-1', 0, 40);

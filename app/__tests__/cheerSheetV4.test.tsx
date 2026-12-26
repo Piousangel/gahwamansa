@@ -163,20 +163,16 @@ test('ds Sheet footer(PR #100 리뷰 L3): 스크롤 밖 아래에 고정(내용�
     expect(within(scroll).queryByTestId('foot')).toBeNull(); // 스크롤 내용 안이 아니다
     const footer = screen.getByTestId('s-footer');
     expect(within(footer).getByTestId('foot')).toBeTruthy();
-    // 패널 안 순서: 스크롤 → 더 있음 띠 → footer(맨 아래 고정)
+    // 패널 안 순서: 스크롤 → footer(맨 아래 고정, v3 MoreBand 없음)
     const order = screen.root
       .findAll(n => typeof n.type === 'string' && ['s-scroll', 'more-band', 's-footer'].includes(n.props.testID))
       .map(n => n.props.testID);
-    expect(order).toEqual(['s-scroll', 'more-band', 's-footer']);
+    expect(order).toEqual(['s-scroll', 's-footer']);
     screen.unmount();
   }
 });
 
-// gorhom 이전(11-25): 띠는 스크롤 밖 아래 줄에 있어 높이가 바뀌면 gorhom 이 맞춘 스크롤 아래 여백이 바뀌어 끝에서 튄다
-// → 넘치는 동안은 자리를 두고, 끝까지 내리면 보이지 않게만(불투명도 0, 띠는 원래 화면 읽기에서 숨김)
-const bandShown = () => StyleSheet.flatten(screen.getByTestId('s-more').props.style)?.opacity !== 0;
-
-test('ds Sheet: 넘칠 때만 아래 더 있음 띠, 끝까지 내리면 숨김(L1)', () => {
+test('ds Sheet(v3): 넘칠 때도 갈색 MoreBand 띠를 렌더하지 않는다', () => {
   render(
     <AudienceProvider value="child">
       <Sheet visible {...sheetProps} onClose={() => {}} returnFocusRef={opener}>
@@ -187,38 +183,10 @@ test('ds Sheet: 넘칠 때만 아래 더 있음 띠, 끝까지 내리면 숨김(
   const scroll = screen.getByTestId('s-scroll');
   act(() => {
     fireEvent(scroll, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 400}}});
-    fireEvent(scroll, 'contentSizeChange', 360, 380);
+    fireEvent(scroll, 'contentSizeChange', 360, 700);
   });
   expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
-  act(() => {
-    fireEvent(scroll, 'contentSizeChange', 360, 700);
-  });
-  expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
-  expect(bandShown()).toBe(true);
-  act(() => {
-    fireEvent.scroll(scroll, {nativeEvent: {contentOffset: {x: 0, y: 300}, contentSize: {width: 360, height: 700}, layoutMeasurement: {width: 360, height: 400}}});
-  });
-  expect(bandShown()).toBe(false);
-});
-
-test('ds Sheet: 관성 스크롤이 끝에서 멈춘 위치(onMomentumScrollEnd)로도 띠를 숨긴다 — onScroll 쓰로틀로 마지막 위치가 안 올 수 있음(QA-2 L3)', () => {
-  render(
-    <AudienceProvider value="child">
-      <Sheet visible {...sheetProps} onClose={() => {}} returnFocusRef={opener}>
-        <RNText>내용</RNText>
-      </Sheet>
-    </AudienceProvider>,
-  );
-  const scroll = screen.getByTestId('s-scroll');
-  act(() => {
-    fireEvent(scroll, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 360, height: 400}}});
-    fireEvent(scroll, 'contentSizeChange', 360, 700);
-  });
-  expect(bandShown()).toBe(true);
-  act(() => {
-    fireEvent(scroll, 'momentumScrollEnd', {nativeEvent: {contentOffset: {x: 0, y: 300}}});
-  });
-  expect(bandShown()).toBe(false);
+  expect(screen.queryByTestId('s-more', {includeHiddenElements: true})).toBeNull();
 });
 
 test('M1: 응원 시트를 닫으면 화면 읽기 포커스가 \'응원 보내기\'로 돌아간다', async () => {

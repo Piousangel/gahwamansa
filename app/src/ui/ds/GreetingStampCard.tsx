@@ -3,7 +3,7 @@
 // - 확인 배너 스태거 페이드인 + announce() 단일 경로(중복 발화 방지).
 // - ui/ 레이어 규칙 준수(copy·features·app import 0건).
 import React, {useEffect, useRef} from 'react';
-import {Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -13,7 +13,6 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, {Circle} from 'react-native-svg';
 import {announce} from '../a11y';
 import {Icon} from '../assets/icons';
 import {useReduceMotion} from '../motion';
@@ -46,8 +45,6 @@ export function GreetingStampCard({
   testID = 'greeting-stamp-card',
 }: GreetingStampCardProps) {
   const reduceMotion = useReduceMotion();
-  const {width, fontScale} = useWindowDimensions();
-  const stackGrid = fontScale >= 1.5 || width <= 340;
   const picked = options.find(o => o.id === selectedId) ?? null;
   const prevPickedRef = useRef<string | null>(selectedId);
 
@@ -123,18 +120,13 @@ export function GreetingStampCard({
         </View>
         {picked ? (
           <Animated.View testID={`${testID}-seal`} style={[styles.sealBadge, sealAnimStyle]}>
-            <View style={styles.sealRing} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Svg width={44} height={44} viewBox="0 0 44 44">
-                <Circle cx={22} cy={22} r={20} stroke={ds.color.onAction} strokeWidth={1.6} fill="none" opacity={0.85} />
-                <Circle cx={22} cy={22} r={16.5} stroke={ds.color.onAction} strokeWidth={1} fill="none" opacity={0.45} />
-              </Svg>
-            </View>
             <Icon name="icon-check" size={20} color={ds.color.onAction} />
           </Animated.View>
         ) : null}
       </View>
 
-      <View style={stackGrid ? styles.gridStack : styles.grid} testID={`${testID}-grid`}>
+      {/* v3 총괄 보완 #2: 균등 풀폭 3행 레이아웃 · 미선택 행에 빈 라디오 원(○) 0건 · 선택 행에만 솔숲 도장 체크 */}
+      <View style={styles.rows} testID={`${testID}-grid`}>
         {options.map(opt => {
           const active = opt.id === selectedId;
           return (
@@ -146,15 +138,24 @@ export function GreetingStampCard({
               accessibilityLabel={opt.label}
               onPress={() => onSelect(opt.id)}
               style={({pressed}) => [
-                styles.chip,
-                stackGrid ? styles.chipStack : null,
-                active ? styles.chipActive : styles.chipIdle,
-                pressed ? [styles.chipPressed, !reduceMotion ? styles.pressScale : null] : null,
+                styles.rowBtn,
+                active ? styles.rowBtnActive : styles.rowBtnIdle,
+                pressed ? [styles.rowBtnPressed, !reduceMotion ? styles.pressScale : null] : null,
               ]}>
-              {active ? <Icon name="icon-check" size={22} color={ds.color.doneInk} /> : null}
-              <Text role="bodyLg" tone={active ? 'done' : 'default'} style={styles.chipLabel}>
-                {opt.label}
-              </Text>
+              <View style={styles.rowLabel}>
+                <Text role="bodyLg" tone={active ? 'done' : 'default'}>
+                  {opt.label}
+                </Text>
+              </View>
+              {active ? (
+                <View
+                  testID={`${testID}-opt-${opt.id}-check`}
+                  style={styles.checkSeal}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants">
+                  <Icon name="icon-check" size={16} color={ds.color.onAction} />
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -202,63 +203,56 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sealBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: ds.color.doneInk,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: ds.color.done,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    boxShadow: '0px 2px 6px rgba(20, 83, 45, 0.20)',
+    boxShadow: '0px 2px 6px rgba(45, 90, 61, 0.22)',
   },
-  sealRing: {
-    position: 'absolute',
-    inset: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  gridStack: {
+  rows: {
     flexDirection: 'column',
     alignSelf: 'stretch',
     gap: 10,
   },
-  chip: {
-    flexGrow: 1,
-    minWidth: 124,
+  rowBtn: {
+    alignSelf: 'stretch',
     minHeight: 64,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 12,
     borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
   },
-  chipStack: {
-    alignSelf: 'stretch',
+  rowLabel: {
+    flex: 1,
     minWidth: 0,
   },
-  chipLabel: {
-    flexShrink: 1,
-  },
-  chipIdle: {
+  rowBtnIdle: {
     backgroundColor: ds.color.paperSoft,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
   },
-  chipActive: {
+  rowBtnActive: {
     backgroundColor: ds.color.doneSoft,
-    borderWidth: 2,
-    borderColor: ds.color.doneInk,
+    borderWidth: 1.5,
+    borderColor: ds.color.done,
   },
-  chipPressed: {
+  rowBtnPressed: {
     backgroundColor: ds.color.actionSoft,
+  },
+  checkSeal: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: ds.color.done,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   pressScale: {
     transform: [{scale: 0.975}],

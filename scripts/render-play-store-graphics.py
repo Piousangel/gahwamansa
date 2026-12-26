@@ -81,11 +81,11 @@ def wave_bars_svg(heights: list[int], filled: int, head_idx: int, width_px: int,
     for i, h in enumerate(heights):
         y = (height_px - h) / 2
         if i == head_idx:
-            fill = "#9B3215"
+            fill = "#6E3F19"
         elif i < filled:
-            fill = "#174A8B"
+            fill = "#2D5A3D"
         else:
-            fill = "#D6C7B3"
+            fill = "#D8CCBC"
         x = i * step + (step - bar_w) / 2
         rects.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{h}" rx="{bar_w/2:.1f}" fill="{fill}"/>')
     return f'<svg width="100%" height="{height_px}" viewBox="0 0 {width_px} {height_px}" preserveAspectRatio="none">{"".join(rects)}</svg>'
@@ -96,24 +96,26 @@ BASE_CSS = f"""
   --paper: #F7F3EC;
   --paper-soft: #EFE8DC;
   --card: #FFFDF9;
-  --ink: #2E1C0E;
-  --ink-body: #2B2118;
-  --ink-sub: #594533;
+  --ink: #261C14;
+  --ink-body: #261C14;
+  --ink-sub: #554638;
   --action: #6E3F19;
   --wood-lip: #512D10;
-  --action-soft: #F3E8DA;
-  --action-blue: #174A8B;
-  --action-blue-lip: #0E315E;
-  --action-blue-soft: #E5EFFA;
-  --terracotta: #9B3215;
-  --terracotta-lip: #691F0B;
-  --terracotta-soft: #FCECE6;
-  --done: #14532D;
-  --done-lip: #0B351C;
-  --done-soft: #D6EFE0;
-  --card-lip: #D6C7B3;
+  --action-soft: #F3E8DB;
+  --action-blue: #2D5A3D;
+  --action-blue-lip: #1E3F2A;
+  --action-blue-soft: #EEF3EF;
+  --terracotta: #6E3F19;
+  --terracotta-lip: #512D10;
+  --terracotta-soft: #F3E8DB;
+  --done: #2D5A3D;
+  --done-ink: #224930;
+  --done-lip: #1E3F2A;
+  --done-soft: #EEF3EF;
+  --card-lip: #D8CCBC;
   --paper-edge: #E2D7C6;
-  --pulse-coral: #D9432B;
+  --ochre: #8B6D52;
+  --pulse-coral: #A83E2B;
   --highlight: #FFD43B;
   --highlight-soft: #FFF7D6;
 }}
@@ -272,17 +274,17 @@ html, body {{
   font-size: 13px;
   font-weight: 800;
   color: var(--action);
-  background: var(--card);
+  background: var(--paper-soft);
   border: 1px solid var(--paper-edge);
-  padding: 5px 12px;
+  padding: 5px 13px;
   border-radius: 999px;
-  box-shadow: 0 2px 6px rgba(45, 34, 24, 0.05);
+  text-decoration: none;
 }}
 .card-3d {{
   background: var(--card);
   border: 1px solid var(--paper-edge);
   border-radius: 20px;
-  box-shadow: 0 4px 14px rgba(45, 34, 24, 0.07);
+  box-shadow: 0 4px 14px rgba(38, 28, 20, 0.06);
 }}
 .btn-3d {{
   display: flex;
@@ -297,34 +299,31 @@ html, body {{
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #FFFFFF;
-  box-shadow: 0 4px 14px rgba(45, 34, 24, 0.14);
+  box-shadow: 0 4px 14px rgba(38, 28, 20, 0.12);
 }}
 .btn-wood {{
   background: var(--action);
 }}
 .btn-blue {{
-  background: var(--action-blue);
-  box-shadow: 0 4px 14px rgba(23, 74, 139, 0.20);
+  background: var(--done);
+  box-shadow: 0 4px 14px rgba(45, 90, 61, 0.18);
 }}
 .btn-terra {{
-  background: var(--terracotta);
-  box-shadow: 0 4px 14px rgba(155, 50, 21, 0.20);
+  background: var(--action);
+  box-shadow: 0 4px 14px rgba(110, 63, 25, 0.18);
 }}
 .btn-sec {{
   background: var(--card);
   color: var(--action);
   border: 1.5px solid var(--action);
-  box-shadow: 0 2px 8px rgba(45, 34, 24, 0.06);
+  box-shadow: 0 2px 8px rgba(38, 28, 20, 0.05);
 }}
 .ai-pill {{
   display: inline-block;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--ink-sub);
-  background: var(--paper-soft);
-  border: 1px solid var(--paper-edge);
-  border-radius: 8px;
-  padding: 2px 8px;
+  padding: 2px 0;
 }}
 """
 
@@ -517,16 +516,10 @@ def build_phone_01(assets: dict[str, str]) -> str:
     .letter-title { font-size: 16px; font-weight: 900; }
     .chip-today { font-size: 12px; font-weight: 800; color: var(--done); background: var(--done-soft); padding: 2px 9px; border-radius: 999px; }
     .polaroid-box {
-      background: var(--card);
-      border: 1px solid var(--paper-edge);
-      border-radius: 16px;
-      padding: 7px 7px 9px;
-      transform: rotate(-1.2deg);
       margin-bottom: 10px;
-      box-shadow: 0 6px 16px rgba(45, 34, 24, 0.08);
     }
-    .polaroid-img-wrap { position: relative; border-radius: 10px; overflow: hidden; }
-    .polaroid-img-wrap img { width: 100%; height: 156px; object-fit: cover; display: block; }
+    .polaroid-img-wrap { position: relative; border-radius: 14px; overflow: hidden; }
+    .polaroid-img-wrap img { width: 100%; height: 162px; object-fit: cover; display: block; }
     .glass-chip {
       position: absolute; left: 8px; bottom: 8px;
       background: rgba(30, 26, 22, 0.80); color: #FFF;
@@ -638,7 +631,7 @@ def build_phone_02(assets: dict[str, str]) -> str:
       right: 16px;
       top: 118px;
       z-index: 5;
-      background: var(--action-blue);
+      background: var(--done);
       color: #FFF;
       border-radius: 14px;
       padding: 9px 14px;
@@ -647,7 +640,7 @@ def build_phone_02(assets: dict[str, str]) -> str:
       display: flex;
       align-items: center;
       gap: 6px;
-      box-shadow: 0 12px 24px -6px rgba(14, 49, 94, 0.34);
+      box-shadow: 0 12px 24px -6px rgba(45, 90, 61, 0.28);
     }
     """
     body = f"""
@@ -782,25 +775,17 @@ def build_phone_03(assets: dict[str, str]) -> str:
 def build_phone_04(assets: dict[str, str]) -> str:
     wave = wave_bars_svg([7, 13, 19, 14, 22, 12, 20, 24, 16, 20, 10, 18, 22, 14, 18, 15, 10, 7], 8, 8, 160, 24)
     extra_css = """
-    .tape {
-      width: 78px; height: 18px;
-      background: rgba(236, 216, 174, 0.92);
-      transform: rotate(-2.5deg);
-      margin: -6px auto -8px;
-      position: relative; z-index: 3;
-    }
     .hero-card { padding: 15px 14px 13px; margin-bottom: 12px; }
     .hero-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
     .hero-meta { font-size: 13px; font-weight: 800; color: var(--ink-sub); }
-    .stamp-pill { font-size: 12px; font-weight: 800; color: var(--done); background: var(--done-soft); padding: 3px 9px; border-radius: 999px; }
-    .hero-main { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+    .stamp-pill { font-size: 12px; font-weight: 800; color: var(--done-ink); background: var(--done-soft); padding: 3px 9px; border-radius: 999px; }
+    .hero-main { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
     .thumb-frame {
-      width: 66px; height: 66px; padding: 3px; flex-shrink: 0;
-      background: var(--card); border: 1px solid var(--paper-edge);
-      border-radius: 12px;
-      box-shadow: 0 3px 8px rgba(45, 34, 24, 0.08);
+      width: 72px; height: 72px; flex-shrink: 0;
+      border-radius: 14px;
+      overflow: hidden;
     }
-    .thumb-frame img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
+    .thumb-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .ans-word { font-size: 26px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.15; }
     .ans-q { font-size: 12.5px; font-weight: 700; color: var(--ink-sub); margin-bottom: 2px; }
     .voice-inline {
@@ -811,8 +796,8 @@ def build_phone_04(assets: dict[str, str]) -> str:
     }
     .play-circle {
       width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
-      background: var(--action-blue);
-      box-shadow: 0 3px 8px rgba(23, 74, 139, 0.22);
+      background: var(--done);
+      box-shadow: 0 3px 8px rgba(45, 90, 61, 0.22);
       color: #FFF; display: flex; align-items: center; justify-content: center;
     }
     .quick-row { display: flex; gap: 8px; }
@@ -823,13 +808,13 @@ def build_phone_04(assets: dict[str, str]) -> str:
     .prompt-btns { display: flex; gap: 8px; }
     .pbtn-copy {
       flex: 0.9; text-align: center; padding: 9px; border-radius: 12px; font-size: 13.5px; font-weight: 800;
-      background: var(--action-blue-soft); color: var(--action-blue);
-      border: 1.5px solid var(--action-blue);
+      background: var(--action-soft); color: var(--action);
+      border: 1px solid var(--paper-edge);
     }
     .pbtn-voice {
       flex: 1.3; text-align: center; padding: 9px; border-radius: 12px; font-size: 13.5px; font-weight: 800;
-      background: var(--done-soft); color: var(--done);
-      border: 1.5px solid var(--done);
+      background: var(--done-soft); color: var(--done-ink);
+      border: 1px solid var(--done);
     }
     """
     body = f"""
@@ -846,7 +831,6 @@ def build_phone_04(assets: dict[str, str]) -> str:
             <div class="brand-inline"><img src="{assets['symbol']}" alt="" /><span>우리 집 앨범</span></div>
             <span class="ghost-pill">설정</span>
           </div>
-          <div class="tape"></div>
           <div class="card-3d hero-card">
             <div class="hero-top">
               <span class="hero-meta">어머니의 최근 답</span>
@@ -906,8 +890,8 @@ def build_phone_05(assets: dict[str, str]) -> str:
     .wdots { display: flex; justify-content: center; gap: 2.5px; }
     .wdot { width: 5.5px; height: 5.5px; border-radius: 50%; background: var(--paper-edge); }
     .wdot.g { background: var(--done); }
-    .wdot.b { background: var(--action-blue); }
-    .wdot.t { background: var(--terracotta); }
+    .wdot.b { background: var(--action); }
+    .wdot.t { background: var(--ochre); }
     .gazette-stage {
       background: var(--paper-soft);
       border-radius: 20px;
@@ -990,7 +974,7 @@ def build_phone_05(assets: dict[str, str]) -> str:
             </div>
             <div style="margin-top:8px;text-align:center"><span class="ai-pill">AI가 만든 그림·실제 장소가 아니에요</span></div>
           </div>
-          <div class="btn-3d btn-blue">{SVG_SHARE}<span>가족 단톡방에 공유하기</span></div>
+          <div class="btn-3d btn-wood">{SVG_SHARE}<span>가족 단톡방에 공유하기</span></div>
         </div>
       </div>
     </div>
@@ -1019,17 +1003,15 @@ def build_phone_06(assets: dict[str, str]) -> str:
       padding: 13px; display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
     }
     .album-thumb {
-      width: 82px; height: 78px; padding: 4px 4px 8px; flex-shrink: 0;
-      background: var(--card); border: 1px solid var(--paper-edge);
+      width: 82px; height: 82px; flex-shrink: 0;
       border-radius: 12px;
-      transform: rotate(-1.5deg);
-      box-shadow: 0 3px 8px rgba(45, 34, 24, 0.08);
+      overflow: hidden;
     }
-    .album-thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; display: block; }
+    .album-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .trust-bar {
       display: flex; align-items: center; gap: 10px;
-      background: var(--done-soft); color: var(--done);
-      border: 1.5px solid var(--done);
+      background: var(--done-soft); color: var(--done-ink);
+      border: 1px solid var(--paper-edge);
       border-radius: 16px; padding: 12px 14px;
       font-size: 14px; font-weight: 800; line-height: 1.4;
     }

@@ -66,15 +66,14 @@ describe('P15 지난 날 목록', () => {
     expect(mt('history-unit-2026-12-18')).toBe(0);
   });
 
-  test('흐림 대신 공용 \'더 있음\' 띠(R-19)', async () => {
+  test('v3: MoreBand 갈색 띠 0건(자연 스크롤)', async () => {
     await openList();
     const body = screen.getByTestId('screen-body');
     await act(async () => {
       fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 400}}});
       fireEvent(body, 'contentSizeChange', 312, 1200);
     });
-    expect(screen.getByTestId('screen-more-band', {includeHiddenElements: true})).toBeTruthy();
-    expect(screen.queryByTestId('screen-more', {includeHiddenElements: true})).toBeNull();
+    expect(screen.queryByTestId('screen-more-band', {includeHiddenElements: true})).toBeNull();
   });
 
   test('100%: 카드는 예전처럼 가로(사진 · 글 · 화살표)', async () => {

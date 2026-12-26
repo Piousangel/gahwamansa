@@ -1,8 +1,6 @@
-import React from 'react';
-import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
+import {act, fireEvent, screen, waitFor, within} from '@testing-library/react-native';
 import {AccessibilityInfo, Keyboard} from 'react-native';
 import {press, pressCourseNext, toHomeConsented} from '../testUtils/flow';
-import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi, FakeOptions} from '../src/features/fakeApi';
 import type {Api} from '../src/features/types';
 import {setupWarmAppRoot} from '../testUtils/warm';
@@ -351,7 +349,7 @@ test('읽기 라벨: 제목 줄 한 덩어리, 읽어 주세요는 글자 있는
   expect(screen.getByText('읽어 주세요')).toBeTruthy();
 });
 
-test('P3 단계 행·첫 화면 소개는 "낱말 쓰기"·"사진 속 낱말을 자판으로 써요"', async () => {
-  render(<AppRoot api={createFakeApi()} />);
-  expect(screen.getByText('사진 속 낱말을 자판으로 써요', {includeHiddenElements: true})).toBeTruthy();
+test('P3 단계 행·첫 화면 소개 문구(copy.first.intro)에 "사진 속 낱말을 자판으로 써요" 유지', async () => {
+  const {copy: appCopy} = require('../src/copy/copy');
+  expect(appCopy.first.intro).toContain('사진 속 낱말을 자판으로 써요');
 });

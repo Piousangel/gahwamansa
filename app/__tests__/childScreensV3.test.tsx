@@ -109,7 +109,7 @@ describe('C3 연결 대기', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 504); // 본문 영역 504 → 접힘 = 504 − 띠 24 = 480(재확인 H1)
+      lay('screen-body-area', 0, 480); // v3: MoreBand 제거 → 본문 영역 = 접힘 480
       lay('wait-steps', 300, 300); // 묶음 위 끝 300, 요소 사이 12
       lay('wait-steps-title', 0, 28); // 300~328
       lay('wait-step-1', 0, 32); // 340~372
@@ -134,7 +134,7 @@ describe('C3 연결 대기', () => {
     expect(mt('wait-step-3')).toBe(37);
     // 본문 영역 자체가 커져 다 들어가면 간격 없음
     await act(async () => {
-      lay('screen-body-area', 0, 624);
+      lay('screen-body-area', 0, 600);
     });
     expect(mt('wait-step-3')).toBeUndefined();
   });
@@ -145,7 +145,7 @@ describe('C3 연결 대기', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 460); // 접힘 = 460 − 띠 24 = 436
+      lay('screen-body-area', 0, 436); // v3: MoreBand 제거 → 접힘 436
       lay('wait-steps', 300, 300);
       lay('wait-steps-title', 0, 28); // 300~328
       lay('wait-step-1', 0, 32); // 340~372 (지금 글꼴 1줄)
@@ -169,7 +169,7 @@ describe('C3 연결 대기', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 404); // 접힘 380
+      lay('screen-body-area', 0, 380); // 접힘 380
       lay('wait-steps', 300, 300);
       lay('wait-steps-title', 0, 28); // 300~328
       lay('wait-step-1', 0, 72); // 340~412 → 380 에 걸림
@@ -649,7 +649,7 @@ describe('C7 설정 v2', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 304); // 접힘 = 304 − 띠 24 = 280
+      lay('screen-body-area', 0, 280); // v3: MoreBand 제거 → 접힘 280
       lay('code-show-block', 0, 300); // 묶음 위 끝 0, 사이 16
       lay('code-show-card', 0, 120); // 0~120
       lay('code-show-line-1', 0, 104); // 136~240
@@ -667,7 +667,7 @@ describe('C7 설정 v2', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 304); // 접힘 = 280
+      lay('screen-body-area', 0, 280); // 접힘 = 280
       lay('code-show-block', 200, 300); // 묶음이 200 에서 시작(제목이 큰 글자로 길 때)
       lay('code-show-card', 0, 120); // 200~320 → 280 에 걸림
       lay('code-show-line-1', 0, 104);

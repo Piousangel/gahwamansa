@@ -54,7 +54,7 @@ export function VoiceRecordButton({
                   width={6}
                   height={pulse}
                   rx={3}
-                  fill={i % 2 === 0 ? ds.color.warmTerracotta : ds.color.actionBlue}
+                  fill={i % 2 === 0 ? ds.color.action : ds.color.done}
                 />
               );
             })}
@@ -76,7 +76,11 @@ export function VoiceRecordButton({
         ]}>
         <View style={styles.inner}>
           <View
-            style={[styles.dot, recording ? styles.dotSquare : styles.dotCircle, disabled ? styles.dotDisabled : null]}
+            style={[
+              styles.dot,
+              recording ? styles.dotRecording : styles.dotCircle,
+              disabled ? styles.dotDisabled : null,
+            ]}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
@@ -100,9 +104,9 @@ const styles = StyleSheet.create({
   },
   waveBox: {
     alignSelf: 'stretch',
-    backgroundColor: ds.color.warmTerracottaSoft,
+    backgroundColor: ds.color.actionSoft,
     borderRadius: ds.radius.sheet,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -117,19 +121,19 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0px 4px 14px rgba(155, 50, 21, 0.20)',
+    boxShadow: '0px 4px 14px rgba(110, 63, 25, 0.20)',
     overflow: 'hidden',
   },
   ready: {
-    backgroundColor: ds.color.warmTerracotta,
+    backgroundColor: ds.color.action,
   },
   recording: {
-    backgroundColor: ds.color.warmTerracottaLip,
-    borderWidth: 2,
-    borderColor: ds.color.warmTerracottaSoft,
+    backgroundColor: ds.color.actionPressed,
+    borderWidth: 1.5,
+    borderColor: ds.color.actionSoft,
   },
   pressed: {
-    backgroundColor: ds.color.warmTerracottaLip,
+    backgroundColor: ds.color.actionPressed,
   },
   pressScale: {
     transform: [{scale: 0.975}],
@@ -156,8 +160,11 @@ const styles = StyleSheet.create({
   dotCircle: {
     borderRadius: 10,
   },
-  dotSquare: {
-    borderRadius: 4,
+  dotRecording: {
+    borderRadius: 10,
+    backgroundColor: ds.color.pulseCoral,
+    borderWidth: 2,
+    borderColor: ds.color.onAction,
   },
   dotDisabled: {
     backgroundColor: ds.color.disabledInk,

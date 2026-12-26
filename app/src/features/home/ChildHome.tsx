@@ -69,8 +69,6 @@ const CHEER_UNIT = 'cheer';
 const cardUnit = (p: ChildParent) => `card-${p.parentId}`;
 /** 카드 묶음 안 간격(본문 간격과 같게) */
 const CARD_GAP = 16;
-/** 카드 테이프가 카드 위로 나온 만큼(styles.tape top −10, 카드 marginTop 8 을 빼고 여유 4) */
-const CARD_TAPE_OVER = 6;
 
 /** 응원 문장별 사물 아이콘(시안 C4_cheer_sheet_ds4: 해·찻잔·새싹·쪽지, 하트·이모지 금지 Q5) */
 const CHEER_ICON = {love_you: 'icon-sun', warm_day: 'icon-teacup', thanks_always: 'icon-sprout', peaceful_day: 'icon-note'} as const satisfies Record<(typeof CHILD_CHEER_KEYS)[number], IconName>;
@@ -479,7 +477,7 @@ export function ChildHome() {
         dock={dock}
         onViewport={vh => {
           emptyFold.onViewport(vh);
-          cardsFold.onViewport(vh, vh + CARD_TAPE_OVER);
+          cardsFold.onViewport(vh, vh);
           monthFold.onViewport(vh);
         }}>
         {error ? (
@@ -567,6 +565,8 @@ export function ChildHome() {
                     kind="text"
                     size="inline"
                     align="start"
+                    icon="icon-chevron-right"
+                    noUnderline
                     label={showAllPrompts ? h.prompt_more_hide : h.prompt_more_show}
                     onPress={() => setShowAllPrompts(v => !v)}
                   />
@@ -797,7 +797,7 @@ function AnswerCard({
         <View style={quickCellStyle}>
           <Button
             kind="primary"
-            accent="blue"
+            accent="wood"
             size="dock"
             even
             fillHeight
@@ -816,7 +816,7 @@ function AnswerCard({
         <View style={quickCellStyle}>
           <Button
             kind="primary"
-            accent="blue"
+            accent="forest"
             size="dock"
             even
             fillHeight
@@ -862,6 +862,7 @@ function AnswerCard({
             source={thumbSource}
             alt={p.latest.choiceLabel}
             compactThumb
+            embedded
             testID="child-home-thumb"
           />
         )}
@@ -894,14 +895,12 @@ function AnswerCard({
   if (!voiceBlock && !quickBar && !reactionBar) {
     return (
       <View testID="child-home-card" style={styles.card} accessible accessibilityLabel={summaryLabel}>
-        <View style={styles.tape} />
         {coreBody}
       </View>
     );
   }
   return (
     <View testID="child-home-card" style={styles.card} accessibilityLabel={summaryLabel}>
-      <View style={styles.tape} />
       <View accessible accessibilityLabel={summaryLabel} style={styles.cardSummary}>
         {coreBody}
       </View>
@@ -925,20 +924,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: ds.color.paperEdge,
     padding: 16,
-    paddingTop: 20,
-    gap: 6,
-    marginTop: 8,
-    boxShadow: '0px 3px 12px rgba(45, 34, 24, 0.07)',
+    gap: 8,
+    boxShadow: '0px 3px 12px rgba(38, 28, 20, 0.06)',
   },
-  // 테이프: 장식(글자 없음)이라 고정 상자 예외(R-09)
-  tape: {position: 'absolute', top: -10, alignSelf: 'center', width: 96, height: 24, backgroundColor: ds.deprecatedColor.tape, transform: [{rotate: '-3deg'}]},
   cardHeadRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6},
   cardHeadTitle: {flexShrink: 1},
   statusPill: {backgroundColor: ds.color.doneSoft, borderRadius: ds.radius.row, paddingHorizontal: 10, paddingVertical: 3},
-  heroRow: {flexDirection: 'row', alignItems: 'center', gap: 12},
+  heroRow: {flexDirection: 'row', alignItems: 'center', gap: 14},
   heroCol: {flexDirection: 'column', gap: 8},
   heroCopy: {flex: 1, minWidth: 0, gap: 2},
-  stitch: {borderTopWidth: 2, borderStyle: 'dashed', borderColor: ds.color.lineSoft, marginVertical: 4},
+  stitch: {borderTopWidth: 1, borderColor: ds.color.lineGhost, marginVertical: 10},
   starter: {gap: 4},
   cardSummary: {gap: 6},
   voiceReply: {alignSelf: 'stretch', gap: 8, marginTop: 2},

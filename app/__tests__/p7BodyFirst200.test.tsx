@@ -110,7 +110,7 @@ describe('R-15 (320×640 200% 실측 높이)', () => {
     mockFontScale = 2;
     await toDone3();
     await act(async () => {
-      lay('screen-body-area', 0, 470);
+      lay('screen-body-area', 0, 446);
       lay('p7-stage', 12, 0);
       lay('p7-item-title', 0, 97); // 12~109
       lay('p7-item-text', 0, 160); // 125~285 → 첫 화면

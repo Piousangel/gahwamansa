@@ -46,7 +46,7 @@ function order(ids: string[]): string[] {
   return [...new Set(all.map(n => n.props.testID as string))];
 }
 
-// 360×640 창, 본문 폭은 재기 전 어림(360 − 좌우 24×2 = 312), 매트 가로 20 차감 → 292, 사진 높이 상한 = 640 × 0.45 = 288. 콘텐츠 사진 1152×928 → 292×235
+// 360×640 창, 본문 폭은 재기 전 어림(360 − 좌우 24×2 = 312), 1px 외곽선 2 차감 → 310, 사진 높이 상한 = 640 × 0.45 = 288. 콘텐츠 사진 1152×928 → 310×250
 const frameOf = () => {
   const st = StyleSheet.flatten(screen.getByTestId('photo-polaroid').props.style);
   return {width: st.width, height: st.height};
@@ -60,7 +60,7 @@ afterEach(() => {
 
 test('100% 설명 있는 날: 사진(불러오기 전 콘텐츠 비율 틀) → AI 고지 → 설명 → 질문 → 읽어 주세요, 칩 없음, Dock 은 다 봤어요 하나', async () => {
   await toPhoto();
-  expect(frameOf()).toEqual({width: 292, height: 235});
+  expect(frameOf()).toEqual({width: 310, height: 250});
   expect(frameOf().width + PHOTO_MATTE_CHROME.x).toBeLessThanOrEqual(312);
   expect(order(['photo-polaroid', 'ai-notice', 'photo-caption', 'recall-questions', 'read-aloud'])).toEqual(['photo-polaroid', 'ai-notice', 'photo-caption', 'recall-questions', 'read-aloud']);
   expect(screen.getByTestId('ai-notice')).toHaveTextContent('AI가 만든 그림·실제 장소가 아니에요');
@@ -73,7 +73,7 @@ test('100% 설명 있는 날: 사진(불러오기 전 콘텐츠 비율 틀) → 
 
 test('100% 설명 없는 날: 사진 틀은 설명 유무와 상관없음, 고지는 그대로 사진 바로 아래', async () => {
   await toPhoto(true);
-  expect(frameOf()).toEqual({width: 292, height: 235});
+  expect(frameOf()).toEqual({width: 310, height: 250});
   expect(screen.queryByTestId('photo-caption')).toBeNull();
   expect(order(['photo-polaroid', 'ai-notice', 'recall-questions'])).toEqual(['photo-polaroid', 'ai-notice', 'recall-questions']);
 });
@@ -82,9 +82,9 @@ test('오너 S25 11-24(띠처럼 잘림): 불러온 사진의 원본 비율대�
   await toPhoto();
   expect(screen.getByTestId('photo-image').props.resizeMode).toBe('contain');
   loadPhoto(1600, 900);
-  await waitFor(() => expect(frameOf()).toEqual({width: 292, height: 164}));
+  await waitFor(() => expect(frameOf()).toEqual({width: 310, height: 174}));
   loadPhoto(1152, 928);
-  await waitFor(() => expect(frameOf()).toEqual({width: 292, height: 235}));
+  await waitFor(() => expect(frameOf()).toEqual({width: 310, height: 250}));
   loadPhoto(1024, 1024);
   await waitFor(() => expect(frameOf()).toEqual({width: 288, height: 288}));
   loadPhoto(900, 1600);
@@ -137,7 +137,7 @@ const wrappers = () =>
   screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && typeof n.props?.testID === 'string' && n.props.testID.startsWith('p4-body:'));
 // 지금 그려진 순서·높이로 모든 요소에 layout 을 준다(사진은 지금 틀 높이). 사진 높이가 바뀌면 다시 준다
 function layoutAll(viewport: number) {
-  lay('screen-body-area', viewport + 24); // MORE_BAND_H
+  lay('screen-body-area', viewport);
   lay('p4-body', 0, BODY_TOP);
   for (const w of wrappers()) {
     const key = w.props.testID.slice('p4-body:'.length);
@@ -183,13 +183,13 @@ test('#234 M2: 더 작은 창(viewport 300)에서는 바닥(폭 50%·160)에 닿
   expect(q0Box().top).toBeGreaterThanOrEqual(300); // 통째로 접힘 아래(R-15)
 });
 
-test('#234 M2: S25급(384×832, viewport 560)에서는 콘텐츠 사진 크기가 매트 가로 20 차감 후 그대로(폭 316 × 255)', async () => {
+test('#234 M2: S25급(384×832, viewport 560)에서는 콘텐츠 사진 크기가 외곽선 2 차감 후 그대로(폭 334 × 269)', async () => {
   mockWin = {width: 384, height: 832};
   await toPhoto();
   loadPhoto(1152, 928);
   lay('photo-box', 0, 0, 336);
   await settle(560);
-  expect(frameOf()).toEqual({width: 316, height: 255});
+  expect(frameOf()).toEqual({width: 334, height: 269});
   expect(q0Box().bottom).toBeLessThanOrEqual(560);
 });
 
@@ -208,11 +208,11 @@ test('#234 M2 조건 2: 줄인 뒤 다시 재도 값이 같으면 다시 계산�
   spy.mockRestore();
 });
 
-test('#234 L3: 사진 칸 실측 폭(onLayout)을 쓴다 — 어림 폭(312)이 아니라(매트 20 차감 → 280×226)', async () => {
+test('#234 L3: 사진 칸 실측 폭(onLayout)을 쓴다 — 어림 폭(312)이 아니라(외곽선 2 차감 → 298×240)', async () => {
   await toPhoto();
   loadPhoto(1152, 928);
   lay('photo-box', 0, 0, 300);
-  await waitFor(() => expect(frameOf()).toEqual({width: 280, height: 226}));
+  await waitFor(() => expect(frameOf()).toEqual({width: 298, height: 240}));
 });
 
 test('#234 M2: 200%는 첫 화면 맞춤을 하지 않는다(사진은 45% 상한만, 본문 스크롤)', async () => {
@@ -220,5 +220,5 @@ test('#234 M2: 200%는 첫 화면 맞춤을 하지 않는다(사진은 45% 상�
   await toPhoto();
   loadPhoto(1152, 928);
   await settle(300);
-  expect(frameOf()).toEqual({width: 292, height: 235});
+  expect(frameOf()).toEqual({width: 310, height: 250});
 });

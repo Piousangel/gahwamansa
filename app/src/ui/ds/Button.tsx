@@ -39,6 +39,8 @@ export type ButtonProps = {
   fillHeight?: boolean;
   /** 2열 자녀 빠른 행동 바 등 좁은 가로 칸에서 좌우 패딩을 12dp 로 축소 */
   compactPadding?: boolean;
+  /** text 버튼에서 밑줄을 숨길 때(아이콘이 있거나 소프트 필로 감쌀 때) */
+  noUnderline?: boolean;
   style?: LayoutOnlyStyle;
   testID?: string;
   buttonRef?: React.Ref<React.ComponentRef<typeof Pressable>>;
@@ -48,9 +50,9 @@ const c = ds.color;
 
 const ACCENT_SURFACE: Record<ButtonAccent, {bg: string; pressedBg: string}> = {
   wood: {bg: c.action, pressedBg: c.actionPressed},
-  blue: {bg: c.actionBlue, pressedBg: c.actionBlueLip},
-  terracotta: {bg: c.warmTerracotta, pressedBg: c.warmTerracottaLip},
-  forest: {bg: c.doneInk, pressedBg: c.doneLip},
+  blue: {bg: c.done, pressedBg: c.doneLip},
+  terracotta: {bg: c.action, pressedBg: c.actionPressed},
+  forest: {bg: c.done, pressedBg: c.doneLip},
 };
 
 /** 눌림 모양(tokens-v4 states.pressed). 면 색과 글자 tone — dsComponents 테스트가 어르신 7:1 을 계산한다(디자인 시스템 패널 r1) */
@@ -80,6 +82,7 @@ export function Button({
   even,
   fillHeight = false,
   compactPadding = false,
+  noUnderline = false,
   style,
   testID,
   buttonRef,
@@ -179,7 +182,7 @@ export function Button({
               roleText(textRole, a, pressedInk(pressed)).style,
               styles.label,
               align === 'start' ? styles.labelStart : null,
-              kind === 'text' && !disabled ? styles.underline : null,
+              kind === 'text' && !disabled && !icon && !noUnderline ? styles.underline : null,
             ]}>
             {keepAllChildren(shown)}
           </RNText>

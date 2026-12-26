@@ -15,20 +15,20 @@ const style = (el: {props: Record<string, any>}, pressed = false): Record<string
   return StyleSheet.flatten(typeof st === 'function' ? st({pressed}) : st) ?? {};
 };
 
-test('역할 선택 카드: 부모님=노랑 면, 자녀=하늘 면, 균일 1.5px 보더(플라스틱 borderBottomWidth 0), 반경 24, 높이 88 이상, 오른쪽 ›', () => {
+test('역할 선택 카드(v3 단일 팔레트): 순백 인화지 면(#FFFDF9) + 호두/종이 균일 1.5px 보더 + 메달리온, 반경 20, 높이 88 이상, 오른쪽 ›', () => {
   render(<AppRoot api={createFakeApi()} />);
   const parent = screen.getByRole('button', {name: '부모님 휴대폰이에요. 가족에게 받은 번호를 써요'});
   const child = screen.getByRole('button', {name: '자녀 휴대폰이에요. 부모님께 보낼 번호를 만들어요'});
-  for (const [b, bg] of [
-    [parent, color.accentSun],
-    [child, color.sky],
+  for (const [b, borderColor] of [
+    [parent, color.action],
+    [child, color.paperEdge],
   ] as const) {
     const s = style(b);
-    expect(s.backgroundColor).toBe(bg);
+    expect(s.backgroundColor).toBe(color.card);
     expect(s.borderWidth).toBe(1.5);
     expect(s.borderBottomWidth).toBeUndefined();
-    expect(s.borderColor).toBe(color.ink);
-    expect(s.borderRadius).toBe(24);
+    expect(s.borderColor).toBe(borderColor);
+    expect(s.borderRadius).toBe(20);
     expect(s.minHeight).toBeGreaterThanOrEqual(88);
     expect(within(b).getByTestId('icon-chevron-right', {includeHiddenElements: true})).toBeTruthy();
   }

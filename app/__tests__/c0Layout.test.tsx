@@ -145,7 +145,7 @@ test('#163 리뷰(R-15): 첫 화면 끝이 안내 줄 묶음을 가르면 그 �
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 312, height: h}}});
   const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
   await act(async () => {
-    lay('screen-body-area', 0, 324); // 접힘 = 324 − 띠 24 = 300
+    lay('screen-body-area', 0, 300); // 접힘 = 324 − 띠 24 = 300
     lay('login-fold', 260, 400); // 묶음 위 끝 260(제목·출구 아래)
     lay('login-fold-0', 0, 80); // 260~340 → 300 에 걸림
     lay('login-fold-1', 0, 200);
@@ -153,7 +153,7 @@ test('#163 리뷰(R-15): 첫 화면 끝이 안내 줄 묶음을 가르면 그 �
   expect(mt('login-fold-0')).toBe(300 - 260 + 1);
   expect(mt('login-fold-1')).toBeUndefined();
   await act(async () => {
-    lay('screen-body-area', 0, 424); // 접힘 400: 안내 묶음은 들어가고 약관 묶음(356~556)이 걸림
+    lay('screen-body-area', 0, 400); // 접힘 400: 안내 묶음은 들어가고 약관 묶음(356~556)이 걸림
   });
   expect(mt('login-fold-0')).toBeUndefined();
   expect(mt('login-fold-1')).toBe(400 - 356 + 1);
@@ -170,7 +170,7 @@ describe('\'이런 앱이에요\' 카드는 첫 화면에 다 들 때만(360×78
     await openC0(360, 780);
     expect(screen.getByTestId('login-preview')).toBeTruthy();
     await act(async () => {
-      lay('screen-body-area', 0, 524); // 접힘 500
+      lay('screen-body-area', 0, 500); // 접힘 500
       lay('login-fold', 300, 420);
       lay('login-fold-0', 0, 260); // 안내 + 카드 300~560 → 500 에 걸림
       lay('login-fold-1', 0, 120);
@@ -188,7 +188,7 @@ describe('\'이런 앱이에요\' 카드는 첫 화면에 다 들 때만(360×78
   test('안내 묶음은 들어도 카드 때문에 약관 묶음이 밀리면 카드를 뺀다(약관 줄을 첫 화면에)', async () => {
     await openC0(360, 780);
     await act(async () => {
-      lay('screen-body-area', 0, 524);
+      lay('screen-body-area', 0, 500);
       lay('login-fold', 300, 420);
       lay('login-fold-0', 0, 150); // 300~450 든다
       lay('login-fold-1', 0, 120); // 약관 묶음이 500 에 걸림
@@ -199,7 +199,7 @@ describe('\'이런 앱이에요\' 카드는 첫 화면에 다 들 때만(360×78
   test('묶음이 다 들면 카드를 그대로 둔다(키 큰 화면)', async () => {
     await openC0(411, 891);
     await act(async () => {
-      lay('screen-body-area', 0, 1024);
+      lay('screen-body-area', 0, 1000);
       lay('login-fold', 300, 420);
       lay('login-fold-0', 0, 260);
       lay('login-fold-1', 0, 120);

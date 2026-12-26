@@ -423,8 +423,8 @@ const styles = StyleSheet.create({
   promiseBox: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.doneSoft,
-    borderWidth: 1.5,
-    borderColor: ds.color.doneInk,
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
     borderRadius: ds.radius.row + 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -510,15 +510,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   albumSpineV: {
-    borderLeftWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: ds.color.lineSoft,
+    borderLeftWidth: 1,
+    borderColor: ds.color.paperEdge,
     alignSelf: 'stretch',
   },
   albumSpineH: {
-    borderTopWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: ds.color.lineSoft,
+    borderTopWidth: 1,
+    borderColor: ds.color.paperEdge,
     alignSelf: 'stretch',
   },
   albumPhotoBand: {

@@ -1,11 +1,75 @@
 import React from 'react';
-import {Button, type ButtonProps} from './Button';
+import {Pressable, StyleSheet, Text as RNText} from 'react-native';
+import {Icon} from '../assets/icons';
+import {keepAllChildren, koreanTextProps} from '../koreanText';
+import {useAudience} from './audience';
+import {type ButtonProps} from './Button';
+import {ds, roleMark, roleText} from './roles';
 
 /**
- * 설정 들어가기(톱니 아이콘 + 글자) 하나 — 어르신 코스 홈 위 줄·자녀 상단 바(TopBar)·자녀 대기 화면이 같이 쓴다(오너 S25 P-3, 11-24).
- * 모양은 ds Button text(누르는 파랑 글자 + 밑줄)에 톱니 아이콘: R-08(파랑 글자는 아이콘·밑줄·면 중 하나 이상).
- * 크기는 audience(어르신·자녀)로 정해진다. 문구는 호출부가 copy 에서 넘긴다(ui 는 copy 를 모른다).
+ * 설정 들어가기(톱니 아이콘 + 글자, 소프트 한지 필 — HTML 기본 밑줄 0%).
+ * 어르신·자녀 공용(audience 별 아이콘 24/20 · 터치 48dp+ · 면 + 아이콘 동시 제공으로 R-08 충족).
  */
 export function SettingsLink({label, onPress, buttonRef, testID}: Pick<ButtonProps, 'label' | 'onPress' | 'buttonRef' | 'testID'>) {
-  return <Button kind="text" size="inline" icon="icon-settings" label={label} onPress={onPress} buttonRef={buttonRef} testID={testID} />;
+  const a = useAudience();
+  const r = roleText('link', a, 'action');
+  const iconSize = a === 'elder' ? 24 : 20;
+  return (
+    <Pressable
+      ref={buttonRef}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({pressed}) => [
+        styles.pill,
+        a === 'elder' ? styles.pillElder : styles.pillChild,
+        pressed ? styles.pillPressed : null,
+      ]}>
+      {({pressed}) => (
+        <>
+          <Icon name="icon-settings" size={iconSize} color={pressed ? ds.color.actionPressed : ds.color.action} />
+          <RNText
+            {...koreanTextProps}
+            {...roleMark('link')}
+            maxFontSizeMultiplier={r.maxFontSizeMultiplier}
+            style={[r.style, styles.label, pressed ? styles.labelPressed : null]}>
+            {keepAllChildren(label)}
+          </RNText>
+        </>
+      )}
+    </Pressable>
+  );
 }
+
+const styles = StyleSheet.create({
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: ds.color.paperSoft,
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  pillElder: {
+    minHeight: ds.touch.elder.link,
+  },
+  pillChild: {
+    minHeight: ds.touch.child.min,
+  },
+  pillPressed: {
+    backgroundColor: ds.color.actionSoft,
+    borderColor: ds.color.action,
+  },
+  label: {
+    color: ds.color.action,
+    textDecorationLine: 'none',
+  },
+  labelPressed: {
+    color: ds.color.actionPressed,
+  },
+});

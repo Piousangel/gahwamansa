@@ -86,7 +86,7 @@ test('C4 빈 상태 접힘 경계(R-15): 첫 화면 끝이 예시 카드를 가�
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
   const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).marginTop;
   await act(async () => {
-    lay('screen-body-area', 0, 324); // C4 홈 DsScreen 이행: 접힘 = 본문 영역 − '더 있음' 띠 24 = 300(겹쳐 그리는 흐림 없음, R-19)
+    lay('screen-body-area', 0, 300); // v3: MoreBand 제거 → 접힘 = 본문 영역 300
     lay('child-home-empty', 20, 400); // 묶음 위 끝 20, 사이 14
     lay('child-home-empty-line', 0, 112); // 20~132
     lay('child-home-example-1', 0, 120); // 146~266
@@ -118,20 +118,20 @@ test('#207 캡처(R-15): 어르신이 둘이면 둘째 카드가 첫 화면 끝�
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
   const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
   await act(async () => {
-    lay('screen-body-area', 0, 424); // 접힘 = 424 − 띠 24 = 400
+    lay('screen-body-area', 0, 400); // 접힘 = 424 − 띠 24 = 400
     lay('child-home-cards', 10, 700);
     lay('child-home-card-item-1', 0, 244); // 10~254
     lay('child-home-cheer-unit', 0, 56); // 270~326
     lay('child-home-card-item-2', 0, 260); // 342~602 → 400 에 걸림
   });
-  expect(mt('child-home-card-item-2')).toBe(400 + 6 - 342 + 1); // 접힘 + 테이프 여유(6)
+  expect(mt('child-home-card-item-2')).toBe(400 - 342 + 1); // v3: 테이프 제거 → 접힘 400 기준
   expect(mt('child-home-card-item-1')).toBeUndefined();
   expect(mt('child-home-cheer-unit')).toBeUndefined();
   // 첫 카드도 걸치면 민다(호칭 겹침 안내 아래 — #207 재캡처). 버튼은 카드 바로 뒤를 따라간다
   await act(async () => {
     lay('child-home-cards', 250, 700);
   });
-  expect(mt('child-home-card-item-1')).toBe(400 + 6 - 250 + 1);
+  expect(mt('child-home-card-item-1')).toBe(400 - 250 + 1);
   expect(mt('child-home-cheer-unit')).toBeUndefined();
   // 한 화면보다 큰 카드는 밀지 않는다(밀어도 또 잘림)
   await act(async () => {
@@ -149,12 +149,12 @@ test('N51(R-15): 큰 글자에서 첫 카드 + 응원 버튼이 한 화면보다
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 320, height: h}}});
   const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
   await act(async () => {
-    lay('screen-body-area', 0, 424); // 접힘 400
+    lay('screen-body-area', 0, 400); // 접힘 400
     lay('child-home-cards', 10, 420);
     lay('child-home-card-item-1', 0, 330); // 10~340 첫 화면 안
     lay('child-home-cheer-unit', 0, 56); // 356~412 → 400 에 걸림. 카드 + 버튼 = 402 > 400
   });
-  expect(mt('child-home-cheer-unit')).toBe(400 + 6 - 356 + 1);
+  expect(mt('child-home-cheer-unit')).toBe(400 - 356 + 1);
   expect(mt('child-home-card-item-1')).toBeUndefined();
   // 버튼이 첫 화면 안에 들면 그대로
   await act(async () => {
@@ -176,7 +176,7 @@ describe('N53(R-15): 한 달 목록도 접힘 단위 — 제목·행·안내 줄
     render(<AppRoot api={createFakeApi({parents: [{title: '엄마', latest: {prompt: null, choiceLabel: '봄', answeredDate: '2020-01-02'}, month: MONTH}]})} role="child" />);
     await waitFor(() => screen.getByTestId('month-unit-3'));
     await act(async () => {
-      lay('screen-body-area', 0, 424); // 접힘 400
+      lay('screen-body-area', 0, 400); // 접힘 400
       lay('child-home-cards', 10, 260);
       lay('child-home-card-item-1', 0, 180); // 10~190
       lay('child-home-cheer-unit', 0, 56); // 206~262 첫 화면 안
@@ -248,7 +248,7 @@ describe('N53(R-15): 한 달 목록도 접힘 단위 — 제목·행·안내 줄
     const pt = (i: number) => StyleSheet.flatten(screen.getByTestId(`month-unit-${i}`).props.style)?.paddingTop ?? 0;
     expect([0, 1, 2, 3, 4, 5, 6].map(pt)).toEqual([0, 12, 8, 8, 12, 8, 12]); // 분 묶음 첫 단위 12, 묶음 안 8
     await act(async () => {
-      lay('screen-body-area', 0, 424);
+      lay('screen-body-area', 0, 400);
       lay('child-home-cards', 10, 200);
       lay('child-home-card-item-1', 0, 80);
       lay('child-home-cheer-unit', 0, 56);

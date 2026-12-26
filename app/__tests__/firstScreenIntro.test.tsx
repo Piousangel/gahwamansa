@@ -18,36 +18,23 @@ const measure = async (w = 328, h = 300) =>
     fireEvent(screen.getByTestId('polaroid-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: w, height: h}}});
   });
 
-test('소개: 워드마크 아래 제목 + 아이콘 달린 항목 3줄, 예전 한 줄 설명 없음', async () => {
+test('소개(v3 간소화): 워드마크 아래 제목 + 간결한 한 줄 소개 + 16:9 웰컴 히어로', async () => {
   render(<AppRoot api={createFakeApi()} />);
   expect(screen.getByText('하루 한 장, 우리 집 앨범', {includeHiddenElements: true})).toBeTruthy();
-  for (const t of INTRO) {
-    expect(screen.getByText(t, {includeHiddenElements: true})).toBeTruthy();
-  }
-  for (const n of ['icon-photo', 'icon-pencil', 'icon-family']) {
-    expect(screen.getByTestId(n, {includeHiddenElements: true})).toBeTruthy();
-  }
+  expect(screen.getByText(INTRO[0], {includeHiddenElements: true})).toBeTruthy();
+  expect(screen.getByTestId('welcome-hero-photo')).toBeTruthy();
   expect(screen.queryByText('옛날 사진 한 장으로 가족과 이야기를 나눠요')).toBeNull();
 });
 
-test('소개는 한 번에 읽힌다(제목. 항목1. 항목2. 항목3)', () => {
-  render(<AppRoot api={createFakeApi()} />);
-  expect(
-    screen.getByLabelText('하루 한 장, 우리 집 앨범. 옛날 사진 보며 추억을 떠올려요. 고르신 답으로 가족과 이야기해요. 사진 속 낱말을 자판으로 써요'),
-  ).toBeTruthy();
-});
-
-test('글자 130%: 사진을 먼저 숨기고 소개 3줄은 유지', async () => {
+test('글자 130%: 히어로 사진을 먼저 숨기고 소개 한 줄은 유지', async () => {
   mockFontScale = 1.3;
   render(<AppRoot api={createFakeApi()} />);
   await measure(328, 400);
-  expect(screen.queryByTestId('intro-photo')).toBeNull();
-  for (const t of INTRO) {
-    expect(screen.getByText(t, {includeHiddenElements: true})).toBeTruthy();
-  }
+  expect(screen.queryByTestId('welcome-hero-photo')).toBeNull();
+  expect(screen.getByText(INTRO[0], {includeHiddenElements: true})).toBeTruthy();
 });
 
-test('글자 150%(감사 M4): 기능 3줄은 숨기고 소개 한 줄은 남긴다, 질문·버튼도 남는다', async () => {
+test('글자 150%(감사 M4): 보조 소개 줄은 숨기고 소개 제목 한 줄은 남긴다, 질문·버튼도 남는다', async () => {
   mockFontScale = 1.5;
   render(<AppRoot api={createFakeApi()} />);
   await measure(328, 400);
@@ -56,23 +43,13 @@ test('글자 150%(감사 M4): 기능 3줄은 숨기고 소개 한 줄은 남긴�
   expect(screen.getByText('쓰실 분을 골라 주세요')).toBeTruthy();
 });
 
-test('셋째 항목은 두 줄이 되어도 확정 문구를 유지한다, 소개에 판단어 「취향」은 없다(기획 v2.1 Q1·#298 QA-3 M3)', async () => {
-  render(<AppRoot api={createFakeApi()} />);
-  const third = screen.getByText(INTRO[2], {includeHiddenElements: true});
-  await act(async () => {
-    fireEvent(third, 'textLayout', {nativeEvent: {lines: [{}, {}]}});
-  });
-  expect(screen.getByText(INTRO[2], {includeHiddenElements: true})).toBeTruthy();
-  expect(screen.queryByText(/취향/, {includeHiddenElements: true})).toBeNull();
-  expect(third.props.numberOfLines).toBeUndefined();
-});
-
-test('폴라로이드 틀 반경 3 이하·사진 반경 0', async () => {
+test('웰컴 히어로 프레임은 16:9 라운드 20(사진 위 텍스트 오버레이 0건)', async () => {
   render(<AppRoot api={createFakeApi()} />);
   await measure(328, 400);
   const {StyleSheet} = require('react-native');
-  expect(StyleSheet.flatten(screen.getByTestId('intro-front-frame').props.style).borderRadius).toBeLessThanOrEqual(3);
-  expect(StyleSheet.flatten(screen.getByTestId('intro-photo').props.style).borderRadius ?? 0).toBe(0);
+  const frameStyle = StyleSheet.flatten(screen.getByTestId('welcome-hero-frame').props.style);
+  expect(frameStyle.borderRadius).toBe(20);
+  expect(frameStyle.aspectRatio).toBeCloseTo(16 / 9, 2);
 });
 
 test('하단 고정 영역 아래 여백은 16 + inset 이상', async () => {

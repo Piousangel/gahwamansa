@@ -31,7 +31,6 @@ import {useToastModalGuard} from '../toastPlacement';
 import {useFadeIn} from '../useFadeIn';
 import {AudienceProvider, useAudience} from './audience';
 import {Heading, Text} from './Text';
-import {MoreBand} from './MoreBand';
 import {ds} from './roles';
 import {dismissLabel} from './dismiss';
 
@@ -198,15 +197,10 @@ function SheetBackground({style}: BottomSheetBackgroundProps) {
  * 띠는 넘칠 때만 두고, 끝까지 내리면 높이는 그대로 둔 채 숨긴다 — 높이가 바뀌면 스크롤 아래 여백이 바뀌어 끝에서 튄다.
  */
 function SheetFooter({animatedFooterPosition}: BottomSheetFooterProps) {
-  const {testID, footer, canScroll, more, insetBottom} = useContext(SheetFooterContext);
+  const {testID, footer, insetBottom} = useContext(SheetFooterContext);
   return (
     <BottomSheetFooter animatedFooterPosition={animatedFooterPosition}>
       <View testID={`${testID}-bottom`} style={[styles.bottom, {paddingBottom: insetBottom}]}>
-        {canScroll ? (
-          <View testID={`${testID}-more`} style={more ? null : styles.hidden}>
-            <MoreBand />
-          </View>
-        ) : null}
         {footer ? (
           <View testID={`${testID}-footer`} style={styles.footer}>
             {footer}
@@ -481,6 +475,5 @@ const styles = StyleSheet.create({
   },
   closePressed: {backgroundColor: c.actionSoft},
   bottom: {backgroundColor: c.paper},
-  hidden: {opacity: 0},
-  footer: {gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16},
+  footer: {gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20},
 });
