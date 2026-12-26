@@ -528,7 +528,7 @@ describe('C5 지난 답', () => {
     expect(rows[0]).toHaveTextContent(/2020년 11월 16일.*봄과 가을 중.*가을/);
     expect(rows[1]).toHaveTextContent(/라디오와 텔레비전 중/);
     expect(screen.getByLabelText('2020년 11월 16일, 봄과 가을 중, 고르신 답 가을')).toBeTruthy();
-    expect(screen.getByTestId('child-past-topic')).toHaveTextContent(/가족 영구 보관함 · 월간 앨범.*곧 유료/);
+    expect(screen.getByTestId('child-past-topic')).toHaveTextContent(/가족 보관함 · 월간 앨범.*곧 유료/);
     expect(screen.queryByText(/개|번째|연속|일째/)).toBeNull(); // 집계 없음
   });
 

@@ -42,7 +42,13 @@ export type CreateFamilyResult = {family_id: string; profile_id: string};
 export type RedeemResult =
   | {ok: true; family_id: string; profile_id: string}
   | {ok: false; reason: FailReason; retry_after_sec?: number};
-export type LatestAnswer = {prompt: string | null; choiceLabel: string; answeredDate: string}; // YYYY-MM-DD(KST)
+export type LatestAnswer = {
+  prompt: string | null;
+  choiceLabel: string;
+  answeredDate: string;
+  photoUrl?: string | null;
+  questionId?: string | null;
+}; // YYYY-MM-DD(KST)
 // 가족의 어르신 한 명(서버 계약 dev-server-notes.md §1 child_summary, 0019·0021)
 export type ChildParent = {
   parentId: string;

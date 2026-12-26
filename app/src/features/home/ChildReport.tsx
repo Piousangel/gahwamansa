@@ -114,7 +114,7 @@ export function ChildReport(props?: ChildReportProps) {
       dateLabel: formatAnswerDate(it.answeredDate),
       title: it.choiceLabel,
       quote: it.promptShort,
-      photoIndex: idx % 3,
+      photoIndex: idx,
     }));
   }, [list]);
   const weeklyCardOn = useSyncExternalStore(subscribeFeatures, () => isFeatureOn('weeklyAlbumCard'), () => isFeatureOn('weeklyAlbumCard'));

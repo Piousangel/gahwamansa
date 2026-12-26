@@ -9,6 +9,7 @@ import {AppState, StyleSheet, View} from 'react-native';
 import {audio} from '../../audio/instance';
 import {formatVoiceTime} from '../../audio/voicePlayer';
 import {copy} from '../../copy/copy';
+import {keepTail} from '../../lib/keepTail';
 import {deleteLocalMediaFile} from '../../native/mediaCache';
 import {
   MAX_VOICE_DURATION_MS,
@@ -304,7 +305,7 @@ export function VoiceReplySheet({
       <Sheet
         testID={testID}
         visible={visible}
-        title={v.title}
+        title={keepTail(v.title)}
         onClose={handleClose}
         returnFocusRef={returnFocusRef}
         footer={footer}>

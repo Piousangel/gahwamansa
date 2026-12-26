@@ -21,11 +21,11 @@ const fs: {
 const os: {tmpdir(): string} = require('os');
 const path: {dirname(p: string): string; join(...p: string[]): string; relative(a: string, b: string): string; resolve(...p: string[]): string; sep: string} = require('path');
 
-const BASELINE = {app: 61, crossFeature: 5, uiDeps: 1}; // app 59→61: 5단계 ②·⑤ RecallStep·PassOnStep 의 app/session(다른 단계 화면과 같은 세션 읽기 — 내비·뒤로는 app/ 없이, AU-10 에서 함께 옮길 대상); // app 58→59: D-3 TodayReviewScreen 의 app/session(다른 단계 화면과 같은 콘텐츠 읽기, AU-10 에서 함께 옮길 대상); // crossFeature 6→5: P3 v4 가 link/TextLink 대신 ui/ds Button; // app 59→58: CG v4 가 app/BackBar 대신 DsScreen back; // app 61→59: C1 v4 가 app/ChildStack 타입·app/BackBar 대신 CommonActions·DsScreen back; // crossFeature 7→6: C0 v4 가 link/TextLink 대신 ui/ds Button; // app 59→61: features/account/FamilyPreview 의 session·BackBar(PR #11 리뷰 L1 권고, AU-10 에서 ui/shared 로 옮길 대상)
+const BASELINE = {app: 59, crossFeature: 5, uiDeps: 1}; // v7 HistoryScreen·HistoryDayScreen BackBar 제거(app 61→59)
 
-// Studio OS v5 Wave 3 & Wave 5 Stage 2: ParentStack 영구 0원·무광고·결제·만료 유료배너 모듈 침투 0건 정적/동적 의존성 가드.
+// Studio OS v5 Wave 3, Wave 5 Stage 2 & v7: ParentStack 영구 0원·무광고·결제·만료 유료배너·월간소식지 모듈 침투 0건 정적/동적 의존성 가드.
 const MONETIZATION_MODULE_RE =
-  /(?:^|\/)(?:PaidSheet|ExpiryVaultBanner|Paywall|Supporter|Billing|Purchase|Entitlement|InAppPurchase|Subscription|FamilyVault|AdBanner|AdMob)[^/]*$/i;
+  /(?:^|\/)(?:PaidSheet|ExpiryVaultBanner|MonthlyGazetteSheet|monthlyGazetteShare|Paywall|Supporter|Billing|Purchase|Entitlement|InAppPurchase|Subscription|FamilyVault|AdBanner|AdMob)[^/]*$/i;
 const MONETIZATION_PKG_RE = /^(?:react-native-iap|react-native-purchases|@revenuecat\/|expo-in-app-purchases|@stripe\/|react-native-google-mobile-ads|expo-ads-|react-native-admob)/i;
 const PARENT_DIRECT_FORBIDDEN_REF_RE =
   /\b(?:PaidSheet|ExpiryVaultBanner|evaluateExpiryVaultBanner|resolveExpiryDaysFromHistory|resolveExpiryCandidateFromHistory|PAID_PRICES|PAID_INTEREST_KEY|paid_sheet_opened|paid_interest_tapped)\b|copy\.(?:paid|child\.expiry_banner)\b/;

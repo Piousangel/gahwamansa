@@ -11,7 +11,13 @@ import {kstYmd} from './stamps';
 
 const c = copy.course;
 
-export function GreetingStampSection({testID = 'course-greeting-stamp'}: {testID?: string}) {
+export function GreetingStampSection({
+  testID = 'course-greeting-stamp',
+  shared = false,
+}: {
+  testID?: string;
+  shared?: boolean;
+}) {
   const today = kstYmd();
   const selectedId = useSyncExternalStore(
     subscribeGreetingStamp,
@@ -39,6 +45,7 @@ export function GreetingStampSection({testID = 'course-greeting-stamp'}: {testID
       subtitle={c.stamp_card_sub}
       options={options}
       selectedId={selectedId}
+      sharedNote={shared ? c.shared_just_now : null}
       onSelect={id => {
         hapticConfirm();
         setTodayGreetingStamp(today, id as GahwaStampId);

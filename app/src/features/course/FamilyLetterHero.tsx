@@ -95,13 +95,17 @@ export function FamilyLetterHero({
         <PolaroidPhotoCard
           source={photoSource}
           alt={l.photo_alt}
+          aspect="16/10"
           glassChip={l.photo_chip}
+          caption={shownBody}
+          captionTestID="family-letter-body"
           testID="family-letter-photo"
         />
-      ) : null}
-      <Text role="bodyLg" testID="family-letter-body">
-        {shownBody}
-      </Text>
+      ) : (
+        <Text role="bodyLg" testID="family-letter-body">
+          {shownBody}
+        </Text>
+      )}
       {activeLetter && voiceUrl && activeLetter.voiceDurationMs ? (
         <VoiceWavePlayerCard
           audience="elder"
@@ -112,6 +116,12 @@ export function FamilyLetterHero({
           pauseLabel={l.voice_pause}
           loadingLabel={l.voice_loading}
           errorLabel={l.voice_play_failed}
+          loudLabel={l.voice_loud}
+          slowLabel={l.voice_slow}
+          loudOnA11y={l.voice_loud_on_a11y}
+          loudOffA11y={l.voice_loud_off_a11y}
+          slowOnA11y={l.voice_slow_on_a11y}
+          slowOffA11y={l.voice_slow_off_a11y}
           isNew={activeLetter.readAt === null}
           onFirstPlay={() => onMarkRead?.(activeLetter.id)}
           testID="family-letter-voice-play"

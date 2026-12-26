@@ -12,6 +12,8 @@ export type MonthItem = {
   optionB?: string;
   choiceLabel: string; // 고르신 보기
   care: string | null; // 여쭤볼 거리. null 이면 줄을 숨긴다
+  photoUrl?: string | null; // 선택적 실사진/번들 사진 URI (서버 미전달 시 주제 정합 폴백)
+  questionId?: string | null; // 선택적 질문 ID (GMQ-01..30)
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);

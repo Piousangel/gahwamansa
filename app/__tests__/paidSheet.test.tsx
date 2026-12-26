@@ -43,8 +43,13 @@ describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', ()
       expect(within(promise).getByText(/자녀 1구독 시 부모님·형제 무료 포함/)).toBeTruthy();
 
       const vault = within(sheet).getByTestId('paid-benefit-vault');
-      expect(within(vault).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
+      expect(within(vault).getByText('우리 집 부모님 목소리·사진 가족 보관함')).toBeTruthy();
       expect(within(vault).getByText(/기본 31일 자동 정리에서 제외/)).toBeTruthy();
+
+      const compare = within(sheet).getByTestId('paid-comparison-table');
+      expect(within(compare).getByText('기본 무료')).toBeTruthy();
+      expect(within(compare).getByText('가족 보관함')).toBeTruthy();
+      expect(within(compare).getByText('이용 가족')).toBeTruthy();
 
       const album = within(sheet).getByTestId('paid-benefit-album');
       expect(within(album).getByText('월간 PDF 가족 앨범')).toBeTruthy();
@@ -76,9 +81,12 @@ describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', ()
         gift: '3,900원',
       });
       expect(within(prices).getByText('예정 가격 · 지금은 결제되지 않아요')).toBeTruthy();
+      expect(within(prices).getByText('한 달 약 2,908원 · 연간 25% 절약')).toBeTruthy();
+      expect(within(prices).getByText('한 달 커피 한 잔보다 가벼운 예정 금액이에요')).toBeTruthy();
       expect(within(prices).getByText('한 달 3,900원')).toBeTruthy();
       expect(within(prices).getByText('일 년 34,900원')).toBeTruthy();
       expect(within(prices).getByText('선물 이용권 3,900원')).toBeTruthy();
+      expect(within(sheet).getByText(/해지하셔도 부모님의 기본 이용은 그대로 이어져요/)).toBeTruthy();
       expect(within(sheet).queryAllByRole('radio')).toHaveLength(0);
     } finally {
       winSpy.mockRestore();

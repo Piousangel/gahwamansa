@@ -1,6 +1,6 @@
-// v5.1 3D 촉각 폴라로이드 사진 카드 (어르신 홈·가족 앨범·자녀 홈 공용).
-// - -1.5deg 기울기(useReduceMotion() 또는 fontScale >= 1.5 시 0deg 자동 수평 보정).
-// - 4:3 비율, 반투명 글래스 칩(9.08:1 AAA), E3 그림자, 3D 하단 립.
+// v5.1 3D 촉각 폴라로이드 사진 카드 (어르신 홈·가족 앨범·자녀 홈·월간 소식지 공용).
+// - -1.5deg 기울기(useReduceMotion() 또는 fontScale >= 1.5 또는 compactSpread 시 0deg 자동 수평 보정).
+// - 4:3 / 16:10 비율, 반투명 글래스 칩(AAA), E3 그림자, 3D 하단 립.
 // - ui/ 레이어 규칙 준수(copy·features·app import 0건).
 import React from 'react';
 import {Image, StyleSheet, Text as RNText, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
@@ -13,14 +13,20 @@ import {Text} from './Text';
 export type PolaroidPhotoCardProps = {
   source: ImageSourcePropType;
   alt: string;
-  /** 사진 우하단 반투명 글래스 칩 (예: "둘째 딸 · 오늘 아침") */
+  /** 사진 좌하단 반투명 글래스 칩 (예: "가족 편지 · 오늘 아침") */
   glassChip?: string | null;
   /** 인화지 하단 큰 글씨 캡션 */
   caption?: string | null;
+  captionTestID?: string;
   /** AI 그림 고지 1줄 (필요 시) */
   aiNotice?: string | null;
-  /** 컴팩트 썸네일 모드(자녀 홈 72×72) */
+  /** 사진 비율 (기본 4/3, 거실 홈·소식지 펼침면 16/10) */
+  aspect?: '4/3' | '16/10';
+  /** 월간 소식지 A4 2쪽 펼침면용 컴팩트 마트(여백 축소 · 0deg 직립) */
+  compactSpread?: boolean;
+  /** 컴팩트 썸네일 모드(자녀 홈 76×76 / 어르신 앨범 96×96) */
   compactThumb?: boolean;
+  thumbSize?: 'child' | 'elder' | 'mini';
   testID?: string;
 };
 
@@ -29,18 +35,29 @@ export function PolaroidPhotoCard({
   alt,
   glassChip,
   caption,
+  captionTestID,
   aiNotice,
+  aspect = '4/3',
+  compactSpread = false,
   compactThumb = false,
+  thumbSize = 'child',
   testID = 'polaroid-photo-card',
 }: PolaroidPhotoCardProps) {
   const audience = useAudience();
   const reduceMotion = useReduceMotion();
   const {fontScale} = useWindowDimensions();
-  const tiltOff = reduceMotion || fontScale >= 1.5 || compactThumb;
+  const tiltOff = reduceMotion || fontScale >= 1.5 || compactThumb || compactSpread;
 
   if (compactThumb) {
+    const sizeStyle =
+      thumbSize === 'elder'
+        ? styles.thumbElder
+        : thumbSize === 'mini'
+          ? styles.thumbMini
+          : styles.thumbChild;
+    const thumbTilt = thumbSize === 'elder' && !reduceMotion && fontScale < 1.5 ? styles.tilted : styles.flat;
     return (
-      <View testID={`${testID}-wrap`} style={styles.thumbFrame}>
+      <View testID={`${testID}-wrap`} style={[styles.thumbFrame, sizeStyle, thumbTilt]}>
         <Image
           testID={testID}
           source={source}
@@ -55,8 +72,15 @@ export function PolaroidPhotoCard({
   }
 
   const chipStyle = roleText('sub', audience).style;
+  const photoRatioStyle = aspect === '16/10' ? styles.photo16x10 : styles.photo4x3;
   return (
-    <View testID={`${testID}-wrap`} style={[styles.frame, tiltOff ? styles.flat : styles.tilted]}>
+    <View
+      testID={`${testID}-wrap`}
+      style={[
+        styles.frame,
+        compactSpread ? styles.frameSpread : aspect === '16/10' ? styles.frameSlim : null,
+        tiltOff ? styles.flat : styles.tilted,
+      ]}>
       <View style={styles.photoWrap}>
         <Image
           testID={testID}
@@ -65,18 +89,18 @@ export function PolaroidPhotoCard({
           accessible
           accessibilityRole="image"
           accessibilityLabel={alt}
-          style={styles.photo}
+          style={[styles.photoBase, photoRatioStyle]}
         />
         {glassChip ? (
-          <View testID={`${testID}-chip`} style={styles.glassChip}>
+          <View testID={`${testID}-chip`} style={[styles.glassChip, compactSpread ? styles.glassChipSpread : null]}>
             <RNText
               {...koreanTextProps}
               maxFontSizeMultiplier={1.5}
               style={[
                 styles.glassChipText,
                 {
-                  fontSize: audience === 'elder' ? Math.max(18, Number(chipStyle.fontSize ?? 20)) : 13,
-                  lineHeight: audience === 'elder' ? 24 : 18,
+                  fontSize: compactSpread ? 12 : audience === 'elder' ? Math.max(20, Number(chipStyle.fontSize ?? 20)) : 13,
+                  lineHeight: compactSpread ? 16 : audience === 'elder' ? 26 : 18,
                 },
               ]}>
               {keepAllChildren(glassChip)}
@@ -86,7 +110,7 @@ export function PolaroidPhotoCard({
       </View>
       {caption ? (
         <View style={styles.captionBox}>
-          <Text role={audience === 'elder' ? 'bodyLg' : 'body'} testID={`${testID}-caption`}>
+          <Text role={compactSpread ? 'sub' : audience === 'elder' ? 'bodyLg' : 'body'} testID={captionTestID ?? `${testID}-caption`}>
             {caption}
           </Text>
         </View>
@@ -114,6 +138,19 @@ const styles = StyleSheet.create({
     gap: 8,
     boxShadow: ds.tactile.surfaceElevation.e3,
   },
+  frameSlim: {
+    padding: 8,
+    paddingBottom: 10,
+    gap: 6,
+  },
+  frameSpread: {
+    borderRadius: 12,
+    borderBottomWidth: 3,
+    padding: 5,
+    paddingBottom: 7,
+    gap: 5,
+    boxShadow: ds.tactile.surfaceElevation.e1,
+  },
   tilted: {
     transform: [{rotate: '-1.5deg'}],
   },
@@ -127,9 +164,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: ds.color.paperSoft,
   },
-  photo: {
+  photoBase: {
     width: '100%',
+  },
+  photo4x3: {
     aspectRatio: 4 / 3,
+  },
+  photo16x10: {
+    aspectRatio: 16 / 10,
   },
   glassChip: {
     position: 'absolute',
@@ -142,6 +184,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
+  glassChipSpread: {
+    left: 6,
+    bottom: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
   glassChipText: {
     color: ds.color.onAction,
     fontWeight: '700',
@@ -151,10 +199,7 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   thumbFrame: {
-    width: 76,
-    height: 76,
     backgroundColor: ds.color.card,
-    borderRadius: 12,
     borderWidth: 1.5,
     borderBottomWidth: 3,
     borderColor: ds.color.paperEdge,
@@ -162,6 +207,23 @@ const styles = StyleSheet.create({
     padding: 4,
     boxShadow: ds.tactile.surfaceElevation.e1,
     flexShrink: 0,
+  },
+  thumbChild: {
+    width: 76,
+    height: 76,
+    borderRadius: 12,
+  },
+  thumbElder: {
+    width: 96,
+    height: 92,
+    borderRadius: 14,
+    paddingBottom: 8,
+  },
+  thumbMini: {
+    width: 52,
+    height: 52,
+    borderRadius: 10,
+    padding: 3,
   },
   thumbImg: {
     width: '100%',

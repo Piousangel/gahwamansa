@@ -5,6 +5,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
 import {useSession} from '../../app/session';
 import {audio} from '../../audio/instance';
+import {formatVoiceTime} from '../../audio/voicePlayer';
 import {TopBar} from '../../ui/TopBar';
 import {
   AudienceProvider,
@@ -25,9 +26,10 @@ import {
   type WeekFamilyDay,
 } from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
-import {getBundledPhotoByIndex} from '../../ui/assets/bundledPhotos';
+import {resolveBundledPhotoSource, resolvePhotoForQuestion} from '../../ui/assets/bundledPhotos';
 import type {IconName} from '../../ui/assets/icons';
 import {copyText} from '../../ui/clipboard';
+import {hapticConfirm} from '../../ui/haptic';
 import {useToast} from '../../ui/Toast';
 import {useSendCheer} from './useSendCheer';
 import {findTitleDup} from './titleDup';
@@ -51,7 +53,11 @@ import {buildWeeklyAlbumCard, weeklySourcesFromSummary} from '../../shared/weekl
 import {getChildConversationChipsForAnswer, getStampSummary} from '../../shared/gahwaContentPack';
 import {getTodayGreetingStamp, subscribeGreetingStamp} from '../../shared/greetingStampStore';
 import {ChildCheerSheet, type CheerSheetTab} from './ChildCheerSheet';
-import {getLatestParentVoiceReply, type ResolvedParentVoiceReply} from './parentVoiceReplies';
+import {
+  getLatestParentVoiceReply,
+  getWeekParentVoiceRepliesByDate,
+  type ResolvedParentVoiceReply,
+} from './parentVoiceReplies';
 import {WeeklyAlbumCardSheet, WeeklyAlbumEntry} from './WeeklyAlbumCard';
 import {MonthlyGazettePreviewCard, MonthlyGazetteSheet, type GazetteStoryCut} from './MonthlyGazetteSheet';
 import {PaidSheet} from './PaidSheet';
@@ -80,43 +86,76 @@ function cards(info: ChildSummary): ChildParent[] {
     : [{parentId: '', title: info.parentTitle, shared: info.shared, connected: true, latest: info.latest, starter: null}];
 }
 
-function buildWeekFamilyDays(list: ChildParent[], voiceReplies: Record<string, ResolvedParentVoiceReply>, todayStampLabel: string): WeekFamilyDay[] {
+function shortDateLabel(ymd: string, dayLabel: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) {
+    return `${dayLabel}요일`;
+  }
+  return `${Number(m[2])}월 ${Number(m[3])}일 ${dayLabel}요일`;
+}
+
+function buildWeekFamilyDays(
+  list: ChildParent[],
+  voiceByDate: Record<string, ResolvedParentVoiceReply>,
+  sentLetterDates: ReadonlySet<string>,
+  todayStampLabel: string,
+): WeekFamilyDay[] {
   const kst = new Date(Date.now() + 9 * 3600e3);
   const todayIdx = (kst.getUTCDay() + 6) % 7;
   const mon = new Date(kst.getTime() - todayIdx * 86400e3);
   const labels = copy.course.weekdays;
   const monthItems = list.flatMap(p => (p.shared && Array.isArray(p.month) ? p.month : []));
-  const replyDates = new Set(Object.values(voiceReplies).map(r => r.reply.sessionDate));
 
   return labels.map((dayLabel, i) => {
     const ymd = new Date(mon.getTime() + i * 86400e3).toISOString().slice(0, 10);
     const match = monthItems.find(it => it.answeredDate === ymd);
     const isToday = i === todayIdx;
-    const hasPlay = !!match || (isToday && list.some(p => p.shared && !!p.latest));
-    const hasChildLetter = isToday || i === Math.max(0, todayIdx - 2);
-    const hasParentVoice = replyDates.has(ymd) || (isToday && Object.keys(voiceReplies).length > 0);
+    const todayLatest = isToday ? list.find(p => p.shared && !!p.latest)?.latest ?? null : null;
+    const voiceForDay = voiceByDate[ymd] ?? null;
+    const hasPlay = !!match || !!todayLatest;
+    const hasChildLetter = sentLetterDates.has(ymd);
+    const hasParentVoice = !!voiceForDay;
+    const choiceLabel = match?.choiceLabel ?? todayLatest?.choiceLabel ?? null;
+    const careHint = match?.care ?? null;
+    const photoUrl = match?.photoUrl ?? todayLatest?.photoUrl ?? null;
+    const questionId = match?.questionId ?? todayLatest?.questionId ?? null;
+    const photoSource =
+      hasPlay
+        ? resolveBundledPhotoSource(photoUrl, i, `${questionId ?? ''} ${choiceLabel ?? ''}`) ??
+          resolvePhotoForQuestion(questionId ?? choiceLabel, match?.promptShort ?? todayLatest?.prompt, i)
+        : null;
+    const voiceDurationLabel = voiceForDay
+      ? `${h.week_legend_voice} ${formatVoiceTime(voiceForDay.reply.durationMs)}`
+      : null;
     const summary = match
       ? `${dayLabel}요일 · ${match.choiceLabel}${match.care ? ` — ${match.care}` : ''}`
-      : isToday
-        ? `${dayLabel}요일 · ${todayStampLabel}`
-        : `${dayLabel}요일 · 가족과 나눈 이야기가 여기에 모여요`;
+      : isToday && todayLatest
+        ? `${dayLabel}요일 · ${todayLatest.choiceLabel} · ${todayStampLabel}`
+        : isToday
+          ? `${dayLabel}요일 · ${todayStampLabel}`
+          : h.week_empty_body;
+
     return {
       key: ymd,
       dayLabel,
+      dateShort: shortDateLabel(ymd, dayLabel),
       isToday,
       hasPlay,
       hasChildLetter,
       hasParentVoice,
+      stampBadge: isToday ? todayStampLabel : null,
+      choiceLabel,
+      promptShort: match?.promptShort ?? null,
+      careHint,
+      voiceDurationLabel,
+      hasVoicePlayable: !!voiceForDay,
+      photoSource,
       summary,
     };
   });
 }
 
-// C4 자녀 홈 v2(빈 여백 0% · 30초 가족 연결 4모듈 대시보드):
-// ① 상단 상태 카드(오늘 인사 배지 + 72×72 폴라로이드 + 질문 맥락+답 + 인라인 18바 파형 + 2열 3D 액션 바)
-// ② 맞춤 대화 소재 칩 2~3개(30일 JSON FK 매칭 · 복사 + 목소리에 넣기)
-// ③ 주간 7일 3색 도트 타임라인(WeekFamilyStrip)
-// ④ 월간 가족 소식지 PDF 미리보기 카드 + 시트 + PaidSheet 연결
+// C4 자녀 홈 v2 + v7 9.8 크래프트(빈 여백 0% · 4모듈 대시보드 · 1탭 감동 리액션 · 7일 인라인 드로어 · 주제 정합 사진):
 export function ChildHome() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
   const {api} = useSession();
@@ -124,6 +163,10 @@ export function ChildHome() {
   const [sheet, setSheet] = useState(false);
   const [sheetTab, setSheetTab] = useState<CheerSheetTab>('text');
   const [voiceScript, setVoiceScript] = useState<string | null>(null);
+  const [showAllPrompts, setShowAllPrompts] = useState(false);
+  const [quickReactedIds, setQuickReactedIds] = useState<Record<string, boolean>>({});
+  const [sentLetterDates, setSentLetterDates] = useState<Set<string>>(() => new Set());
+  const [selectedDayVoice, setSelectedDayVoice] = useState<ResolvedParentVoiceReply | null>(null);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [weeklyMounted, setWeeklyMounted] = useState(false);
   const [gazetteOpen, setGazetteOpen] = useState(false);
@@ -160,6 +203,7 @@ export function ChildHome() {
   );
   const todayStamp = getStampSummary(todayStampId ?? 'fresh');
   const [voiceReplies, setVoiceReplies] = useState<Record<string, ResolvedParentVoiceReply>>({});
+  const [voiceRepliesByDate, setVoiceRepliesByDate] = useState<Record<string, ResolvedParentVoiceReply>>({});
   const {busy: making, begin: beginMaking, end: endMaking} = useBusyLatch(); // 같은 틱 두 번 누름(중복 번호 발급·이전 번호 무효화) 차단(AP-14)
   const {show} = useToast();
   const {send, sending} = useSendCheer(api, load, cheerButton); // 토스트가 닫히면 초점을 응원 보내기로(#158 리뷰 M)
@@ -194,24 +238,23 @@ export function ChildHome() {
     }
   };
 
-  // B안 Phase B3-2: voicePhotoLetters 스위치 켬일 때만 어르신 최신 음성 답장 조회(꺼짐 시 호출 0)
+  // B안 Phase B3-2 + v7 7일 타임라인: voicePhotoLetters 스위치 켬일 때만 어르신 음성 답장 조회(꺼짐 시 호출 0)
   useEffect(() => {
     if (!voiceLetters || !info) {
       setVoiceReplies({});
+      setVoiceRepliesByDate({});
       return undefined;
     }
     let alive = true;
-    getLatestParentVoiceReply(api)
-      .then(res => {
-        if (alive) {
-          setVoiceReplies(res);
-        }
-      })
-      .catch(() => {
-        if (alive) {
-          setVoiceReplies({});
-        }
-      });
+    Promise.all([
+      getLatestParentVoiceReply(api).catch(() => ({})),
+      getWeekParentVoiceRepliesByDate(api, 7).catch(() => ({})),
+    ]).then(([byParent, byDate]) => {
+      if (alive) {
+        setVoiceReplies(byParent);
+        setVoiceRepliesByDate(byDate);
+      }
+    });
     return () => {
       alive = false;
     };
@@ -258,9 +301,10 @@ export function ChildHome() {
     () => (hasAnswer ? getChildConversationChipsForAnswer(todayYmd, firstSeen?.latest?.choiceLabel, 3) : []),
     [hasAnswer, todayYmd, firstSeen],
   );
+  const visiblePromptChips = showAllPrompts ? promptChips : promptChips.slice(0, 2);
   const weekDays = useMemo(
-    () => (hasAnswer ? buildWeekFamilyDays(list, voiceReplies, todayStamp.childToneBadge) : []),
-    [hasAnswer, list, voiceReplies, todayStamp.childToneBadge],
+    () => (hasAnswer ? buildWeekFamilyDays(list, voiceRepliesByDate, sentLetterDates, todayStamp.childToneBadge) : []),
+    [hasAnswer, list, voiceRepliesByDate, sentLetterDates, todayStamp.childToneBadge],
   );
   const gazetteCuts = useMemo<GazetteStoryCut[]>(() => {
     const monthItems = list.flatMap(p => (p.shared && Array.isArray(p.month) ? p.month : [])).slice(0, 4);
@@ -270,7 +314,9 @@ export function ChildHome() {
         dateLabel: formatAnswerDate(it.answeredDate),
         title: it.choiceLabel,
         quote: it.care ?? it.promptShort,
-        photoIndex: idx % 3,
+        photoIndex: idx,
+        photoUrl: it.photoUrl ?? null,
+        questionId: it.questionId ?? null,
       }));
     }
     return [
@@ -280,6 +326,8 @@ export function ChildHome() {
         title: firstSeen?.latest?.choiceLabel ?? '오늘 이야기',
         quote: firstSeen?.starter ?? copy.paid.album_sample_left_quote,
         photoIndex: 0,
+        photoUrl: firstSeen?.latest?.photoUrl ?? null,
+        questionId: firstSeen?.latest?.questionId ?? null,
       },
       {
         key: 'letter',
@@ -295,19 +343,55 @@ export function ChildHome() {
     [list],
   );
 
+  const markLetterSentToday = useCallback(() => {
+    setSentLetterDates(prev => {
+      if (prev.has(todayYmd)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(todayYmd);
+      return next;
+    });
+  }, [todayYmd]);
+
   const handleCallParent = useCallback(() => {
     Linking.openURL('tel:').catch(() => {
       show({text: h.call_unavailable});
     });
   }, [show]);
 
-  const handleCopyPrompt = useCallback(
-    (text: string) => {
-      copyText(text);
-      show({text: h.prompt_copied});
+  const handleCopyPrompt = useCallback((text: string) => {
+    copyText(text);
+  }, []);
+
+  const handleQuickReact = useCallback(
+    (parent: ChildParent) => {
+      if (quickReactedIds[parent.parentId]) {
+        return;
+      }
+      hapticConfirm();
+      setQuickReactedIds(prev => ({...prev, [parent.parentId]: true}));
+      markLetterSentToday();
+      send('warm_day', [parent]);
     },
-    [show],
+    [quickReactedIds, markLetterSentToday, send],
   );
+
+  const handleInviteSibling = useCallback(async () => {
+    const first = reachable[0] ?? list[0];
+    if (!first || !beginMaking()) {
+      return;
+    }
+    try {
+      const code = await api.issueInviteCode(first.parentId || null);
+      track(api, 'invite_code_issued', {purpose: 'sibling'});
+      navigation.navigate('Code', {code, title: first.title});
+    } catch (e) {
+      show({text: childErrorMessage(e, h.error).title, kind: 'error', action: {label: h.error.button, onPress: handleInviteSibling}});
+    } finally {
+      endMaking();
+    }
+  }, [reachable, list, beginMaking, endMaking, api, navigation, show]);
 
   const makeCode = async (p: ChildParent) => {
     if (!beginMaking()) {
@@ -403,6 +487,13 @@ export function ChildHome() {
                         withHeader={many}
                         voiceReply={voiceLetters ? voiceReplies[p.parentId] ?? null : null}
                         statusBadge={todayStamp.childToneBadge}
+                        reacted={!!quickReactedIds[p.parentId]}
+                        onQuickReact={reachable.length > 0 && p.connected && p.parentId ? () => handleQuickReact(p) : undefined}
+                        onQuickVoiceReply={
+                          reachable.length > 0 && p.connected && p.parentId
+                            ? () => openCheerSheet(voiceLetters ? 'voice' : 'text', promptChips[0]?.entry.callOpenerChip ?? null)
+                            : undefined
+                        }
                         onSendMedia={reachable.length > 0 ? () => openCheerSheet(voiceLetters ? 'photo' : 'text', null) : undefined}
                         onCall={reachable.length > 0 ? handleCallParent : undefined}
                       />
@@ -420,26 +511,39 @@ export function ChildHome() {
               </View>
             )}
 
-            {/* B-5 모듈 2: 맞춤 대화 소재 칩 2~3개 (30일 JSON FK 매칭 · 복사 + 목소리에 넣기) */}
+            {/* B-5 모듈 2: 맞춤 대화 소재 칩 (기본 2개 + 더 보기 토글 · 인라인 복사 피드백) */}
             {!firstDay && promptChips.length > 0 ? (
               <View style={styles.moduleBlock} testID="child-home-prompts">
                 <Text role="bodyLg">{h.prompts_title}</Text>
-                {promptChips.map(chip => (
+                {visiblePromptChips.map(chip => (
                   <ConversationPromptChip
                     key={chip.key}
                     testID={`child-prompt-${chip.key}`}
                     promptText={chip.entry.callOpenerChip}
                     followUpHint={chip.entry.followUpHint}
                     copyLabel={h.prompt_copy}
+                    copiedLabel={h.prompt_copied_short}
+                    copiedInlineText={h.prompt_copied_inline}
+                    copiedAnnouncement={h.prompt_copied}
                     useInVoiceLabel={h.prompt_use_voice}
                     onCopy={() => handleCopyPrompt(chip.entry.callOpenerChip)}
                     onUseInVoice={() => openCheerSheet('voice', chip.entry.callOpenerChip)}
                   />
                 ))}
+                {promptChips.length > 2 ? (
+                  <Button
+                    testID="child-home-prompts-toggle"
+                    kind="text"
+                    size="inline"
+                    align="start"
+                    label={showAllPrompts ? h.prompt_more_hide : h.prompt_more_show}
+                    onPress={() => setShowAllPrompts(v => !v)}
+                  />
+                ) : null}
               </View>
             ) : null}
 
-            {/* B-5 모듈 3: 주간 7일 3색 도트 타임라인 (스트릭·연속 압박 0%) */}
+            {/* B-5 모듈 3: 주간 7일 3색 실데이터 타임라인 + 날짜 탭 인라인 상세 드로어 */}
             {!firstDay && weekDays.length > 0 ? (
               <WeekFamilyStrip
                 testID="child-home-week-strip"
@@ -447,8 +551,38 @@ export function ChildHome() {
                 legendPlay={h.week_legend_play}
                 legendLetter={h.week_legend_letter}
                 legendVoice={h.week_legend_voice}
+                voicePlayLabel={h.week_voice_play}
+                emptyBody={h.week_empty_body}
+                emptyCtaLabel={reachable.length > 0 ? h.week_empty_cta : undefined}
+                onPlayVoiceForDay={dayKey => {
+                  const found = voiceRepliesByDate[dayKey] ?? null;
+                  if (found) {
+                    setSelectedDayVoice(found);
+                  }
+                }}
+                onSendLetterForDay={
+                  reachable.length > 0
+                    ? () => openCheerSheet(voiceLetters ? 'voice' : 'text', promptChips[0]?.entry.callOpenerChip ?? null)
+                    : undefined
+                }
                 days={weekDays}
               />
+            ) : null}
+
+            {selectedDayVoice ? (
+              <View testID="child-home-week-voice-player" style={styles.moduleBlock}>
+                <VoiceWavePlayerCard
+                  audience="child"
+                  sourceUri={selectedDayVoice.url}
+                  durationMs={selectedDayVoice.reply.durationMs}
+                  headingLabel={`${formatAnswerDate(selectedDayVoice.reply.sessionDate)} · ${withTitle(c.voice_reply.card_title, selectedDayVoice.reply.parentTitle)}`}
+                  playLabel={c.voice_reply.play}
+                  pauseLabel={c.voice_reply.pause}
+                  loadingLabel={c.voice_reply.loading}
+                  errorLabel={c.voice_reply.play_failed}
+                  testID="child-home-week-voice-card"
+                />
+              </View>
             ) : null}
 
             {/* B-5 모듈 4: 월간 가족 소식지 PDF 미리보기 카드 */}
@@ -457,6 +591,8 @@ export function ChildHome() {
                 testID="child-home-gazette-entry"
                 issueTitle={copy.paid.album_sample_issue}
                 storyCount={totalStories}
+                leadPhotoUrl={gazetteCuts[0]?.photoUrl}
+                leadTopicHint={gazetteCuts[0]?.questionId ?? gazetteCuts[0]?.title}
                 buttonRef={gazetteButton}
                 onOpen={openGazette}
               />
@@ -481,7 +617,10 @@ export function ChildHome() {
           initialTab={sheetTab}
           voiceScriptPrompt={voiceScript}
           onClose={() => setSheet(false)}
-          onSelectTextCheer={k => send(k, reachable)}
+          onSelectTextCheer={k => {
+            markLetterSentToday();
+            send(k, reachable);
+          }}
           returnFocusRef={cheerButton}
         />
       ) : (
@@ -493,6 +632,7 @@ export function ChildHome() {
               items={CHILD_CHEER_KEYS.map(k => ({key: k, label: copy.cheers[k], icon: CHEER_ICON[k]}))}
               onSelect={k => {
                 setSheet(false);
+                markLetterSentToday();
                 send(k as (typeof CHILD_CHEER_KEYS)[number], reachable);
               }}
             />
@@ -507,8 +647,11 @@ export function ChildHome() {
           visible={gazetteOpen}
           issueTitle={copy.paid.album_sample_issue}
           cuts={gazetteCuts}
+          totalStories={totalStories}
           onClose={() => setGazetteOpen(false)}
           onOpenPaid={openPaid}
+          onInviteSibling={reachable.length > 0 ? handleInviteSibling : undefined}
+          onShareTracked={() => track(api, 'invite_share_tapped', {channel: 'share_sheet'})}
           returnFocusRef={gazetteButton}
         />
       ) : null}
@@ -519,12 +662,15 @@ export function ChildHome() {
   );
 }
 
-// 모듈 1: 최근 답 카드(오늘 인사 배지 + 72×72 폴라로이드 + 질문 맥락 + 답 + 인라인 18바 파형 + 2열 3D 액션 바)
+// 모듈 1: 최근 답 카드(오늘 인사 배지 + 주제 정합 72×72 폴라로이드 + 질문 맥락 + 답 + 18바 파형 + 1탭 감동 리액션 + 2열 대칭 3D 액션 바)
 function AnswerCard({
   parent: p,
   withHeader,
   voiceReply = null,
   statusBadge,
+  reacted = false,
+  onQuickReact,
+  onQuickVoiceReply,
   onSendMedia,
   onCall,
 }: {
@@ -532,11 +678,15 @@ function AnswerCard({
   withHeader: boolean;
   voiceReply?: ResolvedParentVoiceReply | null;
   statusBadge: string;
+  reacted?: boolean;
+  onQuickReact?: () => void;
+  onQuickVoiceReply?: () => void;
   onSendMedia?: () => void;
   onCall?: () => void;
 }) {
-  const {fontScale} = useWindowDimensions();
+  const {width, fontScale} = useWindowDimensions();
   const compact = fontScale >= 1.5;
+  const quickStack = fontScale >= 1.35 || width <= 340;
   const head = `${p.title}${c.title_suffix}`;
   const headShown = keepTail(head);
   const voiceBlock =
@@ -584,14 +734,58 @@ function AnswerCard({
     p.starter ? `${h.starter_label}, ${p.starter}` : today ? `${p.latest.choiceLabel}${c.talk}` : h.talk_old,
   ].join(', ');
 
-  const quickBar =
-    onSendMedia && onCall && !withHeader ? (
-      <View style={compact ? styles.quickCol : styles.quickRow} testID="child-home-quick-actions">
+  const thumbSource =
+    resolveBundledPhotoSource(
+      p.latest.photoUrl,
+      0,
+      `${p.latest.questionId ?? ''} ${p.latest.choiceLabel} ${p.latest.prompt ?? ''}`,
+    ) ?? resolvePhotoForQuestion(p.latest.questionId ?? p.latest.choiceLabel, p.latest.prompt, 0);
+
+  const reactionBar =
+    onQuickReact && onQuickVoiceReply && !withHeader ? (
+      <View style={quickStack ? styles.quickCol : styles.quickRow} testID="child-home-quick-reaction">
+        <View style={styles.quickFlex}>
+          <Button
+            kind={reacted ? 'primary' : 'secondary'}
+            accent={reacted ? 'forest' : 'wood'}
+            size="dock"
+            even
+            fillHeight
+            compactPadding
+            icon={reacted ? 'icon-check' : 'icon-sun'}
+            label={reacted ? h.quick_react_done : voiceReply ? h.quick_react_voice : h.quick_react_story}
+            onPress={onQuickReact}
+            testID="child-home-quick-react"
+          />
+        </View>
         <View style={styles.quickFlex}>
           <Button
             kind="primary"
             accent="blue"
             size="dock"
+            even
+            fillHeight
+            compactPadding
+            icon="icon-speaker"
+            label={h.quick_reply_voice}
+            onPress={onQuickVoiceReply}
+            testID="child-home-quick-reply"
+          />
+        </View>
+      </View>
+    ) : null;
+
+  const quickBar =
+    onSendMedia && onCall && !withHeader ? (
+      <View style={quickStack ? styles.quickCol : styles.quickRow} testID="child-home-quick-actions">
+        <View style={styles.quickFlex}>
+          <Button
+            kind="primary"
+            accent="blue"
+            size="dock"
+            even
+            fillHeight
+            compactPadding
             label={h.action_send_media}
             onPress={onSendMedia}
             testID="child-home-send-media"
@@ -601,6 +795,9 @@ function AnswerCard({
           <Button
             kind="secondary"
             size="dock"
+            even
+            fillHeight
+            compactPadding
             label={h.action_call}
             onPress={onCall}
             testID="child-home-call"
@@ -625,7 +822,7 @@ function AnswerCard({
       <View style={compact ? styles.heroCol : styles.heroRow}>
         {compact ? null : (
           <PolaroidPhotoCard
-            source={getBundledPhotoByIndex(0)}
+            source={thumbSource}
             alt={p.latest.choiceLabel}
             compactThumb
             testID="child-home-thumb"
@@ -657,7 +854,7 @@ function AnswerCard({
     </>
   );
 
-  if (!voiceBlock && !quickBar) {
+  if (!voiceBlock && !quickBar && !reactionBar) {
     return (
       <View testID="child-home-card" style={styles.card} accessible accessibilityLabel={summaryLabel}>
         <View style={styles.tape} />
@@ -672,6 +869,7 @@ function AnswerCard({
         {coreBody}
       </View>
       {voiceBlock}
+      {reactionBar}
       {quickBar}
     </View>
   );
@@ -691,9 +889,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: ds.tactile.buttonLip.child,
     borderColor: ds.color.paperEdge,
     borderBottomColor: ds.color.cardLip,
-    padding: 18,
-    paddingTop: 24,
-    gap: 8,
+    padding: 16,
+    paddingTop: 20,
+    gap: 6,
     marginTop: 8,
     boxShadow: ds.tactile.surfaceElevation.e1,
   },
@@ -704,12 +902,12 @@ const styles = StyleSheet.create({
   heroRow: {flexDirection: 'row', alignItems: 'center', gap: 12},
   heroCol: {flexDirection: 'column', gap: 8},
   heroCopy: {flex: 1, minWidth: 0, gap: 2},
-  stitch: {borderTopWidth: 2, borderStyle: 'dashed', borderColor: ds.color.lineSoft, marginVertical: 6},
+  stitch: {borderTopWidth: 2, borderStyle: 'dashed', borderColor: ds.color.lineSoft, marginVertical: 4},
   starter: {gap: 4},
   cardSummary: {gap: 6},
   voiceReply: {alignSelf: 'stretch', gap: 8, marginTop: 2},
-  quickRow: {flexDirection: 'row', gap: 8, marginTop: 4},
-  quickCol: {flexDirection: 'column', gap: 8, marginTop: 4},
+  quickRow: {flexDirection: 'row', alignItems: 'stretch', gap: 10, marginTop: 6},
+  quickCol: {flexDirection: 'column', gap: 8, marginTop: 6},
   quickFlex: {flex: 1, minWidth: 0},
 });
 

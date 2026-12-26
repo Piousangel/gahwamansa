@@ -1,14 +1,16 @@
-// B-5 자녀 전용 월간 가족 소식지 PDF 2쪽 A4 4~6컷 펼침면 미리보기 카드 & 시트.
-// - ChildStack 전용(ParentStack 0% 침투).
+// B-5 + v7 킬러 ①: 자녀 전용 월간 가족 소식지 2쪽 A4 펼침면 / 좁은 화면 2쪽 페이저 + 1탭 가족 단톡방 공유 카드.
+// - ChildStack 전용(ParentStack 0% 침투, layerBaseline.test.ts MONETIZATION_MODULE_RE 가드).
 // - DS v4 + v5.1 규칙 준수: ui/ds 만 사용(하드코딩 hex/fontSize/height 0, radiusAlias 0, R-04 굵기 상한 준수).
-import React, {type RefObject} from 'react';
+import React, {useState, type RefObject} from 'react';
 import {Share, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {copy} from '../../copy/copy';
 import {keepTail} from '../../lib/keepTail';
-import {getBundledPhotoByIndex} from '../../ui/assets/bundledPhotos';
+import {buildGazetteSharePayload} from '../../shared/monthlyGazetteShare';
+import {resolveBundledPhotoSource, resolvePhotoForQuestion} from '../../ui/assets/bundledPhotos';
 import {Icon} from '../../ui/assets/icons';
 import {AudienceProvider, Button, PolaroidPhotoCard, Sheet, Text, type ButtonHandle} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
+import {SegmentTabs} from '../../ui/SegmentTabs';
 
 const h = copy.child.home;
 
@@ -18,21 +20,40 @@ export type GazetteStoryCut = {
   title: string;
   quote: string;
   photoIndex: number;
+  photoUrl?: string | null;
+  questionId?: string | null;
 };
+
+type GazettePageTab = 'p1' | 'p2';
+
+function resolveCutSource(cut: GazetteStoryCut) {
+  return (
+    resolveBundledPhotoSource(cut.photoUrl, cut.photoIndex, `${cut.questionId ?? ''} ${cut.title}`) ??
+    resolvePhotoForQuestion(cut.questionId ?? cut.title, cut.quote, cut.photoIndex)
+  );
+}
 
 export function MonthlyGazettePreviewCard({
   issueTitle,
   storyCount,
+  leadPhotoUrl,
+  leadTopicHint,
   onOpen,
   buttonRef,
   testID = 'monthly-gazette-preview-card',
 }: {
   issueTitle: string;
   storyCount: number;
+  leadPhotoUrl?: string | null;
+  leadTopicHint?: string | null;
   onOpen: () => void;
   buttonRef?: RefObject<ButtonHandle | null>;
   testID?: string;
 }) {
+  const thumbSource =
+    resolveBundledPhotoSource(leadPhotoUrl, 0, leadTopicHint) ??
+    resolvePhotoForQuestion(leadTopicHint, issueTitle, 0);
+
   return (
     <View testID={testID} style={styles.previewCard}>
       <View style={styles.previewHead}>
@@ -48,7 +69,7 @@ export function MonthlyGazettePreviewCard({
 
       <View style={styles.miniSpread}>
         <PolaroidPhotoCard
-          source={getBundledPhotoByIndex(0)}
+          source={thumbSource}
           alt={h.gazette_badge}
           compactThumb
           testID={`${testID}-thumb`}
@@ -81,39 +102,83 @@ export function MonthlyGazetteSheet({
   visible,
   issueTitle,
   cuts,
+  totalStories,
   onClose,
   onOpenPaid,
+  onInviteSibling,
+  onShareTracked,
   returnFocusRef,
   testID = 'monthly-gazette-sheet',
 }: {
   visible: boolean;
   issueTitle: string;
   cuts: readonly GazetteStoryCut[];
+  totalStories?: number;
   onClose: () => void;
   onOpenPaid?: () => void;
+  onInviteSibling?: () => void;
+  onShareTracked?: () => void;
   returnFocusRef: RefObject<unknown>;
   testID?: string;
 }) {
   const {width, fontScale} = useWindowDimensions();
-  const stack = fontScale >= 1.5 || width <= 340;
+  const usePager = width < 420 || fontScale >= 1.3;
+  const [pageTab, setPageTab] = useState<GazettePageTab>('p1');
   const shownCuts = cuts.slice(0, 4);
   const leftCuts = shownCuts.slice(0, 2);
   const rightCuts = shownCuts.slice(2, 4);
+  const storyTotal = Math.max(shownCuts.length, totalStories ?? shownCuts.length, 1);
 
   const shareSummary = () => {
-    const lines = [
-      `[${issueTitle} · ${h.gazette_sheet_title}]`,
-      ...shownCuts.map(c => `- ${c.dateLabel}: ${c.title} (${c.quote})`),
-    ].join('\n');
-    Share.share({message: lines}).catch(() => {});
+    const payload = buildGazetteSharePayload({
+      issueTitle,
+      cuts: shownCuts,
+      totalStories: storyTotal,
+    });
+    onShareTracked?.();
+    Share.share({title: payload.title, message: payload.message}).catch(() => {});
   };
+
+  const renderPage = (pageCuts: readonly GazetteStoryCut[], masthead: string, pageId: string, showFoot = false) => (
+    <View style={styles.page} testID={`${testID}-${pageId}`}>
+      <View style={styles.masthead}>
+        <Text role="sub" tone="muted">
+          {masthead}
+        </Text>
+      </View>
+      {pageCuts.map(cut => (
+        <View key={cut.key} style={styles.cutCard}>
+          <PolaroidPhotoCard
+            source={resolveCutSource(cut)}
+            alt={cut.title}
+            aspect="16/10"
+            compactSpread={!usePager}
+            glassChip={cut.dateLabel}
+            caption={cut.title}
+            testID={`${testID}-cut-${cut.key}`}
+          />
+          <Text role="sub" tone="muted">
+            {cut.quote}
+          </Text>
+        </View>
+      ))}
+      {showFoot ? (
+        <View style={styles.pageFoot}>
+          <Icon name="icon-mail" size={16} color={ds.color.info} />
+          <Text role="sub" tone="muted">
+            {h.gazette_badge}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
 
   return (
     <AudienceProvider value="child">
       <Sheet
         testID={testID}
         visible={visible}
-        title={h.gazette_sheet_title}
+        title={keepTail(h.gazette_sheet_title)}
         sub={h.gazette_sheet_sub}
         onClose={onClose}
         returnFocusRef={returnFocusRef}
@@ -124,14 +189,30 @@ export function MonthlyGazetteSheet({
               kind="primary"
               accent="blue"
               size="dock"
+              even
               label={h.gazette_share}
               onPress={shareSummary}
             />
+            {onInviteSibling ? (
+              <Button
+                testID={`${testID}-invite-sibling`}
+                kind="secondary"
+                size="dock"
+                even
+                icon="icon-family"
+                label={h.gazette_invite_sibling}
+                onPress={() => {
+                  onClose();
+                  onInviteSibling();
+                }}
+              />
+            ) : null}
             {onOpenPaid ? (
               <Button
                 testID={`${testID}-vault`}
-                kind="secondary"
+                kind={onInviteSibling ? 'text' : 'secondary'}
                 size="dock"
+                even={!onInviteSibling}
                 label={h.gazette_vault_cta}
                 onPress={() => {
                   onClose();
@@ -151,53 +232,32 @@ export function MonthlyGazetteSheet({
             </View>
           </View>
 
-          <View style={stack ? styles.spreadCol : styles.spreadRow} testID={`${testID}-spread`}>
-            <View style={styles.page} testID={`${testID}-page-left`}>
-              {leftCuts.map(cut => (
-                <View key={cut.key} style={styles.cutCard}>
-                  <PolaroidPhotoCard
-                    source={getBundledPhotoByIndex(cut.photoIndex)}
-                    alt={cut.title}
-                    glassChip={cut.dateLabel}
-                    caption={cut.title}
-                    testID={`${testID}-cut-${cut.key}`}
-                  />
-                  <Text role="sub" tone="muted">
-                    {cut.quote}
-                  </Text>
-                </View>
-              ))}
+          {usePager ? (
+            <View style={styles.pagerWrap} testID={`${testID}-pager`}>
+              <SegmentTabs
+                testID={`${testID}-tabs`}
+                items={[
+                  {key: 'p1', label: h.gazette_page1_tab},
+                  {key: 'p2', label: h.gazette_page2_tab},
+                ]}
+                selected={pageTab}
+                onSelect={setPageTab}
+              />
+              {pageTab === 'p1'
+                ? renderPage(leftCuts, h.gazette_page1_tab, 'page-left')
+                : renderPage(rightCuts.length > 0 ? rightCuts : leftCuts, h.gazette_page2_tab, 'page-right', true)}
             </View>
-
-            <View
-              style={stack ? styles.spineH : styles.spineV}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            />
-
-            <View style={styles.page} testID={`${testID}-page-right`}>
-              {rightCuts.map(cut => (
-                <View key={cut.key} style={styles.cutCard}>
-                  <PolaroidPhotoCard
-                    source={getBundledPhotoByIndex(cut.photoIndex)}
-                    alt={cut.title}
-                    glassChip={cut.dateLabel}
-                    caption={cut.title}
-                    testID={`${testID}-cut-${cut.key}`}
-                  />
-                  <Text role="sub" tone="muted">
-                    {cut.quote}
-                  </Text>
-                </View>
-              ))}
-              <View style={styles.pageFoot}>
-                <Icon name="icon-mail" size={16} color={ds.color.info} />
-                <Text role="sub" tone="muted">
-                  {h.gazette_badge}
-                </Text>
-              </View>
+          ) : (
+            <View style={styles.spreadRow} testID={`${testID}-spread`}>
+              {renderPage(leftCuts, h.gazette_page1_tab, 'page-left')}
+              <View
+                style={styles.spineV}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+              {renderPage(rightCuts.length > 0 ? rightCuts : leftCuts, h.gazette_page2_tab, 'page-right', true)}
             </View>
-          </View>
+          )}
         </View>
       </Sheet>
     </AudienceProvider>
@@ -257,15 +317,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
+  pagerWrap: {
+    alignSelf: 'stretch',
+    gap: 10,
+  },
   spreadRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: 8,
-  },
-  spreadCol: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 10,
   },
   page: {
     flex: 1,
@@ -275,15 +334,15 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: ds.color.paperEdge,
     padding: 10,
-    gap: 10,
+    gap: 8,
+  },
+  masthead: {
+    borderBottomWidth: 1,
+    borderColor: ds.color.lineSoft,
+    paddingBottom: 4,
   },
   spineV: {
     borderLeftWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: ds.color.lineSoft,
-  },
-  spineH: {
-    borderTopWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: ds.color.lineSoft,
   },
@@ -300,7 +359,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     alignSelf: 'stretch',
-    gap: 8,
+    gap: 6,
   },
   ctaPill: {
     alignSelf: 'stretch',

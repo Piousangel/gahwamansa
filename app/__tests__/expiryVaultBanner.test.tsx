@@ -101,7 +101,7 @@ describe('Studio OS v5 Wave 5 Stage 2: expiryVaultBanner 순수 판정 헬퍼', 
       expect(model.badgeText).toBe(`보관 안내 · D-${d}`);
       expect(model.title).toBe(`엄마의 목소리·사진 보관 기간이 곧 마무리돼요 (D-${d})`);
       expect(model.body).toContain('휴대폰에 무료로 직접 저장');
-      expect(model.body).toContain('영구 보관함');
+      expect(model.body).toContain('가족 보관함');
       expect(EXPIRY_BANNER_BANNED_RE.test(`${model.badgeText} ${model.title} ${model.body} ${model.ctaLabel}`)).toBe(false);
     }
 
@@ -267,7 +267,7 @@ describe('Studio OS v5 Wave 5 Stage 2: ExpiryVaultBanner & ChildReport 1탭 Paid
     fireEvent.press(screen.getByTestId('child-expiry-vault-banner-cta'));
     const sheet = await screen.findByTestId('paid-sheet');
     expect(within(sheet).getByText(/부모님은 기본 이용 무료예요/)).toBeTruthy();
-    expect(within(sheet).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
+    expect(within(sheet).getByText('우리 집 부모님 목소리·사진 가족 보관함')).toBeTruthy();
     expect(within(sheet).getByText('월간 PDF 가족 앨범')).toBeTruthy();
 
     await waitFor(() => expect(logSpy).toHaveBeenCalledWith('paid_sheet_opened'));

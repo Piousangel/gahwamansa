@@ -1,7 +1,7 @@
-// B-4 어르신 3분 놀이 ②: 옛 속담·노래 이어 말하기 (30일치 정품 JSON proverbSongCompletions + 결정론적 셔플).
+// B-4 + v7 어르신 3분 놀이 ②: 옛 속담·노래 이어 말하기 (30일치 정품 JSON proverbSongCompletions + 결정론적 셔플).
 // - 채점·오답·점수 0%: 어떤 보기를 골라도 따뜻한 반응 문구 + 햅틱 피드백 제공.
+// - 360×780 100%에서 속담 카드 + 풀폭 크게 읽어 주기 + 2보기 전체가 첫 화면에 동시 안착.
 // - ParentStack 전용: 결제·광고·유료 참조 0% (layerBaseline BFS 준수).
-// - DS v4 + v5.1 규칙 준수: ui/ds 만 사용(하드코딩 hex/fontSize/height 0, radiusAlias 0).
 import React, {useCallback, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {copy} from '../../copy/copy';
@@ -39,6 +39,7 @@ export function ProverbStep({navigation}: {navigation: {popTo(route: 'CourseHome
       back={{to: c.to_home, onPress: toHome}}
       dock={{
         primary: {
+          kind: pickedId ? 'primary' : 'secondary',
           label: c.proverb_done_next,
           testID: 'proverb-done',
           onPress: toHome,
@@ -50,33 +51,35 @@ export function ProverbStep({navigation}: {navigation: {popTo(route: 'CourseHome
         </Text>
 
         <Card tone="outlined" testID="proverb-prompt-card">
-          <Text role="title" testID="proverb-prompt-line">
-            {proverbSong.promptLine}
-          </Text>
-          <Text role="body" tone="muted">
-            {proverbSong.hint}
-          </Text>
-          {read.allowed ? (
-            <View style={styles.listenRow}>
-              <Button
-                kind="secondary"
-                size="inline"
-                icon="icon-speaker"
-                label={read.label}
-                loading={read.busy}
-                onPress={read.onPress}
-                testID="proverb-listen"
-              />
-              <ReadAloudNotice notice={read.notice} />
-            </View>
-          ) : null}
+          <View style={styles.cardInner}>
+            <Text role="title" testID="proverb-prompt-line">
+              {proverbSong.promptLine}
+            </Text>
+            <Text role="body" tone="muted">
+              {proverbSong.hint}
+            </Text>
+            {read.allowed ? (
+              <View style={styles.listenRow}>
+                <Button
+                  kind="secondary"
+                  size="dock"
+                  icon="icon-speaker"
+                  label={read.label}
+                  loading={read.busy}
+                  onPress={read.onPress}
+                  testID="proverb-listen"
+                />
+                <ReadAloudNotice notice={read.notice} />
+              </View>
+            ) : null}
+          </View>
         </Card>
 
         <Choice
           testID="proverb-choices"
           mode="radio"
           look="answer"
-          minItemHeight={72}
+          minItemHeight={68}
           items={choices.map(ch => ({key: ch.choiceId, label: ch.label}))}
           value={pickedId ?? undefined}
           selectedLabel={copy.question.chosen}
@@ -101,21 +104,28 @@ export function ProverbStep({navigation}: {navigation: {popTo(route: 'CourseHome
 const styles = StyleSheet.create({
   body: {
     alignSelf: 'stretch',
-    gap: 16,
+    gap: 12,
+  },
+  cardInner: {
+    alignSelf: 'stretch',
+    gap: 10,
   },
   listenRow: {
+    alignSelf: 'stretch',
     gap: 8,
-    marginTop: 6,
+    marginTop: 2,
   },
   reactionBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     backgroundColor: ds.color.doneSoft,
-    borderRadius: ds.radius.row,
+    borderRadius: ds.radius.row + 6,
     borderWidth: 2,
+    borderBottomWidth: ds.tactile.buttonLip.child,
     borderColor: ds.color.doneInk,
-    padding: 16,
+    borderBottomColor: ds.color.doneLip,
+    padding: 14,
   },
   reactionText: {
     flex: 1,

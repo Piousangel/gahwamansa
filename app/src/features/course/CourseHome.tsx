@@ -547,7 +547,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
           <Text role="sub" tone="muted">{c.proverb_card_sub}</Text>
         </ListRow>,
         // B-4 매일 3분 추억 놀이 ③: 1탭 오늘 인사 도장 꾹 (포레스트 #14532D 3D 도장)
-        <GreetingStampSection key="greeting-stamp" testID="course-greeting-stamp" />,
+        <GreetingStampSection key="greeting-stamp" testID="course-greeting-stamp" shared={!preview && consented} />,
         <Stitch key="stitch" width="100%" />,
         // B-4 우리 가족 앨범 보기(56dp+ 3D Secondary) + P15 기존 '지난 날 보기' 진입 유지(미연결 기기는 숨김)
         preview ? null : (

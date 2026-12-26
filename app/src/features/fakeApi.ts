@@ -29,7 +29,7 @@ import {pairShort} from '../lib/childFormat';
 import {isFeatureOn} from '../lib/features';
 import type {PassOnKey, SavePassOnResult, SaveRecallResult} from '../api/contract/fiveSteps';
 import {fakeRecallFor} from './fakeRecallOptions';
-import {GAHWA_CONTENT_PACK, getChildOpenerForChoice} from '../shared/gahwaContentPack';
+import {GAHWA_CONTENT_PACK, getBundledTopicUriForQuestion, getChildOpenerForChoice} from '../shared/gahwaContentPack';
 
 const FAIL_CODES: Record<string, FailReason> = {
   '000000': 'used', '111111': 'expired', '222222': 'rate_limited', '333333': 'busy',
@@ -160,7 +160,12 @@ function buildRichDemoOptions(given: FakeOptions): FakeOptions {
     const q = GAHWA_CONTENT_PACK.dailyMemoryQuestions[idx];
     const ch = q.choices.find(c => c.label === it.choiceLabel) ?? q.choices[0];
     const opener = getChildOpenerForChoice(q.id, ch.choiceId);
-    return {...it, care: opener?.followUpHint ?? null};
+    return {
+      ...it,
+      care: opener?.followUpHint ?? null,
+      photoUrl: getBundledTopicUriForQuestion(q.id),
+      questionId: q.id,
+    };
   });
   const demoParentDays: HistoryDay[] = demoHistory.map((it, idx) => {
     const q = GAHWA_CONTENT_PACK.dailyMemoryQuestions[idx];
@@ -171,7 +176,7 @@ function buildRichDemoOptions(given: FakeOptions): FakeOptions {
       choice_label: it.choiceLabel,
       photo: {
         caption: q.themeTag,
-        image_url: `bundled://day-${(idx % 3) + 1}`,
+        image_url: getBundledTopicUriForQuestion(q.id),
         keyword: it.choiceLabel,
       },
       question: {
@@ -193,6 +198,8 @@ function buildRichDemoOptions(given: FakeOptions): FakeOptions {
       prompt: q1.question,
       choiceLabel: q1Choice.label,
       answeredDate: todayKst(),
+      photoUrl: getBundledTopicUriForQuestion(q1.id),
+      questionId: q1.id,
     },
     starter: q1Opener?.callOpenerChip ?? null,
     history: demoHistory,
@@ -203,7 +210,7 @@ function buildRichDemoOptions(given: FakeOptions): FakeOptions {
       {
         id: 'demo-letter-1',
         messageKey: 'warm_day',
-        photoPath: 'bundled://day-1',
+        photoPath: 'bundled://topic-season-tree',
         voicePath: 'bundled://demo-voice',
         voiceDurationMs: 12000,
         sentAt: nowIso,
@@ -615,8 +622,8 @@ export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevH
       const packQ = opts.demoSeed ? GAHWA_CONTENT_PACK.dailyMemoryQuestions[(contentDay - 1) % GAHWA_CONTENT_PACK.dailyMemoryQuestions.length] : null;
       const photoUrl = opts.realImage
         ? `https://example.test/day-${idx + 1}.jpg`
-        : opts.demoSeed
-          ? `bundled://day-${(idx % 3) + 1}`
+        : opts.demoSeed && packQ
+          ? getBundledTopicUriForQuestion(packQ.id)
           : `pending://day-${idx + 1}`;
       // 5단계 칸(0061): 새 서버는 스위치와 상관없이 늘 준다. 보기는 라이터 CSV(fakeRecallOptions)
       const five = supported

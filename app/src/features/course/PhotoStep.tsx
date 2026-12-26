@@ -6,7 +6,6 @@ import type {ParentParams} from '../../app/ParentStack';
 import {Button, DsScreen, Text, useAudience, type DockProps} from '../../ui/ds';
 import {AiNotice} from '../../ui/AiNotice';
 import {FoldStack} from '../../ui/FoldStack';
-import {shadow} from '../../ui/tokens';
 import {ds, roleText} from '../../ui/ds/roles';
 import {useBackAction} from '../../app/BackBar';
 import {Icon} from '../../ui/assets/icons';
@@ -104,7 +103,11 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
   if (!photo) {
     return null;
   }
-  const bundledSource = resolveBundledPhotoSource(photo.image_url, (content?.day_index ?? 1) - 1);
+  const bundledSource = resolveBundledPhotoSource(
+    photo.image_url,
+    (content?.day_index ?? 1) - 1,
+    [content?.question?.id, photo.caption, photo.keyword].filter(Boolean).join(' '),
+  );
   const showImage = !!bundledSource && !imageFailed;
   const canZoom = showImage && (loaded || photo.image_url.startsWith('bundled://'));
   const openZoom = () => {
@@ -152,36 +155,45 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
         {/* B1: 사진 전체가 누름 영역. 읽기 '오늘 사진, {caption}, AI가 만든 그림' + 힌트 '크게 보기'(copy 11-17: 두 번 누르라는 말은 TalkBack이 따로 읽음) */}
         {/* 바깥 칸은 본문 폭을 재는 자리(사진 틀이 좁아져도 폭 측정이 흔들리지 않게), 사진 틀은 그 안 가운데 */}
         <View key="photo" testID="photo-box" onLayout={e => setBoxW(Math.round(e.nativeEvent.layout.width))}>
-          <Pressable
-            ref={polaroidRef}
-            testID="photo-polaroid"
-            disabled={!canZoom}
-            accessible={canZoom}
-            accessibilityRole={canZoom ? 'button' : undefined}
-            accessibilityLabel={canZoom ? copy.photo.zoom_open_a11y.split('{caption}').join(photo.caption) : undefined}
-            accessibilityHint={canZoom ? copy.photo.zoom_open_hint : undefined}
-            onPress={openZoom}
-            style={[styles.photo, frame]}>
-            {!bundledSource || imageFailed ? (
-              // 사진 준비 중·불러오기 실패: 개발용 상자가 아니라 디자인된 빈 사진 칸(옅은 면 + 사진 아이콘 + 안내)
-              <View style={styles.pending}>
-                <Icon name="icon-photo" size={large ? 28 : 36} color={ds.color.inkSub} />
-                {/* 큰 글자에서는 안내 글이 사진 칸을 넘을 수 있어 칸 바로 아래 한 줄로 */}
-                {large ? null : <Text role="sub" tone="muted" style={styles.center}>{pendingText}</Text>}
-              </View>
-            ) : (
-              <Image
-                testID="photo-image"
-                source={bundledSource}
-                resizeMode={photo.image_url.startsWith('bundled://') ? 'cover' : 'contain'} // 번들 실사는 여백 없이 채우고, 원격 콘텐츠는 원본 비율 contain 유지
-                style={StyleSheet.absoluteFill}
-                // AI 고지는 바로 아래 보이는 줄이 따로 읽힌다(같은 말을 두 번 읽지 않게)
-                accessibilityLabel={photo.caption || appCopy.ai_photo_label}
-                onLoad={onLoad}
-                onError={onError}
-              />
-            )}
-          </Pressable>
+          <View style={styles.photoMatte}>
+            <Pressable
+              ref={polaroidRef}
+              testID="photo-polaroid"
+              disabled={!canZoom}
+              accessible={canZoom}
+              accessibilityRole={canZoom ? 'button' : undefined}
+              accessibilityLabel={canZoom ? copy.photo.zoom_open_a11y.split('{caption}').join(photo.caption) : undefined}
+              accessibilityHint={canZoom ? copy.photo.zoom_open_hint : undefined}
+              onPress={openZoom}
+              style={[styles.photo, frame]}>
+              {!bundledSource || imageFailed ? (
+                // 사진 준비 중·불러오기 실패: 개발용 상자가 아니라 디자인된 빈 사진 칸(옅은 면 + 사진 아이콘 + 안내)
+                <View style={styles.pending}>
+                  <Icon name="icon-photo" size={large ? 28 : 36} color={ds.color.inkSub} />
+                  {/* 큰 글자에서는 안내 글이 사진 칸을 넘을 수 있어 칸 바로 아래 한 줄로 */}
+                  {large ? null : <Text role="sub" tone="muted" style={styles.center}>{pendingText}</Text>}
+                </View>
+              ) : (
+                <>
+                  <Image
+                    testID="photo-image"
+                    source={bundledSource}
+                    resizeMode={photo.image_url.startsWith('bundled://') ? 'cover' : 'contain'} // 번들 실사는 여백 없이 채우고, 원격 콘텐츠는 원본 비율 contain 유지
+                    style={StyleSheet.absoluteFill}
+                    // AI 고지는 바로 아래 보이는 줄이 따로 읽힌다(같은 말을 두 번 읽지 않게)
+                    accessibilityLabel={photo.caption || appCopy.ai_photo_label}
+                    onLoad={onLoad}
+                    onError={onError}
+                  />
+                  {canZoom ? (
+                    <View style={styles.zoomChip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                      <Icon name="icon-photo" size={16} color={ds.color.onAction} />
+                    </View>
+                  ) : null}
+                </>
+              )}
+            </Pressable>
+          </View>
         </View>
         {/* AI 고지(디자인 #95 최종): 칩 없이 사진 바로 아래 고정 한 줄. 설명 유무와 상관없이 같은 자리, 실제 사진일 때만 */}
         {showImage ? <AiNotice key="ai" text={aiNotice} /> : null}
@@ -222,7 +234,27 @@ const styles = StyleSheet.create({
   // 읽어 주는 중 표시: 옅은 하늘 면(글 폭·줄바꿈이 움직이지 않게 여백 없이 면만, 리뷰). 글자 inkBody 는 infoSoft 위 허용 짝
   readBar: {borderRadius: 8},
   reading: {backgroundColor: ds.color.infoSoft},
-  photo: {alignSelf: 'center', borderRadius: ds.radius.card, overflow: 'hidden', backgroundColor: ds.color.paperSoft, boxShadow: shadow.lifted},
+  photoMatte: {
+    alignSelf: 'center',
+    backgroundColor: ds.color.card,
+    borderRadius: ds.radius.row + 12,
+    borderWidth: 1.5,
+    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderColor: ds.color.paperEdge,
+    borderBottomColor: ds.color.cardLip,
+    padding: 8,
+    boxShadow: ds.tactile.surfaceElevation.e2,
+  },
+  photo: {alignSelf: 'center', borderRadius: ds.radius.row + 4, overflow: 'hidden', backgroundColor: ds.color.paperSoft},
+  zoomChip: {
+    position: 'absolute',
+    right: 10,
+    bottom: 10,
+    backgroundColor: ds.tactile.glassChipBg,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
   read: {gap: 8},
   center: {textAlign: 'center'},
   pending: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 8},

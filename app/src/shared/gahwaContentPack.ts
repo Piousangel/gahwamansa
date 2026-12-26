@@ -189,3 +189,59 @@ export function getStampSummary(stampId: GahwaStampId): StampSummaryItem {
 
 /** 어르신 홈 1탭 인사 도장 기본 선택지 3종(상쾌해요 · 평온해요 · 조금 피곤해요) + 확장 조회 */
 export const ELDER_PRIMARY_STAMP_IDS: readonly GahwaStampId[] = ['fresh', 'calm', 'tired'];
+
+/** 30일 정품 질문(GMQ-01..GMQ-30)별 시각 주제 100% 정합 번들 사진 URI 매핑 */
+export const GAHWA_QUESTION_PHOTO_URI: Readonly<Record<string, string>> = {
+  'GMQ-01': 'bundled://topic-winter-hearth',
+  'GMQ-02': 'bundled://topic-season-tree',
+  'GMQ-03': 'bundled://topic-market',
+  'GMQ-04': 'bundled://topic-meal-table',
+  'GMQ-05': 'bundled://topic-meal-table',
+  'GMQ-06': 'bundled://topic-radio-room',
+  'GMQ-07': 'bundled://topic-steam-pot',
+  'GMQ-08': 'bundled://topic-meal-table',
+  'GMQ-09': 'bundled://topic-season-tree',
+  'GMQ-10': 'bundled://topic-market',
+  'GMQ-11': 'bundled://topic-picnic-grass',
+  'GMQ-12': 'bundled://topic-picnic-grass',
+  'GMQ-13': 'bundled://topic-season-tree',
+  'GMQ-14': 'bundled://topic-persimmon-yard',
+  'GMQ-15': 'bundled://topic-winter-hearth',
+  'GMQ-16': 'bundled://topic-steam-pot',
+  'GMQ-17': 'bundled://topic-persimmon-yard',
+  'GMQ-18': 'bundled://topic-meal-table',
+  'GMQ-19': 'bundled://topic-persimmon-yard',
+  'GMQ-20': 'bundled://topic-meal-table',
+  'GMQ-21': 'bundled://topic-steam-pot',
+  'GMQ-22': 'bundled://topic-radio-room',
+  'GMQ-23': 'bundled://topic-season-tree',
+  'GMQ-24': 'bundled://topic-winter-hearth',
+  'GMQ-25': 'bundled://topic-radio-room',
+  'GMQ-26': 'bundled://topic-steam-pot',
+  'GMQ-27': 'bundled://topic-persimmon-yard',
+  'GMQ-28': 'bundled://topic-meal-table',
+  'GMQ-29': 'bundled://topic-season-tree',
+  'GMQ-30': 'bundled://topic-picnic-grass',
+};
+
+/** 질문 ID 또는 선택지·테마 문자열에 대응하는 정합 번들 사진 URI 를 반환한다. */
+export function getBundledTopicUriForQuestion(questionIdOrHint?: string | null): string {
+  if (questionIdOrHint) {
+    const direct = GAHWA_QUESTION_PHOTO_URI[questionIdOrHint.trim().toUpperCase()];
+    if (direct) {
+      return direct;
+    }
+    const needle = questionIdOrHint.trim();
+    const matched = GAHWA_CONTENT_PACK.dailyMemoryQuestions.find(
+      q =>
+        q.id === needle ||
+        q.themeTag === needle ||
+        q.question === needle ||
+        q.choices.some(ch => ch.label === needle || ch.label.includes(needle) || needle.includes(ch.label)),
+    );
+    if (matched && GAHWA_QUESTION_PHOTO_URI[matched.id]) {
+      return GAHWA_QUESTION_PHOTO_URI[matched.id];
+    }
+  }
+  return 'bundled://topic-season-tree';
+}

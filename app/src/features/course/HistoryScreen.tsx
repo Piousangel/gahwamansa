@@ -1,18 +1,15 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Image, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
-import {BackBar} from '../../app/BackBar';
 import {useSession} from '../../app/session';
-import {Screen} from '../../ui/Screen';
-import {MoreBand} from '../../ui/ds';
+import {Card, DsScreen, Heading, PolaroidPhotoCard, Text} from '../../ui/ds';
+import {ds} from '../../ui/ds/roles';
 import {useKeyedFold} from '../../ui/useKeyedFold';
 import {keepTail} from '../../lib/keepTail';
-import {Text20} from '../../ui/Text20';
-import {BigButton} from '../../ui/BigButton';
 import {Icon} from '../../ui/assets/icons';
 import {resolveBundledPhotoSource} from '../../ui/assets/bundledPhotos';
-import {color, layout, radius, shadow} from '../../ui/tokens';
+import {useReduceMotion} from '../../ui/motion';
 import {appCopy, copy, type Message} from '../../copy/copy';
 import {pairShort} from '../../lib/childFormat';
 import {HISTORY_MAX_DAYS, type HistoryDay} from '../../api/contract/history';
@@ -21,20 +18,18 @@ import {errorMessage} from './useFinishStep';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 
 const h = copy.history;
-const UNIT_GAP = layout.bodyPadding.gap; // 예전 본문 간격(16)을 단위 위 안쪽 여백으로(높이에 들어가 쌓기 계산이 맞다)
+const UNIT_GAP = ds.space.group;
 
 // 가로 카드의 글 칸 폭 = 창 폭 − (화면 여백 24×2 + 카드 안쪽 12×2 + 사진 96+8 + 화살표 24 + 사이 14×2 = 228)
 const CARD_ROW_FIXED = 228;
-/** N60: 글 칸에 날짜 앞부분 "12월 18일"(약 4.5글자 폭, 22pt 굵게)이 한 줄로 안 들어가면 세로 카드(사진·화살표 줄 아래 글 온 폭).
- *  큰 글자 문턱(1.6)이 아니라 폭으로 정한다 — 360dp 200%에서 "12월/18일/금요일"·"고르신/답"으로 갈렸고(에뮬레이터 실측), 같은 계산으로 360dp 150%·320dp 100%도 글 칸이 모자란다 */
+/** N60: 글 칸에 날짜 앞부분 "12월 18일"(약 4.5글자 폭, 22pt 굵게)이 한 줄로 안 들어가면 세로 카드(사진·화살표 줄 아래 글 온 폭). */
 export const stackDayCard = (width: number, fontScale: number) => width - CARD_ROW_FIXED < 4.5 * 22 * Math.min(fontScale, 2);
 
 // "봄과 가을 중 고른 답"(11-7 #17c). 조사 와/과는 앞 선택지 받침으로
 export const historyQuestion = (day: HistoryDay) => h.question.split('{두 선택지}').join(pairShort(day.question.option_a, day.question.option_b));
 
-// P15 지난 날 목록(동결 시안 P15_history): 최근 30일, 폴라로이드 한 장 = 하루, 최신이 위, 빈 날 없음(달력 금지), 보기만.
-// 데이터는 서버 parent_history(코스를 연 날만). 동의 거부·철회 날은 '고른 답' 줄만 빼고 문구를 넣지 않는다(11-3).
-// 미연결 기기는 서버 기록이 없어 진입 자체를 숨긴다(코스 홈).
+// P15 지난 날 목록(v5.1 3D 촉각 승격): DsScreen + BackLink + 3D 폴라로이드 E2 라운드 카드.
+// ParentStack 전용(결제·광고 0%).
 export function HistoryScreen({navigation}: NativeStackScreenProps<ParentParams, 'History'>) {
   const {api} = useSession();
   const [days, setDays] = useState<HistoryDay[] | null>(null);
@@ -76,71 +71,90 @@ export function HistoryScreen({navigation}: NativeStackScreenProps<ParentParams,
   const toHome = () => navigation.popTo('CourseHome');
   const win = useWindowDimensions();
   const stack = stackDayCard(win.width, win.fontScale);
-  // 접힘 단위 = 보조 줄 + 카드 하나씩. 첫 카드는 밀지 않는다(from 2 — 밀면 첫 화면에 보조 줄만 남는다)
   const list = !error && days && days.length ? days : null;
-  const {fold, onUnit, onBodyArea} = useKeyedFold(list ? ['sub', ...list.map(d => d.session_date)] : [], 2, !!error);
+  const {fold, onUnit} = useKeyedFold(list ? ['sub', ...list.map(d => d.session_date)] : [], 2, !!error);
 
   return (
-    <Screen
-      top={
-        <>
-          <BackBar course onBack={toHome} />
-          <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.title}>{h.title}</Text20>
-        </>
-      }
-      bottom={error ? <BigButton label={error.button} loading={loading} onPress={load} /> : undefined}
-      // N60: 흐림 대신 공용 '더 있음' 띠(R-19) + 첫 화면 끝 카드 통째로 밀기(R-15). 예전 흐림은 끝 카드를 가르고 비쳤다(D-60 과 같은 결함)
-      moreBand={<MoreBand />}
-      onBodyArea={onBodyArea}>
+    <DsScreen
+      variant="step"
+      back={{to: copy.course.to_home, onPress: toHome}}
+      header={<Heading level={1}>{h.title}</Heading>}
+      dock={error ? {primary: {label: error.button, loading, onPress: load}} : undefined}
+      onViewport={fold.onViewport}>
       {error ? (
         <View accessibilityLiveRegion="polite" style={styles.gap}>
-          <Text20 size={24} weight="bold">{error.title}</Text20>
-          <Text20>{error.body}</Text20>
+          <Heading level={2}>{error.title}</Heading>
+          <Text role="body">{error.body}</Text>
         </View>
       ) : days === null ? (
-        <Text20 size={22}>{appCopy.loading}</Text20>
+        <Text role="bodyLg">{appCopy.loading}</Text>
       ) : days.length === 0 ? (
-        <Text20 size={22} style={styles.title}>{h.empty}</Text20>
+        <Text role="bodyLg">{h.empty}</Text>
       ) : (
         <View testID="history-fold" onLayout={fold.onBlock}>
           <View testID="history-unit-sub" onLayout={onUnit('sub')} style={fold.gapStyle(0)}>
-            <Text20 style={styles.sub}>{h.sub}</Text20>
+            <Text role="sub" tone="muted">
+              {h.sub}
+            </Text>
           </View>
           {days.map((d, i) => (
-            <View key={d.session_date} testID={`history-unit-${d.session_date}`} onLayout={onUnit(d.session_date)} style={[styles.unitGap, fold.gapStyle(i + 1)]}>
+            <View
+              key={d.session_date}
+              testID={`history-unit-${d.session_date}`}
+              onLayout={onUnit(d.session_date)}
+              style={[styles.unitGap, fold.gapStyle(i + 1)]}>
               <DayCard day={d} stack={stack} onPress={() => navigation.navigate('HistoryDay', {day: d})} />
             </View>
           ))}
+          {days.length <= 2 ? (
+            <View style={styles.unitGap} testID="history-few-days-notice">
+              <Card tone="notice">
+                <Text role="body" tone="muted">
+                  {h.few_days_notice}
+                </Text>
+              </Card>
+            </View>
+          ) : null}
         </View>
       )}
-    </Screen>
+    </DsScreen>
   );
 }
 
-// 하루 카드(폴라로이드): 사진 + 날짜, 고른 답(있을 때만), 낱말. 누르면 한 날 화면.
-// 글 칸이 좁으면(stackDayCard, N60): 사진·화살표 줄 아래에 글을 온 폭으로(폴라로이드처럼 사진 위·글 아래)
+// 하루 카드(v5.1 3D 폴라로이드 E2 라운드 카드): 사진 + 날짜, 고른 답(있을 때만), 낱말(중복 단어면 통합).
 function DayCard({day, onPress, stack}: {day: HistoryDay; onPress: () => void; stack: boolean}) {
+  const reduceMotion = useReduceMotion();
   const date = historyDateLabel(day.session_date);
   const thumb = <DayThumb day={day} />;
-  const chevron = <Icon name="icon-chevron-right" size={24} color={color.ink} />;
-  // 세로 카드에서는 flex 1(기준 0)이면 세로 묶음 안에서 높이가 0 으로 접힐 수 있어 따로
+  const chevron = <Icon name="icon-chevron-right" size={24} color={ds.color.action} />;
+  const sameWord =
+    !!day.choice_label &&
+    day.choice_label.trim() === day.photo.keyword.trim();
+
   const text = (
     <View style={stack ? styles.cardTextStack : styles.cardText}>
-      <Text20 size={22} weight="bold" style={styles.title}>{date}</Text20>
-      {day.choice_label ? <Pair label={h.chosen} value={day.choice_label} /> : null}
-      <Pair label={h.word} value={day.photo.keyword} />
+      <Text role="heading">{date}</Text>
+      {day.choice_label ? (
+        <Pair label={sameWord ? `${h.chosen} · ${h.word}` : h.chosen} value={day.choice_label} />
+      ) : null}
+      {sameWord ? null : <Pair label={h.word} value={day.photo.keyword} />}
     </View>
   );
   return (
     <Pressable
       testID={`history-item-${day.session_date}`}
       accessibilityRole="button"
-      // 카드 하나로 읽기(copy 11-17): 날짜·고른 답·낱말. '자세히 보기'는 버튼 역할 안내와 겹쳐 뺌
       accessibilityLabel={(day.choice_label ? h.date_a11y.split('{답}').join(day.choice_label) : h.date_a11y_no_choice)
-        .split('{날짜}').join(date)
-        .split('{낱말}').join(day.photo.keyword)}
+        .split('{날짜}')
+        .join(date)
+        .split('{낱말}')
+        .join(day.photo.keyword)}
       onPress={onPress}
-      style={({pressed}) => [styles.card, stack ? styles.cardStack : null, pressed ? styles.pressed : null]}>
+      style={({pressed}) => [
+        styles.card,
+        stack ? styles.cardStack : null,
+        pressed ? [styles.pressed, !reduceMotion ? styles.pressedSink : null] : null,
+      ]}>
       {stack ? (
         <>
           <View testID={`history-card-head-${day.session_date}`} style={styles.cardHead}>
@@ -161,44 +175,68 @@ function DayCard({day, onPress, stack}: {day: HistoryDay; onPress: () => void; s
 }
 
 function DayThumb({day}: {day: HistoryDay}) {
-  const [failed, setFailed] = useState(false);
-  const src = resolveBundledPhotoSource(day.photo.image_url);
+  const src = resolveBundledPhotoSource(day.photo.image_url, Math.max(0, day.day_index - 1), `${day.photo.caption} ${day.choice_label ?? ''}`);
   return (
-    <View style={styles.thumb} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {failed || !src ? (
-        <View style={[styles.thumbImg, styles.pending]}>
-          <Icon name="icon-photo" size={28} color={color.inkSub} />
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {!src ? (
+        <View style={styles.pendingBox}>
+          <Icon name="icon-photo" size={28} color={ds.color.inkSub} />
         </View>
       ) : (
-        <Image source={src} style={styles.thumbImg} onError={() => setFailed(true)} />
+        <PolaroidPhotoCard source={src} alt={day.photo.caption} compactThumb thumbSize="elder" testID={`history-thumb-${day.session_date}`} />
       )}
     </View>
   );
 }
 
-// 이름표 + 값(두 줄). 읽기는 "이름표, 값" 한 덩어리. 이름표 끝 두 낱말은 같은 줄(N60: 한 날 화면 200%에서 "봄과 가을 중 고르신 / 답"으로 갈렸다)
+// 이름표 + 값(두 줄). 읽기는 "이름표, 값" 한 덩어리. 이름표 끝 두 낱말은 같은 줄.
 export function Pair({label, value, big}: {label: string; value: string; big?: boolean}) {
   return (
     <View accessible accessibilityLabel={`${label}, ${value}`} style={styles.pair}>
-      <Text20 style={styles.sub}>{keepTail(label)}</Text20>
-      <Text20 size={big ? 28 : 22} weight="bold" style={styles.title}>{value}</Text20>
+      <Text role="sub" tone="muted">
+        {keepTail(label)}
+      </Text>
+      <Text role={big ? 'title' : 'heading'}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {color: color.inkTitle},
-  sub: {color: color.inkSub},
   gap: {gap: 8},
-  card: {flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: color.card, borderRadius: 4, padding: 12, boxShadow: shadow.lifted},
-  pressed: {backgroundColor: color.actionSoft},
-  thumb: {backgroundColor: color.card, padding: 4, paddingBottom: 10, boxShadow: shadow.soft, transform: [{rotate: '-2deg'}]},
-  thumbImg: {width: 96, height: 84, backgroundColor: color.paperSoft, borderRadius: 2},
-  pending: {alignItems: 'center', justifyContent: 'center'},
-  cardText: {flex: 1, gap: 6},
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: ds.color.card,
+    borderRadius: ds.radius.row + 12,
+    borderWidth: 1.5,
+    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderColor: ds.color.paperEdge,
+    borderBottomColor: ds.color.cardLip,
+    padding: 16,
+    boxShadow: ds.tactile.surfaceElevation.e2,
+  },
+  pressed: {
+    backgroundColor: ds.color.actionSoft,
+    borderBottomWidth: 2,
+  },
+  pressedSink: {
+    transform: [{translateY: 2}],
+  },
+  pendingBox: {
+    width: 96,
+    height: 92,
+    backgroundColor: ds.color.paperSoft,
+    borderRadius: ds.radius.row + 8,
+    borderWidth: 1.5,
+    borderColor: ds.color.paperEdge,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardText: {flex: 1, minWidth: 0, gap: 6},
   cardStack: {flexDirection: 'column', alignItems: 'stretch'},
   cardHead: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
   cardTextStack: {gap: 6},
   unitGap: {paddingTop: UNIT_GAP},
-  pair: {gap: 0, borderRadius: radius.chip},
+  pair: {gap: 2},
 });

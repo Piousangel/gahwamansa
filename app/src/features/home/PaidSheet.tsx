@@ -122,7 +122,7 @@ export function PaidSheet({
       <Sheet
         testID="paid-sheet"
         visible={visible}
-        title={t.title}
+        title={keepTail(t.title)}
         sub={t.body}
         onClose={onClose}
         returnFocusRef={returnFocusRef ?? fallbackFocus}
@@ -306,16 +306,70 @@ export function PaidSheet({
             </View>
           </View>
 
+          {/* ②-B Free vs 가족 보관함 4행 비교표 (compact 시 카드 수직 스택, R-04 굵기 상한 준수) */}
+          <View testID="paid-comparison-table" style={[styles.compareBox, compact ? styles.cardCompact : null]}>
+            {compact ? null : (
+              <View style={styles.compareHeaderRow}>
+                <View style={styles.compareLabelCol} />
+                <View style={styles.compareValCol}>
+                  <Text role="sub" tone="muted">
+                    {t.compare_head_free}
+                  </Text>
+                </View>
+                <View style={styles.compareValCol}>
+                  <Text role="sub" tone="done">
+                    {t.compare_head_plus}
+                  </Text>
+                </View>
+              </View>
+            )}
+            {t.compare_rows.map(row =>
+              compact ? (
+                <View key={row.label} style={styles.compareStackItem}>
+                  <Text role="body">{row.label}</Text>
+                  <Text role="sub" tone="muted">{`${t.compare_head_free}: ${row.free}`}</Text>
+                  <Text role="sub" tone="done">{`${t.compare_head_plus}: ${row.plus}`}</Text>
+                </View>
+              ) : (
+                <View key={row.label} style={styles.compareRow}>
+                  <View style={styles.compareLabelCol}>
+                    <Text role="sub">{row.label}</Text>
+                  </View>
+                  <View style={styles.compareValCol}>
+                    <Text role="sub" tone="muted">
+                      {row.free}
+                    </Text>
+                  </View>
+                  <View style={styles.compareValCol}>
+                    <Text role="sub" tone="done">
+                      {row.plus}
+                    </Text>
+                  </View>
+                </View>
+              ),
+            )}
+          </View>
+
           {/* ③ O-10 정본 예정 가격 (고르기/결제 없음 — 사전 수요 확인) */}
           <View testID="paid-prices" style={[styles.prices, compact ? styles.cardCompact : null]} accessible>
-            <Text role="sub" tone="muted">
-              {t.price_planned_label}
-            </Text>
+            <View style={styles.priceHeadRow}>
+              <Text role="sub" tone="muted">
+                {t.price_planned_label}
+              </Text>
+              <View testID="paid-year-badge" style={styles.yearBadge}>
+                <Text role="sub" tone="done">
+                  {t.plan_year_badge}
+                </Text>
+              </View>
+            </View>
             <View style={compact ? styles.priceCol : styles.priceRow}>
               <Text role="body">{price(t.plan_month, PAID_PRICES.monthly)}</Text>
               <Text role="body">{price(t.plan_year, PAID_PRICES.yearly)}</Text>
               <Text role="body">{price(t.plan_gift, PAID_PRICES.gift)}</Text>
             </View>
+            <Text role="sub" tone="muted">
+              {keepTail(t.price_coffee_note)}
+            </Text>
             <Text role="sub" tone="muted">
               {keepTail(t.plan_gift_sub)}
             </Text>
@@ -541,6 +595,61 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 6,
     alignSelf: 'stretch',
+  },
+  priceHeadRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  yearBadge: {
+    backgroundColor: ds.color.doneSoft,
+    borderRadius: ds.radius.row,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  compareBox: {
+    alignSelf: 'stretch',
+    backgroundColor: ds.color.card,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    borderColor: ds.color.paperEdge,
+    borderBottomColor: ds.color.cardLip,
+    borderRadius: ds.radius.row + 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  compareHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderBottomWidth: 1,
+    borderColor: ds.color.lineSoft,
+    paddingBottom: 6,
+  },
+  compareRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 3,
+    borderBottomWidth: 1,
+    borderColor: ds.color.lineGhost,
+  },
+  compareLabelCol: {
+    flex: 0.9,
+    minWidth: 0,
+  },
+  compareValCol: {
+    flex: 1.05,
+    minWidth: 0,
+  },
+  compareStackItem: {
+    gap: 2,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderColor: ds.color.lineGhost,
   },
   priceRow: {
     flexDirection: 'row',

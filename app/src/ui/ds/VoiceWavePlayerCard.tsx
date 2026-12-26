@@ -1,10 +1,15 @@
-// v5.1 실제 음성 파형 플레이어 카드 (어르신 24바 대형 + 맥박 Dot + 큰소리 CTA / 자녀 18바 인라인 76dp).
+// v5.1 + v7 실제 음성 파형 플레이어 카드 (어르신 24바 대형 + 맥박 Dot + 큰소리/천천히 토글 / 자녀 18바 인라인 76dp).
+// - idle 정직한 0바 채색 + 재생 중 실시간 진행 + 테라코타 재생 헤드 바 + Reanimated 맥박 링.
 // - ui/ 레이어 규칙 준수(copy·features·app import 0건, 문구는 props 주입).
 // - useReduceMotion() 0ms 폴백, WCAG AAA 7:1+ (#174A8B 남청 / #9B3215 테라코타).
 import React, {useEffect, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text as RNText, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, Text as RNText, useWindowDimensions, View} from 'react-native';
+import Animated, {Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming} from 'react-native-reanimated';
 import Svg, {Path, Rect} from 'react-native-svg';
 import {formatVoiceTime, makeVoicePlayer, type VoicePlayer, type VoicePlayerState} from '../../audio/voicePlayer';
+import {announce} from '../a11y';
+import {Icon} from '../assets/icons';
+import {hapticKeyTap} from '../haptic';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useReduceMotion} from '../motion';
 import {useAudience} from './audience';
@@ -19,13 +24,20 @@ export type VoiceWavePlayerCardProps = {
   audience?: Audience;
   sourceUri: string | null;
   durationMs: number;
-  /** 상단 라벨 (예: "새 목소리가 왔어요 (12초)" 또는 "어머니 목소리 답장") */
+  /** 상단 라벨 (예: "새 목소리가 왔어요" 또는 "어머니 목소리 답장") */
   headingLabel: string;
   headingTestID?: string;
   playLabel: string;
   pauseLabel: string;
   loadingLabel?: string;
   errorLabel?: string;
+  /** 어르신 전용 큰소리/천천히 2-토글 라벨 (주입 시 노출) */
+  loudLabel?: string;
+  slowLabel?: string;
+  loudOnA11y?: string;
+  loudOffA11y?: string;
+  slowOnA11y?: string;
+  slowOffA11y?: string;
   /** 새 음성 도착 맥박 도트 표시 여부 */
   isNew?: boolean;
   onFirstPlay?: () => void;
@@ -34,6 +46,35 @@ export type VoiceWavePlayerCardProps = {
   onReply?: () => void;
   testID?: string;
 };
+
+function PulseDot({active, reduceMotion}: {active: boolean; reduceMotion: boolean}) {
+  const ringScale = useSharedValue(0.8);
+  const ringOpacity = useSharedValue(0);
+
+  useEffect(() => {
+    if (active && !reduceMotion) {
+      ringScale.value = 0.8;
+      ringOpacity.value = 0.35;
+      ringScale.value = withRepeat(withTiming(1.7, {duration: 1400, easing: Easing.out(Easing.quad)}), -1, false);
+      ringOpacity.value = withRepeat(withTiming(0, {duration: 1400, easing: Easing.out(Easing.quad)}), -1, false);
+    } else {
+      ringScale.value = 0.8;
+      ringOpacity.value = 0;
+    }
+  }, [active, reduceMotion, ringScale, ringOpacity]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    transform: [{scale: ringScale.value}],
+    opacity: ringOpacity.value,
+  }));
+
+  return (
+    <View style={styles.pulseWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {active && !reduceMotion ? <Animated.View style={[styles.pulseRing, ringStyle]} /> : null}
+      <View style={styles.pulseDot} />
+    </View>
+  );
+}
 
 export function VoiceWavePlayerCard({
   audience: audienceProp,
@@ -45,6 +86,12 @@ export function VoiceWavePlayerCard({
   pauseLabel,
   loadingLabel,
   errorLabel,
+  loudLabel,
+  slowLabel,
+  loudOnA11y,
+  loudOffA11y,
+  slowOnA11y,
+  slowOffA11y,
   isNew = false,
   onFirstPlay,
   replyLabel,
@@ -54,10 +101,15 @@ export function VoiceWavePlayerCard({
   const ctxAudience = useAudience();
   const audience = audienceProp ?? ctxAudience;
   const reduceMotion = useReduceMotion();
+  const {fontScale} = useWindowDimensions();
+  const largeFont = fontScale >= 1.5;
   const playerRef = useRef<VoicePlayer | null>(null);
   const firstPlayedRef = useRef<string | null>(null);
   const demoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [state, setState] = useState<VoicePlayerState>({status: 'idle', positionMs: 0, durationMs});
+  const [loudOn, setLoudOn] = useState(false);
+  const [slowOn, setSlowOn] = useState(false);
+  const [breathTick, setBreathTick] = useState(0);
   const isBundledDemo = !!sourceUri && sourceUri.startsWith('bundled://');
 
   useEffect(() => {
@@ -96,12 +148,58 @@ export function VoiceWavePlayerCard({
 
   const totalMs = state.durationMs > 0 ? state.durationMs : durationMs;
   const playing = state.status === 'playing';
+  const paused = state.status === 'paused';
   const loading = state.status === 'loading';
   const errored = state.status === 'error';
   const ratio = totalMs > 0 ? Math.min(1, Math.max(0, state.positionMs / totalMs)) : 0;
-  const timeText = playing
+  const timeText = playing || paused
     ? `${formatVoiceTime(state.positionMs)} / ${formatVoiceTime(totalMs)}`
     : formatVoiceTime(totalMs);
+
+  // 재생 중 헤드 인접 바 호흡 틱(180ms, reduceMotion 시 정지)
+  useEffect(() => {
+    if (!playing || reduceMotion) {
+      return undefined;
+    }
+    const id = setInterval(() => {
+      setBreathTick(t => (t + 1) % 4);
+    }, 180);
+    return () => clearInterval(id);
+  }, [playing, reduceMotion]);
+
+  const toggleLoud = () => {
+    const next = !loudOn;
+    setLoudOn(next);
+    hapticKeyTap();
+    playerRef.current?.setVolume?.(1.0);
+    if (next) {
+      try {
+        const vm = require('react-native-volume-manager');
+        vm?.getVolume?.().then((res: {volume?: number}) => {
+          if (typeof res?.volume === 'number' && res.volume < 0.85) {
+            vm?.setVolume?.(0.85);
+          }
+        }).catch(() => {});
+      } catch {
+        // 테스트·미지원 단말 안전 무시
+      }
+    }
+    const msg = next ? loudOnA11y : loudOffA11y;
+    if (msg) {
+      announce(msg);
+    }
+  };
+
+  const toggleSlow = () => {
+    const next = !slowOn;
+    setSlowOn(next);
+    hapticKeyTap();
+    playerRef.current?.setRate?.(next ? 0.85 : 1.0);
+    const msg = next ? slowOnA11y : slowOffA11y;
+    if (msg) {
+      announce(msg);
+    }
+  };
 
   const togglePlay = () => {
     if (!sourceUri || loading) {
@@ -120,9 +218,10 @@ export function VoiceWavePlayerCard({
         setState(prev => ({...prev, status: 'paused'}));
       } else {
         setState(prev => ({...prev, status: 'playing', durationMs: totalMs}));
+        const stepMs = Math.round(250 * (slowOn ? 0.85 : 1.0));
         demoTimerRef.current = setInterval(() => {
           setState(prev => {
-            const nextPos = prev.positionMs + 400;
+            const nextPos = prev.positionMs + stepMs;
             if (nextPos >= totalMs) {
               if (demoTimerRef.current) {
                 clearInterval(demoTimerRef.current);
@@ -132,15 +231,48 @@ export function VoiceWavePlayerCard({
             }
             return {status: 'playing', positionMs: nextPos, durationMs: totalMs};
           });
-        }, 400);
+        }, 250);
       }
       return;
     }
+    playerRef.current?.setRate?.(slowOn ? 0.85 : 1.0);
+    playerRef.current?.setVolume?.(1.0);
     playerRef.current?.toggle(sourceUri, durationMs).catch(() => {});
   };
 
+  const renderWaveBars = (bars: readonly number[], svgHeight: number, barW: number, step: number, offsetX: number) => {
+    const activePlayback = playing || paused;
+    const headIdx = activePlayback ? Math.min(bars.length - 1, Math.floor(ratio * bars.length)) : -1;
+    const breathAmp = breathTick % 2 === 0 ? 1.14 : 0.9;
+    return bars.map((baseH, i) => {
+      const isHead = activePlayback && i === headIdx;
+      const isNeighbor = playing && !reduceMotion && Math.abs(i - headIdx) === 1;
+      const isPassed = activePlayback && i < headIdx;
+      const h = isHead
+        ? Math.min(svgHeight - 2, Math.round(baseH * 1.15))
+        : isNeighbor
+          ? Math.max(6, Math.min(svgHeight - 2, Math.round(baseH * breathAmp)))
+          : baseH;
+      const fill = isHead
+        ? ds.color.warmTerracotta
+        : isPassed
+          ? ds.color.actionBlue
+          : ds.color.cardLip;
+      return (
+        <Rect
+          key={i}
+          x={i * step + offsetX}
+          y={(svgHeight - h) / 2}
+          width={barW}
+          height={h}
+          rx={barW / 2}
+          fill={fill}
+        />
+      );
+    });
+  };
+
   if (audience === 'child') {
-    const filledCount = Math.round(ratio * CHILD_BARS.length);
     const childTimeRole = roleText('sub', 'child', 'muted');
     return (
       <View testID={testID} style={styles.childCard}>
@@ -164,27 +296,14 @@ export function VoiceWavePlayerCard({
         </Pressable>
         <View style={styles.childMid}>
           <View style={styles.childTitleRow}>
-            {isNew ? <View style={styles.pulseDot} accessibilityElementsHidden /> : null}
+            {isNew ? <PulseDot active={!playing} reduceMotion={reduceMotion} /> : null}
             <Text role="sub" tone="default" testID={headingTestID ?? `${testID}-heading`}>
               {headingLabel}
             </Text>
           </View>
           <View style={styles.waveRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Svg width="100%" height={28} viewBox="0 0 180 28" preserveAspectRatio="none">
-              {CHILD_BARS.map((h, i) => {
-                const active = playing ? i < Math.max(4, filledCount) : i < 6;
-                return (
-                  <Rect
-                    key={i}
-                    x={i * 10 + 1}
-                    y={(28 - h) / 2}
-                    width={5}
-                    height={h}
-                    rx={2.5}
-                    fill={active ? ds.color.actionBlue : ds.color.cardLip}
-                  />
-                );
-              })}
+              {renderWaveBars(CHILD_BARS, 28, 5, 10, 1)}
             </Svg>
           </View>
         </View>
@@ -197,15 +316,16 @@ export function VoiceWavePlayerCard({
     );
   }
 
-  const filledElder = Math.round(ratio * ELDER_BARS.length);
   const actionLabel = loading && loadingLabel ? loadingLabel : playing ? pauseLabel : playLabel;
+  const elderToggleRole = roleText('body', 'elder');
+  const showToggles = !!loudLabel && !!slowLabel;
 
   return (
     <View testID={testID} style={styles.elderCard}>
-      <View style={styles.elderHead}>
+      <View style={[styles.elderHead, largeFont ? styles.elderHeadWrap : styles.elderHeadRow]}>
         <View style={styles.elderTitleWrap}>
-          {isNew ? <View style={styles.pulseDot} accessibilityElementsHidden /> : null}
-          <Text role="bodyLg" testID={`${testID}-heading`}>
+          {isNew ? <PulseDot active={!playing} reduceMotion={reduceMotion} /> : null}
+          <Text role="bodyLg" testID={`${testID}-heading`} style={styles.elderHeadingText}>
             {headingLabel}
           </Text>
         </View>
@@ -217,22 +337,43 @@ export function VoiceWavePlayerCard({
       </View>
       <View style={styles.elderWaveBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Svg width="100%" height={38} viewBox="0 0 240 38" preserveAspectRatio="none">
-          {ELDER_BARS.map((h, i) => {
-            const active = playing ? i < Math.max(4, filledElder) : i < 7;
-            return (
-              <Rect
-                key={i}
-                x={i * 10 + 2}
-                y={(38 - h) / 2}
-                width={5.5}
-                height={h}
-                rx={2.75}
-                fill={active ? ds.color.actionBlue : ds.color.cardLip}
-              />
-            );
-          })}
+          {renderWaveBars(ELDER_BARS, 38, 5.5, 10, 2)}
         </Svg>
       </View>
+      {showToggles ? (
+        <View style={largeFont ? styles.toggleCol : styles.toggleRow} testID={`${testID}-controls`}>
+          <Pressable
+            testID={`${testID}-loud`}
+            accessibilityRole="switch"
+            accessibilityState={{checked: loudOn}}
+            accessibilityLabel={loudLabel}
+            onPress={toggleLoud}
+            style={[styles.toggleBtn, loudOn ? styles.toggleOn : styles.toggleOff]}>
+            {loudOn ? <Icon name="icon-check" size={18} color={ds.color.actionBlue} /> : null}
+            <RNText
+              {...koreanTextProps}
+              maxFontSizeMultiplier={elderToggleRole.maxFontSizeMultiplier}
+              style={[elderToggleRole.style, styles.toggleText, loudOn ? styles.toggleTextOn : styles.toggleTextOff]}>
+              {keepAllChildren(loudLabel)}
+            </RNText>
+          </Pressable>
+          <Pressable
+            testID={`${testID}-slow`}
+            accessibilityRole="switch"
+            accessibilityState={{checked: slowOn}}
+            accessibilityLabel={slowLabel}
+            onPress={toggleSlow}
+            style={[styles.toggleBtn, slowOn ? styles.toggleOn : styles.toggleOff]}>
+            {slowOn ? <Icon name="icon-check" size={18} color={ds.color.actionBlue} /> : null}
+            <RNText
+              {...koreanTextProps}
+              maxFontSizeMultiplier={elderToggleRole.maxFontSizeMultiplier}
+              style={[elderToggleRole.style, styles.toggleText, slowOn ? styles.toggleTextOn : styles.toggleTextOff]}>
+              {keepAllChildren(slowLabel)}
+            </RNText>
+          </Pressable>
+        </View>
+      ) : null}
       <Button
         testID={`${testID}-play`}
         kind="primary"
@@ -274,21 +415,30 @@ const styles = StyleSheet.create({
     borderBottomWidth: ds.tactile.buttonLip.child,
     borderColor: ds.color.line,
     borderBottomColor: ds.color.cardLip,
-    padding: 14,
-    gap: 12,
+    padding: 12,
+    gap: 10,
     boxShadow: ds.tactile.surfaceElevation.e1,
   },
   elderHead: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  elderHeadRow: {
+    flexWrap: 'nowrap',
+  },
+  elderHeadWrap: {
+    flexWrap: 'wrap',
   },
   elderTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  elderHeadingText: {
     flexShrink: 1,
   },
   elderWaveBox: {
@@ -298,7 +448,48 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: ds.color.paperEdge,
     paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  toggleCol: {
+    flexDirection: 'column',
+    gap: 8,
+  },
+  toggleBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderBottomWidth: 3.5,
+    paddingHorizontal: 12,
     paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  toggleOff: {
+    backgroundColor: ds.color.card,
+    borderColor: ds.color.line,
+    borderBottomColor: ds.color.cardLip,
+  },
+  toggleOn: {
+    backgroundColor: ds.color.actionBlueSoft,
+    borderColor: ds.color.actionBlue,
+    borderBottomColor: ds.color.actionBlueLip,
+  },
+  toggleText: {
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  toggleTextOff: {
+    color: ds.color.inkBody,
+  },
+  toggleTextOn: {
+    color: ds.color.actionBlue,
   },
   childCard: {
     alignSelf: 'stretch',
@@ -347,12 +538,25 @@ const styles = StyleSheet.create({
   waveRow: {
     alignSelf: 'stretch',
   },
+  pulseWrap: {
+    width: 14,
+    height: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  pulseRing: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: ds.color.pulseCoral,
+  },
   pulseDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
     backgroundColor: ds.color.pulseCoral,
-    flexShrink: 0,
   },
   timePill: {
     backgroundColor: ds.color.card,

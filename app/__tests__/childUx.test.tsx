@@ -609,21 +609,21 @@ describe('AC-01 C6 곧 유료 시트', () => {
       fireEvent.press(screen.getByRole('tab', {name: '지난 날'}));
     });
     await waitFor(() => screen.getByTestId('child-past-topic'));
-    await press('가족 영구 보관함 · 월간 앨범, 곧 유료');
+    await press('가족 보관함 · 월간 앨범, 곧 유료');
     return screen.getByTestId('paid-sheet');
   }
 
-  test('C5 행을 누르면 시트: 부모님 평생 0원 약속·영구 보관함·월간 PDF 앨범·무료 수동 저장·예상 후원가(누르는 모양 아님), 열림 이벤트', async () => {
+  test('C5 행을 누르면 시트: 부모님 기본 무료·가족 보관함·월간 PDF 앨범·무료 수동 저장·예정 가격(누르는 모양 아님), 열림 이벤트', async () => {
     const api = createFakeApi({consented: true, parentTitle: '엄마', history: items});
     const log = jest.spyOn(api, 'logEvent');
     const sheet = await openPaid(api);
-    expect(within(sheet).getByText('우리 집 영구 보관함 · 월간 가족 앨범')).toBeTruthy();
-    expect(within(sheet).getByText('가족 한 분이 후원하시면 온 가족이 함께 쓰고, 부모님 화면은 언제나 무료예요')).toBeTruthy();
+    expect(within(sheet).getByText(/우리 집 가족 보관함 · 월간 가족\s앨범/)).toBeTruthy();
+    expect(within(sheet).getByText('가족 한 분이 구독하면 온 가족이 함께 쓰고, 부모님 화면은 언제나 기본 무료예요')).toBeTruthy();
     expect(within(sheet).getByText(/부모님은 기본 이용 무료예요/)).toBeTruthy();
-    expect(within(sheet).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
+    expect(within(sheet).getByText('우리 집 부모님 목소리·사진 가족 보관함')).toBeTruthy();
     expect(within(sheet).getByText('월간 PDF 가족 앨범')).toBeTruthy();
     expect(within(sheet).getByText('31일이 지나기 전에 원하시는 사진과 음성은 누구나 무료로 휴대폰에 직접 저장하실 수 있어요')).toBeTruthy();
-    expect(within(sheet).getByText('지금은 결제되지 않아요. 관심만 정중히 기록해요')).toBeTruthy();
+    expect(within(sheet).getByText(/지금은 결제되지 않고 관심만 정중히 기록해요/)).toBeTruthy();
     expect(within(sheet).getByText('예정 가격 · 지금은 결제되지 않아요')).toBeTruthy();
     expect(within(sheet).getByText('한 달 3,900원')).toBeTruthy();
     expect(within(sheet).getByText('일 년 34,900원')).toBeTruthy();
@@ -644,7 +644,7 @@ describe('AC-01 C6 곧 유료 시트', () => {
     expect(screen.getByRole('button', {name: '관심 남김'})).toBeDisabled();
     await press('닫기');
     await waitFor(() => expect(screen.queryByTestId('paid-sheet')).toBeNull());
-    await press('가족 영구 보관함 · 월간 앨범, 곧 유료');
+    await press('가족 보관함 · 월간 앨범, 곧 유료');
     await waitFor(() => screen.getByRole('button', {name: '관심 남김'}));
     expect(log.mock.calls.filter(c => c[0] === 'paid_interest_tapped')).toHaveLength(1);
   });
