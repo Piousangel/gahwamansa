@@ -272,6 +272,11 @@ export function VoiceReplySheet({
         setNotice({tone: res.reason === 'daily_limit' || res.reason === 'consent_required' ? 'muted' : 'danger', text: msg});
         announce(msg);
       }
+    } catch {
+      if (mountedRef.current) {
+        setNotice({tone: 'danger', text: v.record_failed});
+        announce(v.record_failed);
+      }
     } finally {
       sendingRef.current = false;
       if (mountedRef.current) {

@@ -31,7 +31,6 @@ export function BackLink({to: label, onPress, context, disabled, testID = 'back-
   // 비활성: 파랑을 거둔다(파랑 = 누를 수 있는 것, R-08). disabledInk 는 disabledBg 위 WCAG 비활성 면제(4.5 이상 유지)
   const r = roleText('backLink', a, disabled ? 'disabled' : 'action');
   const icon = r.icon ?? b.icon[a];
-  const lip = ds.tactile.buttonLip[a];
   return (
     <Pressable
       testID={testID}
@@ -44,8 +43,7 @@ export function BackLink({to: label, onPress, context, disabled, testID = 'back-
       style={({pressed}) => [
         styles.pill,
         {minHeight: b.height[a], minWidth: a === 'elder' ? b.minWidthElder : undefined},
-        !disabled ? {borderBottomWidth: lip, borderBottomColor: c.cardLip} : null,
-        pressed && !disabled ? [styles.pressed, !reduceMotion ? styles.sink : null] : null,
+        pressed && !disabled ? [styles.pressed, !reduceMotion ? styles.pressScale : null] : null,
         disabled ? styles.disabled : null,
       ]}>
       <Svg testID="back-link-arrow" width={icon} height={icon} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
@@ -61,13 +59,13 @@ export function BackLink({to: label, onPress, context, disabled, testID = 'back-
 const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    paddingLeft: 12, paddingRight: 20, paddingVertical: 6, borderRadius: ds.radius.button + 6,
+    paddingLeft: 12, paddingRight: 20, paddingVertical: 6, borderRadius: ds.radius.button + 8,
     backgroundColor: c[b.surface], borderWidth: b.borderWidth, borderColor: c.line,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.06)',
   },
-  pressed: {backgroundColor: c.actionSoft, borderBottomWidth: b.borderWidth},
-  sink: {transform: [{translateY: 2}]},
+  pressed: {backgroundColor: c.actionSoft},
+  pressScale: {transform: [{scale: 0.975}]},
   // ds Button 비활성과 같은 모양: 면이 바탕과 1.10 이라 line 테두리(3:1)로 경계를 둔다
-  disabled: {backgroundColor: c.disabledBg, borderColor: c.line, borderBottomWidth: b.borderWidth},
+  disabled: {backgroundColor: c.disabledBg, borderColor: c.line, boxShadow: 'none'},
   label: {flexShrink: 1},
 });

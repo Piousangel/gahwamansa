@@ -148,7 +148,7 @@ export function Choice({items, mode, value, onSelect, accessibilityLabel, testID
               a === 'child' && !answer ? styles.itemChild : null,
               {minHeight: answer ? minItemHeight ?? ANSWER_MIN_H : minTouch('choice', a)},
               answer ? styles.answer : null,
-              pressed ? [styles.pressed, !reduceMotion ? styles.sink : null] : null,
+              pressed ? [styles.pressed, !reduceMotion ? styles.pressScale : null] : null,
               selected ? (answer ? styles.answerSelected : styles.selected) : null,
               shown && shown.index === Math.floor(i / per) ? {marginTop: shown.space} : null,
               cellW ? {width: cellW, paddingHorizontal: GRID_PAD_X, gap: GRID_GAP} : null,
@@ -185,23 +185,23 @@ const styles = StyleSheet.create({
   list: {gap: ds.touch.elder.gap, alignSelf: 'stretch'},
   listChildGrid: {rowGap: CHOICE_CHILD_GRID_ROW_GAP},
   grid: {flexDirection: 'row', flexWrap: 'wrap', columnGap: COL_GAP},
-  itemOff: {backgroundColor: c.paperSoft, borderColor: c.lineSoft, borderBottomWidth: 2, borderBottomColor: c.paperEdge},
+  itemOff: {backgroundColor: c.paperSoft, borderColor: c.lineSoft, boxShadow: 'none'},
   item: {
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: ITEM_PAD_X, paddingVertical: 12,
-    backgroundColor: c.card, borderWidth: 2, borderBottomWidth: ds.tactile.buttonLip.child, borderColor: c.line, borderBottomColor: c.cardLip, borderRadius: ds.radius.select + 8,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    backgroundColor: c.card, borderWidth: 1.5, borderColor: c.line, borderRadius: ds.radius.select + 10,
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.06)',
   },
-  // 자녀 선택지: 시안 C4_cheer_sheet_ds4 반경·테두리 + 3D 하단 립. 고른 칸은 그대로 굵은 테두리 4
-  itemChild: {borderRadius: ds.radius.childCard, borderWidth: 1.5, borderBottomWidth: ds.tactile.buttonLip.child},
-  pressed: {backgroundColor: c.paperSoft, borderBottomWidth: 2},
-  sink: {transform: [{translateY: 2}]},
-  selected: {backgroundColor: c.actionSoft, borderColor: c.action, borderBottomColor: c.woodLip, borderWidth: 4, borderBottomWidth: ds.tactile.buttonLip.elder},
+  // 자녀 선택지: 단일 라운드 서피스 + 미세 보더(플라스틱 3D 립 0%)
+  itemChild: {borderRadius: ds.radius.childCard, borderWidth: 1.5},
+  pressed: {backgroundColor: c.paperSoft},
+  pressScale: {transform: [{scale: 0.985}]},
+  selected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 4},
   body: {flex: 1, gap: 2},
   answerBody: {flexGrow: 1, flexShrink: 1, flexBasis: 120, gap: 2},
   // 한 줄 전체 + 줄어들지 않음: flexShrink 1 이면 Yoga 가 줄을 바꾸지 않고 글 칸을 줄여 한 글자씩 꺾는다(#254 실기기 320×640 200% 캡처)
   answerBodyFull: {flexBasis: '100%', flexShrink: 0},
-  // 테두리가 1.5 → 5 로 굵어져도 내용 자리가 움직이지 않게 안쪽 여백을 그만큼 줄인다(가로·세로). 좁으면 '✓ 골랐어요'가 다음 줄로
-  answer: {borderWidth: 2, borderBottomWidth: ds.tactile.buttonLip.elder, borderBottomColor: c.cardLip, paddingHorizontal: 20, paddingVertical: 14, flexWrap: 'wrap', alignContent: 'center'},
-  answerSelected: {backgroundColor: c.actionSoft, borderColor: c.action, borderBottomColor: c.woodLip, borderWidth: 5, borderBottomWidth: ds.tactile.buttonLip.elder + 1, paddingHorizontal: 16.5, paddingVertical: 10.5},
+  // 답 고르기 카드: 단일 라운드 서피스 + 소프트 그림자, 선택 시 부드러운 틴트 + 2px 포인트 보더
+  answer: {borderWidth: 1.5, borderColor: c.paperEdge, paddingHorizontal: 20, paddingVertical: 14, flexWrap: 'wrap', alignContent: 'center'},
+  answerSelected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 2, paddingHorizontal: 19.5, paddingVertical: 13.5},
   selectedTag: {flexDirection: 'row', alignItems: 'center', gap: 8},
 });

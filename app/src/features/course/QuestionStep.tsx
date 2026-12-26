@@ -211,8 +211,8 @@ const styles = StyleSheet.create({
   // 읽어 주는 중 표시: 옅은 하늘 면(글 폭·줄바꿈이 움직이지 않게 면만, 리뷰). 글자 inkTitle·inkSub 는 infoSoft 위 허용 짝
   readBar: {borderRadius: 8},
   reading: {backgroundColor: ds.color.infoSoft},
-  card: {minHeight: 96, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: 10, borderRadius: ds.radius.select, borderWidth: 1.5, borderColor: ds.color.line, backgroundColor: ds.color.card, paddingVertical: 14, paddingHorizontal: 20},
-  chosen: {borderWidth: 5, borderColor: ds.color.action, backgroundColor: ds.color.actionSoft, paddingHorizontal: 16.5, paddingVertical: 10.5},
+  card: {minHeight: 96, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: 10, borderRadius: ds.radius.select, borderWidth: 1.5, borderColor: ds.color.paperEdge, backgroundColor: ds.color.card, paddingVertical: 14, paddingHorizontal: 20, boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.06)'},
+  chosen: {borderWidth: 2, borderColor: ds.color.action, backgroundColor: ds.color.actionSoft, paddingHorizontal: 19.5, paddingVertical: 13.5},
   reviewBody: {flexGrow: 1, flexShrink: 1, flexBasis: 120},
   reviewBodyFull: {flexBasis: '100%', flexShrink: 0},
   tag: {flexDirection: 'row', alignItems: 'center', gap: 8},

@@ -240,13 +240,11 @@ const styles = StyleSheet.create({
   photoMatte: {
     alignSelf: 'center',
     backgroundColor: ds.color.card,
-    borderRadius: ds.radius.row + 12,
-    borderWidth: 1.5,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: ds.radius.row + 14,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
     padding: 8,
-    boxShadow: ds.tactile.surfaceElevation.e2,
+    boxShadow: '0px 6px 18px rgba(45, 34, 24, 0.10)',
   },
   photo: {alignSelf: 'center', borderRadius: ds.radius.row + 4, overflow: 'hidden', backgroundColor: ds.color.paperSoft},
   zoomChip: {

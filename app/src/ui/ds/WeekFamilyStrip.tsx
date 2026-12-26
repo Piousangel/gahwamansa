@@ -56,8 +56,9 @@ export function WeekFamilyStrip({
   days,
   testID = 'week-family-strip',
 }: WeekFamilyStripProps) {
-  const {fontScale} = useWindowDimensions();
+  const {width, fontScale} = useWindowDimensions();
   const largeFont = fontScale >= 1.5;
+  const twoRowGrid = largeFont || width <= 340;
   const defaultIdx = Math.max(0, days.findIndex(d => d.isToday));
   const [selectedKey, setSelectedKey] = useState<string>(days[defaultIdx]?.key ?? '');
   const selected = days.find(d => d.key === selectedKey) ?? days[defaultIdx] ?? null;
@@ -79,7 +80,7 @@ export function WeekFamilyStrip({
         }}
         style={[
           styles.cell,
-          largeFont ? styles.cellLarge : null,
+          twoRowGrid ? styles.cellLarge : null,
           active ? styles.cellActive : null,
           day.isToday ? styles.cellToday : null,
         ]}>
@@ -101,8 +102,8 @@ export function WeekFamilyStrip({
         <Text role="bodyLg">{title}</Text>
       </View>
 
-      {largeFont ? (
-        <View style={styles.daysGridLarge}>
+      {twoRowGrid ? (
+        <View style={styles.daysGridLarge} testID={`${testID}-grid-2row`}>
           <View style={styles.daysRow}>{days.slice(0, 4).map(renderCell)}</View>
           <View style={styles.daysRow}>{days.slice(4).map(renderCell)}</View>
         </View>
@@ -193,7 +194,7 @@ export function WeekFamilyStrip({
                       accessibilityLabel={`${voicePlayLabel}, ${selected.voiceDurationLabel}`}
                       onPress={() => onPlayVoiceForDay(selected.key)}
                       style={styles.inlineActionBtn}>
-                      <Text role="sub" tone="done">
+                      <Text role="sub" tone="done" style={styles.btnLabel}>
                         {voicePlayLabel}
                       </Text>
                     </Pressable>
@@ -214,7 +215,7 @@ export function WeekFamilyStrip({
                   onPress={() => onSendLetterForDay(selected.key)}
                   style={styles.inlineActionBtn}>
                   <Icon name="icon-mail" size={16} color={ds.color.actionBlue} />
-                  <Text role="sub" tone="default">
+                  <Text role="sub" tone="default" style={styles.btnLabel}>
                     {emptyCtaLabel}
                   </Text>
                 </Pressable>
@@ -231,14 +232,12 @@ const styles = StyleSheet.create({
   card: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: 20,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
-    padding: 14,
+    padding: 16,
     gap: 10,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 3px 12px rgba(45, 34, 24, 0.07)',
   },
   head: {
     flexDirection: 'row',
@@ -351,14 +350,17 @@ const styles = StyleSheet.create({
   },
   voiceMeta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
   },
   emptyBox: {
     gap: 8,
   },
   inlineActionBtn: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
@@ -369,5 +371,8 @@ const styles = StyleSheet.create({
     borderColor: ds.color.line,
     paddingHorizontal: 12,
     paddingVertical: 6,
+  },
+  btnLabel: {
+    flexShrink: 1,
   },
 });

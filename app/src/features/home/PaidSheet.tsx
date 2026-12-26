@@ -57,6 +57,7 @@ export function PaidSheet({
 }) {
   const store = useRef(given ?? defaultStore()).current;
   const [done, setDone] = useState(false);
+  const doneRef = useRef(false);
   const [justNow, setJustNow] = useState(false);
   const fallbackFocus = useRef(null); // ds Sheet 는 돌려줄 포커스가 필수 — 호출부가 안 주면(단독 테스트) 빈 ref
   const {fontScale, width, height} = useWindowDimensions();
@@ -72,6 +73,7 @@ export function PaidSheet({
       .then(tag => (tag ? store.getItem(accountKey(PAID_INTEREST_KEY, tag)) : null))
       .then(v => {
         if (alive && v === '1') {
+          doneRef.current = true;
           setDone(true); // 켜기만(늦게 온 읽기가 방금 누른 '관심 남김'을 되돌리지 않게)
         }
       })
@@ -104,9 +106,10 @@ export function PaidSheet({
   }, [justNow, reduceMotion, doneOpacity]);
 
   const interest = () => {
-    if (done) {
+    if (done || doneRef.current) {
       return;
     }
+    doneRef.current = true;
     setDone(true);
     setJustNow(true);
     track(api, 'paid_interest_tapped'); // 고르기가 없어 plan 은 싣지 않는다
@@ -420,13 +423,11 @@ const styles = StyleSheet.create({
   promiseBox: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.doneSoft,
-    borderWidth: 2,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderWidth: 1.5,
     borderColor: ds.color.doneInk,
-    borderBottomColor: ds.color.doneLip,
-    borderRadius: ds.radius.row + 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: ds.radius.row + 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     gap: 4,
   },
   cardCompact: {
@@ -451,23 +452,18 @@ const styles = StyleSheet.create({
     gap: 10,
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
-    borderRadius: ds.radius.row + 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: ds.radius.row + 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.05)',
   },
   albumSample: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.paperSoft,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
-    borderColor: ds.color.line,
-    borderBottomColor: ds.color.cardLip,
-    borderRadius: ds.radius.row + 8,
-    padding: 10,
+    borderRadius: ds.radius.row + 10,
+    padding: 12,
     gap: 8,
   },
   albumSampleHead: {
@@ -586,13 +582,9 @@ const styles = StyleSheet.create({
   },
   prices: {
     backgroundColor: ds.color.paperSoft,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
-    borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
-    borderRadius: ds.radius.row + 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: ds.radius.row + 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     gap: 6,
     alignSelf: 'stretch',
   },
@@ -612,14 +604,13 @@ const styles = StyleSheet.create({
   compareBox: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
-    borderRadius: ds.radius.row + 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: ds.radius.row + 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     gap: 6,
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.05)',
   },
   compareHeaderRow: {
     flexDirection: 'row',

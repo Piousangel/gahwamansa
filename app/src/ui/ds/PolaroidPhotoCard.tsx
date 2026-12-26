@@ -126,15 +126,13 @@ const styles = StyleSheet.create({
   frame: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
     padding: 10,
     paddingBottom: 14,
     gap: 8,
-    boxShadow: ds.tactile.surfaceElevation.e3,
+    boxShadow: '0px 6px 18px rgba(45, 34, 24, 0.10)',
   },
   frameSlim: {
     padding: 8,
@@ -143,11 +141,11 @@ const styles = StyleSheet.create({
   },
   frameSpread: {
     borderRadius: 12,
-    borderBottomWidth: 3,
+    borderWidth: 1,
     padding: 5,
     paddingBottom: 7,
     gap: 5,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.06)',
   },
   tilted: {
     transform: [{rotate: '-1.5deg'}],
@@ -175,6 +173,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 10,
     bottom: 10,
+    maxWidth: '90%',
     backgroundColor: ds.tactile.glassChipBg,
     borderRadius: 999,
     borderWidth: 1,
@@ -185,12 +184,14 @@ const styles = StyleSheet.create({
   glassChipSpread: {
     left: 6,
     bottom: 6,
+    maxWidth: '92%',
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   glassChipText: {
     color: ds.color.onAction,
     fontWeight: '700',
+    flexShrink: 1,
   },
   glassChipTextSpread: {
     fontSize: 12,
@@ -210,12 +211,10 @@ const styles = StyleSheet.create({
   },
   thumbFrame: {
     backgroundColor: ds.color.card,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
     padding: 4,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 3px 8px rgba(45, 34, 24, 0.08)',
     flexShrink: 0,
   },
   thumbChild: {

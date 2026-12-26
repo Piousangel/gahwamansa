@@ -71,10 +71,9 @@ export function VoiceRecordButton({
         style={({pressed}) => [
           styles.base,
           recording ? styles.recording : styles.ready,
-          pressed && !disabled ? [styles.pressed, !reduceMotion ? styles.sink : null] : null,
+          pressed && !disabled ? [styles.pressed, !reduceMotion ? styles.pressScale : null] : null,
           disabled ? styles.disabled : null,
         ]}>
-        {!disabled ? <View pointerEvents="none" style={styles.specular} /> : null}
         <View style={styles.inner}>
           <View
             style={[styles.dot, recording ? styles.dotSquare : styles.dotCircle, disabled ? styles.dotDisabled : null]}
@@ -113,46 +112,33 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     minHeight: 88,
     minWidth: 88,
-    borderRadius: 24,
-    borderBottomWidth: ds.tactile.buttonLip.elder,
+    borderRadius: 22,
     paddingHorizontal: 24,
     paddingVertical: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: ds.tactile.surfaceElevation.e2,
+    boxShadow: '0px 4px 14px rgba(155, 50, 21, 0.20)',
     overflow: 'hidden',
-  },
-  specular: {
-    position: 'absolute',
-    top: 0,
-    left: 16,
-    right: 16,
-    borderTopWidth: 1,
-    borderTopColor: ds.tactile.specularTop,
   },
   ready: {
     backgroundColor: ds.color.warmTerracotta,
-    borderBottomColor: ds.color.warmTerracottaLip,
   },
   recording: {
     backgroundColor: ds.color.warmTerracottaLip,
-    borderWidth: 3,
-    borderBottomWidth: ds.tactile.buttonLip.elder,
+    borderWidth: 2,
     borderColor: ds.color.warmTerracottaSoft,
-    borderBottomColor: ds.color.woodLip,
   },
   pressed: {
     backgroundColor: ds.color.warmTerracottaLip,
-    borderBottomWidth: 2,
   },
-  sink: {
-    transform: [{translateY: 3}],
+  pressScale: {
+    transform: [{scale: 0.975}],
   },
   disabled: {
     backgroundColor: ds.color.disabledBg,
     borderWidth: 1.5,
-    borderBottomWidth: 1.5,
     borderColor: ds.color.line,
+    boxShadow: 'none',
   },
   inner: {
     flexDirection: 'row',

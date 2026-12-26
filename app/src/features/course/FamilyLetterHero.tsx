@@ -73,7 +73,7 @@ export function FamilyLetterHero({
   const photoSource = activeLetter && photoUrl ? resolveBundledPhotoSource(photoUrl) : null;
 
   return (
-    <Card tone="outlined" testID="family-letter-hero">
+    <Card tone="paper" testID="family-letter-hero">
       <View style={compact ? styles.headCol : styles.headRow} testID="family-letter-head">
         {compact ? null : (
           <View style={styles.badge} testID="family-letter-icon">

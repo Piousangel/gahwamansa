@@ -45,13 +45,12 @@ export type ButtonProps = {
 };
 
 const c = ds.color;
-const tac = ds.tactile;
 
-const ACCENT_SURFACE: Record<ButtonAccent, {bg: string; pressedBg: string; lip: string}> = {
-  wood: {bg: c.action, pressedBg: c.actionPressed, lip: c.woodLip},
-  blue: {bg: c.actionBlue, pressedBg: c.actionBlueLip, lip: c.actionBlueLip},
-  terracotta: {bg: c.warmTerracotta, pressedBg: c.warmTerracottaLip, lip: c.warmTerracottaLip},
-  forest: {bg: c.doneInk, pressedBg: c.doneLip, lip: c.doneLip},
+const ACCENT_SURFACE: Record<ButtonAccent, {bg: string; pressedBg: string}> = {
+  wood: {bg: c.action, pressedBg: c.actionPressed},
+  blue: {bg: c.actionBlue, pressedBg: c.actionBlueLip},
+  terracotta: {bg: c.warmTerracotta, pressedBg: c.warmTerracottaLip},
+  forest: {bg: c.doneInk, pressedBg: c.doneLip},
 };
 
 /** 눌림 모양(tokens-v4 states.pressed). 면 색과 글자 tone — dsComponents 테스트가 어르신 7:1 을 계산한다(디자인 시스템 패널 r1) */
@@ -62,9 +61,8 @@ export const PRESSED_LOOK: Record<ButtonKind, {bg: string; ink: Tone}> = {
   danger: {bg: c.card, ink: 'danger'}, // dangerSoft 면이면 6.80 → card 8.31, 대신 테두리를 굵게
 };
 
-// v4 Button + v5.1 이중 플린스(Double-Layer 3D Plinth) + Reanimated 4.8 스프링:
-// - 외곽 플린스(lipColor + paddingBottom)와 균일 4면 테두리 Face 를 분리해 Android 둥근 모서리 대각선 번짐 0건·레이아웃 점프 0px.
-// - 어르신 5dp / 자녀 4dp 하단 립 + 상단 1px specular 하이라이트 + 눌림 translateY 스프링(Reduce Motion 0ms 폴백).
+// v4 Button — 단일 라운드 서피스 + 소프트 그림자 + Reanimated scale(0.975) 스프링(플라스틱 3D 립·이중 플린스 0%):
+// - 어르신 72/64dp · 자녀 56/48dp minHeight 및 WCAG AAA 7:1+ 대비 유지, Reduce Motion 시 0ms 폴백.
 export function Button({
   kind = 'primary',
   accent = 'wood',
@@ -96,52 +94,39 @@ export function Button({
   const text = roleText(textRole, a);
   const minHeight = minTouch(primary || (even && kind !== 'text') ? 'primary' : kind === 'text' ? 'link' : 'secondary', a);
   const ink: Tone = disabled ? 'disabled' : primary ? 'onAction' : kind === 'danger' ? 'danger' : 'action';
-  const lipWidth = tac.buttonLip[a];
-  const pressDepth = reduceMotion ? 0 : a === 'elder' ? 4 : 3;
   const primaryPalette = ACCENT_SURFACE[accent];
-  const tactileOn = kind !== 'text' && !disabled;
-  const lipColor = primary ? primaryPalette.lip : kind === 'danger' ? c.dangerInk : c.cardLip;
-  const plinthRadius = a === 'elder' ? ds.radius.button + 8 : ds.radius.button + 6;
-  const faceRadius = a === 'elder' ? ds.radius.button + 6 : ds.radius.button + 4;
+  const interactiveSurface = kind !== 'text' && !disabled;
+  const faceRadius = a === 'elder' ? ds.radius.button + 10 : ds.radius.button + 6;
 
-  const pressY = useSharedValue(0);
-  const specOpacity = useSharedValue(0.45);
+  const pressScale = useSharedValue(1);
 
   useEffect(() => {
     if (blocked || reduceMotion) {
-      pressY.value = 0;
-      specOpacity.value = 0.45;
+      pressScale.value = 1;
     }
-  }, [blocked, reduceMotion, pressY, specOpacity]);
+  }, [blocked, reduceMotion, pressScale]);
 
   const faceMotionStyle = useAnimatedStyle(() => ({
-    transform: [{translateY: pressY.value}],
-  }));
-
-  const specularMotionStyle = useAnimatedStyle(() => ({
-    opacity: specOpacity.value,
+    transform: [{scale: pressScale.value}],
   }));
 
   const handlePressIn = () => {
     if (blocked) {
       return;
     }
-    if (tactileOn && a === 'elder') {
+    if (interactiveSurface && a === 'elder') {
       hapticKeyTap();
     }
-    if (!reduceMotion && tactileOn) {
-      pressY.value = withSpring(pressDepth, a === 'elder' ? {mass: 0.8, stiffness: 420, damping: 28} : {mass: 0.7, stiffness: 460, damping: 30});
-      specOpacity.value = withTiming(0.15, {duration: 60});
+    if (!reduceMotion && interactiveSurface) {
+      pressScale.value = withTiming(0.975, {duration: 80});
     }
   };
 
   const handlePressOut = () => {
-    if (!reduceMotion && tactileOn) {
-      pressY.value = withSpring(0, a === 'elder' ? {mass: 0.9, stiffness: 340, damping: 22} : {mass: 0.8, stiffness: 380, damping: 24});
-      specOpacity.value = withTiming(0.45, {duration: 90});
+    if (!reduceMotion && interactiveSurface) {
+      pressScale.value = withSpring(1, {mass: 0.75, stiffness: 360, damping: 24});
     } else {
-      pressY.value = 0;
-      specOpacity.value = 0.45;
+      pressScale.value = 1;
     }
   };
 
@@ -184,24 +169,21 @@ export function Button({
         align === 'start' ? styles.baseStart : null,
       ]}>
       {({pressed}) => (
-        <>
-          {tactileOn ? <Animated.View pointerEvents="none" style={[styles.specular, specularMotionStyle]} /> : null}
-          <View style={[styles.inner, align === 'start' ? styles.innerStart : null]}>
-            {icon ? <Icon name={icon} size={text.icon ?? 32} color={roleText('link', a, pressedInk(pressed)).style.color as string} /> : null}
-            <RNText
-              {...koreanTextProps}
-              {...roleMark(textRole)}
-              maxFontSizeMultiplier={text.maxFontSizeMultiplier}
-              style={[
-                roleText(textRole, a, pressedInk(pressed)).style,
-                styles.label,
-                align === 'start' ? styles.labelStart : null,
-                kind === 'text' && !disabled ? styles.underline : null,
-              ]}>
-              {keepAllChildren(shown)}
-            </RNText>
-          </View>
-        </>
+        <View style={[styles.inner, align === 'start' ? styles.innerStart : null]}>
+          {icon ? <Icon name={icon} size={text.icon ?? 32} color={roleText('link', a, pressedInk(pressed)).style.color as string} /> : null}
+          <RNText
+            {...koreanTextProps}
+            {...roleMark(textRole)}
+            maxFontSizeMultiplier={text.maxFontSizeMultiplier}
+            style={[
+              roleText(textRole, a, pressedInk(pressed)).style,
+              styles.label,
+              align === 'start' ? styles.labelStart : null,
+              kind === 'text' && !disabled ? styles.underline : null,
+            ]}>
+            {keepAllChildren(shown)}
+          </RNText>
+        </View>
       )}
     </Pressable>
   );
@@ -221,15 +203,8 @@ export function Button({
           </RNText>
         </View>
       ) : null}
-      {tactileOn ? (
-        <View
-          style={[
-            styles.plinth,
-            {backgroundColor: lipColor, paddingBottom: lipWidth, borderRadius: plinthRadius},
-            fillHeight ? styles.fill : null,
-          ]}>
-          <Animated.View style={[faceMotionStyle, fillHeight ? styles.fill : null]}>{pressableNode}</Animated.View>
-        </View>
+      {interactiveSurface ? (
+        <Animated.View style={[faceMotionStyle, fillHeight ? styles.fill : null]}>{pressableNode}</Animated.View>
       ) : (
         pressableNode
       )}
@@ -241,36 +216,32 @@ const styles = StyleSheet.create({
   stretch: {alignSelf: 'stretch'},
   inline: {alignSelf: 'flex-start'},
   fill: {flex: 1},
-  plinth: {
-    alignSelf: 'stretch',
-    boxShadow: tac.surfaceElevation.e2,
-  },
   base: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 12,
     overflow: 'hidden',
   },
   compactPad: {
     paddingHorizontal: 12,
   },
-  specular: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    borderTopWidth: 1,
-    borderTopColor: tac.specularTop,
+  primary: {
+    backgroundColor: c.action,
+    boxShadow: '0px 4px 12px rgba(45, 34, 24, 0.14)',
   },
-  primary: {backgroundColor: c.action},
-  secondary: {backgroundColor: c.card, borderWidth: 3, borderColor: c.action},
+  secondary: {
+    backgroundColor: c.card,
+    borderWidth: 1.5,
+    borderColor: c.action,
+    boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.06)',
+  },
   secondaryPressed: {backgroundColor: PRESSED_LOOK.secondary.bg},
   danger: {backgroundColor: c.card, borderWidth: 3, borderColor: c.dangerInk},
-  dangerPressed: {backgroundColor: PRESSED_LOOK.danger.bg, borderWidth: 5, paddingHorizontal: 18, paddingVertical: 6},
+  dangerPressed: {backgroundColor: PRESSED_LOOK.danger.bg, borderWidth: 4, paddingHorizontal: 19, paddingVertical: 11},
   text: {backgroundColor: 'transparent', paddingHorizontal: 8},
   // 비활성 면은 바탕 대비 1.10이라 녹는다 → line 테두리 1.5(3:1)를 둔다(tokens-v4 colorRules)
-  disabled: {backgroundColor: c.disabledBg, borderWidth: 1.5, borderColor: c.line},
+  disabled: {backgroundColor: c.disabledBg, borderWidth: 1.5, borderColor: c.line, boxShadow: 'none'},
   inner: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, flexShrink: 1},
   label: {textAlign: 'center', flexShrink: 1},
   // align start: 본문 글과 왼쪽 끝을 맞춘다(글자 링크 좌우 여백 8 을 빼서 제목·안내 줄과 같은 선)

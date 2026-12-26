@@ -713,31 +713,28 @@ const styles = StyleSheet.create({
   grow: {flexGrow: 1},
   // D-2 상태 묶음: 갈라지지 않고(nowrap·줄지 않음) 왼쪽 여백 auto 로 늘 오른쪽 끝 — 다음 줄로 내려가도 줄 머리에 원이 오지 않는다
   status: {flexDirection: 'row', flexWrap: 'nowrap', flexShrink: 0, marginLeft: 'auto', alignItems: 'center', columnGap: 6},
-  // '지금 할 차례' 태그: 3D 촉각 따뜻한 살구한지 면 + 하단 립(화면당 accent 1곳, R-07)
+  // '지금 할 차례' 태그: 깔끔한 라운드 칩(화면당 accent 1곳, R-07)
   tag: {
     alignSelf: 'flex-start',
     backgroundColor: ds.color.card,
-    borderWidth: 2,
-    borderBottomWidth: 3,
+    borderWidth: 1.5,
     borderColor: ds.color.accent,
-    borderBottomColor: ds.color.woodLip,
     borderRadius: ds.radius.chip,
     paddingHorizontal: 12,
     paddingVertical: 3,
   },
-  // 해님 인사 카드: 3D 촉각 따뜻한 흰 카드 + 하단 립
+  // 해님 인사 카드: 단일 라운드 서피스 + 소프트 그림자
   greet: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     backgroundColor: ds.color.card,
-    borderWidth: 2,
-    borderBottomWidth: ds.tactile.buttonLip.child,
-    borderColor: ds.color.line,
-    borderBottomColor: ds.color.cardLip,
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
     borderRadius: ds.radius.card,
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 14,
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.06)',
   },
   greetText: {flexShrink: 1},
   declined: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, backgroundColor: ds.color.noticeSoft, borderRadius: ds.radius.chip, paddingVertical: 12, paddingHorizontal: 16},

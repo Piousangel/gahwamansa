@@ -39,8 +39,8 @@ export function ConversationPromptChip({
   testID = 'conversation-prompt-chip',
 }: ConversationPromptChipProps) {
   const reduceMotion = useReduceMotion();
-  const {fontScale} = useWindowDimensions();
-  const compact = fontScale >= 1.5;
+  const {width, fontScale} = useWindowDimensions();
+  const compact = fontScale >= 1.5 || width <= 340;
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const popScale = useSharedValue(1);
@@ -91,7 +91,7 @@ export function ConversationPromptChip({
           {followUpHint}
         </Text>
       ) : null}
-      <View style={styles.actions}>
+      <View style={compact ? styles.actionsCompact : styles.actions}>
         <Animated.View style={[compact ? styles.btnWrapCompact : styles.copyWrap, popStyle]}>
           <Pressable
             testID={`${testID}-copy`}
@@ -102,7 +102,7 @@ export function ConversationPromptChip({
             style={({pressed}) => [
               styles.tonalBtn,
               copied ? styles.copiedBtn : styles.copyBtn,
-              pressed ? [styles.pressed, !reduceMotion ? styles.sink : null] : null,
+              pressed ? [styles.pressed, !reduceMotion ? styles.pressScale : null] : null,
             ]}>
             {copied ? <Icon name="icon-check" size={16} color={ds.color.doneInk} /> : null}
             <RNText
@@ -122,7 +122,7 @@ export function ConversationPromptChip({
             style={({pressed}) => [
               styles.tonalBtn,
               styles.voiceBtn,
-              pressed ? [styles.pressed, !reduceMotion ? styles.sink : null] : null,
+              pressed ? [styles.pressed, !reduceMotion ? styles.pressScale : null] : null,
             ]}>
             <RNText
               {...koreanTextProps}
@@ -151,18 +151,22 @@ const styles = StyleSheet.create({
   card: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
-    padding: 14,
+    padding: 16,
     gap: 8,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 3px 10px rgba(45, 34, 24, 0.06)',
   },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 2,
+  },
+  actionsCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
     gap: 8,
     paddingTop: 2,
   },
@@ -175,8 +179,7 @@ const styles = StyleSheet.create({
     minWidth: 128,
   },
   btnWrapCompact: {
-    flexGrow: 1,
-    minWidth: 120,
+    alignSelf: 'stretch',
   },
   tonalBtn: {
     minHeight: 44,
@@ -191,27 +194,22 @@ const styles = StyleSheet.create({
   copyBtn: {
     backgroundColor: ds.color.actionBlueSoft,
     borderWidth: 1.5,
-    borderBottomWidth: 3,
     borderColor: ds.color.actionBlue,
-    borderBottomColor: ds.color.actionBlueLip,
   },
   copiedBtn: {
     backgroundColor: ds.color.doneSoft,
     borderWidth: 1.5,
-    borderBottomWidth: 3,
     borderColor: ds.color.doneInk,
-    borderBottomColor: ds.color.doneLip,
   },
   voiceBtn: {
     backgroundColor: ds.color.doneSoft,
     borderWidth: 1.5,
-    borderBottomWidth: 3,
     borderColor: ds.color.doneInk,
-    borderBottomColor: ds.color.doneLip,
   },
   btnText: {
     fontWeight: '700',
     textAlign: 'center',
+    flexShrink: 1,
   },
   copyText: {
     color: ds.color.actionBlue,
@@ -223,10 +221,10 @@ const styles = StyleSheet.create({
     color: ds.color.doneInk,
   },
   pressed: {
-    borderBottomWidth: 1.5,
+    opacity: 0.88,
   },
-  sink: {
-    transform: [{translateY: 1.5}],
+  pressScale: {
+    transform: [{scale: 0.975}],
   },
   copiedBanner: {
     flexDirection: 'row',

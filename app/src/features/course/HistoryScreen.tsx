@@ -153,7 +153,7 @@ function DayCard({day, onPress, stack}: {day: HistoryDay; onPress: () => void; s
       style={({pressed}) => [
         styles.card,
         stack ? styles.cardStack : null,
-        pressed ? [styles.pressed, !reduceMotion ? styles.pressedSink : null] : null,
+        pressed ? [styles.pressed, !reduceMotion ? styles.pressScale : null] : null,
       ]}>
       {stack ? (
         <>
@@ -208,20 +208,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     backgroundColor: ds.color.card,
-    borderRadius: ds.radius.row + 12,
-    borderWidth: 1.5,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: ds.radius.row + 14,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
     padding: 16,
-    boxShadow: ds.tactile.surfaceElevation.e2,
+    boxShadow: '0px 3px 12px rgba(45, 34, 24, 0.07)',
   },
   pressed: {
     backgroundColor: ds.color.actionSoft,
-    borderBottomWidth: 2,
   },
-  pressedSink: {
-    transform: [{translateY: 2}],
+  pressScale: {
+    transform: [{scale: 0.985}],
   },
   pendingBox: {
     width: 96,

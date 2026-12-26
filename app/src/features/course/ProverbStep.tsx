@@ -3,7 +3,7 @@
 // - 360×780 100%에서 속담 카드 + 풀폭 크게 읽어 주기 + 2보기 전체가 첫 화면에 동시 안착.
 // - ParentStack 전용: 결제·광고·유료 참조 0% (layerBaseline BFS 준수).
 import React, {useCallback, useMemo, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import {copy} from '../../copy/copy';
 import {getTodayGahwaRounds, shuffleProverbChoicesForDay} from '../../shared/gahwaContentPack';
 import {hapticConfirm} from '../../ui/haptic';
@@ -16,6 +16,8 @@ import {kstYmd} from './stamps';
 const c = copy.course;
 
 export function ProverbStep({navigation}: {navigation: {popTo(route: 'CourseHome'): void}}) {
+  const {fontScale} = useWindowDimensions();
+  const large = fontScale >= 1.5;
   const today = kstYmd();
   const {proverbSong} = useMemo(() => getTodayGahwaRounds(today), [today]);
   const choices = useMemo(() => shuffleProverbChoicesForDay(proverbSong, today), [proverbSong, today]);
@@ -50,7 +52,7 @@ export function ProverbStep({navigation}: {navigation: {popTo(route: 'CourseHome
           {c.proverb_card_title}
         </Text>
 
-        <Card tone="outlined" testID="proverb-prompt-card">
+        <Card tone="paper" testID="proverb-prompt-card">
           <View style={styles.cardInner}>
             <Text role="title" testID="proverb-prompt-line">
               {proverbSong.promptLine}
@@ -80,6 +82,7 @@ export function ProverbStep({navigation}: {navigation: {popTo(route: 'CourseHome
           mode="radio"
           look="answer"
           minItemHeight={68}
+          tagBelow={large}
           items={choices.map(ch => ({key: ch.choiceId, label: ch.label}))}
           value={pickedId ?? undefined}
           selectedLabel={copy.question.chosen}
@@ -120,11 +123,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: ds.color.doneSoft,
-    borderRadius: ds.radius.row + 6,
-    borderWidth: 2,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: ds.radius.row + 10,
+    borderWidth: 1.5,
     borderColor: ds.color.doneInk,
-    borderBottomColor: ds.color.doneLip,
     padding: 14,
   },
   reactionText: {

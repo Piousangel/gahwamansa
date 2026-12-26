@@ -50,6 +50,8 @@ export function MonthlyGazettePreviewCard({
   buttonRef?: RefObject<ButtonHandle | null>;
   testID?: string;
 }) {
+  const {width, fontScale} = useWindowDimensions();
+  const stackSpread = fontScale >= 1.5 || width <= 340;
   const thumbSource =
     resolveBundledPhotoSource(leadPhotoUrl, 0, leadTopicHint) ??
     resolvePhotoForQuestion(leadTopicHint, issueTitle, 0);
@@ -67,14 +69,16 @@ export function MonthlyGazettePreviewCard({
         </Text>
       </View>
 
-      <View style={styles.miniSpread}>
-        <PolaroidPhotoCard
-          source={thumbSource}
-          alt={h.gazette_badge}
-          compactThumb
-          testID={`${testID}-thumb`}
-        />
-        <View style={styles.miniCopy}>
+      <View style={stackSpread ? styles.miniSpreadCol : styles.miniSpread}>
+        {stackSpread ? null : (
+          <PolaroidPhotoCard
+            source={thumbSource}
+            alt={h.gazette_badge}
+            compactThumb
+            testID={`${testID}-thumb`}
+          />
+        )}
+        <View style={stackSpread ? styles.miniCopyFull : styles.miniCopy}>
           <Text role="bodyLg">{keepTail(h.gazette_title)}</Text>
           <Text role="sub" tone="muted">
             {keepTail(h.gazette_sub)}
@@ -121,8 +125,9 @@ export function MonthlyGazetteSheet({
   returnFocusRef: RefObject<unknown>;
   testID?: string;
 }) {
-  const {width, fontScale} = useWindowDimensions();
+  const {width, height, fontScale} = useWindowDimensions();
   const usePager = width < 420 || fontScale >= 1.3;
+  const compactFooter = fontScale >= 1.5 || height <= 820;
   const [pageTab, setPageTab] = useState<GazettePageTab>('p1');
   const shownCuts = cuts.slice(0, 4);
   const leftCuts = shownCuts.slice(0, 2);
@@ -173,6 +178,38 @@ export function MonthlyGazetteSheet({
     </View>
   );
 
+  const secondaryFooterActions = (
+    <>
+      {onInviteSibling ? (
+        <Button
+          testID={`${testID}-invite-sibling`}
+          kind="secondary"
+          size="dock"
+          even
+          icon="icon-family"
+          label={h.gazette_invite_sibling}
+          onPress={() => {
+            onClose();
+            onInviteSibling();
+          }}
+        />
+      ) : null}
+      {onOpenPaid ? (
+        <Button
+          testID={`${testID}-vault`}
+          kind={onInviteSibling ? 'text' : 'secondary'}
+          size="dock"
+          even={!onInviteSibling}
+          label={h.gazette_vault_cta}
+          onPress={() => {
+            onClose();
+            onOpenPaid();
+          }}
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <AudienceProvider value="child">
       <Sheet
@@ -193,33 +230,7 @@ export function MonthlyGazetteSheet({
               label={h.gazette_share}
               onPress={shareSummary}
             />
-            {onInviteSibling ? (
-              <Button
-                testID={`${testID}-invite-sibling`}
-                kind="secondary"
-                size="dock"
-                even
-                icon="icon-family"
-                label={h.gazette_invite_sibling}
-                onPress={() => {
-                  onClose();
-                  onInviteSibling();
-                }}
-              />
-            ) : null}
-            {onOpenPaid ? (
-              <Button
-                testID={`${testID}-vault`}
-                kind={onInviteSibling ? 'text' : 'secondary'}
-                size="dock"
-                even={!onInviteSibling}
-                label={h.gazette_vault_cta}
-                onPress={() => {
-                  onClose();
-                  onOpenPaid();
-                }}
-              />
-            ) : null}
+            {compactFooter ? null : secondaryFooterActions}
           </View>
         }>
         <View style={styles.stage} testID={`${testID}-stage`}>
@@ -259,6 +270,11 @@ export function MonthlyGazetteSheet({
             </View>
           )}
         </View>
+        {compactFooter && (onInviteSibling || onOpenPaid) ? (
+          <View style={styles.bodySecondaryActions} testID={`${testID}-body-actions`}>
+            {secondaryFooterActions}
+          </View>
+        ) : null}
       </Sheet>
     </AudienceProvider>
   );
@@ -268,14 +284,12 @@ const styles = StyleSheet.create({
   previewCard: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderRadius: ds.radius.row + 10,
-    borderWidth: 1.5,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: ds.radius.row + 12,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
-    padding: 14,
+    padding: 16,
     gap: 10,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 3px 12px rgba(45, 34, 24, 0.07)',
   },
   previewHead: {
     flexDirection: 'row',
@@ -296,17 +310,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  miniSpreadCol: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 8,
+  },
   miniCopy: {
     flex: 1,
     minWidth: 0,
     gap: 4,
   },
+  miniCopyFull: {
+    alignSelf: 'stretch',
+    gap: 4,
+  },
+  bodySecondaryActions: {
+    alignSelf: 'stretch',
+    gap: 8,
+    marginTop: 4,
+  },
   stage: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.paperSoft,
-    borderRadius: ds.radius.row + 8,
-    borderWidth: 1.5,
-    borderColor: ds.color.line,
+    borderRadius: ds.radius.row + 10,
     padding: 12,
     gap: 10,
   },
@@ -364,11 +390,9 @@ const styles = StyleSheet.create({
   ctaPill: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.actionBlueSoft,
-    borderRadius: ds.radius.row + 6,
+    borderRadius: ds.radius.row + 8,
     borderWidth: 1.5,
-    borderBottomWidth: 3.5,
     borderColor: ds.color.actionBlue,
-    borderBottomColor: ds.color.actionBlueLip,
     paddingHorizontal: 14,
   },
 });

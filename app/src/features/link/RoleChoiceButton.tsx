@@ -5,9 +5,8 @@ import {keepAllChildren, koreanTextProps} from '../../ui/koreanText';
 import {Icon} from '../../ui/assets/icons';
 import {keepTail} from '../../lib/keepTail';
 
-// 첫 화면 역할 선택 버튼 전용(D2-C, DECISIONS 11-17). 토큰 규칙("단단한 하단 그림자 폐기"·"눌림은 움직임 없음")의
-// 예외는 이 버튼에만 쓴다: 앱의 첫 탭이라 '누르는 것' 신호가 가장 필요해서. 다른 화면에서 쓰지 않는다.
-// 부모님=노랑 면, 자녀=하늘 면, 갈색 테두리 3 + 아래 두께 7, 오른쪽 ›. 누르면 두께 3·4 내려감·면 actionSoft, 손 떼면 바로 이동.
+// 첫 화면 역할 선택 버튼(Toss 시니어·Apple Health 톤):
+// 플라스틱 3D 하단 립(borderBottomWidth) 폐기 → 단일 라운드 서피스 + 소프트 그림자 + 균일 1.5px 보더 + 눌림 scale(0.98).
 type Props = {tone: 'parent' | 'child'; title: string; sub: string; onPress: () => void};
 
 export function RoleChoiceButton({tone, title, sub, onPress}: Props) {
@@ -42,17 +41,17 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 88,
     borderRadius: 24,
-    borderWidth: 3,
-    borderBottomWidth: 7,
+    borderWidth: 1.5,
     borderColor: color.ink,
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingLeft: 16,
-    paddingRight: 12,
+    paddingTop: 14,
+    paddingBottom: 14,
+    paddingLeft: 18,
+    paddingRight: 14,
     justifyContent: 'center',
+    boxShadow: '0px 4px 14px rgba(45, 34, 24, 0.10)',
   },
-  // 눌림: 바닥 두께가 꺼지고(7→3) 4 내려간다 — 전체 높이는 그대로
-  pressed: {borderBottomWidth: 3, transform: [{translateY: 4}]},
+  // 눌림: 부드러운 표면 톤 전환 + scale(0.98) (플라스틱 3D 립·수직 점프 없음)
+  pressed: {transform: [{scale: 0.98}]},
   row: {flexDirection: 'row', alignItems: 'center', gap: 6},
   title: {flex: 1, minWidth: 0, fontSize: 26, lineHeight: 33, fontWeight: 'bold', color: color.inkTitle},
   sub: {fontSize: 20, lineHeight: 27, marginTop: 2, color: color.inkBody},

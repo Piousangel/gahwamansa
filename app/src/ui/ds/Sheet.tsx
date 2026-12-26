@@ -476,10 +476,10 @@ const styles = StyleSheet.create({
   head: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
   titleWrap: {flex: 1},
   close: {
-    minWidth: CLOSE_MIN, minHeight: CLOSE_MIN, borderRadius: ds.radius.button + 4, borderWidth: 1.5, borderBottomWidth: 3.5, borderColor: c.line, borderBottomColor: c.cardLip,
-    backgroundColor: c.card, boxShadow: ds.tactile.surfaceElevation.e1, alignItems: 'center', justifyContent: 'center',
+    minWidth: CLOSE_MIN, minHeight: CLOSE_MIN, borderRadius: ds.radius.button + 6, borderWidth: 1, borderColor: c.paperEdge,
+    backgroundColor: c.card, boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.06)', alignItems: 'center', justifyContent: 'center',
   },
-  closePressed: {backgroundColor: c.actionSoft, borderBottomWidth: 1.5},
+  closePressed: {backgroundColor: c.actionSoft},
   bottom: {backgroundColor: c.paper},
   hidden: {opacity: 0},
   footer: {gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16},

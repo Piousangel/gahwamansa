@@ -3,7 +3,7 @@
 // - 확인 배너 스태거 페이드인 + announce() 단일 경로(중복 발화 방지).
 // - ui/ 레이어 규칙 준수(copy·features·app import 0건).
 import React, {useEffect, useRef} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -46,6 +46,8 @@ export function GreetingStampCard({
   testID = 'greeting-stamp-card',
 }: GreetingStampCardProps) {
   const reduceMotion = useReduceMotion();
+  const {width, fontScale} = useWindowDimensions();
+  const stackGrid = fontScale >= 1.5 || width <= 340;
   const picked = options.find(o => o.id === selectedId) ?? null;
   const prevPickedRef = useRef<string | null>(selectedId);
 
@@ -132,7 +134,7 @@ export function GreetingStampCard({
         ) : null}
       </View>
 
-      <View style={styles.grid}>
+      <View style={stackGrid ? styles.gridStack : styles.grid} testID={`${testID}-grid`}>
         {options.map(opt => {
           const active = opt.id === selectedId;
           return (
@@ -145,11 +147,12 @@ export function GreetingStampCard({
               onPress={() => onSelect(opt.id)}
               style={({pressed}) => [
                 styles.chip,
+                stackGrid ? styles.chipStack : null,
                 active ? styles.chipActive : styles.chipIdle,
-                pressed ? [styles.chipPressed, !reduceMotion ? styles.sink : null] : null,
+                pressed ? [styles.chipPressed, !reduceMotion ? styles.pressScale : null] : null,
               ]}>
               {active ? <Icon name="icon-check" size={22} color={ds.color.doneInk} /> : null}
-              <Text role="bodyLg" tone={active ? 'done' : 'default'}>
+              <Text role="bodyLg" tone={active ? 'done' : 'default'} style={styles.chipLabel}>
                 {opt.label}
               </Text>
             </Pressable>
@@ -180,14 +183,12 @@ const styles = StyleSheet.create({
   card: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: 20,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
-    padding: 14,
-    gap: 10,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    padding: 16,
+    gap: 12,
+    boxShadow: '0px 3px 12px rgba(45, 34, 24, 0.07)',
   },
   head: {
     flexDirection: 'row',
@@ -205,11 +206,10 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     backgroundColor: ds.color.doneInk,
-    borderBottomWidth: 3,
-    borderBottomColor: ds.color.doneLip,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    boxShadow: '0px 2px 6px rgba(20, 83, 45, 0.20)',
   },
   sealRing: {
     position: 'absolute',
@@ -222,48 +222,55 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
+  gridStack: {
+    flexDirection: 'column',
+    alignSelf: 'stretch',
+    gap: 10,
+  },
   chip: {
     flexGrow: 1,
     minWidth: 124,
     minHeight: 64,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     borderRadius: 16,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
+  },
+  chipStack: {
+    alignSelf: 'stretch',
+    minWidth: 0,
+  },
+  chipLabel: {
+    flexShrink: 1,
   },
   chipIdle: {
     backgroundColor: ds.color.paperSoft,
-    borderWidth: 2,
-    borderBottomWidth: ds.tactile.buttonLip.elder,
-    borderColor: ds.color.line,
-    borderBottomColor: ds.color.cardLip,
+    borderWidth: 1.5,
+    borderColor: ds.color.paperEdge,
   },
   chipActive: {
     backgroundColor: ds.color.doneSoft,
-    borderWidth: 3,
-    borderBottomWidth: ds.tactile.buttonLip.elder,
+    borderWidth: 2,
     borderColor: ds.color.doneInk,
-    borderBottomColor: ds.color.doneLip,
   },
   chipPressed: {
-    borderBottomWidth: 2,
+    backgroundColor: ds.color.actionSoft,
   },
-  sink: {
-    transform: [{translateY: 2}],
+  pressScale: {
+    transform: [{scale: 0.975}],
   },
   confirmBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     backgroundColor: ds.color.doneSoft,
-    borderWidth: 1.5,
-    borderColor: ds.color.doneInk,
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   confirmText: {
     flex: 1,

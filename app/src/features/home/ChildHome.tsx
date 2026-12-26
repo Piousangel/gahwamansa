@@ -164,6 +164,7 @@ export function ChildHome() {
   const [voiceScript, setVoiceScript] = useState<string | null>(null);
   const [showAllPrompts, setShowAllPrompts] = useState(false);
   const [quickReactedIds, setQuickReactedIds] = useState<Record<string, boolean>>({});
+  const quickReactingRef = useRef<Set<string>>(new Set());
   const [sentLetterDates, setSentLetterDates] = useState<Set<string>>(() => new Set());
   const [selectedDayVoice, setSelectedDayVoice] = useState<ResolvedParentVoiceReply | null>(null);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
@@ -372,11 +373,13 @@ export function ChildHome() {
 
   const handleQuickReact = useCallback(
     (parent: ChildParent) => {
-      if (quickReactedIds[parent.parentId]) {
+      if (quickReactedIds[parent.parentId] || quickReactingRef.current.has(parent.parentId)) {
         return;
       }
+      quickReactingRef.current.add(parent.parentId);
       const hadLetterToday = sentLetterDates.has(todayYmd);
       const rollback = () => {
+        quickReactingRef.current.delete(parent.parentId);
         setQuickReactedIds(prev => {
           const next = {...prev};
           delete next[parent.parentId];
@@ -841,7 +844,7 @@ function AnswerCard({
   const coreBody = (
     <>
       <View style={styles.cardHeadRow}>
-        <Text role="sub" tone="muted">
+        <Text role="sub" tone="muted" style={styles.cardHeadTitle}>
           {headShown}
         </Text>
         {statusBadge ? (
@@ -918,20 +921,19 @@ const styles = StyleSheet.create({
   plain: {paddingVertical: 32, alignItems: 'center', gap: 8},
   card: {
     backgroundColor: ds.color.card,
-    borderRadius: ds.radius.childCard + 12,
-    borderWidth: 1.5,
-    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderRadius: ds.radius.childCard + 14,
+    borderWidth: 1,
     borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
     padding: 16,
     paddingTop: 20,
     gap: 6,
     marginTop: 8,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 3px 12px rgba(45, 34, 24, 0.07)',
   },
   // 테이프: 장식(글자 없음)이라 고정 상자 예외(R-09)
   tape: {position: 'absolute', top: -10, alignSelf: 'center', width: 96, height: 24, backgroundColor: ds.deprecatedColor.tape, transform: [{rotate: '-3deg'}]},
   cardHeadRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6},
+  cardHeadTitle: {flexShrink: 1},
   statusPill: {backgroundColor: ds.color.doneSoft, borderRadius: ds.radius.row, paddingHorizontal: 10, paddingVertical: 3},
   heroRow: {flexDirection: 'row', alignItems: 'center', gap: 12},
   heroCol: {flexDirection: 'column', gap: 8},

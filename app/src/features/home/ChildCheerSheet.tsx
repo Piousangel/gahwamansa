@@ -386,6 +386,11 @@ export function ChildCheerSheet({
         setErrorText(msg);
         announce(msg);
       }
+    } catch {
+      if (mountedRef.current) {
+        setErrorText(l.media_failed);
+        announce(l.media_failed);
+      }
     } finally {
       sendingRef.current = false;
       if (mountedRef.current) {

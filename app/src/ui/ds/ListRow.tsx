@@ -44,7 +44,7 @@ export function ListRow({
         style={({pressed}) => [
           ...style,
           pressed ? (tone === 'now' ? styles.nowPressed : styles.pressed) : null,
-          pressed && !reduceMotion ? styles.sink : null,
+          pressed && !reduceMotion ? styles.pressScale : null,
         ]}>
         {children}
       </Pressable>
@@ -58,27 +58,23 @@ export function ListRow({
 }
 
 const styles = StyleSheet.create({
-  row: {minHeight: minTouch('secondary', 'elder'), borderRadius: ds.radius.card + 8, paddingVertical: 14, paddingHorizontal: 18, justifyContent: 'center'},
+  row: {minHeight: minTouch('secondary', 'elder'), borderRadius: ds.radius.card + 10, paddingVertical: 14, paddingHorizontal: 18, justifyContent: 'center'},
   now: {
     backgroundColor: ds.color.actionSoft,
-    borderWidth: 3,
-    borderBottomWidth: ds.tactile.buttonLip.elder,
+    borderWidth: 2,
     borderColor: ds.color.action,
-    borderBottomColor: ds.color.woodLip,
-    boxShadow: ds.tactile.surfaceElevation.e2,
+    boxShadow: '0px 3px 10px rgba(45, 34, 24, 0.08)',
     gap: 6,
   },
   plain: {
     backgroundColor: ds.color.card,
     borderWidth: 1.5,
-    borderBottomWidth: ds.tactile.buttonLip.child,
-    borderColor: ds.color.line,
-    borderBottomColor: ds.color.cardLip,
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    borderColor: ds.color.paperEdge,
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.06)',
     gap: 2,
   },
   wait: {backgroundColor: ds.color.paperSoft, gap: 2},
-  pressed: {backgroundColor: ds.color.paperSoft, borderBottomWidth: 2},
-  nowPressed: {backgroundColor: ds.color.noticeSoft, borderBottomWidth: 3},
-  sink: {transform: [{translateY: 2}]},
+  pressed: {backgroundColor: ds.color.paperSoft},
+  nowPressed: {backgroundColor: ds.color.noticeSoft},
+  pressScale: {transform: [{scale: 0.985}]},
 });

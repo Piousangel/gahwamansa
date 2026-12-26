@@ -109,8 +109,9 @@ export function VoiceWavePlayerCard({
   const ctxAudience = useAudience();
   const audience = audienceProp ?? ctxAudience;
   const reduceMotion = useReduceMotion();
-  const {fontScale} = useWindowDimensions();
+  const {width, fontScale} = useWindowDimensions();
   const largeFont = fontScale >= 1.5;
+  const compactNarrow = largeFont || width <= 340;
   const playerRef = useRef<VoicePlayer | null>(null);
   const firstPlayedRef = useRef<string | null>(null);
   const autoPlayedRef = useRef<string | null>(null);
@@ -322,54 +323,101 @@ export function VoiceWavePlayerCard({
 
   if (audience === 'child') {
     const childTimeRole = roleText('sub', 'child', 'muted');
-    return (
-      <View testID={testID} style={styles.childCard}>
+    const playButtonNode = (
+      <Pressable
+        testID={`${testID}-play`}
+        accessibilityRole="button"
+        accessibilityLabel={`${playing ? pauseLabel : playLabel}, ${timeText}`}
+        accessibilityState={{selected: playing}}
+        onPress={togglePlay}
+        style={({pressed}) => [
+          styles.childPlayBtn,
+          pressed ? [styles.childPlayPressed, !reduceMotion ? styles.pressScale : null] : null,
+        ]}>
+        <Svg width={20} height={20} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+          {playing ? (
+            <Path d="M7 5h3v14H7zM14 5h3v14h-3z" fill={ds.color.onAction} />
+          ) : (
+            <Path d="M7 5l12 7-12 7V5z" fill={ds.color.onAction} />
+          )}
+        </Svg>
+      </Pressable>
+    );
+    const timePillNode = (
+      <View style={styles.timePill} testID={`${testID}-time`}>
+        <RNText {...koreanTextProps} maxFontSizeMultiplier={1.5} style={[childTimeRole.style, styles.timeText]}>
+          {keepAllChildren(timeText)}
+        </RNText>
+      </View>
+    );
+    const closeNode =
+      onClose && closeLabel ? (
         <Pressable
-          testID={`${testID}-play`}
+          testID={`${testID}-close`}
           accessibilityRole="button"
-          accessibilityLabel={`${playing ? pauseLabel : playLabel}, ${timeText}`}
-          accessibilityState={{selected: playing}}
-          onPress={togglePlay}
-          style={({pressed}) => [
-            styles.childPlayBtn,
-            pressed ? [styles.childPlayPressed, !reduceMotion ? styles.sink : null] : null,
-          ]}>
-          <Svg width={20} height={20} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
-            {playing ? (
-              <Path d="M7 5h3v14H7zM14 5h3v14h-3z" fill={ds.color.onAction} />
-            ) : (
-              <Path d="M7 5l12 7-12 7V5z" fill={ds.color.onAction} />
-            )}
-          </Svg>
+          accessibilityLabel={closeLabel}
+          onPress={handleClose}
+          style={styles.closeBtn}>
+          <Icon name="icon-close" size={18} color={ds.color.inkSub} />
         </Pressable>
-        <View style={styles.childMid}>
-          <View style={styles.childTitleRow}>
-            {isNew ? <PulseDot active={!playing} reduceMotion={reduceMotion} /> : null}
-            <Text role="sub" tone="default" testID={headingTestID ?? `${testID}-heading`}>
-              {headingLabel}
-            </Text>
-          </View>
-          <View style={styles.waveRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Svg width="100%" height={28} viewBox="0 0 180 28" preserveAspectRatio="none">
-              {renderWaveBars(CHILD_BARS, 28, 5, 10, 1)}
-            </Svg>
-          </View>
+      ) : null;
+    const waveNode = (
+      <View style={styles.waveRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Svg width="100%" height={28} viewBox="0 0 180 28" preserveAspectRatio="none">
+          {renderWaveBars(CHILD_BARS, 28, 5, 10, 1)}
+        </Svg>
+      </View>
+    );
+    const errorNode =
+      errored && errorLabel ? (
+        <View testID={`${testID}-error`} accessibilityLiveRegion="polite">
+          <Text role="sub" tone="danger">
+            {errorLabel}
+          </Text>
         </View>
-        <View style={styles.timePill} testID={`${testID}-time`}>
-          <RNText {...koreanTextProps} maxFontSizeMultiplier={1.5} style={[childTimeRole.style, styles.timeText]}>
-            {keepAllChildren(timeText)}
-          </RNText>
+      ) : null;
+
+    if (compactNarrow) {
+      return (
+        <View testID={testID} style={styles.childCardWrap}>
+          <View style={styles.childCompactHead}>
+            <View style={styles.childTitleRowCompact}>
+              {isNew ? <PulseDot active={!playing} reduceMotion={reduceMotion} /> : null}
+              <Text role="sub" tone="default" testID={headingTestID ?? `${testID}-heading`} style={styles.childHeadingText}>
+                {headingLabel}
+              </Text>
+            </View>
+            <View style={styles.childCompactMeta}>
+              {timePillNode}
+              {closeNode}
+            </View>
+          </View>
+          <View style={styles.childCompactControls}>
+            {playButtonNode}
+            <View style={styles.childMid}>{waveNode}</View>
+          </View>
+          {errorNode}
         </View>
-        {onClose && closeLabel ? (
-          <Pressable
-            testID={`${testID}-close`}
-            accessibilityRole="button"
-            accessibilityLabel={closeLabel}
-            onPress={handleClose}
-            style={styles.closeBtn}>
-            <Icon name="icon-close" size={18} color={ds.color.inkSub} />
-          </Pressable>
-        ) : null}
+      );
+    }
+
+    return (
+      <View testID={testID} style={styles.childCardOuter}>
+        <View style={styles.childCard}>
+          {playButtonNode}
+          <View style={styles.childMid}>
+            <View style={styles.childTitleRow}>
+              {isNew ? <PulseDot active={!playing} reduceMotion={reduceMotion} /> : null}
+              <Text role="sub" tone="default" testID={headingTestID ?? `${testID}-heading`} style={styles.childHeadingText}>
+                {headingLabel}
+              </Text>
+            </View>
+            {waveNode}
+          </View>
+          {timePillNode}
+          {closeNode}
+        </View>
+        {errorNode}
       </View>
     );
   }
@@ -399,7 +447,7 @@ export function VoiceWavePlayerCard({
         </Svg>
       </View>
       {showToggles ? (
-        <View style={largeFont ? styles.toggleCol : styles.toggleRow} testID={`${testID}-controls`}>
+        <View style={compactNarrow ? styles.toggleCol : styles.toggleRow} testID={`${testID}-controls`}>
           <Pressable
             testID={`${testID}-loud`}
             accessibilityRole="switch"
@@ -469,13 +517,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     backgroundColor: ds.color.paperSoft,
     borderRadius: 18,
-    borderWidth: 2,
-    borderBottomWidth: ds.tactile.buttonLip.child,
-    borderColor: ds.color.line,
-    borderBottomColor: ds.color.cardLip,
-    padding: 12,
+    padding: 14,
     gap: 10,
-    boxShadow: ds.tactile.surfaceElevation.e1,
   },
   elderHead: {
     flexDirection: 'row',
@@ -502,11 +545,9 @@ const styles = StyleSheet.create({
   elderWaveBox: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: ds.color.paperEdge,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   toggleRow: {
     flexDirection: 'row',
@@ -519,9 +560,8 @@ const styles = StyleSheet.create({
   toggleBtn: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderBottomWidth: 3.5,
+    borderRadius: 14,
+    borderWidth: 1.5,
     paddingHorizontal: 12,
     paddingVertical: 8,
     flexDirection: 'row',
@@ -531,23 +571,61 @@ const styles = StyleSheet.create({
   },
   toggleOff: {
     backgroundColor: ds.color.card,
-    borderColor: ds.color.line,
-    borderBottomColor: ds.color.cardLip,
+    borderColor: ds.color.paperEdge,
   },
   toggleOn: {
     backgroundColor: ds.color.actionBlueSoft,
     borderColor: ds.color.actionBlue,
-    borderBottomColor: ds.color.actionBlueLip,
   },
   toggleText: {
     fontWeight: '700',
     textAlign: 'center',
+    flexShrink: 1,
   },
   toggleTextOff: {
     color: ds.color.inkBody,
   },
   toggleTextOn: {
     color: ds.color.actionBlue,
+  },
+  childCardOuter: {
+    alignSelf: 'stretch',
+    gap: 6,
+  },
+  childCardWrap: {
+    alignSelf: 'stretch',
+    backgroundColor: ds.color.paperSoft,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  childCompactHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  childTitleRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  childCompactMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  childCompactControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  childHeadingText: {
+    flexShrink: 1,
   },
   childCard: {
     alignSelf: 'stretch',
@@ -557,10 +635,6 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: ds.color.paperSoft,
     borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
-    borderColor: ds.color.paperEdge,
-    borderBottomColor: ds.color.cardLip,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
@@ -569,19 +643,16 @@ const styles = StyleSheet.create({
     height: 46,
     borderRadius: 23,
     backgroundColor: ds.color.actionBlue,
-    borderBottomWidth: 4,
-    borderBottomColor: ds.color.actionBlueLip,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: ds.tactile.surfaceElevation.e1,
+    boxShadow: '0px 3px 8px rgba(23, 74, 139, 0.22)',
     flexShrink: 0,
   },
   childPlayPressed: {
     backgroundColor: ds.color.actionBlueLip,
-    borderBottomWidth: 2,
   },
-  sink: {
-    transform: [{translateY: 2}],
+  pressScale: {
+    transform: [{scale: 0.96}],
   },
   childMid: {
     flex: 1,
