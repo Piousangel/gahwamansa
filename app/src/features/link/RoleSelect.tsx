@@ -144,7 +144,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
         </View>
       ) : null}
       {/* D-45: 질문도 keepTail — 320dp·200% 에서 "이 휴대폰은 누구 / 거예요?"가 아니라 "이 휴대폰은 / 누구 거예요?" */}
-      <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.question}>{keepTail(f.question)}</Text20>
+      <Text20 size={24} weight="bold" accessibilityRole="header" style={styles.question}>{keepTail(f.question)}</Text20>
       <View style={styles.choices}>
         <RoleChoiceButton tone="parent" title={f.parent} sub={f.parent_sub} onPress={() => onChoose('parent')} />
         <RoleChoiceButton tone="child" title={f.child} sub={f.child_sub} onPress={() => onChoose('child')} />
@@ -196,7 +196,7 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
       <View style={styles.head}>
         {brand}
         <View style={styles.intro}>
-          <Text20 testID="intro-title" size={24} weight="bold" style={styles.introTitle}>
+          <Text20 testID="intro-title" size={22} weight="bold" style={styles.introTitle}>
             {INTRO_TITLE}
           </Text20>
           {showSub ? (
@@ -237,20 +237,20 @@ const styles = StyleSheet.create({
   seatHidden: {opacity: 0},
   after: {gap: 10},
   askBlock: {gap: ASK_GAP},
-  head: {gap: 8},
-  question: {color: color.inkTitle, marginBottom: 10},
+  head: {gap: 4},
+  question: {color: color.inkTitle, marginBottom: 8},
   band: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12, paddingVertical: 10, paddingHorizontal: 14,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, paddingVertical: 10, paddingHorizontal: 14,
     borderRadius: 16, backgroundColor: color.card, borderWidth: 1.5, borderColor: color.action,
   },
   bandText: {flex: 1, color: color.inkTitle},
-  choices: {gap: 12},
-  brand: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4},
+  choices: {gap: 10},
+  brand: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 0},
   wordmark: {color: color.inkTitle},
-  intro: {gap: 4},
+  intro: {gap: 2},
   introTitle: {color: color.inkTitle},
   introSub: {color: color.inkBody},
-  area: {flex: 1, minHeight: 0, justifyContent: 'center'},
+  area: {flex: 1, minHeight: 0, paddingVertical: 6, justifyContent: 'center', alignItems: 'center'},
   heroFrame: {
     width: '100%',
     aspectRatio: 16 / 9,

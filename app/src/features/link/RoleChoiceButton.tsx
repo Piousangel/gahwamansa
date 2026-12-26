@@ -18,27 +18,23 @@ export function RoleChoiceButton({tone, title, sub, onPress}: Props) {
       accessibilityLabel={`${title}. ${sub}`}
       onPress={onPress}
       style={({pressed}) => roleChoiceStyle(tone, pressed)}>
-      <View style={styles.outerRow}>
+      <View style={styles.row}>
         <View
           testID={`role-medallion-${tone}`}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={[styles.medallion, isParent ? styles.medallionParent : styles.medallionChild]}>
-          <Icon name={isParent ? 'icon-sun' : 'icon-family'} size={24} color={isParent ? ds.color.action : ds.color.done} />
+          <Icon name={isParent ? 'icon-sun' : 'icon-family'} size={18} color={isParent ? ds.color.action : ds.color.done} />
         </View>
-        <View style={styles.copyCol}>
-          <View style={styles.row}>
-            <Text {...koreanTextProps} maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.title}>
-              {keepAllChildren(title)}
-            </Text>
-            <Icon name="icon-chevron-right" size={24} color={isParent ? ds.color.action : ds.color.done} />
-          </View>
-          {/* N52: 320dp·150% 에서 "가족에게 받은 번호를 / 써요" → 끝 두 어절을 붙인다(읽기 이름은 위 accessibilityLabel 그대로) */}
-          <Text {...koreanTextProps} maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.sub}>
-            {keepAllChildren(keepTail(sub))}
-          </Text>
-        </View>
+        <Text {...koreanTextProps} maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.title}>
+          {keepAllChildren(title)}
+        </Text>
+        <Icon name="icon-chevron-right" size={20} color={isParent ? ds.color.action : ds.color.done} />
       </View>
+      {/* N52: 320dp·150% 에서 "가족에게 받은 번호를 / 써요" → 끝 두 어절을 붙인다(읽기 이름은 위 accessibilityLabel 그대로) */}
+      <Text {...koreanTextProps} maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.sub}>
+        {keepAllChildren(keepTail(sub))}
+      </Text>
     </Pressable>
   );
 }
@@ -59,20 +55,18 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: ds.color.action,
-    paddingTop: 14,
-    paddingBottom: 14,
-    paddingLeft: 14,
-    paddingRight: 14,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingLeft: 12,
+    paddingRight: 10,
     justifyContent: 'center',
     boxShadow: '0px 4px 16px rgba(38, 28, 20, 0.07)',
   },
   pressed: {transform: [{scale: 0.98}]},
-  outerRow: {flexDirection: 'row', alignItems: 'center', gap: 12},
-  medallion: {padding: 10, borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexShrink: 0},
+  medallion: {padding: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexShrink: 0},
   medallionParent: {backgroundColor: ds.color.actionSoft},
   medallionChild: {backgroundColor: ds.color.doneSoft},
-  copyCol: {flex: 1, minWidth: 0},
   row: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  title: {flex: 1, minWidth: 0, fontSize: 26, lineHeight: 33, fontWeight: 'bold', color: color.inkTitle},
-  sub: {fontSize: 20, lineHeight: 27, marginTop: 2, color: color.inkBody},
+  title: {flex: 1, minWidth: 0, fontSize: 26, lineHeight: 32, letterSpacing: -0.6, fontWeight: 'bold', color: color.inkTitle},
+  sub: {fontSize: 20, lineHeight: 26, marginTop: 4, color: color.inkBody},
 });
