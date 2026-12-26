@@ -118,14 +118,9 @@ export function GreetingStampCard({
             {subtitle}
           </Text>
         </View>
-        {picked ? (
-          <Animated.View testID={`${testID}-seal`} style={[styles.sealBadge, sealAnimStyle]}>
-            <Icon name="icon-check" size={20} color={ds.color.onAction} />
-          </Animated.View>
-        ) : null}
       </View>
 
-      {/* v3 총괄 보완 #2: 균등 풀폭 3행 레이아웃 · 미선택 행에 빈 라디오 원(○) 0건 · 선택 행에만 솔숲 도장 체크 */}
+      {/* v3 총괄 보완 #2 + L2: 균등 풀폭 3행 · 미선택 라디오 원(○) 0건 · 중복 헤더 체크 제거(선택 행 체크 + 확인 배너만 유지) */}
       <View style={styles.rows} testID={`${testID}-grid`}>
         {options.map(opt => {
           const active = opt.id === selectedId;
@@ -148,13 +143,13 @@ export function GreetingStampCard({
                 </Text>
               </View>
               {active ? (
-                <View
+                <Animated.View
                   testID={`${testID}-opt-${opt.id}-check`}
-                  style={styles.checkSeal}
+                  style={[styles.checkSeal, sealAnimStyle]}
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants">
                   <Icon name="icon-check" size={16} color={ds.color.onAction} />
-                </View>
+                </Animated.View>
               ) : null}
             </Pressable>
           );
@@ -201,16 +196,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
-  },
-  sealBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: ds.color.done,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    boxShadow: '0px 2px 6px rgba(45, 90, 61, 0.22)',
   },
   rows: {
     flexDirection: 'column',

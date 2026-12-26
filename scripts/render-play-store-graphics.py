@@ -1067,7 +1067,7 @@ def build_og_join(assets: dict[str, str]) -> str:
     .og-left { position: relative; z-index: 2; width: 320px; }
     .og-brand { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 14px; }
     .og-brand img { width: 32px; height: 32px; object-fit: contain; }
-    .og-brand span { font-size: 18px; font-weight: 900; color: var(--action); }
+    .og-brand-name { font-size: 18px; font-weight: 900; color: var(--action); }
     .og-badge { font-size: 11px; font-weight: 800; color: var(--done); background: var(--done-soft); padding: 3px 9px; border-radius: 999px; }
     .og-hook { font-size: 27px; line-height: 1.28; font-weight: 900; letter-spacing: -0.035em; color: var(--ink); }
     .og-hook .em { color: var(--action); }
@@ -1085,13 +1085,13 @@ def build_og_join(assets: dict[str, str]) -> str:
     .og-ai { margin-top: 2px; font-size: 8.5px; font-weight: 700; color: var(--ink-sub); text-align: center; }
     .og-placard {
       position: absolute; right: -10px; top: 8px;
-      background: var(--highlight); color: var(--ink); border-radius: 14px; padding: 7px 14px;
-      border: 1.5px solid var(--action);
-      box-shadow: 0 8px 20px -6px rgba(46, 28, 14, 0.22);
+      background: var(--done-soft); color: var(--ink); border-radius: 14px; padding: 7px 14px;
+      border: 1.5px solid var(--done);
+      box-shadow: 0 8px 20px -6px rgba(46, 28, 14, 0.16);
       transform: rotate(3deg);
     }
-    .og-placard-label { font-size: 9.5px; font-weight: 800; color: var(--action); display: block; }
-    .og-placard-val { font-size: 20px; font-weight: 900; line-height: 1.1; }
+    .og-placard-label { font-size: 9.5px; font-weight: 800; color: var(--done-ink); display: block; }
+    .og-placard-val { font-size: 20px; font-weight: 900; line-height: 1.1; color: var(--ink); }
     """
     body = f"""
     <div class="canvas">
@@ -1099,7 +1099,7 @@ def build_og_join(assets: dict[str, str]) -> str:
         <div class="og-left">
           <div class="og-brand">
             <img src="{assets['symbol']}" alt="" />
-            <span>가화만사성</span>
+            <span class="og-brand-name">가화만사성</span>
             <span class="og-badge">2주 가족 테스트</span>
           </div>
           <div class="og-hook">부모님과 전화,<br><span class="em">‘밥 먹었니’</span>로 끝나시나요?</div>

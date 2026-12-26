@@ -90,7 +90,7 @@ export function PolaroidPhotoCard({
         !embedded && (compactSpread ? styles.frameSpread : aspect === '16/10' ? styles.frameSlim : null),
         tiltOff ? styles.flat : styles.tilted,
       ]}>
-      <View style={styles.photoWrap}>
+      <View testID={`${testID}-ratio`} style={[styles.photoWrap, photoRatioStyle]}>
         <Image
           testID={testID}
           source={source}
@@ -98,7 +98,7 @@ export function PolaroidPhotoCard({
           accessible
           accessibilityRole="image"
           accessibilityLabel={alt}
-          style={[styles.photoBase, photoRatioStyle]}
+          style={styles.photoBase}
         />
         {glassChip ? (
           <View testID={`${testID}-chip`} style={[styles.glassChip, compactSpread ? styles.glassChipSpread : null]}>
@@ -168,13 +168,14 @@ const styles = StyleSheet.create({
   },
   photoWrap: {
     position: 'relative',
-    alignSelf: 'stretch',
+    width: '100%',
     borderRadius: 10,
     overflow: 'hidden',
     backgroundColor: ds.color.paperSoft,
   },
   photoBase: {
     width: '100%',
+    height: '100%',
   },
   photo4x3: {
     aspectRatio: 4 / 3,

@@ -90,7 +90,8 @@ describe('1. 시니어 200% 초고배율 & 소형 화면(360×640 / 320×640) �
         expect(StyleSheet.flatten(grid.props.style).flexDirection).toBe('column');
 
         fireEvent.press(screen.getByTestId('stress-stamp-opt-tired'));
-        expect(screen.getByTestId('stress-stamp-seal')).toBeTruthy();
+        expect(screen.queryByTestId('stress-stamp-seal', {includeHiddenElements: true})).toBeNull();
+        expect(screen.getByTestId('stress-stamp-opt-tired-check', {includeHiddenElements: true})).toBeTruthy();
         expect(screen.getByTestId('stress-stamp-confirm')).toBeTruthy();
         unmount();
       } finally {
