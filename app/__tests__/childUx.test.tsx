@@ -619,16 +619,15 @@ describe('AC-01 C6 곧 유료 시트', () => {
     const sheet = await openPaid(api);
     expect(within(sheet).getByText('우리 집 영구 보관함 · 월간 가족 앨범')).toBeTruthy();
     expect(within(sheet).getByText('가족 한 분이 후원하시면 온 가족이 함께 쓰고, 부모님 화면은 언제나 무료예요')).toBeTruthy();
-    expect(within(sheet).getByText('부모님 화면은 평생 0원 · 광고와 결제창이 절대 뜨지 않아요')).toBeTruthy();
+    expect(within(sheet).getByText(/부모님은 기본 이용 무료예요/)).toBeTruthy();
     expect(within(sheet).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
     expect(within(sheet).getByText('월간 PDF 가족 앨범')).toBeTruthy();
     expect(within(sheet).getByText('31일이 지나기 전에 원하시는 사진과 음성은 누구나 무료로 휴대폰에 직접 저장하실 수 있어요')).toBeTruthy();
     expect(within(sheet).getByText('지금은 결제되지 않아요. 관심만 정중히 기록해요')).toBeTruthy();
-    expect(within(sheet).getByText('예상 후원가 (결제 강요 없음 · 사전 수요 확인)')).toBeTruthy();
-    expect(within(sheet).getByText(/^한 달 .+원$/)).toBeTruthy();
-    expect(within(sheet).getByText(/^일 년 .+원$/)).toBeTruthy();
-    expect(within(sheet).getByText(/^초기 가족 얼리버드 일 년 .+원$/)).toBeTruthy();
-    expect(within(sheet).getByText(/^선물 이용권 .+원$/)).toBeTruthy();
+    expect(within(sheet).getByText('예정 가격 · 지금은 결제되지 않아요')).toBeTruthy();
+    expect(within(sheet).getByText('한 달 3,900원')).toBeTruthy();
+    expect(within(sheet).getByText('일 년 34,900원')).toBeTruthy();
+    expect(within(sheet).getByText('선물 이용권 3,900원')).toBeTruthy();
     expect(within(sheet).getByText('한 분만 시작하면 부모님과 형제·자매가 함께 쓸 수 있어요')).toBeTruthy();
     expect(within(sheet).getByRole('button', {name: '무료로 계속하기'})).toBeTruthy();
     expect(within(sheet).queryAllByRole('radio')).toHaveLength(0); // 고르기 없음

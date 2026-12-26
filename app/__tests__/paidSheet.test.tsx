@@ -38,8 +38,9 @@ describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', ()
 
       const sheet = screen.getByTestId('paid-sheet');
       const promise = within(sheet).getByTestId('paid-parent-promise');
-      expect(within(promise).getByText('부모님 화면 영구 무료 약속')).toBeTruthy();
-      expect(within(promise).getByText('부모님 화면은 평생 0원 · 광고와 결제창이 절대 뜨지 않아요')).toBeTruthy();
+      expect(within(promise).getByText('자녀 1구독 · 온 가족 함께 이용')).toBeTruthy();
+      expect(within(promise).getByText(/부모님은 기본 이용 무료예요/)).toBeTruthy();
+      expect(within(promise).getByText(/자녀 1구독 시 부모님·형제 무료 포함/)).toBeTruthy();
 
       const vault = within(sheet).getByTestId('paid-benefit-vault');
       expect(within(vault).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
@@ -49,7 +50,7 @@ describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', ()
       expect(within(album).getByText('월간 PDF 가족 앨범')).toBeTruthy();
       expect(within(album).getByText(/인쇄하고 소장할 수 있는 월간 가족 앨범/)).toBeTruthy();
 
-      // Studio OS v5.5 Wave 6: 월간 PDF 가족 앨범 실물 스프레드 미니 견본 (순수 RN + tokens-v5)
+      // 월간 PDF 가족 앨범 실물 스프레드 미니 견본 (순수 RN + tokens-v5)
       const sample = within(sheet).getByTestId('paid-album-sample');
       expect(within(sample).getByText('견본 미리보기 · 소장용 PDF')).toBeTruthy();
       expect(within(sample).getByText('우리 집 12월호')).toBeTruthy();
@@ -70,15 +71,14 @@ describe('Studio OS v5 Wave 3 Stage 2: 자녀 전용 PaidSheet 리마스터', ()
 
       const prices = within(sheet).getByTestId('paid-prices');
       expect(PAID_PRICES).toEqual({
-        monthly: '4,900원',
-        yearly: '39,000원',
-        earlyBirdYearly: '29,000원',
-        gift: '39,000원',
+        monthly: '3,900원',
+        yearly: '34,900원',
+        gift: '3,900원',
       });
-      expect(within(prices).getByText('한 달 4,900원')).toBeTruthy();
-      expect(within(prices).getByText('일 년 39,000원')).toBeTruthy();
-      expect(within(prices).getByText('초기 가족 얼리버드 일 년 29,000원')).toBeTruthy();
-      expect(within(prices).getByText('선물 이용권 39,000원')).toBeTruthy();
+      expect(within(prices).getByText('예정 가격 · 지금은 결제되지 않아요')).toBeTruthy();
+      expect(within(prices).getByText('한 달 3,900원')).toBeTruthy();
+      expect(within(prices).getByText('일 년 34,900원')).toBeTruthy();
+      expect(within(prices).getByText('선물 이용권 3,900원')).toBeTruthy();
       expect(within(sheet).queryAllByRole('radio')).toHaveLength(0);
     } finally {
       winSpy.mockRestore();

@@ -74,16 +74,20 @@ export function ExpiryVaultBanner({
 const styles = StyleSheet.create({
   wrap: {
     alignSelf: 'stretch',
-    marginBottom: 16,
+    marginBottom: 10,
   },
   card: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.noticeSoft,
     borderWidth: 1.5,
+    borderBottomWidth: ds.tactile.buttonLip.child,
     borderColor: ds.color.line,
-    borderRadius: ds.radius.row,
-    padding: 16,
-    gap: 10,
+    borderBottomColor: ds.color.cardLip,
+    borderRadius: ds.radius.row + 8,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 6,
+    boxShadow: ds.tactile.surfaceElevation.e1,
   },
   badge: {
     alignSelf: 'flex-start',
@@ -93,10 +97,10 @@ const styles = StyleSheet.create({
     backgroundColor: ds.color.doneSoft,
     borderRadius: ds.radius.row,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
   copyGroup: {
     alignSelf: 'stretch',
-    gap: 6,
+    gap: 4,
   },
 });

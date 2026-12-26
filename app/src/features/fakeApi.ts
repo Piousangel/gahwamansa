@@ -29,6 +29,7 @@ import {pairShort} from '../lib/childFormat';
 import {isFeatureOn} from '../lib/features';
 import type {PassOnKey, SavePassOnResult, SaveRecallResult} from '../api/contract/fiveSteps';
 import {fakeRecallFor} from './fakeRecallOptions';
+import {GAHWA_CONTENT_PACK, getChildOpenerForChoice} from '../shared/gahwaContentPack';
 
 const FAIL_CODES: Record<string, FailReason> = {
   '000000': 'used', '111111': 'expired', '222222': 'rate_limited', '333333': 'busy',
@@ -115,6 +116,8 @@ export type FakeOptions = {
   failVoiceReply?: number; // saveParentVoiceReply·getChildVoiceReplies 처음 N번 오프라인 실패
   failMediaUpload?: number; // uploadFamilyMedia 처음 N번 오프라인 실패
   signedUrls?: Record<string, string>; // getFamilyMediaUrl 테스트용 서명 주소 재정의
+  /** 로컬/데모 실구동용 리치 시드(30일 JSON + 가족 사진·음성 편지 + 어르신 음성 답장 + 7일 기록, 운영/Staging DB 무접촉) */
+  demoSeed?: boolean;
 };
 export type FakeParent = {
   parentId?: string;
@@ -131,6 +134,96 @@ export type FakeParent = {
 const FAKE_CARE: Record<string, string> = {봄: '봄꽃 길 같이 걷기', 가을: '가을 산 같이 걷기', '시장 구경': '가까운 시장 같이 구경 가기'};
 const consentNum = (v: string | null) => (v && /^v\d+$/.test(v) ? Number(v.slice(1)) : 0);
 const todayKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const kstOffsetYmd = (daysAgo: number) => new Date(Date.now() + 9 * 3600e3 - daysAgo * 86400e3).toISOString().slice(0, 10);
+
+function buildRichDemoOptions(given: FakeOptions): FakeOptions {
+  if (!given.demoSeed) {
+    return given;
+  }
+  const q1 = GAHWA_CONTENT_PACK.dailyMemoryQuestions[0];
+  const q1Choice = q1.choices[1] ?? q1.choices[0];
+  const q1Opener = getChildOpenerForChoice(q1.id, q1Choice.choiceId);
+  const nowIso = new Date().toISOString();
+  const demoHistory: HistoryItem[] = GAHWA_CONTENT_PACK.dailyMemoryQuestions.slice(0, 7).map((q, idx) => {
+    const chA = q.choices[0];
+    const chB = q.choices[1] ?? q.choices[0];
+    const picked = idx % 2 === 0 ? chB : chA;
+    return {
+      answeredDate: kstOffsetYmd(idx),
+      promptShort: pairShort(chA.label, chB.label),
+      optionA: chA.label,
+      optionB: chB.label,
+      choiceLabel: picked.label,
+    };
+  });
+  const demoMonth: MonthItem[] = demoHistory.map((it, idx) => {
+    const q = GAHWA_CONTENT_PACK.dailyMemoryQuestions[idx];
+    const ch = q.choices.find(c => c.label === it.choiceLabel) ?? q.choices[0];
+    const opener = getChildOpenerForChoice(q.id, ch.choiceId);
+    return {...it, care: opener?.followUpHint ?? null};
+  });
+  const demoParentDays: HistoryDay[] = demoHistory.map((it, idx) => {
+    const q = GAHWA_CONTENT_PACK.dailyMemoryQuestions[idx];
+    return {
+      session_date: it.answeredDate,
+      day_index: idx + 1,
+      completed: true,
+      choice_label: it.choiceLabel,
+      photo: {
+        caption: q.themeTag,
+        image_url: `bundled://day-${(idx % 3) + 1}`,
+        keyword: it.choiceLabel,
+      },
+      question: {
+        option_a: it.optionA ?? q.choices[0].label,
+        option_b: it.optionB ?? (q.choices[1] ?? q.choices[0]).label,
+        prompt: q.question,
+      },
+    };
+  });
+  return {
+    linked: true,
+    consented: true,
+    consentVersion: 'v6',
+    who: 'none',
+    parentTitle: '어머니',
+    childFamily: true,
+    childLinked: true,
+    latest: {
+      prompt: q1.question,
+      choiceLabel: q1Choice.label,
+      answeredDate: todayKst(),
+    },
+    starter: q1Opener?.callOpenerChip ?? null,
+    history: demoHistory,
+    month: demoMonth,
+    parentDays: demoParentDays,
+    weekDone: [0, 1, 2, 3, 4],
+    familyLetters: [
+      {
+        id: 'demo-letter-1',
+        messageKey: 'warm_day',
+        photoPath: 'bundled://day-1',
+        voicePath: 'bundled://demo-voice',
+        voiceDurationMs: 12000,
+        sentAt: nowIso,
+        readAt: null,
+      },
+    ],
+    voiceReplies: [
+      {
+        id: 'demo-voice-reply-1',
+        parentId: 'parent-1',
+        parentTitle: '어머니',
+        sessionDate: todayKst(),
+        voicePath: 'bundled://demo-reply',
+        durationMs: 14000,
+        sentAt: nowIso,
+      },
+    ],
+    ...given,
+  };
+}
 
 export type FakeDevHooks = {
   resetToday(): void;
@@ -140,7 +233,8 @@ export type FakeDevHooks = {
 };
 
 // in-memory 가짜 구현. '123456' 만 성공, 위 표의 코드는 각 reason, 나머지는 invalid.
-export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHooks} {
+export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevHooks} {
+  const opts = buildRichDemoOptions(rawOpts);
   let answered: 'A' | 'B' | null = opts.answeredChoice ?? null;
   const steps = new Set<StepName>(opts.completedSteps ?? []);
   // 서버 완료 판정(0061·0067): 옛 3단계가 모두 있고, 4단계(course_len 4)면 ②까지, 5단계(course_len 5)면 ②·⑤까지 있어야 완료.
@@ -277,6 +371,9 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       }
       if (r === 'ok') {
         emailVerified = true; // 로그인한 자녀
+        if (opts.demoSeed) {
+          who = 'child';
+        }
       }
       return r;
     },
@@ -406,6 +503,9 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
         }
         usedBy = me;
         linked = true;
+        if (opts.demoSeed) {
+          who = 'parent';
+        }
         if (childFamily) {
           childLinked = true;
         }
@@ -512,6 +612,12 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       }
       const idx = (contentDay - 1) % FAKE_CONTENT.length;
       const c = FAKE_CONTENT[idx];
+      const packQ = opts.demoSeed ? GAHWA_CONTENT_PACK.dailyMemoryQuestions[(contentDay - 1) % GAHWA_CONTENT_PACK.dailyMemoryQuestions.length] : null;
+      const photoUrl = opts.realImage
+        ? `https://example.test/day-${idx + 1}.jpg`
+        : opts.demoSeed
+          ? `bundled://day-${(idx % 3) + 1}`
+          : `pending://day-${idx + 1}`;
       // 5단계 칸(0061): 새 서버는 스위치와 상관없이 늘 준다. 보기는 라이터 CSV(fakeRecallOptions)
       const five = supported
         ? {
@@ -524,8 +630,20 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
         : {};
       return {
         day_index: idx + 1,
-        photo: {caption: c.caption, image_url: opts.realImage ? `https://example.test/day-${idx + 1}.jpg` : `pending://day-${idx + 1}`, keyword: c.keyword, recall_questions: c.recall},
-        question: opts.questionNull ? null : {id: `q-${idx + 1}`, option_a: c.a, option_b: c.b, prompt: opts.promptNull ? null : c.prompt},
+        photo: {
+          caption: packQ ? packQ.themeTag : c.caption,
+          image_url: photoUrl,
+          keyword: packQ ? packQ.choices[0].label : c.keyword,
+          recall_questions: packQ ? [packQ.subPrompt] : c.recall,
+        },
+        question: opts.questionNull
+          ? null
+          : {
+              id: packQ ? packQ.id : `q-${idx + 1}`,
+              option_a: packQ ? packQ.choices[0].label : c.a,
+              option_b: packQ ? (packQ.choices[1] ?? packQ.choices[0]).label : c.b,
+              prompt: opts.promptNull ? null : packQ ? packQ.question : c.prompt,
+            },
         answered_choice: linked ? answered : null,
         consented: linked && consented,
         completed_steps: linked ? [...steps] : [],
@@ -877,6 +995,9 @@ export function createFakeApi(opts: FakeOptions = {}): Api & {__dev: FakeDevHook
       return {path: `11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/${objId}.${ext}`};
     },
     async getFamilyMediaUrl(path): Promise<string | null> {
+      if (path.startsWith('bundled://')) {
+        return path;
+      }
       if (!isFamilyPhotoPath(path) && !isFamilyVoicePath(path)) {
         return null;
       }

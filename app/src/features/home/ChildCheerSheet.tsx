@@ -54,6 +54,10 @@ export type ChildCheerSheetProps = {
   onClose: () => void;
   onSelectTextCheer: (key: (typeof CHILD_CHEER_KEYS)[number]) => void;
   returnFocusRef: RefObject<unknown>;
+  /** 초기 선택 탭 (기본 'text', 10초 사진·목소리 보내기 및 대화 소재 넣기에서 'photo'/'voice' 지정) */
+  initialTab?: CheerSheetTab;
+  /** 목소리 탭 상단에 띄울 맞춤 대화 소재 대본 */
+  voiceScriptPrompt?: string | null;
   testID?: string;
 };
 
@@ -64,6 +68,8 @@ export function ChildCheerSheet({
   onClose,
   onSelectTextCheer,
   returnFocusRef,
+  initialTab = 'text',
+  voiceScriptPrompt = null,
   testID = 'sheet',
 }: ChildCheerSheetProps) {
   const {show} = useToast();
@@ -159,7 +165,7 @@ export function ChildCheerSheet({
       inFlightUriRef.current = null;
       startingRef.current = false;
       stoppingRef.current = false;
-      setTab('text');
+      setTab(initialTab);
       setCaption('love_you');
       setTargetId(targetsRef.current[0]?.parentId ?? '');
       setPhoto(null);
@@ -171,7 +177,7 @@ export function ChildCheerSheet({
     } else if (!visible && wasVisible) {
       cleanupTempMedia().catch(() => {});
     }
-  }, [visible, cleanupTempMedia]);
+  }, [visible, initialTab, cleanupTempMedia]);
 
   // H-2: targets 목록 변경에 따른 targetId 보정은 시트 상태를 초기화하지 않고 별도로 처리한다
   useEffect(() => {
@@ -504,6 +510,14 @@ export function ChildCheerSheet({
 
         {tab === 'voice' ? (
           <View style={styles.pane} testID="cheer-tab-panel-voice">
+            {voiceScriptPrompt ? (
+              <View style={styles.scriptBox} testID="cheer-voice-script">
+                <Text role="sub" tone="done">
+                  {c.home.voice_script_label}
+                </Text>
+                <Text role="body">{`“${voiceScriptPrompt}”`}</Text>
+              </View>
+            ) : null}
             <Text role="sub" tone="muted">
               {l.voice_hint}
             </Text>
@@ -605,5 +619,15 @@ const styles = StyleSheet.create({
     borderRadius: ds.radius.row,
     paddingVertical: 10,
     paddingHorizontal: 14,
+  },
+  scriptBox: {
+    alignSelf: 'stretch',
+    backgroundColor: ds.color.doneSoft,
+    borderRadius: ds.radius.row,
+    borderWidth: 1.5,
+    borderColor: ds.color.doneInk,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 4,
   },
 });

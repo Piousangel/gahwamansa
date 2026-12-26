@@ -11,6 +11,7 @@ import {keepTail} from '../../lib/keepTail';
 import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
 import {Icon} from '../../ui/assets/icons';
+import {resolveBundledPhotoSource} from '../../ui/assets/bundledPhotos';
 import {color, layout, radius, shadow} from '../../ui/tokens';
 import {appCopy, copy, type Message} from '../../copy/copy';
 import {pairShort} from '../../lib/childFormat';
@@ -161,14 +162,15 @@ function DayCard({day, onPress, stack}: {day: HistoryDay; onPress: () => void; s
 
 function DayThumb({day}: {day: HistoryDay}) {
   const [failed, setFailed] = useState(false);
+  const src = resolveBundledPhotoSource(day.photo.image_url);
   return (
     <View style={styles.thumb} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {failed || day.photo.image_url.startsWith('pending://') ? (
+      {failed || !src ? (
         <View style={[styles.thumbImg, styles.pending]}>
           <Icon name="icon-photo" size={28} color={color.inkSub} />
         </View>
       ) : (
-        <Image source={{uri: day.photo.image_url}} style={styles.thumbImg} onError={() => setFailed(true)} />
+        <Image source={src} style={styles.thumbImg} onError={() => setFailed(true)} />
       )}
     </View>
   );

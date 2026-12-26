@@ -15,6 +15,7 @@ import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {useAnswerHistory, useApi} from '../../shared/useChildData';
 import {PaidSheet} from './PaidSheet';
 import {ExpiryVaultBanner} from './ExpiryVaultBanner';
+import {MonthlyGazettePreviewCard, MonthlyGazetteSheet, type GazetteStoryCut} from './MonthlyGazetteSheet';
 import {evaluateExpiryVaultBanner, resolveExpiryCandidateFromHistory} from '../../shared/expiryVaultBanner';
 import {track} from '../track';
 import {keepTail} from '../../lib/keepTail';
@@ -76,7 +77,8 @@ export function ChildReport(props?: ChildReportProps) {
   const anyShared = list.length === 0 || list.some(x => x.shared);
   const api = useApi();
   const [paidOpen, setPaidOpen] = useState(false);
-  const [paidOrigin, setPaidOrigin] = useState<'topic' | 'expiry'>('topic');
+  const [paidOrigin, setPaidOrigin] = useState<'topic' | 'expiry' | 'gazette'>('topic');
+  const [gazetteOpen, setGazetteOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [weeklyMounted, setWeeklyMounted] = useState(false);
   const openWeekly = () => {
@@ -85,6 +87,7 @@ export function ChildReport(props?: ChildReportProps) {
   };
   const topicRef = useRef<React.ComponentRef<typeof View>>(null);
   const expiryButtonRef = useRef<ButtonHandle | null>(null);
+  const gazetteButtonRef = useRef<ButtonHandle | null>(null);
   const weeklyButton = useRef<ButtonHandle | null>(null);
   const openPaidFromTopic = useCallback(() => {
     setPaidOrigin('topic');
@@ -94,6 +97,26 @@ export function ChildReport(props?: ChildReportProps) {
     setPaidOrigin('expiry');
     setPaidOpen(true);
   }, []);
+  const openPaidFromGazette = useCallback(() => {
+    setPaidOrigin('gazette');
+    setPaidOpen(true);
+  }, []);
+  const gazetteCuts = useMemo<GazetteStoryCut[]>(() => {
+    const items = list.flatMap(parent => (parent.shared ? parent.items : [])).slice(0, 4);
+    if (items.length === 0) {
+      return [
+        {key: 'default-1', dateLabel: '이번 달', title: '우리 집 가족 이야기', quote: copy.paid.album_sample_left_quote, photoIndex: 0},
+        {key: 'default-2', dateLabel: '가족 편지', title: '따뜻한 한마디', quote: copy.paid.album_sample_right_letter, photoIndex: 1},
+      ];
+    }
+    return items.map((it, idx) => ({
+      key: `${it.answeredDate}-${idx}`,
+      dateLabel: formatAnswerDate(it.answeredDate),
+      title: it.choiceLabel,
+      quote: it.promptShort,
+      photoIndex: idx % 3,
+    }));
+  }, [list]);
   const weeklyCardOn = useSyncExternalStore(subscribeFeatures, () => isFeatureOn('weeklyAlbumCard'), () => isFeatureOn('weeklyAlbumCard'));
   const weeklyCard = useMemo(() => buildWeeklyAlbumCard(weeklySourcesFromHistory(list)), [list]);
   const expiryBanner = useMemo(() => {
@@ -208,6 +231,18 @@ export function ChildReport(props?: ChildReportProps) {
         {body}
         {/* AC-01: 가족 영구 보관함 · 월간 앨범 행('곧 유료' 배지, AC-09)을 누르면 C6 영구 보관함 시트. 목록이면 접힘 마지막 단위 안에 둔다 */}
         {showList ? null : topicRow}
+        {/* B-5 월간 가족 소식지 PDF 미리보기 진입(child-past-fold 밖 배치로 접힘·R-22 보존) */}
+        {showTopic && showList ? (
+          <View style={styles.gazetteWrap}>
+            <MonthlyGazettePreviewCard
+              testID="child-past-gazette-entry"
+              issueTitle={copy.paid.album_sample_issue}
+              storyCount={list.reduce((sum, x) => sum + (x.shared ? x.items.length : 0), 0)}
+              buttonRef={gazetteButtonRef}
+              onOpen={() => setGazetteOpen(true)}
+            />
+          </View>
+        ) : null}
         {/* B안 Phase B4-A: 9:16 주간 가족 앨범 공유 카드 진입(child-past-fold 밖 배치로 기존 접힘 단위·R-22 구조 100% 보존) */}
         {weeklyCardOn && showTopic ? (
           <WeeklyAlbumEntry testID="child-past-weekly-entry" buttonRef={weeklyButton} onOpen={openWeekly} />
@@ -217,7 +252,15 @@ export function ChildReport(props?: ChildReportProps) {
         api={api}
         visible={paidOpen}
         onClose={() => setPaidOpen(false)}
-        returnFocusRef={paidOrigin === 'expiry' ? expiryButtonRef : topicRef}
+        returnFocusRef={paidOrigin === 'expiry' ? expiryButtonRef : paidOrigin === 'gazette' ? gazetteButtonRef : topicRef}
+      />
+      <MonthlyGazetteSheet
+        visible={gazetteOpen}
+        issueTitle={copy.paid.album_sample_issue}
+        cuts={gazetteCuts}
+        onClose={() => setGazetteOpen(false)}
+        onOpenPaid={openPaidFromGazette}
+        returnFocusRef={gazetteButtonRef}
       />
       {weeklyMounted ? (
         <WeeklyAlbumCardSheet visible={weeklyOpen} card={weeklyCard} onClose={() => setWeeklyOpen(false)} returnFocusRef={weeklyButton} />
@@ -290,9 +333,10 @@ const styles = StyleSheet.create({
   empty: {alignItems: 'center', gap: 8, paddingVertical: 32},
   unitGap: {paddingTop: UNIT_GAP},
   rowGap: {paddingTop: ROW_GAP},
-  row: {gap: 8, backgroundColor: ds.color.card, borderRadius: ds.radius.childCard, paddingTop: 14, paddingBottom: 16, paddingHorizontal: CARD_PAD_X},
-  topic: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.card, padding: 16, marginTop: 8, minHeight: ds.touch.child.min},
+  row: {gap: 8, backgroundColor: ds.color.card, borderRadius: ds.radius.childCard + 8, borderWidth: 1.5, borderBottomWidth: ds.tactile.buttonLip.child, borderColor: ds.color.paperEdge, borderBottomColor: ds.color.cardLip, paddingTop: 14, paddingBottom: 16, paddingHorizontal: CARD_PAD_X, boxShadow: ds.tactile.surfaceElevation.e1},
+  topic: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.card + 8, borderWidth: 1.5, borderBottomWidth: 3.5, borderColor: ds.color.line, borderBottomColor: ds.color.cardLip, padding: 16, marginTop: 8, minHeight: ds.touch.child.min},
   topicLabel: {flexGrow: 1, flexShrink: 1, flexBasis: 140},
   topicPressed: {backgroundColor: ds.color.actionSoft},
   badge: {backgroundColor: ds.color.noticeSoft, borderRadius: ds.radius.chip, paddingHorizontal: 10, paddingVertical: 2},
+  gazetteWrap: {marginTop: 12, alignSelf: 'stretch'},
 });

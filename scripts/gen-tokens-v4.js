@@ -267,6 +267,22 @@ function build(src) {
     // v5(11-20): 그림자 2단(시트·대화상자, 나머지는 테두리로)·덮개 배경·선 두께·팻말·브랜드 심볼
     shadow: {sheet: rnShadow(need(src.shadow.sheet?.css, 'shadow.sheet.css')), dialog: rnShadow(need(src.shadow.dialog?.css, 'shadow.dialog.css'))},
     scrim: rnColor(need(src.shadow.scrim, 'shadow.scrim')),
+    // v5.1 3D 촉각 확장 토큰(12-27 스프린트): 버튼 립·눌림 깊이·3단 그림자·글래스 칩·상단 하이라이트
+    ...(src.tactile
+      ? {
+          tactile: {
+            buttonLip: {elder: need(src.tactile.buttonLip?.elder, 'tactile.buttonLip.elder'), child: need(src.tactile.buttonLip?.child, 'tactile.buttonLip.child')},
+            pressDepth: {elder: need(src.tactile.pressDepth?.elder, 'tactile.pressDepth.elder'), child: need(src.tactile.pressDepth?.child, 'tactile.pressDepth.child')},
+            surfaceElevation: {
+              e1: rnShadow(need(src.tactile.surfaceElevation?.e1, 'tactile.surfaceElevation.e1')),
+              e2: rnShadow(need(src.tactile.surfaceElevation?.e2, 'tactile.surfaceElevation.e2')),
+              e3: rnShadow(need(src.tactile.surfaceElevation?.e3, 'tactile.surfaceElevation.e3')),
+            },
+            glassChipBg: rnColor(need(src.tactile.glassChipBg, 'tactile.glassChipBg')),
+            specularTop: rnColor(need(src.tactile.specularTop, 'tactile.specularTop')),
+          },
+        }
+      : {}),
     line: Object.fromEntries(Object.entries(need(src.line, 'line')).filter(([k]) => k !== 'note')),
     sign: buildSign(src),
     brand: {symbol: need(src.brand?.symbol?.value, 'brand.symbol.value'), symbolInk: need(src.brand?.symbol?.ink, 'brand.symbol.ink')},

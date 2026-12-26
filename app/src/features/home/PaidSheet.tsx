@@ -14,13 +14,12 @@ import type {Api} from '../types';
 
 const t = copy.paid;
 
-// 예상 후원가 (Painted-Door 사전 수요 확인 전용 — 실제 결제 SDK·자동결제 연동 0건).
-// FamilyAlbum · Locket · 토스 시니어 대조 명세(Studio OS v5 Wave 3): 월 4,900원 · 연 39,000원(초기 가족 얼리버드 연 29,000원) · 선물 이용권 39,000원.
+// O-10 정본 예정 가격 (Painted-Door 사전 수요 확인 전용 — 실제 결제 SDK·자동결제 연동 0건).
+// origin/main & 03-GAHWA-FAMILY-VALUE-PRD 정본 예정가: 월 3,900원 · 연 34,900원 · 선물 이용권 3,900원.
 export const PAID_PRICES = {
-  monthly: '4,900원',
-  yearly: '39,000원',
-  earlyBirdYearly: '29,000원',
-  gift: '39,000원',
+  monthly: '3,900원',
+  yearly: '34,900원',
+  gift: '3,900원',
 } as const;
 
 // 계측은 기다리지 않고 실패해도 화면은 그대로(course/track 과 같은 규칙, 기능 간 import 금지라 여기 둔다)
@@ -163,7 +162,7 @@ export function PaidSheet({
           </View>
         }>
         <View testID="paid-content" style={[styles.content, tightVertical ? styles.contentCompact : null]}>
-          {/* ① 최상단 비대칭 신뢰 약속: 부모님 화면 평생 0원 · 무광고 · 무결제창 */}
+          {/* ① 최상단 법무 안전 가족 약속: 부모님은 기본 이용 무료 · 자녀 1구독 시 부모님·형제 무료 포함(구독 유지 기간 중) */}
           <View testID="paid-parent-promise" style={[styles.promiseBox, compact ? styles.cardCompact : null]} accessible>
             <View style={styles.promiseHead}>
               {compact ? null : (
@@ -173,14 +172,14 @@ export function PaidSheet({
               )}
               <View style={styles.flexText}>
                 <Text role="sub" tone="done">
-                  {t.parent_promise_badge}
+                  {t.family_free_badge}
                 </Text>
               </View>
             </View>
-            <Text role="bodyLg">{keepTail(t.parent_promise)}</Text>
+            <Text role="body">{keepTail(t.family_free_promise)}</Text>
           </View>
 
-          {/* ② 핵심 지갑 가치 2가지: 영구 보관함 + 월간 PDF 가족 앨범 & 실물 펼침면 미니 견본 */}
+          {/* ② 핵심 지갑 가치 2가지 + 미니 소식지 펼침면 견본 */}
           <View testID="paid-benefits" style={[styles.benefits, compact ? styles.benefitsCompact : null]}>
             <View
               testID="paid-benefit-vault"
@@ -188,11 +187,11 @@ export function PaidSheet({
               accessible>
               {compact ? null : (
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Icon name="icon-speaker" size={22} color={ds.color.info} />
+                  <Icon name="icon-speaker" size={20} color={ds.color.info} />
                 </View>
               )}
               <View style={compact ? styles.fullText : styles.flexText}>
-                <Text role="bodyLg">{keepTail(t.benefit_vault_title)}</Text>
+                <Text role="body">{keepTail(t.benefit_vault_title)}</Text>
                 <Text role="sub" tone="muted">
                   {keepTail(t.benefit_vault_body)}
                 </Text>
@@ -205,18 +204,18 @@ export function PaidSheet({
               accessible>
               {compact ? null : (
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Icon name="icon-photo" size={22} color={ds.color.info} />
+                  <Icon name="icon-photo" size={20} color={ds.color.info} />
                 </View>
               )}
               <View style={compact ? styles.fullText : styles.flexText}>
-                <Text role="bodyLg">{keepTail(t.benefit_album_title)}</Text>
+                <Text role="body">{keepTail(t.benefit_album_title)}</Text>
                 <Text role="sub" tone="muted">
                   {keepTail(t.benefit_album_body)}
                 </Text>
               </View>
             </View>
 
-            {/* Studio OS v5.5 Wave 6 Stage 2: 비강요형 월간 PDF 가족 앨범 실물 스프레드 미니 견본 (순수 RN + tokens-v5) */}
+            {/* 월간 PDF 가족 앨범 실물 스프레드 미니 견본 (순수 RN + tokens-v5) */}
             <View
               testID="paid-album-sample"
               style={[styles.albumSample, compact ? styles.cardCompact : null]}
@@ -307,40 +306,36 @@ export function PaidSheet({
             </View>
           </View>
 
-          {/* ③ 인질극 0% 무료 수동 저장 보장 */}
+          {/* ③ O-10 정본 예정 가격 (고르기/결제 없음 — 사전 수요 확인) */}
+          <View testID="paid-prices" style={[styles.prices, compact ? styles.cardCompact : null]} accessible>
+            <Text role="sub" tone="muted">
+              {t.price_planned_label}
+            </Text>
+            <View style={compact ? styles.priceCol : styles.priceRow}>
+              <Text role="body">{price(t.plan_month, PAID_PRICES.monthly)}</Text>
+              <Text role="body">{price(t.plan_year, PAID_PRICES.yearly)}</Text>
+              <Text role="body">{price(t.plan_gift, PAID_PRICES.gift)}</Text>
+            </View>
+            <Text role="sub" tone="muted">
+              {keepTail(t.plan_gift_sub)}
+            </Text>
+          </View>
+
+          {/* ④ 인질극 0% 무료 수동 저장 보장 */}
           <View
             testID="paid-free-save"
             style={[styles.freeSaveBox, compact ? styles.col : null, compact ? styles.cardCompact : null]}
             accessible>
             {compact ? null : (
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Icon name="icon-info" size={20} color={ds.color.info} />
+                <Icon name="icon-info" size={18} color={ds.color.info} />
               </View>
             )}
             <View style={compact ? styles.fullText : styles.flexText}>
-              <Text role="body">{keepTail(t.free_save_title)}</Text>
               <Text role="sub" tone="muted">
                 {keepTail(t.free_save_body)}
               </Text>
             </View>
-          </View>
-
-          {/* ④ 투명한 예상 후원가 (고르기/결제 없음 — 사전 수요 확인) */}
-          <View testID="paid-prices" style={[styles.prices, compact ? styles.cardCompact : null]} accessible>
-            <Text role="sub" tone="muted">
-              {t.price_label}
-            </Text>
-            <Text role="body">{price(t.plan_month, PAID_PRICES.monthly)}</Text>
-            <Text role="body">{price(t.plan_year, PAID_PRICES.yearly)}</Text>
-            <View testID="paid-early-bird" style={styles.earlyBird}>
-              <Text role="body" tone="done">
-                {price(t.plan_early_bird, PAID_PRICES.earlyBirdYearly)}
-              </Text>
-            </View>
-            <Text role="body">{price(t.plan_gift, PAID_PRICES.gift)}</Text>
-            <Text role="sub" tone="muted">
-              {keepTail(t.plan_gift_sub)}
-            </Text>
           </View>
 
           <Text testID="paid-notice" role="sub" tone="muted">
@@ -355,31 +350,34 @@ export function PaidSheet({
 const styles = StyleSheet.create({
   content: {
     alignSelf: 'stretch',
-    gap: 12,
+    gap: 8,
   },
   contentCompact: {
-    gap: 10,
+    gap: 8,
     paddingBottom: 4,
   },
   footerActions: {
     alignSelf: 'stretch',
-    gap: 10,
+    gap: 8,
   },
   footerActionsCompact: {
-    gap: 8,
+    gap: 6,
   },
   promiseBox: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.doneSoft,
-    borderWidth: 1.5,
+    borderWidth: 2,
+    borderBottomWidth: ds.tactile.buttonLip.child,
     borderColor: ds.color.doneInk,
-    borderRadius: ds.radius.row,
-    padding: 14,
-    gap: 6,
+    borderBottomColor: ds.color.doneLip,
+    borderRadius: ds.radius.row + 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
   },
   cardCompact: {
-    padding: 12,
-    gap: 8,
+    padding: 10,
+    gap: 6,
   },
   promiseHead: {
     flexDirection: 'row',
@@ -388,10 +386,10 @@ const styles = StyleSheet.create({
   },
   benefits: {
     alignSelf: 'stretch',
-    gap: 10,
+    gap: 8,
   },
   benefitsCompact: {
-    gap: 8,
+    gap: 6,
   },
   benefitCard: {
     flexDirection: 'row',
@@ -400,18 +398,23 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     backgroundColor: ds.color.card,
     borderWidth: 1.5,
+    borderBottomWidth: 3.5,
     borderColor: ds.color.paperEdge,
-    borderRadius: ds.radius.row,
-    padding: 16,
+    borderBottomColor: ds.color.cardLip,
+    borderRadius: ds.radius.row + 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   albumSample: {
     alignSelf: 'stretch',
     backgroundColor: ds.color.paperSoft,
     borderWidth: 1.5,
+    borderBottomWidth: 3.5,
     borderColor: ds.color.line,
-    borderRadius: ds.radius.row,
-    padding: 12,
-    gap: 10,
+    borderBottomColor: ds.color.cardLip,
+    borderRadius: ds.radius.row + 8,
+    padding: 10,
+    gap: 8,
   },
   albumSampleHead: {
     flexDirection: 'row',
@@ -500,13 +503,14 @@ const styles = StyleSheet.create({
   freeSaveBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 8,
     alignSelf: 'stretch',
     backgroundColor: ds.color.noticeSoft,
     borderWidth: 1.5,
     borderColor: ds.color.lineSoft,
-    borderRadius: ds.radius.row,
-    padding: 14,
+    borderRadius: ds.radius.row + 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   col: {
     flexDirection: 'column',
@@ -515,7 +519,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     flexShrink: 1,
-    gap: 4,
+    gap: 2,
   },
   shrinkText: {
     flexShrink: 1,
@@ -529,18 +533,24 @@ const styles = StyleSheet.create({
   prices: {
     backgroundColor: ds.color.paperSoft,
     borderWidth: 1.5,
+    borderBottomWidth: 3.5,
     borderColor: ds.color.paperEdge,
-    borderRadius: ds.radius.row,
-    padding: 16,
+    borderBottomColor: ds.color.cardLip,
+    borderRadius: ds.radius.row + 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     gap: 6,
     alignSelf: 'stretch',
   },
-  earlyBird: {
-    alignSelf: 'flex-start',
-    backgroundColor: ds.color.doneSoft,
-    borderRadius: ds.radius.row,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+  priceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 14,
+    rowGap: 4,
+  },
+  priceCol: {
+    flexDirection: 'column',
+    gap: 4,
   },
   done: {
     flexDirection: 'row',

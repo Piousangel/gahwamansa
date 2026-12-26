@@ -1,10 +1,9 @@
 import React, {useEffect, type RefObject} from 'react';
 import {StyleSheet, useWindowDimensions, View} from 'react-native';
-import {Button, Card, Text, type ButtonHandle} from '../../ui/ds';
+import {Button, Card, PolaroidPhotoCard, Text, VoiceWavePlayerCard, type ButtonHandle} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
-import {FamilyMediaPhoto} from '../../ui/FamilyMediaPhoto';
-import {VoicePlayBar} from '../../ui/VoicePlayBar';
+import {resolveBundledPhotoSource} from '../../ui/assets/bundledPhotos';
 import {copy} from '../../copy/copy';
 import type {CachedCheer} from '../../lib/lastCheerCache';
 import type {FamilyLetter} from '../types';
@@ -29,16 +28,14 @@ export type FamilyLetterHeroProps = {
   photoUrl?: string | null;
   voiceUrl?: string | null;
   onMarkRead?: (letterId: string) => void;
-  /** 연결 + 동의 완료 어르신에게 64dp '목소리로 답장하기' 진입 버튼 제공 */
+  /** 연결 + 동의 완료 어르신에게 64dp '목소리로 바로 답장하기' 진입 버튼 제공 */
   onVoiceReply?: () => void;
   voiceReplyButtonRef?: RefObject<ButtonHandle | null>;
 };
 
-// B안 Phase B1 + B3-2: 어르신 홈 최상단 '오늘의 가족 편지' 카드.
-// - voicePhotoLetters === false: 최근 자녀 응원(로컬 캐시) / 미연결 안내 / 기본 따뜻한 인사 그대로 유지(100% 무변경).
-// - voicePhotoLetters === true: 수신된 가족 사진·음성(VoicePlayBar 64dp) 표시 + 열람/재생 시 1회 읽음 처리 + '목소리로 답장하기' 64dp 버튼.
-// - fontScale >= 1.5 또는 폭 <= 320dp 에서는 장식 아이콘을 숨기고 세로 스택으로 전환해 글자 꺾임을 막는다.
-// - 인물 예시 사진 금지(수신된 실제 가족 사진만 FamilyMediaPhoto 로 명확한 alt 와 함께 표시).
+// B안 Phase B1 + B3-2 + 12-27 v2 거실 리뉴얼: 어르신 홈 최상단 '오늘의 가족 편지' 카드.
+// - PolaroidPhotoCard(-1.5deg, 4:3, 글래스 칩) + VoiceWavePlayerCard(24바 파형 + 64dp 남청 #174A8B) + 64dp 테라코타 #9B3215 답장.
+// - fontScale >= 1.5 또는 폭 <= 320dp 에서는 장식 아이콘을 숨기고 수평/세로 스택으로 전환해 글자 꺾임을 막는다.
 export function FamilyLetterHero({
   cheer,
   preview,
@@ -73,6 +70,7 @@ export function FamilyLetterHero({
         : l.saved_chip
       : null;
   const read = useReadAloudAction(ttsText.letter(spokenBody), undefined, l.listen);
+  const photoSource = activeLetter && photoUrl ? resolveBundledPhotoSource(photoUrl) : null;
 
   return (
     <Card tone="outlined" testID="family-letter-hero">
@@ -93,21 +91,28 @@ export function FamilyLetterHero({
           ) : null}
         </View>
       </View>
-      {activeLetter && photoUrl ? (
-        <FamilyMediaPhoto uri={photoUrl} alt={l.photo_alt} testID="family-letter-photo" />
+      {photoSource ? (
+        <PolaroidPhotoCard
+          source={photoSource}
+          alt={l.photo_alt}
+          glassChip={l.photo_chip}
+          testID="family-letter-photo"
+        />
       ) : null}
       <Text role="bodyLg" testID="family-letter-body">
         {shownBody}
       </Text>
       {activeLetter && voiceUrl && activeLetter.voiceDurationMs ? (
-        <VoicePlayBar
+        <VoiceWavePlayerCard
           audience="elder"
           sourceUri={voiceUrl}
           durationMs={activeLetter.voiceDurationMs}
+          headingLabel={l.voice_heading}
           playLabel={l.voice_play}
           pauseLabel={l.voice_pause}
           loadingLabel={l.voice_loading}
           errorLabel={l.voice_play_failed}
+          isNew={activeLetter.readAt === null}
           onFirstPlay={() => onMarkRead?.(activeLetter.id)}
           testID="family-letter-voice-play"
         />
@@ -129,7 +134,8 @@ export function FamilyLetterHero({
       {!preview && onVoiceReply ? (
         <View style={styles.replyWrap} testID="family-letter-reply-wrap">
           <Button
-            kind="secondary"
+            kind="primary"
+            accent="terracotta"
             size="dock"
             label={l.reply_button}
             onPress={onVoiceReply}
@@ -152,7 +158,7 @@ const styles = StyleSheet.create({
   },
   titleRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4, flexShrink: 1},
   chip: {
-    backgroundColor: ds.color.actionSoft,
+    backgroundColor: ds.color.doneSoft,
     borderRadius: ds.radius.row,
     paddingHorizontal: 10,
     paddingVertical: 2,

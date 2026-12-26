@@ -140,6 +140,46 @@
       "value": "#2E1C0E",
       "aliasOf": "inkTitle",
       "role": "P3 '했어요' 옆 날짜 도장(두 겹 원 + '24일') 선·글자. 값은 먹(inkTitle) 그대로 — 팔레트를 늘리지 않는다(docs/design/2026-11-24-d2-d3-c4)"
+    },
+    "actionBlue": {
+      "value": "#174A8B",
+      "role": "목소리 크게 듣기·자녀 주 CTA 도자기 남청 (onAction 위 8.79:1 AAA)"
+    },
+    "actionBlueLip": {
+      "value": "#0E315E",
+      "role": "도자기 남청 3D 하단 립"
+    },
+    "actionBlueSoft": {
+      "value": "#E5EFFA",
+      "role": "남청 선택·활성 칩 바탕 (actionBlue 7.56:1 AAA)"
+    },
+    "warmTerracotta": {
+      "value": "#9B3215",
+      "role": "음성 답장·인사 도장 3D 따뜻한 테라코타 (onAction 위 7.34:1 AAA)"
+    },
+    "warmTerracottaLip": {
+      "value": "#691F0B",
+      "role": "따뜻한 테라코타 3D 하단 립"
+    },
+    "warmTerracottaSoft": {
+      "value": "#FBECE7",
+      "role": "새 음성 알림·따뜻한 강조 면 (본문은 inkTitle 사용)"
+    },
+    "woodLip": {
+      "value": "#512D10",
+      "role": "원목 주 CTA 3D 하단 립"
+    },
+    "cardLip": {
+      "value": "#D6C7B3",
+      "role": "카드·보조 버튼 3D 하단 립"
+    },
+    "doneLip": {
+      "value": "#0D381E",
+      "role": "완료 포레스트 3D 하단 립"
+    },
+    "pulseCoral": {
+      "value": "#D9432B",
+      "role": "새 음성 도착 맥박 도트 (비텍스트 장식 전용)"
     }
   },
   "colorRules": [
@@ -2134,5 +2174,22 @@
       "ink": "#151515"
     },
     "note": "노랑 팻말 윤곽 + 家 한 글자. 스토어 설명에서 家의 뜻(가화만사성)을 연결"
+  },
+  "tactile": {
+    "buttonLip": {
+      "elder": 5,
+      "child": 4
+    },
+    "pressDepth": {
+      "elder": 4,
+      "child": 3
+    },
+    "surfaceElevation": {
+      "e1": "0px 3px 8px rgba(59, 43, 30, 0.10)",
+      "e2": "0px 4px 10px rgba(42, 29, 18, 0.16)",
+      "e3": "0px 8px 18px rgba(45, 34, 24, 0.16)"
+    },
+    "glassChipBg": "rgba(30, 26, 22, 0.80)",
+    "specularTop": "rgba(255, 255, 255, 0.45)"
   }
 }

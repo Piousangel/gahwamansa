@@ -2,14 +2,18 @@ import React from 'react';
 import {Pressable, StyleSheet, Text as RNText, View} from 'react-native';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {Icon, type IconName} from '../assets/icons';
+import {useReduceMotion} from '../motion';
 import {ds, minTouch, roleMark, roleText, type Tone} from './roles';
 import {pickLayout, useAudience, type LayoutOnlyStyle} from './audience';
 
 export type ButtonKind = 'primary' | 'secondary' | 'text' | 'danger';
+export type ButtonAccent = 'wood' | 'blue' | 'terracotta' | 'forest';
 /** buttonRef 가 가리키는 것(화면이 RN Pressable 을 import 하지 않고 포커스 되돌림 ref 를 만들 때) */
 export type ButtonHandle = React.ComponentRef<typeof Pressable>;
 export type ButtonProps = {
   kind?: ButtonKind;
+  /** primary 3D 촉각 색 변형(기본 wood — 전 조합 onAction #FFFFFF 대비 WCAG AAA 7:1+) */
+  accent?: ButtonAccent;
   /** dock: 가로를 채움(Dock·본문 끝 행동). inline: 글자만큼(카드·행 안) */
   size?: 'dock' | 'inline';
   label: string;
@@ -35,6 +39,14 @@ export type ButtonProps = {
 };
 
 const c = ds.color;
+const tac = ds.tactile;
+
+const ACCENT_SURFACE: Record<ButtonAccent, {bg: string; pressedBg: string; lip: string}> = {
+  wood: {bg: c.action, pressedBg: c.actionPressed, lip: c.woodLip},
+  blue: {bg: c.actionBlue, pressedBg: c.actionBlueLip, lip: c.actionBlueLip},
+  terracotta: {bg: c.warmTerracotta, pressedBg: c.warmTerracottaLip, lip: c.warmTerracottaLip},
+  forest: {bg: c.doneInk, pressedBg: c.doneLip, lip: c.doneLip},
+};
 
 /** 눌림 모양(tokens-v4 states.pressed). 면 색과 글자 tone — dsComponents 테스트가 어르신 7:1 을 계산한다(디자인 시스템 패널 r1) */
 export const PRESSED_LOOK: Record<ButtonKind, {bg: string; ink: Tone}> = {
@@ -44,10 +56,11 @@ export const PRESSED_LOOK: Record<ButtonKind, {bg: string; ink: Tone}> = {
   danger: {bg: c.card, ink: 'danger'}, // dangerSoft 면이면 6.80 → card 8.31, 대신 테두리를 굵게
 };
 
-// v4 Button(SUMMARY 3절): 높이·글자는 kind 와 audience 로만 정해진다(숫자 prop 없음). minHeight 만, 고정 height 없음.
-// 갈색(action)은 누를 것 전용 — 면(주)·테두리(보조)·밑줄(text) 중 하나를 반드시 함께 쓴다.
-export function Button({kind = 'primary', size = 'dock', label, accessibilityLabel, align = 'center', onPress, icon, disabled, loading, loadingLabel, disabledReason, accessibilityHint, even, style, testID, buttonRef}: ButtonProps) {
+// v4 Button + v5.1 3D 촉각 승격: 높이·글자는 kind 와 audience 로만 정해진다(숫자 prop 없음). minHeight 만, 고정 height 없음.
+// 어르신 5dp / 자녀 4dp 하단 립 + 상단 1px specular 하이라이트 + 눌림 translateY(Reduce Motion 0ms 폴백).
+export function Button({kind = 'primary', accent = 'wood', size = 'dock', label, accessibilityLabel, align = 'center', onPress, icon, disabled, loading, loadingLabel, disabledReason, accessibilityHint, even, style, testID, buttonRef}: ButtonProps) {
   const a = useAudience();
+  const reduceMotion = useReduceMotion();
   const blocked = !!disabled || !!loading;
   const shown = loading && loadingLabel ? loadingLabel : label;
   const primary = kind === 'primary';
@@ -56,6 +69,10 @@ export function Button({kind = 'primary', size = 'dock', label, accessibilityLab
   const text = roleText(textRole, a);
   const minHeight = minTouch(primary || (even && kind !== 'text') ? 'primary' : kind === 'text' ? 'link' : 'secondary', a);
   const ink: Tone = disabled ? 'disabled' : primary ? 'onAction' : kind === 'danger' ? 'danger' : 'action';
+  const lipWidth = tac.buttonLip[a];
+  const pressDepth = reduceMotion ? 0 : tac.pressDepth[a];
+  const primaryPalette = ACCENT_SURFACE[accent];
+  const tactileOn = kind !== 'text' && !disabled;
   // 눌림 글자(tokens-v4 states.pressed, 디자인 시스템 패널 r1): 보조·text 는 actionSoft 면 위 action 이 6.03 이라 actionPressed(8.15).
   // 위험은 dangerSoft 면 위 dangerInk 가 6.80 이라 면을 card 로 두고(8.31) 테두리를 굵게 한다(안쪽 여백을 같이 줄여 크기는 그대로)
   const pressedInk = (pressed: boolean): Tone => (pressed && !disabled ? PRESSED_LOOK[kind].ink : ink);
@@ -81,24 +98,40 @@ export function Button({kind = 'primary', size = 'dock', label, accessibilityLab
         style={({pressed}) => [
           styles.base,
           {minHeight},
-          kind === 'text' ? styles.text : primary ? styles.primary : kind === 'danger' ? styles.danger : styles.secondary,
-          primary && (pressed || loading) ? styles.primaryPressed : null,
-          !primary && kind !== 'text' && pressed ? (kind === 'danger' ? styles.dangerPressed : styles.secondaryPressed) : null,
+          kind === 'text'
+            ? styles.text
+            : primary
+              ? [styles.primary, {backgroundColor: primaryPalette.bg, borderBottomWidth: lipWidth, borderBottomColor: primaryPalette.lip}]
+              : kind === 'danger'
+                ? [styles.danger, {borderBottomWidth: lipWidth}]
+                : [styles.secondary, {borderBottomWidth: lipWidth, borderBottomColor: c.cardLip}],
+          tactileOn ? styles.tactileShadow : null,
+          primary && (pressed || loading)
+            ? [styles.primaryPressed, {backgroundColor: primaryPalette.pressedBg, borderBottomWidth: 2, transform: pressDepth ? [{translateY: pressDepth - 1}] : undefined}]
+            : null,
+          !primary && kind !== 'text' && pressed
+            ? kind === 'danger'
+              ? styles.dangerPressed
+              : [styles.secondaryPressed, {borderBottomWidth: 3, transform: pressDepth ? [{translateY: Math.max(1, pressDepth - 2)}] : undefined}]
+            : null,
           kind === 'text' && pressed ? styles.secondaryPressed : null,
           disabled ? styles.disabled : null,
           align === 'start' ? styles.baseStart : null,
         ]}>
         {({pressed}) => (
-          <View style={[styles.inner, align === 'start' ? styles.innerStart : null]}>
-            {icon ? <Icon name={icon} size={text.icon ?? 32} color={roleText('link', a, pressedInk(pressed)).style.color as string} /> : null}
-            <RNText
-              {...koreanTextProps}
-              {...roleMark(textRole)}
-              maxFontSizeMultiplier={text.maxFontSizeMultiplier}
-              style={[roleText(textRole, a, pressedInk(pressed)).style, styles.label, align === 'start' ? styles.labelStart : null, kind === 'text' && !disabled ? styles.underline : null]}>
-              {keepAllChildren(shown)}
-            </RNText>
-          </View>
+          <>
+            {tactileOn ? <View pointerEvents="none" style={styles.specular} /> : null}
+            <View style={[styles.inner, align === 'start' ? styles.innerStart : null]}>
+              {icon ? <Icon name={icon} size={text.icon ?? 32} color={roleText('link', a, pressedInk(pressed)).style.color as string} /> : null}
+              <RNText
+                {...koreanTextProps}
+                {...roleMark(textRole)}
+                maxFontSizeMultiplier={text.maxFontSizeMultiplier}
+                style={[roleText(textRole, a, pressedInk(pressed)).style, styles.label, align === 'start' ? styles.labelStart : null, kind === 'text' && !disabled ? styles.underline : null]}>
+                {keepAllChildren(shown)}
+              </RNText>
+            </View>
+          </>
         )}
       </Pressable>
     </View>
@@ -108,7 +141,9 @@ export function Button({kind = 'primary', size = 'dock', label, accessibilityLab
 const styles = StyleSheet.create({
   stretch: {alignSelf: 'stretch'},
   inline: {alignSelf: 'flex-start'},
-  base: {borderRadius: ds.radius.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 8},
+  base: {borderRadius: ds.radius.button + 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 10, overflow: 'hidden'},
+  tactileShadow: {boxShadow: tac.surfaceElevation.e2},
+  specular: {position: 'absolute', top: 0, left: 10, right: 10, borderTopWidth: 1, borderTopColor: tac.specularTop},
   primary: {backgroundColor: c.action},
   primaryPressed: {backgroundColor: PRESSED_LOOK.primary.bg},
   secondary: {backgroundColor: c.card, borderWidth: 3, borderColor: c.action},
@@ -117,7 +152,7 @@ const styles = StyleSheet.create({
   dangerPressed: {backgroundColor: PRESSED_LOOK.danger.bg, borderWidth: 5, paddingHorizontal: 18, paddingVertical: 6}, // 테두리 +2 만큼 안쪽 여백 −2(크기 그대로)
   text: {backgroundColor: 'transparent', paddingHorizontal: 8},
   // 비활성 면은 바탕 대비 1.10이라 녹는다 → line 테두리 1.5(3:1)를 둔다(tokens-v4 colorRules)
-  disabled: {backgroundColor: c.disabledBg, borderWidth: 1.5, borderColor: c.line},
+  disabled: {backgroundColor: c.disabledBg, borderWidth: 1.5, borderBottomWidth: 1.5, borderColor: c.line},
   inner: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, flexShrink: 1},
   label: {textAlign: 'center', flexShrink: 1},
   // align start: 본문 글과 왼쪽 끝을 맞춘다(글자 링크 좌우 여백 8 을 빼서 제목·안내 줄과 같은 선)

@@ -266,7 +266,7 @@ describe('Studio OS v5 Wave 5 Stage 2: ExpiryVaultBanner & ChildReport 1탭 Paid
     // 1탭으로 리마스터된 PaidSheet 오픈 및 기존 paid_sheet_opened 계측(PII 0건) 연결
     fireEvent.press(screen.getByTestId('child-expiry-vault-banner-cta'));
     const sheet = await screen.findByTestId('paid-sheet');
-    expect(within(sheet).getByText('부모님 화면은 평생 0원 · 광고와 결제창이 절대 뜨지 않아요')).toBeTruthy();
+    expect(within(sheet).getByText(/부모님은 기본 이용 무료예요/)).toBeTruthy();
     expect(within(sheet).getByText('우리 집 부모님 목소리·사진 영구 보관함')).toBeTruthy();
     expect(within(sheet).getByText('월간 PDF 가족 앨범')).toBeTruthy();
 

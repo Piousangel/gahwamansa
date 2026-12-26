@@ -361,6 +361,7 @@ export function VoiceReplySheet({
             <VoiceRecordButton
               mode="recording"
               label={v.done_speaking}
+              elapsedMs={elapsedMs}
               onPress={handleStop}
               testID="voice-reply-stop"
             />

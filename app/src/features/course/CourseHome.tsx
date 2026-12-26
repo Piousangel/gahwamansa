@@ -16,6 +16,7 @@ import {appCopy, copy} from '../../copy/copy';
 import {useLoadTodayContent} from './useTodayContent';
 import {CheerDialog} from './CheerDialog';
 import {FamilyLetterHero} from './FamilyLetterHero';
+import {GreetingStampSection} from './GreetingStampSection';
 import {VoiceReplySheet} from './VoiceReplySheet';
 import {readLastCheerFor} from './lastCheer';
 import {kstDateLine, kstDayOfMonth, stampsFromDates} from './stamps';
@@ -528,10 +529,40 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
             <Button kind="text" size="inline" label={c.stop_here} disabled={stopping} testID="course-stop" buttonRef={bind('stop')} onPress={onStop} />
           </View>
         ) : null,
+        // B-4 매일 3분 추억 놀이 ②: 옛 속담·노래 이어 말하기 (30일치 정품 JSON 연동)
+        <ListRow
+          key="proverb"
+          testID="course-proverb-card"
+          tone="done"
+          pressRef={bind('proverb')}
+          accessibilityLabel={`${c.proverb_card_title}, ${c.proverb_card_sub}`}
+          onPress={() => {
+            mark('proverb');
+            navigation.navigate('ProverbStep');
+          }}>
+          <View style={styles.inline}>
+            <Text role="bodyLg" style={styles.grow}>{c.proverb_card_title}</Text>
+            <Icon name="icon-chevron-right" size={ICON} color={ds.color.action} />
+          </View>
+          <Text role="sub" tone="muted">{c.proverb_card_sub}</Text>
+        </ListRow>,
+        // B-4 매일 3분 추억 놀이 ③: 1탭 오늘 인사 도장 꾹 (포레스트 #14532D 3D 도장)
+        <GreetingStampSection key="greeting-stamp" testID="course-greeting-stamp" />,
         <Stitch key="stitch" width="100%" />,
-        // P15 진입(시안: 단계 목록 아래). 미연결 기기는 서버 기록이 없으므로 숨김
+        // B-4 우리 가족 앨범 보기(56dp+ 3D Secondary) + P15 기존 '지난 날 보기' 진입 유지(미연결 기기는 숨김)
         preview ? null : (
-          <View key="history" style={styles.linkRow}>
+          <View key="history" style={styles.albumLinks}>
+            <Button
+              kind="secondary"
+              size="dock"
+              icon="icon-photo"
+              label={c.album_button}
+              testID="course-family-album"
+              onPress={() => {
+                mark('history');
+                navigation.navigate('History');
+              }}
+            />
             <Button
               kind="text"
               size="inline"
@@ -682,14 +713,37 @@ const styles = StyleSheet.create({
   grow: {flexGrow: 1},
   // D-2 상태 묶음: 갈라지지 않고(nowrap·줄지 않음) 왼쪽 여백 auto 로 늘 오른쪽 끝 — 다음 줄로 내려가도 줄 머리에 원이 오지 않는다
   status: {flexDirection: 'row', flexWrap: 'nowrap', flexShrink: 0, marginLeft: 'auto', alignItems: 'center', columnGap: 6},
-  // '지금 할 차례' 태그: 흰 면 + accent 테두리 1.5(화면당 accent 1곳, R-07)
-  tag: {alignSelf: 'flex-start', backgroundColor: ds.color.card, borderWidth: 1.5, borderColor: ds.color.accent, borderRadius: ds.radius.chip, paddingHorizontal: 12, paddingVertical: 2},
-  // 해님 인사 카드: 흰 면 + line 1.5, 반경 22, 패딩 8/14
-  greet: {flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: ds.color.card, borderWidth: 1.5, borderColor: ds.color.line, borderRadius: ds.radius.card, paddingVertical: 8, paddingHorizontal: 14},
+  // '지금 할 차례' 태그: 3D 촉각 따뜻한 살구한지 면 + 하단 립(화면당 accent 1곳, R-07)
+  tag: {
+    alignSelf: 'flex-start',
+    backgroundColor: ds.color.card,
+    borderWidth: 2,
+    borderBottomWidth: 3,
+    borderColor: ds.color.accent,
+    borderBottomColor: ds.color.woodLip,
+    borderRadius: ds.radius.chip,
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+  },
+  // 해님 인사 카드: 3D 촉각 따뜻한 흰 카드 + 하단 립
+  greet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: ds.color.card,
+    borderWidth: 2,
+    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderColor: ds.color.line,
+    borderBottomColor: ds.color.cardLip,
+    borderRadius: ds.radius.card,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
   greetText: {flexShrink: 1},
   declined: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, backgroundColor: ds.color.noticeSoft, borderRadius: ds.radius.chip, paddingVertical: 12, paddingHorizontal: 16},
   notice: {backgroundColor: ds.color.noticeSoft, borderRadius: ds.radius.card, paddingVertical: 14, paddingHorizontal: 16, gap: 12},
   linkRow: {alignSelf: 'flex-start'},
+  albumLinks: {alignSelf: 'stretch', gap: 8},
   // 5단계 다 마침 머리줄: 제목 + 도장 1개(시안 s1 C-나). 줄바꿈(wrap) 묶음은 쓰지 않는다 — 여러 줄로 꺾이는 글은 한 줄 전체 폭을
   // 차지해 도장이 늘 아래 줄 왼쪽(줄 머리)으로 갔다(#254 캡처 문제 5). 150% 미만: 제목이 남은 폭을 갖고 도장은 옆(줄지 않음)
   doneHead: {flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', columnGap: 12},

@@ -10,6 +10,7 @@ import {shadow} from '../../ui/tokens';
 import {ds, roleText} from '../../ui/ds/roles';
 import {useBackAction} from '../../app/BackBar';
 import {Icon} from '../../ui/assets/icons';
+import {resolveBundledPhotoSource} from '../../ui/assets/bundledPhotos';
 import {useSession} from '../../app/session';
 import {appCopy, copy} from '../../copy/copy';
 import {StepErrorBanner, stepErrorDock, useErrorTop} from './StepError';
@@ -103,8 +104,9 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
   if (!photo) {
     return null;
   }
-  const showImage = !photo.image_url.startsWith('pending://') && !imageFailed;
-  const canZoom = showImage && loaded;
+  const bundledSource = resolveBundledPhotoSource(photo.image_url, (content?.day_index ?? 1) - 1);
+  const showImage = !!bundledSource && !imageFailed;
+  const canZoom = showImage && (loaded || photo.image_url.startsWith('bundled://'));
   const openZoom = () => {
     setZoom(true);
     setHint(false);
@@ -160,7 +162,7 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
             accessibilityHint={canZoom ? copy.photo.zoom_open_hint : undefined}
             onPress={openZoom}
             style={[styles.photo, frame]}>
-            {photo.image_url.startsWith('pending://') || imageFailed ? (
+            {!bundledSource || imageFailed ? (
               // 사진 준비 중·불러오기 실패: 개발용 상자가 아니라 디자인된 빈 사진 칸(옅은 면 + 사진 아이콘 + 안내)
               <View style={styles.pending}>
                 <Icon name="icon-photo" size={large ? 28 : 36} color={ds.color.inkSub} />
@@ -170,9 +172,9 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
             ) : (
               <Image
                 testID="photo-image"
-                source={{uri: photo.image_url}}
-                resizeMode="contain" // 틀이 사진 비율과 같아 잘리지 않는다(비율을 알기 전 기본 틀에서도 잘라 내지 않게 contain)
-                style={styles.image}
+                source={bundledSource}
+                resizeMode={photo.image_url.startsWith('bundled://') ? 'cover' : 'contain'} // 번들 실사는 여백 없이 채우고, 원격 콘텐츠는 원본 비율 contain 유지
+                style={StyleSheet.absoluteFill}
                 // AI 고지는 바로 아래 보이는 줄이 따로 읽힌다(같은 말을 두 번 읽지 않게)
                 accessibilityLabel={photo.caption || appCopy.ai_photo_label}
                 onLoad={onLoad}
@@ -221,7 +223,6 @@ const styles = StyleSheet.create({
   readBar: {borderRadius: 8},
   reading: {backgroundColor: ds.color.infoSoft},
   photo: {alignSelf: 'center', borderRadius: ds.radius.card, overflow: 'hidden', backgroundColor: ds.color.paperSoft, boxShadow: shadow.lifted},
-  image: {flex: 1, alignSelf: 'stretch'},
   read: {gap: 8},
   center: {textAlign: 'center'},
   pending: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 8},

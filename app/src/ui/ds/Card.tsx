@@ -32,9 +32,42 @@ export function Section({title, children, testID}: {title?: string; children: Re
 }
 
 const styles = StyleSheet.create({
-  card: {backgroundColor: c[CARD_SURFACE.paper], borderRadius: ds.radius.card, padding: 20, gap: ds.space.group, alignSelf: 'stretch'},
-  polaroid: {backgroundColor: c[CARD_SURFACE.polaroid], borderRadius: ds.radius.chip, padding: 12, paddingBottom: 24, boxShadow: shadow.lifted},
-  notice: {backgroundColor: c[CARD_SURFACE.notice]},
-  outlined: {borderWidth: 1.5, borderColor: c.line, padding: 16},
+  card: {
+    backgroundColor: c[CARD_SURFACE.paper],
+    borderRadius: ds.radius.card + 12,
+    borderWidth: 1.5,
+    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderColor: c.paperEdge,
+    borderBottomColor: c.cardLip,
+    boxShadow: ds.tactile.surfaceElevation.e1,
+    padding: 18,
+    gap: ds.space.group,
+    alignSelf: 'stretch',
+  },
+  polaroid: {
+    backgroundColor: c[CARD_SURFACE.polaroid],
+    borderRadius: ds.radius.chip + 8,
+    borderWidth: 1.5,
+    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderColor: c.paperEdge,
+    borderBottomColor: c.cardLip,
+    padding: 12,
+    paddingBottom: 24,
+    boxShadow: ds.tactile.surfaceElevation.e3 ?? shadow.lifted,
+  },
+  notice: {
+    backgroundColor: c[CARD_SURFACE.notice],
+    borderColor: c.paperEdge,
+    borderBottomWidth: 3,
+    borderBottomColor: c.cardLip,
+  },
+  outlined: {
+    borderWidth: 1.5,
+    borderBottomWidth: ds.tactile.buttonLip.child,
+    borderColor: c.line,
+    borderBottomColor: c.cardLip,
+    boxShadow: ds.tactile.surfaceElevation.e2,
+    padding: 16,
+  },
   section: {marginTop: ds.space.section, alignSelf: 'stretch'},
 });
