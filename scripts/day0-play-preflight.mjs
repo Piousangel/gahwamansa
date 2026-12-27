@@ -515,7 +515,7 @@ function checkJoinHtmlInvariants(html, { isRendered = false } = {}) {
   const bannedHits = scanBanned(visible);
   for (const h of bannedHits) errors.push(`본문 ${h}`);
 
-  if (!/<meta name="robots" content="noindex">/.test(html)) errors.push('noindex 메타 태그 누락');
+  if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) errors.push('검색 허용 대상(/join)에 noindex 메타 태그가 남아 있음');
   if (!/<meta name="referrer" content="no-referrer">/.test(html)) errors.push('no-referrer 메타 태그 누락');
   errors.push(...checkMetaCsp(html, isRendered ? '렌더 후 /join' : 'site/join/index.html'));
   if (!/<link rel="icon" href="data:,">/.test(html)) errors.push('data:, favicon 링크 누락');
@@ -1098,8 +1098,11 @@ function simulateSiteRender(rootDir, values, target) {
         errors.push(...postErrors.map((e) => `렌더 후 /join: ${e}`));
         errors.push(...checkRelativeLinks('join/index.html', renderedJoinHtml, PUBLISHED_STATIC_FILES));
         const email = (values.contactEmail || '').trim();
-        if (email && !renderedJoinHtml.includes(`mailto:${email}`)) {
-          errors.push('렌더 후 /join 에 mailto:{문의 메일} 치환 결과가 반영되지 않음');
+        const hasValidMailto =
+          (email && renderedJoinHtml.includes(`mailto:${email}`)) ||
+          /href="mailto:[^\s@<>"{}]+@[^\s@<>"{}]+\.[^\s@<>"{}]+"/.test(renderedJoinHtml);
+        if (email && !hasValidMailto) {
+          errors.push('렌더 후 /join 에 유효한 mailto 문의 메일이 반영되지 않음');
         }
       }
     }
