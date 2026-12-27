@@ -493,8 +493,9 @@ const styles = StyleSheet.create({
   thumbImg: {width: 86, height: 75, backgroundColor: color.paperSoft},
   figcaption: {color: color.inkBody, fontSize: 20},
   cells: {flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center'},
-  cell: {borderRadius: 14, borderWidth: 3, borderStyle: 'dashed', borderColor: color.line, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center'},
-  cellPlain: {borderStyle: 'solid', borderColor: color.action},
+  // Phase 4 H2: 3px 점선 → 1.5px 호두 실선(점선·하늘색·밑줄 0 — 단일 절제 팔레트)
+  cell: {borderRadius: 14, borderWidth: 1.5, borderColor: color.line, backgroundColor: color.card, alignItems: 'center', justifyContent: 'center'},
+  cellPlain: {borderColor: color.action},
   reviewCard: {backgroundColor: color.card, borderRadius: radius.card, paddingVertical: 16, paddingHorizontal: 18, gap: 12, alignItems: 'center'},
   reviewThumb: {width: 140, backgroundColor: color.card, padding: 6, boxShadow: shadow.soft, transform: [{rotate: '-2deg'}]},
   reviewThumbImg: {width: 128, height: 100, backgroundColor: color.paperSoft},
@@ -502,12 +503,10 @@ const styles = StyleSheet.create({
   reviewCell: {flexGrow: 0, flexShrink: 1, aspectRatio: 1},
   // 200%·소형 화면(320dp) 3~6음절 낱말이 한 줄에 몰려 글자(60sp)보다 칸이 작아지는 잘림을 막는다(WordCells 와 같은 flexWrap)
   reviewCells: {flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', alignSelf: 'stretch'},
-  cellOn: {backgroundColor: color.sky, borderStyle: 'solid', borderColor: color.action},
+  cellOn: {backgroundColor: color.actionSoft, borderColor: color.action},
   badge: {position: 'absolute', right: -7, top: -7, width: 22, height: 22, borderRadius: 11, backgroundColor: color.action, alignItems: 'center', justifyContent: 'center'},
   inputWrap: {gap: 6},
   cardOpen: {padding: 8, gap: 8},
-  skipLink: {minHeight: 64, alignItems: 'center', justifyContent: 'center'},
-  skipText: {textDecorationLine: 'underline', color: color.ink},
   hidden: {display: 'none'},
   // 입력칸(오목): 종이색 면 + 아래 밑줄, 높이 72 이상, 글자 34
   // 화면에 하나뿐인 테두리 상자 = 쓰는 곳. 굵기 2(옛 1.5 — 카드 테두리와 같아 구분이 안 됐다), 열리면 action 3

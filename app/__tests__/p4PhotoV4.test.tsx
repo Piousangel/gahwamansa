@@ -7,6 +7,7 @@ import {fireEvent, render, screen, waitFor, within} from '@testing-library/react
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {pressCourseNext} from '../testUtils/flow';
+import {PHOTO_MATTE_CHROME} from '../src/features/course/PhotoStep';
 import {PhotoZoom} from '../src/features/course/PhotoZoom';
 import {setupWarmAppRoot} from '../testUtils/warm';
 import {pinThreeStepCourse} from '../testUtils/threeStepCourse';
@@ -45,7 +46,7 @@ function order(ids: string[]): string[] {
   return [...new Set(all.map(n => n.props.testID as string))];
 }
 
-// 360×640 창, 본문 폭은 재기 전 어림(360 − 좌우 24×2 = 312), 사진 높이 상한 = 640 × 0.45 = 288. 콘텐츠 사진 1152×928 → 312×251
+// 360×640 창, 본문 폭은 재기 전 어림(360 − 좌우 24×2 = 312), 1px 외곽선 2 차감 → 310, 사진 높이 상한 = 640 × 0.45 = 288. 콘텐츠 사진 1152×928 → 310×250
 const frameOf = () => {
   const st = StyleSheet.flatten(screen.getByTestId('photo-polaroid').props.style);
   return {width: st.width, height: st.height};
@@ -59,7 +60,8 @@ afterEach(() => {
 
 test('100% 설명 있는 날: 사진(불러오기 전 콘텐츠 비율 틀) → AI 고지 → 설명 → 질문 → 읽어 주세요, 칩 없음, Dock 은 다 봤어요 하나', async () => {
   await toPhoto();
-  expect(frameOf()).toEqual({width: 312, height: 251});
+  expect(frameOf()).toEqual({width: 310, height: 250});
+  expect(frameOf().width + PHOTO_MATTE_CHROME.x).toBeLessThanOrEqual(312);
   expect(order(['photo-polaroid', 'ai-notice', 'photo-caption', 'recall-questions', 'read-aloud'])).toEqual(['photo-polaroid', 'ai-notice', 'photo-caption', 'recall-questions', 'read-aloud']);
   expect(screen.getByTestId('ai-notice')).toHaveTextContent('AI가 만든 그림·실제 장소가 아니에요');
   expect(screen.queryByTestId('photo-ai-chip', {includeHiddenElements: true})).toBeNull();
@@ -71,7 +73,7 @@ test('100% 설명 있는 날: 사진(불러오기 전 콘텐츠 비율 틀) → 
 
 test('100% 설명 없는 날: 사진 틀은 설명 유무와 상관없음, 고지는 그대로 사진 바로 아래', async () => {
   await toPhoto(true);
-  expect(frameOf()).toEqual({width: 312, height: 251});
+  expect(frameOf()).toEqual({width: 310, height: 250});
   expect(screen.queryByTestId('photo-caption')).toBeNull();
   expect(order(['photo-polaroid', 'ai-notice', 'recall-questions'])).toEqual(['photo-polaroid', 'ai-notice', 'recall-questions']);
 });
@@ -80,9 +82,9 @@ test('오너 S25 11-24(띠처럼 잘림): 불러온 사진의 원본 비율대�
   await toPhoto();
   expect(screen.getByTestId('photo-image').props.resizeMode).toBe('contain');
   loadPhoto(1600, 900);
-  await waitFor(() => expect(frameOf()).toEqual({width: 312, height: 176}));
+  await waitFor(() => expect(frameOf()).toEqual({width: 310, height: 174}));
   loadPhoto(1152, 928);
-  await waitFor(() => expect(frameOf()).toEqual({width: 312, height: 251}));
+  await waitFor(() => expect(frameOf()).toEqual({width: 310, height: 250}));
   loadPhoto(1024, 1024);
   await waitFor(() => expect(frameOf()).toEqual({width: 288, height: 288}));
   loadPhoto(900, 1600);
@@ -135,11 +137,11 @@ const wrappers = () =>
   screen.UNSAFE_root.findAll(n => typeof n.type === 'string' && typeof n.props?.testID === 'string' && n.props.testID.startsWith('p4-body:'));
 // 지금 그려진 순서·높이로 모든 요소에 layout 을 준다(사진은 지금 틀 높이). 사진 높이가 바뀌면 다시 준다
 function layoutAll(viewport: number) {
-  lay('screen-body-area', viewport + 24); // MORE_BAND_H
+  lay('screen-body-area', viewport);
   lay('p4-body', 0, BODY_TOP);
   for (const w of wrappers()) {
     const key = w.props.testID.slice('p4-body:'.length);
-    lay(w.props.testID, key === 'photo' ? frameOf().height : H_OF[key] ?? 28);
+    lay(w.props.testID, key === 'photo' ? frameOf().height + PHOTO_MATTE_CHROME.y : H_OF[key] ?? 28);
   }
 }
 // 질문 첫 문장(q0) 위 끝: 묶음 위 + 앞 요소 높이 + 각 요소의 marginTop(간격 + 접힘 여백)
@@ -151,7 +153,7 @@ function q0Box() {
     if (key === 'q0') {
       return {top: y, bottom: y + H_OF.q0};
     }
-    y += key === 'photo' ? frameOf().height : H_OF[key] ?? 28;
+    y += key === 'photo' ? frameOf().height + PHOTO_MATTE_CHROME.y : H_OF[key] ?? 28;
   }
   throw new Error('q0 없음');
 }
@@ -169,7 +171,7 @@ test('#234 M2: 360×640·100%·콘텐츠 사진(1152×928)에서 질문 첫 문�
   const q0 = q0Box();
   // 실기기 dp 반올림(1~2dp)에도 밀리지 않게 여유 2를 남긴다(#234 재확인 L1) — 여유를 빼면 바닥이 368 에 딱 붙어 이 단언이 깨진다
   expect(q0.bottom).toBeLessThanOrEqual(368 - 2);
-  expect(frameOf().height).toBe(368 - (BODY_TOP + 35 + 8) - 8 - 28 - 8 - 64 - 2); // fit = 211
+  expect(frameOf().height).toBe(368 - (BODY_TOP + 35 + 8 + PHOTO_MATTE_CHROME.y) - 8 - 28 - 8 - 64 - 2); // fit = 189
   expect(frameOf().height).toBeGreaterThanOrEqual(160); // 바닥 위
 });
 
@@ -181,13 +183,13 @@ test('#234 M2: 더 작은 창(viewport 300)에서는 바닥(폭 50%·160)에 닿
   expect(q0Box().top).toBeGreaterThanOrEqual(300); // 통째로 접힘 아래(R-15)
 });
 
-test('#234 M2: S25급(384×832, viewport 560)에서는 콘텐츠 사진 크기가 그대로(폭 336 × 271)', async () => {
+test('#234 M2: S25급(384×832, viewport 560)에서는 콘텐츠 사진 크기가 외곽선 2 차감 후 그대로(폭 334 × 269)', async () => {
   mockWin = {width: 384, height: 832};
   await toPhoto();
   loadPhoto(1152, 928);
   lay('photo-box', 0, 0, 336);
   await settle(560);
-  expect(frameOf()).toEqual({width: 336, height: 271});
+  expect(frameOf()).toEqual({width: 334, height: 269});
   expect(q0Box().bottom).toBeLessThanOrEqual(560);
 });
 
@@ -206,11 +208,11 @@ test('#234 M2 조건 2: 줄인 뒤 다시 재도 값이 같으면 다시 계산�
   spy.mockRestore();
 });
 
-test('#234 L3: 사진 칸 실측 폭(onLayout)을 쓴다 — 어림 폭(312)이 아니라', async () => {
+test('#234 L3: 사진 칸 실측 폭(onLayout)을 쓴다 — 어림 폭(312)이 아니라(외곽선 2 차감 → 298×240)', async () => {
   await toPhoto();
   loadPhoto(1152, 928);
   lay('photo-box', 0, 0, 300);
-  await waitFor(() => expect(frameOf()).toEqual({width: 300, height: 242}));
+  await waitFor(() => expect(frameOf()).toEqual({width: 298, height: 240}));
 });
 
 test('#234 M2: 200%는 첫 화면 맞춤을 하지 않는다(사진은 45% 상한만, 본문 스크롤)', async () => {
@@ -218,5 +220,5 @@ test('#234 M2: 200%는 첫 화면 맞춤을 하지 않는다(사진은 45% 상�
   await toPhoto();
   loadPhoto(1152, 928);
   await settle(300);
-  expect(frameOf()).toEqual({width: 312, height: 251});
+  expect(frameOf()).toEqual({width: 310, height: 250});
 });

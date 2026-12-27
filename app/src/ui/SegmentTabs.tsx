@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     minHeight: 48,
-    borderRadius: ds.radius.button,
+    borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
     alignItems: 'center',
@@ -85,13 +85,13 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     backgroundColor: ds.color.action,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: ds.color.action,
   },
   tabIdle: {
     backgroundColor: ds.color.card,
-    borderWidth: 2,
-    borderColor: ds.color.line,
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
   },
   tabPressed: {
     backgroundColor: ds.color.actionSoft,

@@ -6,7 +6,6 @@ import {BackLink, type BackLinkProps} from './BackLink';
 import {Dock, DockSpill, isSocialGroup, type DockProps, type DockSpillLevel} from './Dock';
 import {DOCK_PAD_TOP, dockBottomPad, dockCap, nextSpill} from './dockLayout';
 import {ds} from './roles';
-import {MoreBand, MORE_BAND_H} from './MoreBand';
 import {Button} from './Button';
 import {isBigText} from '../bigText';
 import {useKeyboardHeight} from '../useKeyboardHeight';
@@ -164,10 +163,8 @@ export function DsScreen({variant, back, backAside, header, stepInfo, dock, chil
       // 옛 Screen 은 창 높이 × 비율로 자른다 → 보이는 창 기준 상한과 같아지게 비율을 환산
       dockMaxRatio={height > 0 ? cap / height : ratio}
       scrollRef={scrollRef}
-      // #315 QA-2 M1: Dock 이 없으면 띠 아래에 내비게이션 여백(useMoreBandInset)이 붙는다 → 접힘 창에서도 함께 뺀다
-      onBodyArea={onViewport ? h => onViewport(h - MORE_BAND_H - bandInset) : undefined}
-      moreBand={<MoreBand />}
-      moreBandInset={bandInset}
+      // v3: MoreBand 영구 제거 — 본문 영역 높이를 그대로 접힘 창으로 전달(갈색 띠 차감 0)
+      onBodyArea={onViewport ? h => onViewport(h - bandInset) : undefined}
       bottom={dock && !undock ? <Dock {...dock} spill={spill} onContentHeight={onDockHeight} /> : undefined}>
       {bigBody && header && !collapsed ? <View testID="ds-header-in-body" style={styles.headerInBody}>{header}</View> : null}
       {children}

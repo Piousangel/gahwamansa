@@ -186,7 +186,7 @@ describe('inviteGreeting: 닫힌 6종 프리셋 · 해시 빌더/파서 · 하�
       titleLabel: '엄마',
     });
     const lines = msg.split('\n');
-    expect(lines[0]).toBe('“엄마, 보고 싶어서 만들었어요”');
+    expect(lines[0]).toBe('“엄마, 보고 싶어서 준비했어요”');
     expect(lines).toContain('https://example.test/c#c=482915&t=mom&g=miss_you');
     expect(lines).toContain('482 915');
     expect(lines[lines.length - 1]).toContain(copy.safe.money);
@@ -269,11 +269,11 @@ describe('자녀 초대 플로우(ChildWaitScreen · ChildCodeScreen): 1탭 인�
 
     // 1탭으로 다른 인사말 선택 → 공유 문구/해시 URL 반영
     fireEvent.press(choiceEl);
-    expect(screen.getByRole('radio', {name: '엄마, 보고 싶어서 만들었어요', checked: true})).toBeTruthy();
+    expect(screen.getByRole('radio', {name: '엄마, 보고 싶어서 준비했어요', checked: true})).toBeTruthy();
     await press('번호 보내기');
     expect(share).toHaveBeenCalledTimes(1);
     const sharedMessage = (share.mock.calls[0][0] as {message: string}).message;
-    expect(sharedMessage).toContain('“엄마, 보고 싶어서 만들었어요”');
+    expect(sharedMessage).toContain('“엄마, 보고 싶어서 준비했어요”');
     expect(sharedMessage).toContain('https://example.test/c#c=123456&t=mom&g=miss_you');
     expect(sharedMessage).toContain('\n123 456\n');
   });

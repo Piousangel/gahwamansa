@@ -268,14 +268,14 @@ describe('Choice(응원 선택지)', () => {
     {key: 'a', label: '오늘도 잘 봤어요', icon: 'icon-photo' as const},
     {key: 'b', label: '두 줄이 되어도 괜찮은 아주 긴 응원 문장이에요', hint: '사진에 붙어요'},
   ];
-  test('radio: 묶음·라디오 역할, 고른 것은 checked + 테두리 4 + 체크 아이콘, 1열·말줄임 없음', () => {
+  test('radio: 묶음·라디오 역할, 고른 것은 checked + 테두리 2 + 체크 아이콘, 1열·말줄임 없음', () => {
     const onSelect = jest.fn();
     render(<Choice mode="radio" items={items} value="a" onSelect={onSelect} accessibilityLabel="응원 고르기" />);
     expect(screen.getByTestId('choice').props.accessibilityRole).toBe('radiogroup');
     const a = screen.getByTestId('choice-a');
     expect(a.props.accessibilityRole).toBe('radio');
     expect(a.props.accessibilityState).toMatchObject({checked: true});
-    expect(pressStyle('choice-a')).toMatchObject({borderWidth: 4, borderColor: c.action});
+    expect(pressStyle('choice-a')).toMatchObject({borderWidth: 2, borderColor: c.action});
     expect(screen.getAllByTestId('icon-check', {includeHiddenElements: true})).toHaveLength(1);
     expect(screen.getByText(items[1].label).props.numberOfLines).toBeUndefined();
     fireEvent.press(screen.getByTestId('choice-b'));
@@ -358,7 +358,7 @@ describe('Choice columns(디자인 결정 a)', () => {
     const [a, b] = screen.getAllByRole('radio');
     const st = StyleSheet.flatten(typeof a.props.style === 'function' ? a.props.style({pressed: false}) : a.props.style);
     expect(st.width).toBeCloseTo((312 - 12) / 2);
-    expect(st.borderWidth).toBe(4);
+    expect(st.borderWidth).toBe(2);
     expect(b.props.accessibilityState).toMatchObject({disabled: true});
     expect(b.props.accessibilityLabel).toBe('아빠, 이미 쓰는 이름');
     jest.restoreAllMocks();

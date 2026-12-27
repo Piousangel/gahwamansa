@@ -133,7 +133,8 @@ describe('BottomSheet(자녀 아래 시트)', () => {
       expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
       fireEvent(scroll, 'layout', {nativeEvent: {layout: {width: 320, height: 180}}});
       fireEvent(scroll, 'contentSizeChange', 320, 360);
-      expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
+      // v3: MoreBand 영구 제거 — 넘침 시에도 갈색 띠가 나타나지 않는다
+      expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
 
       fireEvent.scroll(scroll, {nativeEvent: {contentOffset: {x: 0, y: 180}, contentSize: {width: 320, height: 360}, layoutMeasurement: {width: 320, height: 180}}});
       expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();

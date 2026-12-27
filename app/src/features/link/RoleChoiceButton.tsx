@@ -1,16 +1,17 @@
 import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {ds} from '../../ui/ds/roles';
 import {color, FONT_SCALE_MAX} from '../../ui/tokens';
 import {keepAllChildren, koreanTextProps} from '../../ui/koreanText';
 import {Icon} from '../../ui/assets/icons';
 import {keepTail} from '../../lib/keepTail';
 
-// 첫 화면 역할 선택 버튼 전용(D2-C, DECISIONS 11-17). 토큰 규칙("단단한 하단 그림자 폐기"·"눌림은 움직임 없음")의
-// 예외는 이 버튼에만 쓴다: 앱의 첫 탭이라 '누르는 것' 신호가 가장 필요해서. 다른 화면에서 쓰지 않는다.
-// 부모님=노랑 면, 자녀=하늘 면, 갈색 테두리 3 + 아래 두께 7, 오른쪽 ›. 누르면 두께 3·4 내려감·면 actionSoft, 손 떼면 바로 이동.
+// 첫 화면 역할 선택 버튼(v3 FamilyAlbum·Kinfolk 단일 팔레트):
+// 노랑·연파랑 박스 잡탕 폐기 → 순백 인화지(#FFFDF9) + 좌측 호두/솔숲 원형 메달리온 + 균일 1.5px 보더 + 소프트 그림자.
 type Props = {tone: 'parent' | 'child'; title: string; sub: string; onPress: () => void};
 
 export function RoleChoiceButton({tone, title, sub, onPress}: Props) {
+  const isParent = tone === 'parent';
   return (
     <Pressable
       accessibilityRole="button"
@@ -18,10 +19,17 @@ export function RoleChoiceButton({tone, title, sub, onPress}: Props) {
       onPress={onPress}
       style={({pressed}) => roleChoiceStyle(tone, pressed)}>
       <View style={styles.row}>
+        <View
+          testID={`role-medallion-${tone}`}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.medallion, isParent ? styles.medallionParent : styles.medallionChild]}>
+          <Icon name={isParent ? 'icon-sun' : 'icon-family'} size={18} color={isParent ? ds.color.action : ds.color.done} />
+        </View>
         <Text {...koreanTextProps} maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.title}>
           {keepAllChildren(title)}
         </Text>
-        <Icon name="icon-chevron-right" size={26} color={color.ink} />
+        <Icon name="icon-chevron-right" size={20} color={isParent ? ds.color.action : ds.color.done} />
       </View>
       {/* N52: 320dp·150% 에서 "가족에게 받은 번호를 / 써요" → 끝 두 어절을 붙인다(읽기 이름은 위 accessibilityLabel 그대로) */}
       <Text {...koreanTextProps} maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.sub}>
@@ -34,26 +42,31 @@ export function RoleChoiceButton({tone, title, sub, onPress}: Props) {
 // 눌림 여부에 따른 버튼 모양(테스트에서 직접 확인)
 export const roleChoiceStyle = (tone: Props['tone'], pressed: boolean) => [
   styles.base,
-  {backgroundColor: pressed ? color.actionSoft : tone === 'parent' ? color.accentSun : color.sky},
+  {
+    backgroundColor: pressed ? ds.color.actionSoft : ds.color.card,
+    borderColor: tone === 'parent' ? ds.color.action : ds.color.paperEdge,
+  },
   pressed ? styles.pressed : null,
 ];
 
 const styles = StyleSheet.create({
   base: {
     minHeight: 88,
-    borderRadius: 24,
-    borderWidth: 3,
-    borderBottomWidth: 7,
-    borderColor: color.ink,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: ds.color.action,
     paddingTop: 12,
     paddingBottom: 12,
-    paddingLeft: 16,
-    paddingRight: 12,
+    paddingLeft: 12,
+    paddingRight: 10,
     justifyContent: 'center',
+    boxShadow: '0px 4px 16px rgba(38, 28, 20, 0.07)',
   },
-  // 눌림: 바닥 두께가 꺼지고(7→3) 4 내려간다 — 전체 높이는 그대로
-  pressed: {borderBottomWidth: 3, transform: [{translateY: 4}]},
+  pressed: {transform: [{scale: 0.98}]},
+  medallion: {padding: 5, borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexShrink: 0},
+  medallionParent: {backgroundColor: ds.color.actionSoft},
+  medallionChild: {backgroundColor: ds.color.doneSoft},
   row: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  title: {flex: 1, minWidth: 0, fontSize: 26, lineHeight: 33, fontWeight: 'bold', color: color.inkTitle},
-  sub: {fontSize: 20, lineHeight: 27, marginTop: 2, color: color.inkBody},
+  title: {flex: 1, minWidth: 0, fontSize: 26, lineHeight: 32, letterSpacing: -0.6, fontWeight: 'bold', color: color.inkTitle},
+  sub: {fontSize: 20, lineHeight: 26, marginTop: 4, color: color.inkBody},
 });

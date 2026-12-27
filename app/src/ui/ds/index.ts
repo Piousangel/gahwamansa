@@ -27,3 +27,8 @@ export {SignPair, SIGN_PAIR_STACK_SCALE, type SignPairProps} from './SignPair';
 export {ToastProvider, useToast, TOAST_MS, type ToastOptions} from './Toast';
 export {SettingsLink} from './SettingsLink';
 export {Tag, TAG_LOOK, type TagProps} from './Tag'; // 면제 표지는 내보내지 않는다(R-04, #204)
+export {PolaroidPhotoCard, type PolaroidPhotoCardProps} from './PolaroidPhotoCard';
+export {VoiceWavePlayerCard, type VoiceWavePlayerCardProps} from './VoiceWavePlayerCard';
+export {GreetingStampCard, type GreetingStampCardProps, type GreetingStampOption} from './GreetingStampCard';
+export {ConversationPromptChip, type ConversationPromptChipProps} from './ConversationPromptChip';
+export {WeekFamilyStrip, type WeekFamilyStripProps, type WeekFamilyDay} from './WeekFamilyStrip';

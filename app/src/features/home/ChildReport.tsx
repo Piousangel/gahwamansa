@@ -5,7 +5,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ChildParams} from '../../app/ChildStack';
 import {TopBar} from '../../ui/TopBar';
 import {Screen} from '../../ui/Screen';
-import {AudienceProvider, Heading, MoreBand, SignPair, StateView, Text, type ButtonHandle} from '../../ui/ds';
+import {AudienceProvider, Heading, SignPair, StateView, Text, type ButtonHandle} from '../../ui/ds';
 import {useKeyedFold} from '../../ui/useKeyedFold';
 import {ds} from '../../ui/ds/roles';
 import {appCopy, copy, withTitle} from '../../copy/copy';
@@ -14,6 +14,9 @@ import {formatAnswerDate} from './formatDate';
 import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {useAnswerHistory, useApi} from '../../shared/useChildData';
 import {PaidSheet} from './PaidSheet';
+import {ExpiryVaultBanner} from './ExpiryVaultBanner';
+import {MonthlyGazettePreviewCard, MonthlyGazetteSheet, type GazetteStoryCut} from './MonthlyGazetteSheet';
+import {evaluateExpiryVaultBanner, resolveExpiryCandidateFromHistory} from '../../shared/expiryVaultBanner';
 import {track} from '../track';
 import {keepTail} from '../../lib/keepTail';
 import {isFeatureOn, subscribeFeatures} from '../../lib/features';
@@ -26,7 +29,7 @@ const UNIT_GAP = 16; // 예전 본문 간격(옛 Screen bodyPadding.gap) — 보
 const ROW_GAP = 8; // 예전 묶음 안 간격(머리글–목록, 카드 사이)
 
 /**
- * N62 접힘 단위 이름(R-15): 보조 줄 · (어르신이 여럿이면) 호칭 머리글 · 카드 하나씩(나누지 않음·답 없음이면 안내 한 줄) · 이야기 주제 행.
+ * N62 접힘 단위 이름(R-15): 보조 줄 · (어르신이 여럿이면) 호칭 머리글 · 카드 하나씩(나누지 않음·답 없음이면 안내 한 줄) · 영구 보관함 행.
  * 머리글은 다음 단위와 붙여 민다(glue). 첫 카드(또는 안내)는 밀지 않는다(from — 밀면 첫 화면에 보조 줄만 남는다).
  */
 export function pastFoldPlan(list: readonly ParentHistory[], many: boolean, topic: boolean) {
@@ -52,11 +55,20 @@ export function pastFoldPlan(list: readonly ParentHistory[], many: boolean, topi
 
 type UnitApi = {on: (key: string, extra?: number) => (e: LayoutChangeEvent) => void; gap: (key: string) => ViewStyle | undefined; push: (key: string) => number};
 
+export type ChildReportProps = {
+  /** 테스트·외부 연동용 기준 시각(ms). 생략 시 현재 시각(Date.now) */
+  nowMs?: number;
+  /** 테스트·미디어 보관 메타 연동용 만료 잔여 일수 직접 지정(1~7일 때 D-7 배너 노출) */
+  expiryDaysRemaining?: number | null;
+};
+
 // C5 지난 답 v4(부품만 ui/ds): 어르신별 최근 30일 고른 답, 최신순. 날짜 카드 = 날짜 · 짧은 질문 한 줄 + 두 칸 나란히
 // (C-4 안 1, D-4 2026-11-24 — 시안 docs/design/2026-11-24-d2-d3-c4/c4-child-history.html): A 왼쪽·B 오른쪽, 고른 칸만 노랑 팻말.
 // 팻말이 카드마다 하나라 R-22 '화면당 1개'의 예외 자리(child-past-list > child-past-item, testUtils/designRules.R22_LIST_EXEMPT).
 // 빈 날·개수·빈도·연속 집계 없음, 페이지 나눔 없음. 어르신이 2명 이상이면 호칭 머리글로 나누고 제목은 "지난 답".
-export function ChildReport() {
+export function ChildReport(props?: ChildReportProps) {
+  const nowMs = props?.nowMs;
+  const expiryDaysRemaining = props?.expiryDaysRemaining;
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
   const {info, error, loading, load} = useAnswerHistory();
   const list = useMemo(() => info ?? [], [info]);
@@ -65,6 +77,8 @@ export function ChildReport() {
   const anyShared = list.length === 0 || list.some(x => x.shared);
   const api = useApi();
   const [paidOpen, setPaidOpen] = useState(false);
+  const [paidOrigin, setPaidOrigin] = useState<'topic' | 'expiry' | 'gazette'>('topic');
+  const [gazetteOpen, setGazetteOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [weeklyMounted, setWeeklyMounted] = useState(false);
   const openWeekly = () => {
@@ -72,9 +86,59 @@ export function ChildReport() {
     setWeeklyOpen(true);
   };
   const topicRef = useRef<React.ComponentRef<typeof View>>(null);
+  const expiryButtonRef = useRef<ButtonHandle | null>(null);
+  const gazetteButtonRef = useRef<ButtonHandle | null>(null);
   const weeklyButton = useRef<ButtonHandle | null>(null);
+  const openPaidFromTopic = useCallback(() => {
+    setPaidOrigin('topic');
+    setPaidOpen(true);
+  }, []);
+  const openPaidFromExpiry = useCallback(() => {
+    setPaidOrigin('expiry');
+    setPaidOpen(true);
+  }, []);
+  const openPaidFromGazette = useCallback(() => {
+    setPaidOrigin('gazette');
+    setPaidOpen(true);
+  }, []);
+  const gazetteCuts = useMemo<GazetteStoryCut[]>(() => {
+    const items = list.flatMap(parent => (parent.shared ? parent.items : [])).slice(0, 4);
+    if (items.length === 0) {
+      return [
+        {key: 'default-1', dateLabel: '이번 달', title: '우리 집 가족 이야기', quote: copy.paid.album_sample_left_quote, photoIndex: 0},
+        {key: 'default-2', dateLabel: '가족 편지', title: '따뜻한 한마디', quote: copy.paid.album_sample_right_letter, photoIndex: 1},
+      ];
+    }
+    return items.map((it, idx) => ({
+      key: `${it.answeredDate}-${idx}`,
+      dateLabel: formatAnswerDate(it.answeredDate),
+      title: it.choiceLabel,
+      quote: it.promptShort,
+      photoIndex: idx,
+    }));
+  }, [list]);
   const weeklyCardOn = useSyncExternalStore(subscribeFeatures, () => isFeatureOn('weeklyAlbumCard'), () => isFeatureOn('weeklyAlbumCard'));
   const weeklyCard = useMemo(() => buildWeeklyAlbumCard(weeklySourcesFromHistory(list)), [list]);
+  const expiryBanner = useMemo(() => {
+    if (expiryDaysRemaining !== undefined) {
+      const sharedList = list.filter(h => h.shared);
+      if (sharedList.length === 0) {
+        return evaluateExpiryVaultBanner(null);
+      }
+      return evaluateExpiryVaultBanner({
+        daysRemaining: expiryDaysRemaining,
+        parentTitle: many ? null : sharedList[0]?.title ?? null,
+      });
+    }
+    const candidate = resolveExpiryCandidateFromHistory(list, nowMs);
+    if (!candidate) {
+      return evaluateExpiryVaultBanner(null);
+    }
+    return evaluateExpiryVaultBanner({
+      daysRemaining: candidate.daysRemaining,
+      parentTitle: candidate.parentTitle,
+    });
+  }, [expiryDaysRemaining, list, many, nowMs]);
   // AC-05: 지난 답을 받아 보여 준 때, 화면에 들어올 때마다 한 번(child_report_viewed, 속성 없음)
   const loaded = !!info;
   useFocusEffect(
@@ -104,7 +168,7 @@ export function ChildReport() {
         style={({pressed}) => [styles.topic, pressed ? styles.topicPressed : null]}
         accessibilityRole="button"
         accessibilityLabel={`${p.topic}, ${p.topic_badge}`}
-        onPress={() => setPaidOpen(true)}>
+        onPress={openPaidFromTopic}>
         <Text role="bodyLg" style={styles.topicLabel}>
           {p.topic}
         </Text>
@@ -150,8 +214,6 @@ export function ChildReport() {
     <Screen
       // N62: 제목 끝 두 어절을 붙인다(360×780 200% "엄마의 지난 / 날" 방지)
       top={<TopBar title={keepTail(title)} settingsLabel={copy.settings.open} onSettings={() => navigation.navigate('Settings')} />}
-      // 띠·본문 영역 재기는 늘 단다(리뷰): 본문 영역은 불러오는 중에 한 번 재지고 크기가 같으면 다시 안 온다 — 목록일 때만 달면 접힘 창을 못 받는다
-      moreBand={<MoreBand />}
       onBodyArea={onBodyArea}>
       <AudienceProvider value="child">
         <View testID="child-past" />
@@ -160,15 +222,44 @@ export function ChildReport() {
             <Text role="body">{error.title}</Text>
           </View>
         ) : null}
+        {/* Studio OS v5 Wave 5 Stage 2: D-7 만료 임박 시 지난 날 상단에서 1탭으로 영구 보관함 PaidSheet 진입(child-past-fold 밖 배치로 접힘·R-22 보존) */}
+        {expiryBanner.visible && showTopic ? (
+          <ExpiryVaultBanner model={expiryBanner} buttonRef={expiryButtonRef} onOpenPaid={openPaidFromExpiry} />
+        ) : null}
         {body}
-        {/* AC-01: 이야기 주제 추천 행('곧 유료' 배지, AC-09)을 누르면 C6 곧 유료 시트. 목록이면 접힘 마지막 단위 안에 둔다 */}
+        {/* AC-01: 가족 영구 보관함 · 월간 앨범 행('곧 유료' 배지, AC-09)을 누르면 C6 영구 보관함 시트. 목록이면 접힘 마지막 단위 안에 둔다 */}
         {showList ? null : topicRow}
+        {/* B-5 월간 가족 소식지 PDF 미리보기 진입(child-past-fold 밖 배치로 접힘·R-22 보존) */}
+        {showTopic && showList ? (
+          <View style={styles.gazetteWrap}>
+            <MonthlyGazettePreviewCard
+              testID="child-past-gazette-entry"
+              issueTitle={copy.paid.album_sample_issue}
+              storyCount={list.reduce((sum, x) => sum + (x.shared ? x.items.length : 0), 0)}
+              buttonRef={gazetteButtonRef}
+              onOpen={() => setGazetteOpen(true)}
+            />
+          </View>
+        ) : null}
         {/* B안 Phase B4-A: 9:16 주간 가족 앨범 공유 카드 진입(child-past-fold 밖 배치로 기존 접힘 단위·R-22 구조 100% 보존) */}
         {weeklyCardOn && showTopic ? (
           <WeeklyAlbumEntry testID="child-past-weekly-entry" buttonRef={weeklyButton} onOpen={openWeekly} />
         ) : null}
       </AudienceProvider>
-      <PaidSheet api={api} visible={paidOpen} onClose={() => setPaidOpen(false)} returnFocusRef={topicRef} />
+      <PaidSheet
+        api={api}
+        visible={paidOpen}
+        onClose={() => setPaidOpen(false)}
+        returnFocusRef={paidOrigin === 'expiry' ? expiryButtonRef : paidOrigin === 'gazette' ? gazetteButtonRef : topicRef}
+      />
+      <MonthlyGazetteSheet
+        visible={gazetteOpen}
+        issueTitle={copy.paid.album_sample_issue}
+        cuts={gazetteCuts}
+        onClose={() => setGazetteOpen(false)}
+        onOpenPaid={openPaidFromGazette}
+        returnFocusRef={gazetteButtonRef}
+      />
       {weeklyMounted ? (
         <WeeklyAlbumCardSheet visible={weeklyOpen} card={weeklyCard} onClose={() => setWeeklyOpen(false)} returnFocusRef={weeklyButton} />
       ) : null}
@@ -240,9 +331,10 @@ const styles = StyleSheet.create({
   empty: {alignItems: 'center', gap: 8, paddingVertical: 32},
   unitGap: {paddingTop: UNIT_GAP},
   rowGap: {paddingTop: ROW_GAP},
-  row: {gap: 8, backgroundColor: ds.color.card, borderRadius: ds.radius.childCard, paddingTop: 14, paddingBottom: 16, paddingHorizontal: CARD_PAD_X},
-  topic: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.card, padding: 16, marginTop: 8, minHeight: ds.touch.child.min},
+  row: {gap: 8, backgroundColor: ds.color.card, borderRadius: ds.radius.childCard + 10, borderWidth: 1, borderColor: ds.color.paperEdge, paddingTop: 14, paddingBottom: 16, paddingHorizontal: CARD_PAD_X, boxShadow: '0px 2px 10px rgba(45, 34, 24, 0.06)'},
+  topic: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.card + 10, borderWidth: 1, borderColor: ds.color.paperEdge, padding: 16, marginTop: 8, minHeight: ds.touch.child.min},
   topicLabel: {flexGrow: 1, flexShrink: 1, flexBasis: 140},
   topicPressed: {backgroundColor: ds.color.actionSoft},
   badge: {backgroundColor: ds.color.noticeSoft, borderRadius: ds.radius.chip, paddingHorizontal: 10, paddingVertical: 2},
+  gazetteWrap: {marginTop: 12, alignSelf: 'stretch'},
 });

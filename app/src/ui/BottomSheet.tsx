@@ -4,7 +4,6 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {FONT_SCALE_MAX, color, font, radius, shadow, size, touch} from './tokens';
 import {Text20} from './Text20';
 import {Icon} from './assets/icons';
-import {MoreBand} from './ds/MoreBand';
 import {useAudience} from './ds/audience';
 import {useModalFocus} from './a11y';
 import {useToastModalGuard} from './toastPlacement';
@@ -75,6 +74,7 @@ export function BottomSheet({visible, title, body, children, primary, secondary,
     const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent;
     measure({view: layoutMeasurement.height, content: contentSize.height, y: contentOffset.y});
   };
+  void more;
   useEffect(() => {
     if (!visible) {
       m.current = {view: 0, content: 0, y: 0};
@@ -136,7 +136,6 @@ export function BottomSheet({visible, title, body, children, primary, secondary,
             {body ? <Text20 size={20}>{body}</Text20> : null}
             {children}
           </ScrollView>
-          {more ? <MoreBand /> : null}
           {/* 알림 영역(live region)은 항상 마운트해 두어 오류가 새로 나타날 때 화면 읽기가 놓치지 않게 한다 */}
           <View testID="sheet-error-region" accessibilityLiveRegion="polite" style={error ? null : styles.none}>
             {error ? (

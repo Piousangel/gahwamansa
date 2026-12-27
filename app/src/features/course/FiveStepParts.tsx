@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   skipInline: {alignItems: 'center'},
   cards: {gap: ds.touch.elder.gap},
   card: {minHeight: FIVE_CARD_MIN_H, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, borderRadius: ds.radius.row, borderWidth: 1.5, borderColor: ds.color.line, backgroundColor: ds.color.card, paddingVertical: 12, paddingHorizontal: 20},
-  chosen: {borderWidth: 5, borderColor: ds.color.action, backgroundColor: ds.color.actionSoft, paddingHorizontal: 16.5, paddingVertical: 8.5},
+  chosen: {borderWidth: 2, borderColor: ds.color.action, backgroundColor: ds.color.actionSoft, paddingHorizontal: 19.5, paddingVertical: 11.5},
   cardBody: {flexGrow: 1, flexShrink: 1, flexBasis: '100%', gap: 2},
   tag: {flexDirection: 'row', alignItems: 'center', gap: 8},
 });

@@ -204,7 +204,7 @@ test('R-15(에뮬레이터 실측 S25급 200%): 팻말 묶음이 첫 화면 끝�
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 312, height: h}}});
   const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(`today-review:${id}`).props.style)?.marginTop;
   await act(async () => {
-    lay('screen-body-area', 0, 624); // 접힘 = 624 − '더 있음' 띠 24 = 600
+    lay('screen-body-area', 0, 600); // 접힘 = 624 − '더 있음' 띠 24 = 600
     lay('today-review', 0, 800);
     lay('today-review:date', 0, 40); // 0~40
     lay('today-review:photo', 0, 300); // 56~356
@@ -222,7 +222,7 @@ test('100%(에뮬레이터 실측 360×640): 사진은 첫 화면에 사진 이�
   fireEvent(screen.getByTestId('photo-image'), 'load', {nativeEvent: {source: {width: 1152, height: 928}}});
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 312, height: h}}});
   await act(async () => {
-    lay('screen-body-area', 0, 424); // 접힘 400
+    lay('screen-body-area', 0, 400); // 접힘 400
     lay('today-review', 0, 900);
     lay('today-review:date', 0, 40);
     lay('today-review:photo', 0, 251);
@@ -240,7 +240,7 @@ test('200%는 사진을 줄이지 않는다(같은 측정에서도 원본 비율
   fireEvent(screen.getByTestId('photo-image'), 'load', {nativeEvent: {source: {width: 1152, height: 928}}});
   const lay = (id: string, y: number, h: number) => fireEvent(screen.getByTestId(id), 'layout', {nativeEvent: {layout: {x: 0, y, width: 312, height: h}}});
   await act(async () => {
-    lay('screen-body-area', 0, 424);
+    lay('screen-body-area', 0, 400);
     lay('today-review', 0, 900);
     lay('today-review:date', 0, 40);
     lay('today-review:photo', 0, 251);

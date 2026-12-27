@@ -36,7 +36,7 @@ async function openConnect() {
 // 레이아웃 모의(D-42): 창은 늘 본문 영역(screen-body-area)에서 잰다. '더 있음' 띠는 스크롤 창 밖이라 나오고 사라질 때 스크롤 창만 줄고 늘어난다.
 //   viewport(h)     = 2~4단계 첫 화면 창 h → 본문 영역 = h + 띠 24 + 띠 아래 여백(하단 고정이 없을 때 inset. 3단계 이상 + inset 모의일 때만 넘긴다)
 //   fillViewport(h) = 0·1단계 창 h → 본문 영역 = h(띠가 숨은 상태의 스크롤 창과 같다. 띠가 나오면 넘쳤다는 표시일 뿐 기준 창은 그대로)
-const BAND = 24;
+const BAND = 0;
 const viewport = async (h: number, bandInset = 0) =>
   act(async () => {
     fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: h}}});
@@ -197,11 +197,11 @@ describe('사후 검증(재확인 4 H5, 최대 2회·올리기만)', () => {
 });
 
 describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 잰다', () => {
-  test('재현 G: 360×740(3단계·키 68) — 어림 minHeight 로 늘어난 묶음과 더 작은 실제 창을 비교해 4단계로 가지 않는다', async () => {
+  test('재현 G: 360×740(2단계·키 65) — 어림 minHeight 로 늘어난 묶음과 더 작은 실제 창을 비교해 4단계로 가지 않는다', async () => {
     dims(360, 740);
     await openConnect();
     const st = stageOf(360, 740, 1);
-    expect(st).toEqual({level: 3, keyH: 68});
+    expect(st).toEqual({level: 2, keyH: 65});
     const guess = firstHeight() as number; // 어림 묶음 높이(minHeight)
     // 묶음 컨테이너는 어림 minHeight 로 늘어나 있다(옛 판정은 이 값을 썼다)
     await act(async () => {
@@ -212,9 +212,9 @@ describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 �
     expect(real).toBe(guess - 20);
     // 내용(제목·안심 줄 아래 키패드)은 실제 창 안에 들어간다
     await content(real - 5);
-    expect(keyH()).toBe(68);
-    expect(firstHeight()).toBe(real); // 3단계 그대로(4단계면 minHeight 없음)
-    expect(inDock('connect-links')).toBe(false);
+    expect(keyH()).toBe(65);
+    expect(firstHeight()).toBe(real); // 2단계 그대로(4단계면 minHeight 없음)
+    expect(inDock('connect-links')).toBe(true);
   });
 
   test('0단계에서 하단 고정에 오프라인 Banner 가 생겨 창이 줄어도, 내용이 들어가면 키·단계 그대로', async () => {
@@ -231,7 +231,7 @@ describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 �
     expect(keyH()).toBe(st.keyH - 2);
   });
 
-  test('재확인 5 L22·D-42: fill 화면이어도 안전망으로 넘치면 아래 \'더 있음\' 띠가 보인다(흐림 아님)', async () => {
+  test('재확인 5 L22·v3: fill 화면이어도 안전망으로 넘치면 갈색 MoreBand 띠 없이 자연 스크롤된다', async () => {
     dims(411, 914);
     await openConnect();
     const body = screen.getByTestId('screen-body');
@@ -239,8 +239,7 @@ describe('재확인 5 M9: 컨테이너가 아니라 내용 높이로 넘침을 �
       fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 600}}});
       fireEvent(body, 'scroll', {nativeEvent: {contentOffset: {x: 0, y: 0}, contentSize: {width: 312, height: 900}, layoutMeasurement: {width: 312, height: 600}}});
     });
-    expect(screen.getByTestId('screen-more-band')).toBeTruthy();
-    expect(screen.queryByTestId('screen-more', {includeHiddenElements: true})).toBeNull();
+    expect(screen.queryByTestId('screen-more-band')).toBeNull();
   });
 });
 
@@ -257,10 +256,10 @@ describe('4단계 접힘 경계는 줄 경계', () => {
   // 키패드 안 줄 위치: 칸 68 + 12 + 칸 아래 줄 34 = 114 부터 70 간격
   const ROWS = [114, 184, 254, 324];
 
-  test('360×640 1.0: 0·지움 줄이 접힘에 반쯤 걸리면 그 줄 앞에 여백 → 줄 전체가 접힘 밖, 키 64 그대로', async () => {
-    dims(360, 640);
+  test('360×640 1.3(4단계): 0·지움 줄이 접힘에 반쯤 걸리면 그 줄 앞에 여백 → 줄 전체가 접힘 밖, 키 64 그대로', async () => {
+    dims(360, 640, 1.3);
     await openConnect();
-    expect(stageOf(360, 640, 1).level).toBe(4);
+    expect(stageOf(360, 640, 1.3).level).toBe(4);
     await viewport(560); // 4단계 첫 화면 창(하단 고정 없음, 모의 inset 0) → 접힘 560(띠는 그 아래, 스크롤 창 밖)
     await areaY(130); // 키패드 위 끝 = 4 + 130 = 134 → 줄 위 끝 248·318·388·458
     await rowsAt(ROWS);
@@ -312,7 +311,7 @@ describe('4단계 접힘 경계는 줄 경계', () => {
     }
   });
 
-  test('D-42: 320×640 글자 200%(4단계) — 첫 화면 아래에 \'더 있음\' 띠(아래 화살표)가 보이고 옛 흐림은 없다, 끝까지 내리면 띠가 사라진다', async () => {
+  test('D-42·v3: 320×640 글자 200%(4단계) — 갈색 MoreBand 띠 없이 자연 스크롤된다', async () => {
     dims(320, 640, 2);
     await openConnect();
     expect(stageOf(320, 640, 2).level).toBe(4);
@@ -321,23 +320,17 @@ describe('4단계 접힘 경계는 줄 경계', () => {
     await act(async () => {
       fireEvent(body, 'scroll', {nativeEvent: {contentOffset: {x: 0, y: 0}, contentSize: {width: 272, height: 1300}, layoutMeasurement: {width: 272, height: 400}}});
     });
-    expect(screen.getByTestId('screen-more-band')).toBeTruthy();
-    expect(screen.getByTestId('more-band', {includeHiddenElements: true})).toBeTruthy();
-    expect(screen.queryByTestId('screen-more', {includeHiddenElements: true})).toBeNull();
-    await act(async () => {
-      fireEvent(body, 'scroll', {nativeEvent: {contentOffset: {x: 0, y: 900}, contentSize: {width: 272, height: 1300}, layoutMeasurement: {width: 272, height: 400}}});
-    });
     expect(screen.queryByTestId('screen-more-band')).toBeNull();
+    expect(screen.queryByTestId('more-band', {includeHiddenElements: true})).toBeNull();
   });
 
-  test('D-42: 띠가 나오고 사라져 스크롤 창이 바뀌어도 접힘 여백은 그대로(본문 영역 기준)', async () => {
-    dims(360, 640);
+  test('D-42: 스크롤 창이 바뀌어도 접힘 여백은 그대로(본문 영역 기준)', async () => {
+    dims(360, 640, 1.3);
     await openConnect();
     await viewport(500);
     await areaY(130);
     await rowsAt(ROWS);
     expect(StyleSheet.flatten(screen.getByTestId('fold-gap').props.style).height).toBe(42);
-    // 끝까지 내려 띠가 사라지면 스크롤 창만 24 커진다(본문 영역은 그대로)
     await act(async () => {
       fireEvent(screen.getByTestId('screen-body'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 524}}});
     });
@@ -423,7 +416,7 @@ describe('키패드 남는 높이', () => {
   });
 
   test('4단계(넘침)에서는 여백을 더하지 않는다(영역·내용 onLayout 이 와도)', async () => {
-    dims(360, 640);
+    dims(360, 640, 1.3);
     await openConnect();
     await viewport(560);
     await area(600, 400); // 재확인 8 L34: 남는 높이가 있는 것처럼 재도 4단계는 여백 0
@@ -467,7 +460,7 @@ describe('대기열 53: 2·3단계 묶음 아래 요소(약관 줄·링크)는 �
   const FIRST_PAD = 4;
   const marginBottom = () => (StyleSheet.flatten(screen.getByTestId('connect-first').props.style).marginBottom as number | undefined) ?? 0;
   for (const [w, h, f, lv] of [
-    [360, 740, 1, 3],
+    [360, 740, 1, 2],
     [360, 914, 1.3, 2],
   ] as const) {
     test(`${w}×${h} 글자 ${f}(${lv}단계): 묶음 끝 = 첫 화면 창 아래 끝(띠 위), 다음 요소는 그 아래`, async () => {

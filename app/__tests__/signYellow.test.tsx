@@ -183,10 +183,11 @@ describe('③ Sign 명세(R-22)', () => {
     expect(screen.queryByTestId('sign-rope', {includeHiddenElements: true})).toBeNull();
   });
 
-  test('empty: 흰 면 + 점선(시멘트 1.5), 노랑 없음, 글자 없음', () => {
+  test('empty: 흰 면 + 실선(시멘트 1.5, Phase 4 M2 점선 0건), 노랑 없음, 글자 없음', () => {
     render(<Sign size="hero" state="empty" label="" readLabel="오늘 고르실 쪽" />);
     const b = flat('sign');
-    expect(b).toMatchObject({backgroundColor: t.color.card, borderStyle: 'dashed', borderWidth: t.line.border, borderColor: t.color.line});
+    expect(b).toMatchObject({backgroundColor: t.color.card, borderWidth: t.line.border, borderColor: t.color.line});
+    expect(b.borderStyle).not.toBe('dashed');
     expect(b.backgroundColor).not.toBe(t.color.sign);
   });
 });

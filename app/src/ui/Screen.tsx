@@ -248,6 +248,7 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
             ref={bodyScroll}
             testID="screen-body"
             style={styles.body}
+            showsVerticalScrollIndicator={false}
             scrollEnabled={fill ? !!fillScrollable : scrollEnabled}
             keyboardShouldPersistTaps="handled"
             scrollEventThrottle={64}
@@ -325,19 +326,20 @@ function MoreFade({testID, bottom = 0}: {testID: string; /** 화면 아래에서
 
 const styles = StyleSheet.create({
   bg: {flex: 1, backgroundColor: color.paper},
-  top: {paddingHorizontal: layout.bodyPadding.x},
+  top: {paddingHorizontal: layout.bodyPadding.x, backgroundColor: color.paper, zIndex: 2},
   body: {flex: 1, minHeight: 0},
   more: {position: 'absolute', left: 0, right: 0, bottom: 0, height: FADE_H},
   fill: {flexGrow: 1, paddingBottom: 8}, // 한 화면 구성은 아래 여백을 줄여 본문 공간을 확보
   dense: {gap: 12},
   bodyPad: {
-    paddingTop: layout.bodyPadding.top,
+    paddingTop: layout.bodyPadding.top + 4,
     paddingHorizontal: layout.bodyPadding.x,
-    paddingBottom: layout.bodyPadding.bottom,
+    paddingBottom: space.bottom,
     gap: layout.bodyPadding.gap,
   },
   dock: {
     backgroundColor: color.paper,
+    boxShadow: '0px -4px 16px rgba(38, 28, 20, 0.04)',
   },
   // 버튼끼리는 BigButton 바깥 여백(위아래 6)으로 12 간격
   dockPad: {paddingTop: layout.dock.paddingTop - 6, paddingHorizontal: layout.dock.x},

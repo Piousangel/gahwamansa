@@ -23,6 +23,8 @@ export type NativeSoundInstance = {
   release(): void;
   getDuration(): number;
   getCurrentTime(cb: (seconds: number, isPlaying: boolean) => void): void;
+  setSpeed?(value: number): void;
+  setVolume?(value: number): void;
 };
 
 export type VoicePlayerDeps = {
@@ -40,6 +42,8 @@ export type VoicePlayer = {
   pause(): void;
   resume(): void;
   toggle(sourceUri: string, knownDurationMs?: number): Promise<void>;
+  setRate?(rate: 0.85 | 1.0): void;
+  setVolume?(vol: number): void;
   stop(): Promise<void>;
   release(): Promise<void>;
 };
@@ -84,7 +88,7 @@ async function defaultDownloadRemote(url: string): Promise<string> {
   return rec.downloadToCache(url);
 }
 
-const POLL_MS = 200;
+const POLL_MS = 100;
 
 export function createVoicePlayer(deps: VoicePlayerDeps = {}): VoicePlayer {
   const loadFile = deps.loadFile ?? defaultLoadFile;
@@ -103,6 +107,8 @@ export function createVoicePlayer(deps: VoicePlayerDeps = {}): VoicePlayer {
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let unsubCore: (() => void) | null = null;
   let gen = 0;
+  let currentRate: 0.85 | 1.0 = 1.0;
+  let currentVolume = 1.0;
 
   const emit = (next: VoicePlayerState) => {
     state = next;
@@ -177,6 +183,12 @@ export function createVoicePlayer(deps: VoicePlayerDeps = {}): VoicePlayer {
   };
 
   const startPlayback = (s: NativeSoundInstance, myGen: number) => {
+    try {
+      s.setVolume?.(currentVolume);
+      s.setSpeed?.(currentRate);
+    } catch {
+      // 일부 단말 미지원 시 안전 무시
+    }
     emit({...state, status: 'playing'});
     startPolling();
     try {
@@ -322,6 +334,24 @@ export function createVoicePlayer(deps: VoicePlayerDeps = {}): VoicePlayer {
         return;
       }
       await player.play(sourceUri, knownDurationMs);
+    },
+
+    setRate(rate: 0.85 | 1.0) {
+      currentRate = rate;
+      try {
+        sound?.setSpeed?.(rate);
+      } catch {
+        // 미지원 단말 안전 무시
+      }
+    },
+
+    setVolume(vol: number) {
+      currentVolume = Math.max(0, Math.min(1, vol));
+      try {
+        sound?.setVolume?.(currentVolume);
+      } catch {
+        // 미지원 단말 안전 무시
+      }
     },
 
     async stop() {

@@ -7,7 +7,6 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
 import {MORE_SLACK, Screen, type ScreenScroll} from '../../ui/Screen';
-import {MoreBand, MORE_BAND_H} from '../../ui/ds';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {keepTail} from '../../lib/keepTail';
 import {BackBar} from '../../app/BackBar';
@@ -279,8 +278,7 @@ export function ParentSettings() {
     <Screen
       scrollRef={scroll}
       initialFocusRef={fromDeclined ? resumeTitleRef : undefined} // '다시 정하기'로 왔으면 첫 포커스는 확인 제목(화면 제목 대신, 순서 보장)
-      moreBand={<MoreBand />}
-      onBodyArea={h => fold.onViewport(Math.max(0, h - MORE_BAND_H), undefined, h - layout.bodyPadding.bottom + MORE_SLACK)}
+      onBodyArea={h => fold.onViewport(Math.max(0, h), undefined, h - layout.bodyPadding.bottom + MORE_SLACK)}
       top={
         <>
           <BackBar />
@@ -449,7 +447,7 @@ const styles = StyleSheet.create({
   resumePointText: {flex: 1},
   error: {backgroundColor: color.dangerSoft, borderRadius: radius.card, borderWidth: 3, borderColor: color.dangerInk, paddingVertical: 10, paddingHorizontal: 16, gap: 4},
   errorTitle: {color: color.dangerInk},
-  confirm: {backgroundColor: color.noticeSoft, borderRadius: radius.card, borderWidth: 4, borderColor: color.action, padding: 14, gap: 12},
+  confirm: {backgroundColor: color.noticeSoft, borderRadius: radius.card, borderWidth: 2, borderColor: color.action, padding: 14, gap: 12},
   sub: {color: color.inkSub},
 });
 

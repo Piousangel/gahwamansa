@@ -15,31 +15,31 @@ const style = (el: {props: Record<string, any>}, pressed = false): Record<string
   return StyleSheet.flatten(typeof st === 'function' ? st({pressed}) : st) ?? {};
 };
 
-test('D2-C: 부모님=노랑 면, 자녀=하늘 면, 갈색 테두리 3 + 아래 두께 7, 반경 24, 높이 88 이상, 오른쪽 ›', () => {
+test('역할 선택 카드(v3 단일 팔레트): 순백 인화지 면(#FFFDF9) + 호두/종이 균일 1.5px 보더 + 메달리온, 반경 20, 높이 88 이상, 오른쪽 ›', () => {
   render(<AppRoot api={createFakeApi()} />);
   const parent = screen.getByRole('button', {name: '부모님 휴대폰이에요. 가족에게 받은 번호를 써요'});
   const child = screen.getByRole('button', {name: '자녀 휴대폰이에요. 부모님께 보낼 번호를 만들어요'});
-  for (const [b, bg] of [
-    [parent, color.accentSun],
-    [child, color.sky],
+  for (const [b, borderColor] of [
+    [parent, color.action],
+    [child, color.paperEdge],
   ] as const) {
     const s = style(b);
-    expect(s.backgroundColor).toBe(bg);
-    expect(s.borderWidth).toBe(3);
-    expect(s.borderBottomWidth).toBe(7);
-    expect(s.borderColor).toBe(color.ink);
-    expect(s.borderRadius).toBe(24);
+    expect(s.backgroundColor).toBe(color.card);
+    expect(s.borderWidth).toBe(1.5);
+    expect(s.borderBottomWidth).toBeUndefined();
+    expect(s.borderColor).toBe(borderColor);
+    expect(s.borderRadius).toBe(20);
     expect(s.minHeight).toBeGreaterThanOrEqual(88);
     expect(within(b).getByTestId('icon-chevron-right', {includeHiddenElements: true})).toBeTruthy();
   }
 });
 
-test('눌림: 두께 3, 4 내려감, 면 actionSoft. 손을 떼면 바로 이동(다음 단계 없음)', () => {
+test('눌림: 부드러운 scale(0.98) + 면 actionSoft(하단 립 없음). 손을 떼면 바로 이동(다음 단계 없음)', () => {
   const s: Record<string, unknown> = StyleSheet.flatten(roleChoiceStyle('parent', true)) ?? {};
-  expect(s.borderBottomWidth).toBe(3);
-  expect(s.transform).toEqual([{translateY: 4}]);
+  expect(s.borderBottomWidth).toBeUndefined();
+  expect(s.transform).toEqual([{scale: 0.98}]);
   expect(s.backgroundColor).toBe(color.actionSoft);
-  expect((StyleSheet.flatten(roleChoiceStyle('parent', false)) as Record<string, unknown>).borderBottomWidth).toBe(7);
+  expect((StyleSheet.flatten(roleChoiceStyle('parent', false)) as Record<string, unknown>).borderBottomWidth).toBeUndefined();
   const onPress = jest.fn();
   render(<RoleChoiceButton tone="parent" title="부모님 휴대폰이에요" sub="가족에게 받은 번호를 써요" onPress={onPress} />);
   fireEvent.press(screen.getByRole('button'));

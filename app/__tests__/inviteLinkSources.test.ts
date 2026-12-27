@@ -347,7 +347,7 @@ describe('안내 페이지 스크립트 동작(가짜 DOM)', () => {
     expect(shown(els, 'state-open')).toBe(true);
     expect(shown(els, 'state-install')).toBe(false);
     const href = els['open-app'].href;
-    expect(href).toMatch(/^intent:\/\/example\.test\/c#Intent;scheme=https;package=com\.bumojasik\.app;S\.code=123456;/);
+    expect(href).toMatch(/^intent:\/\/gahwamansa\.com\/c#Intent;scheme=https;package=com\.bumojasik\.app;S\.code=123456;/);
     expect(href).toContain(encodeURIComponent(`${PLAY}&referrer=code%3D123456`));
     expect(href).not.toMatch(/\?code=/);
     expect(els.install.href).toBe(`${PLAY}&referrer=code%3D123456`);

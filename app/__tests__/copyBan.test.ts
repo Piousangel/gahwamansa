@@ -195,3 +195,32 @@ test('B안 토스 시니어 오인지 ④: 교정된 핵심 안내·행동 버�
   const questions = actionTexts.filter(([, text]) => /\?\s*$/.test(text));
   expect(questions).toEqual([]);
 });
+
+test('Studio OS v5 Wave 3 + v7 paid.* 문구: 의료·감시·불효·인질극·과장(영구 무료/평생 0원)·어르신 금지어 0건 및 핵심 신뢰 약속 포함', () => {
+  const paidEntries = all.filter(([p]) => p.startsWith('paid.') && !p.startsWith('paid._'));
+  expect(paidEntries.length).toBeGreaterThanOrEqual(15);
+  const PAID_FORBIDDEN = /치매|치료|예방|진단|호전|기억력|인지 ?기능|감시|추적|불효|후회|안심|자동 ?결제|무료 ?체험|영구 ?무료|평생 ?0원|영구 ?보관함|어르신/;
+  const hits = paidEntries.filter(([, s]) => PAID_FORBIDDEN.test(s));
+  expect(hits).toEqual([]);
+  expect('parent_promise' in copy.paid).toBe(false);
+  expect('parent_promise_badge' in copy.paid).toBe(false);
+  expect(copy.paid.family_free_promise).toContain('부모님은 기본 이용 무료예요');
+  expect(copy.paid.family_free_promise).toContain('자녀 1구독 시 부모님·형제 무료 포함');
+  expect(copy.paid.free_save_body).toMatch(/31일이 지나기 전에.*누구나 무료로 휴대폰에 직접 저장/);
+  expect(copy.paid.benefit_vault_title).toContain('가족 보관함');
+  expect(copy.paid.benefit_album_title).toContain('월간 PDF 가족 앨범');
+  expect(copy.push.family_letter.body).not.toMatch(/안부/);
+});
+
+test('Studio OS v5 Wave 5 + v7 child.expiry_banner.* 문구: 의료·공포·인질극·불효·감시·어르신 금지어 0건 및 무료 직접 저장 동등 안내 포함', () => {
+  const bannerEntries = all.filter(([p]) => p.startsWith('child.expiry_banner.') && !p.startsWith('child.expiry_banner._'));
+  expect(bannerEntries.length).toBeGreaterThanOrEqual(5);
+  const BANNER_FORBIDDEN =
+    /치매|치료|예방|진단|호전|기억력|인지 ?기능|인지 ?개선|감시|추적|불효|후회|안심|자동 ?결제|무료 ?체험|영원히 ?사라|지금 ?결제|마지막 ?기회|놓치지|영구 ?보관함|어르신/;
+  const hits = bannerEntries.filter(([, s]) => BANNER_FORBIDDEN.test(s));
+  expect(hits).toEqual([]);
+  expect(copy.child.expiry_banner.body).toMatch(/휴대폰에 무료로 직접 저장/);
+  expect(copy.child.expiry_banner.body).toContain('가족 보관함');
+  expect(copy.child.expiry_banner.body).toContain('월간 PDF 앨범');
+  expect(copy.child.expiry_banner.cta).not.toMatch(/\?\s*$/);
+});

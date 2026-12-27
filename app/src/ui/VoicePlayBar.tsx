@@ -166,19 +166,20 @@ const styles = StyleSheet.create({
   wrap: {alignSelf: 'stretch', gap: 6},
   button: {
     alignSelf: 'stretch',
-    borderRadius: ds.radius.button,
-    borderWidth: 3,
+    borderRadius: ds.radius.button + 8,
+    borderWidth: 1.5,
     paddingHorizontal: 18,
     paddingVertical: 12,
     justifyContent: 'center',
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.06)',
   },
   buttonIdle: {
     backgroundColor: ds.color.card,
-    borderColor: ds.color.action,
+    borderColor: ds.color.actionBlue,
   },
   buttonActive: {
-    backgroundColor: ds.color.actionSoft,
-    borderColor: ds.color.action,
+    backgroundColor: ds.color.actionBlueSoft,
+    borderColor: ds.color.actionBlue,
   },
   buttonPressed: {
     backgroundColor: ds.color.actionSoft,
@@ -188,6 +189,7 @@ const styles = StyleSheet.create({
     backgroundColor: ds.color.disabledBg,
     borderWidth: 1.5,
     borderColor: ds.color.line,
+    boxShadow: 'none',
   },
   contentRow: {
     flexDirection: 'row',

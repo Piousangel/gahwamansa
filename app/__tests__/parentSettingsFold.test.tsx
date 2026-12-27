@@ -45,7 +45,7 @@ test('단위 순서: 묶음 제목 → 범위 문장들 → 답 보여 주기 �
 test('130%: 접힘에 걸친 \'가족에게 답 보여 주기\' 카드를 통째로 민다(D-60)', async () => {
   await renderParentScreen();
   // 접힘 = 424 − 24 = 400. 제목 4~44, 문장 44~164, 카드 164~440 → 걸림
-  await layFold(424, {'group-family': 40, 'scope-0': 56, 'scope-1': 32, 'scope-2': 32, share: 276});
+  await layFold(400, {'group-family': 40, 'scope-0': 56, 'scope-1': 32, 'scope-2': 32, share: 276});
   expect(mt('settings-unit-share')).toBe(400 - 164 + 1);
   expect(mt('settings-unit-scope-2')).toBeUndefined();
   expect(mt('settings-unit-preview')).toBeUndefined();
@@ -54,7 +54,7 @@ test('130%: 접힘에 걸친 \'가족에게 답 보여 주기\' 카드를 통째
 test('범위 문장이 걸치면 그 문장만 민다(큰 글자, 문단째 밀면 첫 화면이 빈다)', async () => {
   await renderParentScreen();
   // 제목 4~44, 문장 44~244, 244~444 → 걸림
-  await layFold(424, {'group-family': 40, 'scope-0': 200, 'scope-1': 200, 'scope-2': 200, share: 276});
+  await layFold(400, {'group-family': 40, 'scope-0': 200, 'scope-1': 200, 'scope-2': 200, share: 276});
   expect(mt('settings-unit-scope-1')).toBe(400 - 244 + 1);
   expect(mt('settings-unit-scope-0')).toBeUndefined();
 });
@@ -62,7 +62,7 @@ test('범위 문장이 걸치면 그 문장만 민다(큰 글자, 문단째 밀�
 test('묶음 제목 바로 뒤 행이 걸치면 제목째 민다(첫 화면 끝에 \'알림과 소리\' 제목만 남지 않게)', async () => {
   await renderParentScreen();
   // 제목 4~44, 문장 44~104, 카드 104~204, 미리보기 204~268, 가족 268~332, '알림과 소리' 332~386, 다음 행 386~466 → 걸림
-  await layFold(424, {'group-family': 40, 'scope-0': 20, 'scope-1': 20, 'scope-2': 20, share: 100, 'group-sound': 54, notify: 80, sfx: 80});
+  await layFold(400, {'group-family': 40, 'scope-0': 20, 'scope-1': 20, 'scope-2': 20, share: 100, 'group-sound': 54, notify: 80, sfx: 80});
   const next = units()[units().indexOf('settings-unit-group-sound') + 1];
   expect(mt('settings-unit-group-sound')).toBe(400 - 332 + 1);
   expect(mt(next)).toBeUndefined();
@@ -85,21 +85,20 @@ test('알림 행을 아직 못 읽어 그리지 않으면 그 단위는 없다(�
   expect(units()).not.toContain('settings-unit-notify');
 });
 
-test('설정 화면은 \'더 있음\' 띠(R-19)를 쓴다 — 흐림 안에 줄이 비치지 않게', async () => {
+test('설정 화면(v3): MoreBand 갈색 띠 0건(자연 스크롤)', async () => {
   await renderParentScreen();
   await act(async () => {
     lay('screen-body', 0, 400);
     fireEvent(screen.getByTestId('screen-body'), 'contentSizeChange', 320, 1600);
   });
-  expect(screen.queryByTestId('screen-more')).toBeNull();
-  expect(screen.getByTestId('screen-more-band')).toBeTruthy();
+  expect(screen.queryByTestId('screen-more-band')).toBeNull();
 });
 
 describe('리뷰 N55: 펼친 칸(확인·알림·오류 줄)은 접힘 단위가 아니다 — 접힘은 펼친 것이 없는 화면으로 정한다', () => {
   test('확인 칸이 첫 화면 끝에 걸쳐 열려도 칸 위에 여백을 넣지 않는다(행과 칸이 떨어지지 않게)', async () => {
     await renderParentScreen();
     // 카드 104~204 는 첫 화면 안. 펼친 확인 칸(276)이 카드 아래 204~480 으로 접힘 400 에 걸친다
-    await layFold(424, {'group-family': 40, 'scope-0': 20, 'scope-1': 20, 'scope-2': 20, share: 100});
+    await layFold(400, {'group-family': 40, 'scope-0': 20, 'scope-1': 20, 'scope-2': 20, share: 100});
     await press('그만 보여 주기');
     await act(async () => {
       lay('settings-unit-confirm', 164, 276); // 164~440 → 접힘 400 에 걸침
@@ -109,7 +108,7 @@ describe('리뷰 N55: 펼친 칸(확인·알림·오류 줄)은 접힘 단위가
   test('밀린 단위는 확인 칸이 그 앞에 끼어들어도 같은 단위다(번호가 아니라 이름으로) — 엉뚱한 단위에 여백이 붙어 스크롤이 튀지 않게', async () => {
     await renderParentScreen();
     // 제목 4~44, 문장 44~104, 카드 104~204, 미리보기 204~268, 가족 268~332, '알림과 소리' 332~386, 알림 행 386~466 → 걸림 → '알림과 소리'째 민다
-    await layFold(424, {'group-family': 40, 'scope-0': 20, 'scope-1': 20, 'scope-2': 20, share: 100, 'group-sound': 54, notify: 80});
+    await layFold(400, {'group-family': 40, 'scope-0': 20, 'scope-1': 20, 'scope-2': 20, share: 100, 'group-sound': 54, notify: 80});
     expect(mt('settings-unit-group-sound')).toBe(400 - 332 + 1);
     await press('그만 보여 주기');
     await act(async () => {

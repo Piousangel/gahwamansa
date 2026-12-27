@@ -60,7 +60,7 @@ export function SelectCard({label, selected, onPress, state, errorText, selected
   );
 }
 const styles = StyleSheet.create({
-  card: {marginVertical: 8, minHeight: size.selectCard, borderRadius: radius.select, borderWidth: 4, padding: 16, justifyContent: 'center', gap: 4},
+  card: {marginVertical: 8, minHeight: size.selectCard, borderRadius: radius.select, borderWidth: 2, padding: 16, justifyContent: 'center', gap: 4},
   compact: {minHeight: 96, marginVertical: 6, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12},
   on: {backgroundColor: color.actionSoft, borderColor: color.action},
   off: {backgroundColor: color.card, borderColor: color.line},

@@ -13,24 +13,31 @@ const networkOrRefresh = /http-equiv\s*=\s*["']?\s*refresh|\b(?:fetch|XMLHttpReq
 const found = [...(html.match(tagAttr) || []), ...(html.match(cssExternal) || []), ...(html.match(networkOrRefresh) || [])];
 a.deepStrictEqual(found, [], '외부 자원·네트워크 호출: ' + found.join(' | '));
 
-// 스크립트는 자체 무쿠키 ../js/recruit-utm.js (defer, 빈 본문) 1개만 허용(인라인 스크립트 0건)
+// 스크립트는 자체 무쿠키 ../js/recruit-utm.js 및 ../js/join-preview.js (defer, 빈 본문) 2개만 허용(인라인 스크립트·인라인 이벤트 0건)
 const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-a.strictEqual(scriptTags.length, 1, '자체 무쿠키 recruit-utm.js 스크립트 1개만 포함해야 함');
-a.ok(/\bsrc="\.\.\/js\/recruit-utm\.js"/.test(scriptTags[0][1]) && /\bdefer\b/.test(scriptTags[0][1]), '스크립트는 ../js/recruit-utm.js defer 이어야 함');
-a.strictEqual(scriptTags[0][2].trim(), '', '인라인 스크립트 금지');
+const expectedScripts = ['../js/recruit-utm.js', '../js/join-preview.js'];
+a.strictEqual(scriptTags.length, expectedScripts.length, '자체 무쿠키 스크립트 2개(recruit-utm.js, join-preview.js)만 포함해야 함');
+for (let i = 0; i < expectedScripts.length; i += 1) {
+  const srcEsc = expectedScripts[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  a.ok(new RegExp(`\\bsrc="${srcEsc}"`).test(scriptTags[i][1]) && /\bdefer\b/.test(scriptTags[i][1]), `스크립트는 ${expectedScripts[i]} defer 이어야 함`);
+  a.strictEqual(scriptTags[i][2].trim(), '', '인라인 스크립트 금지');
+}
+a.deepStrictEqual(html.match(/\son[a-z]+\s*=/gi) || [], [], '인라인 이벤트 핸들러(onclick 등) 금지');
 
 // CSP script-src 'self' 및 default-src 'none' 확인
 a.ok(/<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self';/.test(html), 'CSP script-src self 선언 필요');
 
-// 자체 UTM 스크립트 무쿠키·무네트워크 검증
-const utmJsPath = path.join(__dirname, '../js/recruit-utm.js');
-a.ok(fs.existsSync(utmJsPath), 'site/js/recruit-utm.js 파일이 존재해야 함');
-const utmJs = fs.readFileSync(utmJsPath, 'utf8');
-a.deepStrictEqual(
-  utmJs.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [],
-  [],
-  'recruit-utm.js 는 쿠키·네트워크·스토리지·innerHTML 을 사용할 수 없음',
-);
+// 자체 스크립트 2종 무쿠키·무네트워크·무스토리지·무innerHTML 검증
+for (const relJs of ['../js/recruit-utm.js', '../js/join-preview.js']) {
+  const jsPath = path.join(__dirname, relJs);
+  a.ok(fs.existsSync(jsPath), `site/${relJs.replace(/^\.\.\//, '')} 파일이 존재해야 함`);
+  const jsSrc = fs.readFileSync(jsPath, 'utf8');
+  a.deepStrictEqual(
+    jsSrc.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|new\s+Function/gi) || [],
+    [],
+    `${relJs} 는 쿠키·네트워크·스토리지·innerHTML 을 사용할 수 없음`,
+  );
+}
 
 const visible = html
   .replace(/<!--[\s\S]*?-->/g, '')
@@ -51,7 +58,10 @@ a.ok(!/치료|예방|하루\s*\d|\d+\s*초|\d+일째/.test(copySurface), '의료
 
 const buttons = [...html.matchAll(/<a class="btn" href="([^"]*)"/g)].map((m) => m[1]);
 a.ok(buttons.length >= 1, '신청 버튼이 있어야 함');
-a.ok(buttons.every((h) => h === '{신청서 링크}'), '신청 버튼은 모두 {신청서 링크}: ' + buttons.join(', '));
+a.ok(
+  buttons.every((h) => h === '{신청서 링크}' || /^https:\/\/docs\.google\.com\/forms\/[^\s"'<>{}]+$/.test(h)),
+  '신청 버튼은 모두 {신청서 링크} 또는 유효한 Google Forms https 주소여야 함: ' + buttons.join(', '),
+);
 
 a.ok(/<meta name="robots" content="noindex">/.test(html), '검색에 올리지 않음');
 a.ok(/<meta name="referrer" content="no-referrer">/.test(html), '리퍼러 비전송');
@@ -66,12 +76,19 @@ a.ok(/<meta property="og:image:height" content="630">/.test(html), 'og:image:hei
 a.ok(/<meta name="twitter:card" content="summary_large_image">/.test(html), 'twitter:card 메타 필요');
 a.ok(fs.existsSync(path.join(__dirname, '../img/og-join.png')), 'site/img/og-join.png 파일이 존재해야 함');
 a.ok(fs.existsSync(path.join(__dirname, '../img/parent-preview.png')), 'site/img/parent-preview.png 파일이 존재해야 함');
+a.ok(fs.existsSync(path.join(__dirname, '../img/step1-nostalgia-day01.jpg')), 'site/img/step1-nostalgia-day01.jpg 파일이 존재해야 함');
 a.ok(/<figure class="preview">[\s\S]*?<img src="\.\.\/img\/parent-preview\.png"[^>]*\balt="[^"]{10,}"/.test(html), '첫 화면 실앱 미리보기 figure 및 접근성 alt 필요');
+a.ok(
+  /<figure class="letter-photo-frame">[\s\S]*?미리보기 예시 · AI 그림[\s\S]*?<img src="\.\.\/img\/step1-nostalgia-day01\.jpg"[^>]*\balt="[^"]{10,}"/.test(html),
+  '1단계 부모님 카드에 오인지 방지 표기(미리보기 예시 · AI 그림)와 step1-nostalgia-day01.jpg 썸네일이 포함되어야 함',
+);
 
 a.ok(/만 19세 이상/.test(visible), '성인만 모집 고지(guardrails §4)');
 a.ok(/30일 안에 지워요/.test(visible), '지우는 때 고지(guardrails §4)');
-// 국외 이전·거부권 고지(개인정보 보호법 제28조의8 공개 항목, CHANGES.md LG-12 거부 문장): 보관 나라 빈칸이 비면 게시되지 않는다
-a.ok(html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}'), '받는 곳·나라 빈칸');
+// 국외 이전·거부권 고지(개인정보 보호법 제28조의8 공개 항목, CHANGES.md LG-12 거부 문장): 자리표시 또는 PR #358 확정 문구 유지
+const hasTransferPlaceholder = html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}');
+const hasTransferConfirmed = html.includes('Google 설문지') && html.includes('미국 등 Google 데이터센터가 있는 나라');
+a.ok(hasTransferPlaceholder || hasTransferConfirmed, '받는 곳·나라 국외 이전 고지');
 a.ok(/테스트에 초대해 드릴 수 없어요/.test(visible), '안 주셔도 된다는 것과 그 결과');
 
 // 4) 시니어 200% 큰 글씨 · 모바일 접근성 · WCAG AAA 대비 · 랜드마크 구조 점검
@@ -129,5 +146,26 @@ a.ok(/가족의 따뜻한 편지|오늘의 가족 편지/.test(visible), 'B안 �
 a.ok(/큰 글씨/.test(visible), '부모님 전용 큰 글씨 안내가 포함되어야 함');
 a.ok(/카카오톡 초대 링크/.test(visible), '카카오톡 초대 링크 1탭 연결 안내가 포함되어야 함');
 a.ok(/결제 유도/.test(visible) && /광고/.test(visible), '결제 유도·광고 없음 안내가 포함되어야 함');
+
+// 6) Wave 5 /join 잔여 Low 2건 해소: 3단계 .promise-banner '0' 고아 줄바꿈 방지(0건 + nowrap) 및 빈 #share-status 여백 축소
+a.ok(/\.nowrap\{[^}]*white-space\s*:\s*nowrap/.test(css), '.nowrap white-space: nowrap 스타일 선언');
+a.ok(
+  /<div class="promise-banner">[\s\S]*?<span class="nowrap">유도 0건<\/span><\/div>/.test(html),
+  '3단계 .promise-banner 끝 0 고아 줄바꿈 방지(0건 + nowrap)',
+);
+a.ok(!/광고·결제 유도 0</.test(html), '3단계 .promise-banner 끝 단독 숫자 0 금지');
+a.ok(
+  /\.share-box \.share-status:empty\{[^}]*margin-top\s*:\s*0[^}]*min-height\s*:\s*0/.test(css),
+  '공유 전 빈 #share-status 불필요 하단 여백 제거(:empty)',
+);
+
+// 7) Wave 6 /join 데스크톱(>=1024px) 2열 히어로 정합 (모바일 390px 폴드·WCAG AAA 불변 보호)
+a.ok(/@media\s*\(min-width\s*:\s*1024px\)/.test(css), '데스크톱 2열 히어로 미디어 쿼리(@media (min-width:1024px)) 필요');
+a.ok(/\.hero-stage\{[^}]*display\s*:\s*grid[^}]*grid-template-columns\s*:/.test(css), '데스크톱 .hero-stage 2열 grid 선언 필요');
+a.ok(/<div class="hero-stage">[\s\S]*?<div class="hero-copy">[\s\S]*?<div class="hero-promise">[\s\S]*?<section id="parent-demo"/.test(html), '좌측 hero-copy·hero-promise + 우측 #parent-demo 2열 구조 필요');
+a.ok(contrastRatio('#1C4B24', '#EDF4EC') >= 7.5, '데스크톱 hero-promise 라이트 제목 AAA(>=7.50)');
+a.ok(contrastRatio('#1C1917', '#EDF4EC') >= 7.5, '데스크톱 hero-promise 라이트 본문 AAA(>=7.50)');
+a.ok(contrastRatio('#DCF5DE', '#1D2E20') >= 7.5, '데스크톱 hero-promise 다크 제목 AAA(>=7.50)');
+a.ok(contrastRatio('#F1ECE0', '#1D2E20') >= 7.5, '데스크톱 hero-promise 다크 본문 AAA(>=7.50)');
 
 console.log('join page OK');

@@ -612,7 +612,7 @@ describe('v4 계정 지우기(ui/ds, 리드 결정 11-20)', () => {
     await openParentDelete(createFakeApi({consented: true, failDelete: 1}));
     await confirmDeleteAll();
     const box = await waitFor(() => screen.getByTestId('delete-fail'));
-    expect(StyleSheet.flatten(box.props.style)).toMatchObject({backgroundColor: '#FEE2E2', borderColor: '#991B1B'});
+    expect(StyleSheet.flatten(box.props.style)).toMatchObject({backgroundColor: '#FBECE9', borderColor: '#991B1B'});
     expect(within(dockButtons()[1]).getByText('다시 하기')).toBeTruthy();
   });
 });

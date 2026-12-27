@@ -8,7 +8,6 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
 import {MORE_SLACK, Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
-import {MoreBand, MORE_BAND_H} from '../../ui/ds/MoreBand';
 import {Button, Card, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {color, layout, radius} from '../../ui/tokens';
@@ -199,7 +198,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   const bandInset = useMoreBandInset(!noDock); // Screen 이 띠 아래에 붙이는 여백과 같은 값(하단 고정이 있으면 0)
   const [bodyArea, setBodyArea] = useState<{h: number; dock: number; for: string} | null>(null);
   const bodyH = bodyArea && bodyArea.dock === dockConfig && bodyArea.for === inputKey ? bodyArea.h : 0; // 다른 구성·다른 판정 입력에서 잰 값은 쓰지 않는다
-  const viewH = bodyH > 0 ? (scroll ? Math.max(0, bodyH - MORE_BAND_H - bandInset) : bodyH) : 0;
+  const viewH = bodyH > 0 ? (scroll ? Math.max(0, bodyH - bandInset) : bodyH) : 0;
   const firstH = viewH > 0 ? Math.max(0, viewH - FIRST_PAD) : firstBlockGuess(level, input);
   const fillExpected = viewH > 0 ? viewH - FIRST_PAD - BODY_BOTTOM : 0;
   // 대기열 53(R-15): 2·3단계 묶음 아래 요소(약관 줄·링크)는 첫 화면 밖에서 시작한다 — 묶음이 창 아래 끝까지 채우고 그 뒤 본문 간격이라 저절로 지켜진다
@@ -370,8 +369,6 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       fillScrollable // 안전망: 0·1단계(fill)도 내용이 창보다 크면 스크롤(맞으면 스크롤이 생기지 않는다)
       dense={overflow}
       onBodyArea={onBodyArea}
-      moreBand={<MoreBand />}
-      moreBandInset={bandInset}
       scrollRef={scrollRef}
       top={<BackBar onBack={back} to={backTo} />}
       bottom={
@@ -544,9 +541,7 @@ function ConfirmView({
       //   접힘은 큰 글자 배치에서만 쓰므로 늘 띠 자리를 뺀다(D-48 로 배치가 바뀌어도 본문 영역은 다시 재지지 않는다 — 리뷰 I2).
       //   작은 글자 배치는 예전 흐림: 접힘 규칙이 없어 띠(24)만큼 창이 줄면 320×640 100%에서 번호 카드 아래 끝이 띠에 걸렸다(에뮬레이터 실측)
       //   묶음이 본문 영역에 들어가면(내용 = 묶음 끝 + 아래 여백이 넘침 판정 안) 띠가 안 나오므로 밀지 않는다(리뷰 high I1)
-      onBodyArea={h => fold.onViewport(Math.max(0, h - MORE_BAND_H), undefined, h - layout.bodyPadding.bottom + MORE_SLACK)}
-      moreBand={big ? <MoreBand /> : undefined}
-      // Dock 은 예전 흐림 그대로(띠는 Dock 창을 줄여 D-48 넘침 판정이 다시 켜지고 연결하기 버튼이 띠에 가렸다 — 320×640 3버튼 130%·100% 실측)
+      onBodyArea={h => fold.onViewport(Math.max(0, h), undefined, h - layout.bodyPadding.bottom + MORE_SLACK)}
       dockMoreBand={false}
       onDockOverflow={over => {
         // 연결 중(로딩 문구)에 잠깐 넘친 값으로는 바꾸지 않는다 — 고정되면 확인 화면으로 돌아와도 풀리지 않는다(D-48 리뷰 I3)

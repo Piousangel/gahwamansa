@@ -1,10 +1,9 @@
 import React, {useEffect, type RefObject} from 'react';
-import {StyleSheet, useWindowDimensions, View} from 'react-native';
-import {Button, Card, Text, type ButtonHandle} from '../../ui/ds';
+import {StyleSheet, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
+import {Button, Card, PolaroidPhotoCard, Text, VoiceWavePlayerCard, type ButtonHandle} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
-import {FamilyMediaPhoto} from '../../ui/FamilyMediaPhoto';
-import {VoicePlayBar} from '../../ui/VoicePlayBar';
+import {resolveBundledPhotoSource} from '../../ui/assets/bundledPhotos';
 import {copy} from '../../copy/copy';
 import type {CachedCheer} from '../../lib/lastCheerCache';
 import type {FamilyLetter} from '../types';
@@ -29,16 +28,19 @@ export type FamilyLetterHeroProps = {
   photoUrl?: string | null;
   voiceUrl?: string | null;
   onMarkRead?: (letterId: string) => void;
-  /** 연결 + 동의 완료 어르신에게 64dp '목소리로 답장하기' 진입 버튼 제공 */
+  /** 연결 + 동의 완료 어르신에게 64dp '목소리로 바로 답장하기' 진입 버튼 제공 */
   onVoiceReply?: () => void;
   voiceReplyButtonRef?: RefObject<ButtonHandle | null>;
+  /**
+   * Phase 4 H1: 가족이 보낸 사진이 없을 때(voicePhotoLetters 꺼짐 출시 빌드 포함) 첫 폴드를 지키는 번들 옛 풍경 실사.
+   * '가족이 보낸 사진'이라 거짓 표기하지 않도록 별도 testID·대체 글·칩('오늘의 옛 풍경')으로 렌더한다.
+   */
+  fallbackPhotoSource?: ImageSourcePropType | null;
 };
 
-// B안 Phase B1 + B3-2: 어르신 홈 최상단 '오늘의 가족 편지' 카드.
-// - voicePhotoLetters === false: 최근 자녀 응원(로컬 캐시) / 미연결 안내 / 기본 따뜻한 인사 그대로 유지(100% 무변경).
-// - voicePhotoLetters === true: 수신된 가족 사진·음성(VoicePlayBar 64dp) 표시 + 열람/재생 시 1회 읽음 처리 + '목소리로 답장하기' 64dp 버튼.
-// - fontScale >= 1.5 또는 폭 <= 320dp 에서는 장식 아이콘을 숨기고 세로 스택으로 전환해 글자 꺾임을 막는다.
-// - 인물 예시 사진 금지(수신된 실제 가족 사진만 FamilyMediaPhoto 로 명확한 alt 와 함께 표시).
+// B안 Phase B1 + B3-2 + 12-27 v2 거실 리뉴얼: 어르신 홈 최상단 '오늘의 가족 편지' 카드.
+// - PolaroidPhotoCard(-1.5deg, 4:3, 글래스 칩) + VoiceWavePlayerCard(24바 파형 + 64dp 남청 #174A8B) + 64dp 테라코타 #9B3215 답장.
+// - fontScale >= 1.5 또는 폭 <= 320dp 에서는 장식 아이콘을 숨기고 수평/세로 스택으로 전환해 글자 꺾임을 막는다.
 export function FamilyLetterHero({
   cheer,
   preview,
@@ -48,6 +50,7 @@ export function FamilyLetterHero({
   onMarkRead,
   onVoiceReply,
   voiceReplyButtonRef,
+  fallbackPhotoSource = null,
 }: FamilyLetterHeroProps) {
   const {width, fontScale} = useWindowDimensions();
   const compact = fontScale >= 1.5 || width <= 320;
@@ -73,9 +76,11 @@ export function FamilyLetterHero({
         : l.saved_chip
       : null;
   const read = useReadAloudAction(ttsText.letter(spokenBody), undefined, l.listen);
+  const photoSource = activeLetter && photoUrl ? resolveBundledPhotoSource(photoUrl) : null;
+  const hasVoiceAudio = !!(activeLetter && voiceUrl && activeLetter.voiceDurationMs);
 
   return (
-    <Card tone="outlined" testID="family-letter-hero">
+    <Card tone="paper" testID="family-letter-hero">
       <View style={compact ? styles.headCol : styles.headRow} testID="family-letter-head">
         {compact ? null : (
           <View style={styles.badge} testID="family-letter-icon">
@@ -88,31 +93,60 @@ export function FamilyLetterHero({
           </Text>
           {chipLabel ? (
             <View style={styles.chip} testID="family-letter-chip">
-              <Text role="sub">{chipLabel}</Text>
+              <Text role="sub" tone="done">{chipLabel}</Text>
             </View>
           ) : null}
         </View>
       </View>
-      {activeLetter && photoUrl ? (
-        <FamilyMediaPhoto uri={photoUrl} alt={l.photo_alt} testID="family-letter-photo" />
-      ) : null}
-      <Text role="bodyLg" testID="family-letter-body">
-        {shownBody}
-      </Text>
-      {activeLetter && voiceUrl && activeLetter.voiceDurationMs ? (
-        <VoicePlayBar
+      {photoSource ? (
+        <PolaroidPhotoCard
+          source={photoSource}
+          alt={l.photo_alt}
+          aspect="16/10"
+          embedded
+          glassChip={l.photo_chip}
+          caption={shownBody}
+          captionTestID="family-letter-body"
+          testID="family-letter-photo"
+        />
+      ) : fallbackPhotoSource ? (
+        <PolaroidPhotoCard
+          source={fallbackPhotoSource}
+          alt={l.curated_photo_alt}
+          aspect="16/10"
+          embedded
+          glassChip={l.curated_photo_chip}
+          caption={shownBody}
+          captionTestID="family-letter-body"
+          testID="family-letter-curated-photo"
+        />
+      ) : (
+        <Text role="bodyLg" testID="family-letter-body">
+          {shownBody}
+        </Text>
+      )}
+      {hasVoiceAudio && activeLetter && voiceUrl && activeLetter.voiceDurationMs ? (
+        <VoiceWavePlayerCard
           audience="elder"
           sourceUri={voiceUrl}
           durationMs={activeLetter.voiceDurationMs}
+          headingLabel={l.voice_heading}
           playLabel={l.voice_play}
           pauseLabel={l.voice_pause}
           loadingLabel={l.voice_loading}
           errorLabel={l.voice_play_failed}
+          loudLabel={l.voice_loud}
+          slowLabel={l.voice_slow}
+          loudOnA11y={l.voice_loud_on_a11y}
+          loudOffA11y={l.voice_loud_off_a11y}
+          slowOnA11y={l.voice_slow_on_a11y}
+          slowOffA11y={l.voice_slow_off_a11y}
+          isNew={activeLetter.readAt === null}
           onFirstPlay={() => onMarkRead?.(activeLetter.id)}
           testID="family-letter-voice-play"
         />
       ) : null}
-      {read.allowed ? (
+      {read.allowed && !hasVoiceAudio ? (
         <View style={styles.listenWrap} testID="family-letter-listen-wrap">
           <Button
             kind="secondary"
@@ -129,7 +163,8 @@ export function FamilyLetterHero({
       {!preview && onVoiceReply ? (
         <View style={styles.replyWrap} testID="family-letter-reply-wrap">
           <Button
-            kind="secondary"
+            kind="primary"
+            accent="wood"
             size="dock"
             label={l.reply_button}
             onPress={onVoiceReply}
@@ -152,7 +187,7 @@ const styles = StyleSheet.create({
   },
   titleRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4, flexShrink: 1},
   chip: {
-    backgroundColor: ds.color.actionSoft,
+    backgroundColor: ds.color.doneSoft,
     borderRadius: ds.radius.row,
     paddingHorizontal: 10,
     paddingVertical: 2,

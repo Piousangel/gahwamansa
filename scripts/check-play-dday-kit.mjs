@@ -138,6 +138,7 @@ export function runChecks(root = DEFAULT_ROOT) {
   const renderScriptRel = 'scripts/render-play-store-graphics.py';
   const joinHtmlRel = 'site/join/index.html';
   const recruitUtmRel = 'site/js/recruit-utm.js';
+  const joinPreviewRel = 'site/js/join-preview.js';
 
   const requiredFiles = [
     apkGuideRel,
@@ -145,6 +146,7 @@ export function runChecks(root = DEFAULT_ROOT) {
     renderScriptRel,
     joinHtmlRel,
     recruitUtmRel,
+    joinPreviewRel,
     'scripts/build-staging.sh',
     'app/env/staging.env',
   ];
@@ -165,6 +167,7 @@ export function runChecks(root = DEFAULT_ROOT) {
   const renderScript = fs.readFileSync(path.join(root, renderScriptRel), 'utf8');
   const joinHtml = fs.readFileSync(path.join(root, joinHtmlRel), 'utf8');
   const recruitUtm = fs.readFileSync(path.join(root, recruitUtmRel), 'utf8');
+  const joinPreview = fs.readFileSync(path.join(root, joinPreviewRel), 'utf8');
   const stagingEnv = fs.readFileSync(path.join(root, 'app/env/staging.env'), 'utf8');
 
   // 1. Play Store 글자 수 상한 검증
@@ -203,6 +206,7 @@ export function runChecks(root = DEFAULT_ROOT) {
     [playKitRel, playKit, []],
     [renderScriptRel, renderScript, GRAPHICS_EXTRA_BANNED_PATTERNS],
     [joinHtmlRel, joinVisibleAndMeta, []],
+    [joinPreviewRel, joinPreview, []],
   ]) {
     const hits = scanBanned(text, rel, extra);
     summary.bannedHits += hits.length;
@@ -221,15 +225,21 @@ export function runChecks(root = DEFAULT_ROOT) {
     'name="twitter:card" content="summary_large_image"',
     'src="../img/parent-preview.png"',
     '<script src="../js/recruit-utm.js" defer></script>',
+    '<script src="../js/join-preview.js" defer></script>',
   ];
   for (const snippet of joinRequiredSnippets) {
     if (!joinHtml.includes(snippet)) {
       errors.push(`${joinHtmlRel}: 필수 항목 누락 -> ${snippet}`);
     }
   }
-  const utmForbidden = recruitUtm.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [];
-  if (utmForbidden.length > 0) {
-    errors.push(`${recruitUtmRel}: 금지 API 검출 -> ${utmForbidden.join(', ')}`);
+  for (const [relJs, srcJs] of [
+    [recruitUtmRel, recruitUtm],
+    [joinPreviewRel, joinPreview],
+  ]) {
+    const jsForbidden = srcJs.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|new\s+Function/gi) || [];
+    if (jsForbidden.length > 0) {
+      errors.push(`${relJs}: 금지 API 검출 -> ${jsForbidden.join(', ')}`);
+    }
   }
 
   // 3. 스토어 그래픽 스크립트 추가 안전 검증 (이모지 0건, AI 고지 포함)

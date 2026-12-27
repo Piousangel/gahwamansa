@@ -126,7 +126,9 @@ const PUBLISHED_STATIC_FILES = new Set([
   'join/index.html',
   'img/og-join.png',
   'img/parent-preview.png',
+  'img/step1-nostalgia-day01.jpg',
   'js/recruit-utm.js',
+  'js/join-preview.js',
 ]);
 
 function stripAllowedLegalDisclaimers(text) {
@@ -477,15 +479,21 @@ function checkJoinAllowedScripts(html) {
   if (networkFound.length > 0) {
     errors.push(`외부 자원·네트워크 호출 검출: ${networkFound.join(' | ')}`);
   }
+  const inlineHandlers = html.match(/\son[a-z]+\s*=/gi) || [];
+  if (inlineHandlers.length > 0) {
+    errors.push(`인라인 이벤트 핸들러 검출: ${inlineHandlers.join(' | ')}`);
+  }
+  const allowedSrcs = new Set(['../js/recruit-utm.js', '../js/join-preview.js']);
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   for (const m of scripts) {
     const attrs = m[1] || '';
     const body = (m[2] || '').trim();
-    const isAllowedSelfUtm =
-      /\bsrc="\.\.\/js\/recruit-utm\.js"/.test(attrs) &&
+    const srcMatch = attrs.match(/\bsrc="([^"]+)"/);
+    const isAllowedSelfScript =
+      Boolean(srcMatch && allowedSrcs.has(srcMatch[1])) &&
       /\bdefer\b/.test(attrs) &&
       body === '';
-    if (!isAllowedSelfUtm) {
+    if (!isAllowedSelfScript) {
       errors.push(`허용되지 않은 스크립트 검출: ${m[0].slice(0, 80)}`);
     }
   }
@@ -521,11 +529,13 @@ function checkJoinHtmlInvariants(html, { isRendered = false } = {}) {
   if (buttons.length < 1) {
     errors.push('신청 CTA 버튼(<a class="btn" href="...">) 누락');
   } else if (!isRendered) {
-    if (!buttons.every((h) => h === '{신청서 링크}')) {
-      errors.push(`원본 /join 신청 버튼 href는 모두 {신청서 링크}여야 함: ${buttons.join(', ')}`);
+    if (!buttons.every((h) => h === '{신청서 링크}' || HTTPS_URL_RE.test(h.replace(/&amp;/g, '&')))) {
+      errors.push(`원본 /join 신청 버튼 href는 {신청서 링크} 또는 유효한 https 주소여야 함: ${buttons.join(', ')}`);
     }
-    if (!html.includes('{신청서 서비스 이름}') || !html.includes('{신청서 보관 나라}')) {
-      errors.push('원본 /join 국외 이전 자리표시({신청서 서비스 이름}/{신청서 보관 나라}) 누락');
+    const hasTransferPlaceholder = html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}');
+    const hasTransferConfirmed = html.includes('Google 설문지') && html.includes('미국 등 Google 데이터센터가 있는 나라');
+    if (!hasTransferPlaceholder && !hasTransferConfirmed) {
+      errors.push('원본 /join 국외 이전 고지({신청서 서비스 이름}/{신청서 보관 나라} 또는 확정 문구) 누락');
     }
   } else {
     if (!buttons.every((h) => HTTPS_URL_RE.test(h.replace(/&amp;/g, '&')))) {
@@ -583,12 +593,18 @@ function checkJoinSource(rootDir) {
     const html = fs.readFileSync(joinPath, 'utf8');
     errors.push(...checkJoinHtmlInvariants(html, { isRendered: false }));
   }
-  const utmPath = path.join(rootDir, 'site/js/recruit-utm.js');
-  if (fs.existsSync(utmPath)) {
-    const utmSrc = fs.readFileSync(utmPath, 'utf8');
-    const bad = utmSrc.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML/gi) || [];
-    if (bad.length > 0) {
-      errors.push(`site/js/recruit-utm.js 금지 API 검출: ${bad.join(', ')}`);
+  for (const relJs of ['site/js/recruit-utm.js', 'site/js/join-preview.js']) {
+    const jsPath = path.join(rootDir, relJs);
+    if (fs.existsSync(jsPath)) {
+      const jsSrc = fs.readFileSync(jsPath, 'utf8');
+      const bad = jsSrc.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage)\b|new\s+Image\b|document\.cookie|innerHTML|outerHTML|insertAdjacentHTML|\beval\s*\(|new\s+Function/gi) || [];
+      if (bad.length > 0) {
+        errors.push(`${relJs} 금지 API 검출: ${bad.join(', ')}`);
+      }
+      if (relJs.endsWith('join-preview.js')) {
+        const jsBanned = scanBanned(jsSrc);
+        for (const h of jsBanned) errors.push(`${relJs} ${h}`);
+      }
     }
   }
   return {

@@ -1,6 +1,7 @@
 import React, {useRef, useState} from 'react';
 import {Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {Icon, type IconName} from '../assets/icons';
+import {useReduceMotion} from '../motion';
 import {Text} from './Text';
 import {ds, minTouch, roleText} from './roles';
 import {estimateLines} from './dockLayout';
@@ -85,6 +86,7 @@ const GRID_CHECK_W = 28 + GRID_GAP;
 // 고른 것은 면 actionSoft + 굵은 테두리 + 체크 아이콘(색만으로 구분하지 않음).
 export function Choice({items, mode, value, onSelect, accessibilityLabel, testID = 'choice', look = 'list', selectedLabel, disabled, onItemHeights, push, columns = 1, minItemHeight, tagBelow}: ChoiceProps) {
   const a = useAudience();
+  const reduceMotion = useReduceMotion();
   const answer = look === 'answer';
   const {width: winW, fontScale} = useWindowDimensions();
   // #115 리뷰 L1: 첫 판정은 1열. 목록 폭을 잰 뒤에만 2열로 바꾼다(1열↔2열이 한 번 바뀌는 프레임을 만들지 않게 — 1열에서 2열로 한 번만)
@@ -146,7 +148,7 @@ export function Choice({items, mode, value, onSelect, accessibilityLabel, testID
               a === 'child' && !answer ? styles.itemChild : null,
               {minHeight: answer ? minItemHeight ?? ANSWER_MIN_H : minTouch('choice', a)},
               answer ? styles.answer : null,
-              pressed ? styles.pressed : null,
+              pressed ? [styles.pressed, !reduceMotion ? styles.pressScale : null] : null,
               selected ? (answer ? styles.answerSelected : styles.selected) : null,
               shown && shown.index === Math.floor(i / per) ? {marginTop: shown.space} : null,
               cellW ? {width: cellW, paddingHorizontal: GRID_PAD_X, gap: GRID_GAP} : null,
@@ -183,21 +185,23 @@ const styles = StyleSheet.create({
   list: {gap: ds.touch.elder.gap, alignSelf: 'stretch'},
   listChildGrid: {rowGap: CHOICE_CHILD_GRID_ROW_GAP},
   grid: {flexDirection: 'row', flexWrap: 'wrap', columnGap: COL_GAP},
-  itemOff: {backgroundColor: c.paperSoft, borderColor: c.lineSoft},
+  itemOff: {backgroundColor: c.paperSoft, borderColor: c.lineSoft, boxShadow: 'none'},
   item: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: ITEM_PAD_X, paddingVertical: 10,
-    backgroundColor: c.card, borderWidth: 2, borderColor: c.line, borderRadius: ds.radius.select,
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: ITEM_PAD_X, paddingVertical: 12,
+    backgroundColor: c.card, borderWidth: 1.5, borderColor: c.line, borderRadius: ds.radius.select + 10,
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.06)',
   },
-  // 자녀 선택지: 시안 C4_cheer_sheet_ds4 반경 16·테두리 1.5(line, 흰 면 위 3:1 이상). 고른 칸은 그대로 굵은 테두리 4
+  // 자녀 선택지: 단일 라운드 서피스 + 미세 보더(플라스틱 3D 립 0%)
   itemChild: {borderRadius: ds.radius.childCard, borderWidth: 1.5},
   pressed: {backgroundColor: c.paperSoft},
-  selected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 4},
+  pressScale: {transform: [{scale: 0.985}]},
+  selected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 2},
   body: {flex: 1, gap: 2},
   answerBody: {flexGrow: 1, flexShrink: 1, flexBasis: 120, gap: 2},
   // 한 줄 전체 + 줄어들지 않음: flexShrink 1 이면 Yoga 가 줄을 바꾸지 않고 글 칸을 줄여 한 글자씩 꺾는다(#254 실기기 320×640 200% 캡처)
   answerBodyFull: {flexBasis: '100%', flexShrink: 0},
-  // 테두리가 1.5 → 5 로 굵어져도 내용 자리가 움직이지 않게 안쪽 여백을 그만큼 줄인다(가로·세로). 좁으면 '✓ 골랐어요'가 다음 줄로
-  answer: {borderWidth: 1.5, paddingHorizontal: 20, paddingVertical: 14, flexWrap: 'wrap', alignContent: 'center'},
-  answerSelected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 5, paddingHorizontal: 16.5, paddingVertical: 10.5},
+  // 답 고르기 카드: 단일 라운드 서피스 + 소프트 그림자, 선택 시 부드러운 틴트 + 2px 포인트 보더
+  answer: {borderWidth: 1.5, borderColor: c.paperEdge, paddingHorizontal: 20, paddingVertical: 14, flexWrap: 'wrap', alignContent: 'center'},
+  answerSelected: {backgroundColor: c.actionSoft, borderColor: c.action, borderWidth: 2, paddingHorizontal: 19.5, paddingVertical: 13.5},
   selectedTag: {flexDirection: 'row', alignItems: 'center', gap: 8},
 });

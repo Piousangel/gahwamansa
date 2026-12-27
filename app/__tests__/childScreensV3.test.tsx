@@ -109,7 +109,7 @@ describe('C3 연결 대기', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 504); // 본문 영역 504 → 접힘 = 504 − 띠 24 = 480(재확인 H1)
+      lay('screen-body-area', 0, 480); // v3: MoreBand 제거 → 본문 영역 = 접힘 480
       lay('wait-steps', 300, 300); // 묶음 위 끝 300, 요소 사이 12
       lay('wait-steps-title', 0, 28); // 300~328
       lay('wait-step-1', 0, 32); // 340~372
@@ -134,7 +134,7 @@ describe('C3 연결 대기', () => {
     expect(mt('wait-step-3')).toBe(37);
     // 본문 영역 자체가 커져 다 들어가면 간격 없음
     await act(async () => {
-      lay('screen-body-area', 0, 624);
+      lay('screen-body-area', 0, 600);
     });
     expect(mt('wait-step-3')).toBeUndefined();
   });
@@ -145,7 +145,7 @@ describe('C3 연결 대기', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 460); // 접힘 = 460 − 띠 24 = 436
+      lay('screen-body-area', 0, 436); // v3: MoreBand 제거 → 접힘 436
       lay('wait-steps', 300, 300);
       lay('wait-steps-title', 0, 28); // 300~328
       lay('wait-step-1', 0, 32); // 340~372 (지금 글꼴 1줄)
@@ -169,7 +169,7 @@ describe('C3 연결 대기', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 404); // 접힘 380
+      lay('screen-body-area', 0, 380); // 접힘 380
       lay('wait-steps', 300, 300);
       lay('wait-steps-title', 0, 28); // 300~328
       lay('wait-step-1', 0, 72); // 340~412 → 380 에 걸림
@@ -518,7 +518,7 @@ describe('C5 지난 답', () => {
     {answeredDate: '2020-11-15', promptShort: '라디오와 텔레비전 중', choiceLabel: '라디오'},
   ];
 
-  test('어르신 1명: 제목에 호칭, 최근 한 달 안내, 날짜·짧은 질문·고른 답 행, 이야기 주제 추천', async () => {
+  test('어르신 1명: 제목에 호칭, 최근 한 달 안내, 날짜·짧은 질문·고른 답 행, 영구 보관함·월간 앨범 행', async () => {
     render(<AppRoot api={createFakeApi({consented: true, parentTitle: '엄마', history: items})} role="child" />);
     await openTab('지난 날');
     await waitFor(() => screen.getByText('엄마의 지난 날'));
@@ -528,7 +528,7 @@ describe('C5 지난 답', () => {
     expect(rows[0]).toHaveTextContent(/2020년 11월 16일.*봄과 가을 중.*가을/);
     expect(rows[1]).toHaveTextContent(/라디오와 텔레비전 중/);
     expect(screen.getByLabelText('2020년 11월 16일, 봄과 가을 중, 고르신 답 가을')).toBeTruthy();
-    expect(screen.getByTestId('child-past-topic')).toHaveTextContent(/이야기 주제 추천.*곧 유료/);
+    expect(screen.getByTestId('child-past-topic')).toHaveTextContent(/가족 보관함 · 월간 앨범.*곧 유료/);
     expect(screen.queryByText(/개|번째|연속|일째/)).toBeNull(); // 집계 없음
   });
 
@@ -649,7 +649,7 @@ describe('C7 설정 v2', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 304); // 접힘 = 304 − 띠 24 = 280
+      lay('screen-body-area', 0, 280); // v3: MoreBand 제거 → 접힘 280
       lay('code-show-block', 0, 300); // 묶음 위 끝 0, 사이 16
       lay('code-show-card', 0, 120); // 0~120
       lay('code-show-line-1', 0, 104); // 136~240
@@ -667,7 +667,7 @@ describe('C7 설정 v2', () => {
     const {StyleSheet} = require('react-native');
     const mt = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style)?.marginTop;
     await act(async () => {
-      lay('screen-body-area', 0, 304); // 접힘 = 280
+      lay('screen-body-area', 0, 280); // 접힘 = 280
       lay('code-show-block', 200, 300); // 묶음이 200 에서 시작(제목이 큰 글자로 길 때)
       lay('code-show-card', 0, 120); // 200~320 → 280 에 걸림
       lay('code-show-line-1', 0, 104);

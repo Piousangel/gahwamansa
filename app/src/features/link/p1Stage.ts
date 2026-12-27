@@ -28,8 +28,8 @@ const GAP = 16;
 const DOCK_TOP = 6;
 const LINK_ROW = 64;
 const LINK_GAP = 24;
-/** 2~4단계 첫 화면 아래 '더 있음' 띠 높이(= ui/ds MORE_BAND_H, D-42 — 옛 흐림 28 대신). 순수 함수라 값을 두고 시험이 같은지 본다 */
-export const P1_BAND = 24;
+/** v3: MoreBand 영구 제거(= MORE_BAND_H 0) */
+export const P1_BAND = 0;
 // 글자 폭 어림(글자 크기 대비): 한글 등 전각 0.98, 숫자·영문 0.6, 띄어쓰기 0.3. 에뮬레이터 실측(360dp 제목 22 한 줄)과 맞춘 값
 const em = (text: string) => [...text].reduce((w, c) => w + (c === ' ' ? 0.3 : /[0-9A-Za-z.,?!]/.test(c) ? 0.6 : 0.98), 0);
 

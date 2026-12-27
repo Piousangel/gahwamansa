@@ -9,6 +9,7 @@ import {AppState, StyleSheet, View} from 'react-native';
 import {audio} from '../../audio/instance';
 import {formatVoiceTime} from '../../audio/voicePlayer';
 import {copy} from '../../copy/copy';
+import {keepTail} from '../../lib/keepTail';
 import {deleteLocalMediaFile} from '../../native/mediaCache';
 import {
   MAX_VOICE_DURATION_MS,
@@ -271,6 +272,11 @@ export function VoiceReplySheet({
         setNotice({tone: res.reason === 'daily_limit' || res.reason === 'consent_required' ? 'muted' : 'danger', text: msg});
         announce(msg);
       }
+    } catch {
+      if (mountedRef.current) {
+        setNotice({tone: 'danger', text: v.record_failed});
+        announce(v.record_failed);
+      }
     } finally {
       sendingRef.current = false;
       if (mountedRef.current) {
@@ -304,7 +310,7 @@ export function VoiceReplySheet({
       <Sheet
         testID={testID}
         visible={visible}
-        title={v.title}
+        title={keepTail(v.title)}
         onClose={handleClose}
         returnFocusRef={returnFocusRef}
         footer={footer}>
@@ -361,6 +367,7 @@ export function VoiceReplySheet({
             <VoiceRecordButton
               mode="recording"
               label={v.done_speaking}
+              elapsedMs={elapsedMs}
               onPress={handleStop}
               testID="voice-reply-stop"
             />

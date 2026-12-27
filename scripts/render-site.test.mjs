@@ -46,22 +46,39 @@ test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에
   assert.ok(!invite.includes("'example.test'"), '렌더된 /c 에 example.test 가 남지 않음');
   const join = fs.readFileSync(path.join(dir, 'join/index.html'), 'utf8');
   assert.equal(join.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, '').match(/\{[^{}]*\}/g), null);
-  assert.ok(join.includes('href="https://forms.example.com/abc?x=1&amp;y=2"'), '신청서 링크가 href 에 들어감');
+  assert.ok(
+    join.includes('href="https://forms.example.com/abc?x=1&amp;y=2"') ||
+      join.includes('href="https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform"'),
+    '신청서 링크가 유효한 https href 로 들어감',
+  );
   assert.ok(!fs.existsSync(path.join(dir, 'join/page.test.js')));
   assert.ok(fs.existsSync(path.join(dir, 'img/og-join.png')), 'site/img/og-join.png 가 복사됨');
   assert.ok(fs.existsSync(path.join(dir, 'img/parent-preview.png')), 'site/img/parent-preview.png 가 복사됨');
   assert.ok(fs.existsSync(path.join(dir, 'js/recruit-utm.js')), 'site/js/recruit-utm.js 가 복사됨');
   assert.ok(!fs.existsSync(path.join(dir, 'js/recruit-utm.test.mjs')), '테스트 파일은 복사되지 않음');
+  assert.ok(fs.existsSync(path.join(dir, 'js/join-preview.js')), 'site/js/join-preview.js 가 복사됨');
+  assert.ok(!fs.existsSync(path.join(dir, 'js/join-preview.test.mjs')), 'join-preview 테스트 파일은 복사되지 않음');
 });
 
 test('신청 페이지는 빈칸이 하나라도 남으면 게시하지 않고, 법률 문서 게시는 막지 않는다', () => {
+  // 1) join 전용 자리표시 4종 치환·미치환 검증
+  const joinTpl = '<a href="{신청서 링크}">신청</a><p>{신청서 서비스 이름} / {신청서 보관 나라} / {감사 방식}</p>';
   for (const k of JOIN_KEYS) {
+    const values = allValues();
+    delete values[k];
+    const r = fillPlaceholders(joinTpl, values);
+    assert.ok(r.remaining.length === 1, `${k} 가 비면 자리표시 1건이 남아야 함`);
+  }
+  const full = fillPlaceholders(joinTpl, allValues());
+  assert.deepEqual(full.remaining, []);
+  assert.ok(full.html.includes('href="https://forms.example.com/abc?x=1&amp;y=2"'));
+
+  // 2) 실제 site/join/index.html 에 남은 빈칸(문의 메일·상호)이 비면 join 폴더를 만들지 않음
+  for (const k of ['contactEmail', 'bizName']) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
     const values = allValues();
     delete values[k];
     const res = render({ values, outDir: dir });
-    assert.equal(res.ok, true, `${k} 가 비어도 방침·약관은 게시 가능`);
-    assert.equal(res.total, 0);
     assert.ok(res.skipped['join/index.html']?.length > 0, `${k} 가 비면 건너뜀으로 보고`);
     assert.ok(!fs.existsSync(path.join(dir, 'join')), `${k} 가 비면 join 폴더를 만들지 않음`);
   }

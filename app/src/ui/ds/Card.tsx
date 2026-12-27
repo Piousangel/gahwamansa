@@ -32,9 +32,36 @@ export function Section({title, children, testID}: {title?: string; children: Re
 }
 
 const styles = StyleSheet.create({
-  card: {backgroundColor: c[CARD_SURFACE.paper], borderRadius: ds.radius.card, padding: 20, gap: ds.space.group, alignSelf: 'stretch'},
-  polaroid: {backgroundColor: c[CARD_SURFACE.polaroid], borderRadius: ds.radius.chip, padding: 12, paddingBottom: 24, boxShadow: shadow.lifted},
-  notice: {backgroundColor: c[CARD_SURFACE.notice]},
-  outlined: {borderWidth: 1.5, borderColor: c.line, padding: 16},
+  card: {
+    backgroundColor: c[CARD_SURFACE.paper],
+    borderRadius: ds.radius.card + 14,
+    borderWidth: 1,
+    borderColor: c.paperEdge,
+    boxShadow: '0px 3px 12px rgba(45, 34, 24, 0.07)',
+    padding: 18,
+    gap: ds.space.group,
+    alignSelf: 'stretch',
+  },
+  polaroid: {
+    backgroundColor: c[CARD_SURFACE.polaroid],
+    borderRadius: ds.radius.chip + 10,
+    borderWidth: 1,
+    borderColor: c.paperEdge,
+    padding: 12,
+    paddingBottom: 24,
+    boxShadow: shadow.lifted,
+  },
+  notice: {
+    backgroundColor: c[CARD_SURFACE.notice],
+    borderWidth: 1,
+    borderColor: c.paperEdge,
+    boxShadow: 'none',
+  },
+  outlined: {
+    borderWidth: 1.5,
+    borderColor: c.line,
+    boxShadow: '0px 2px 8px rgba(45, 34, 24, 0.06)',
+    padding: 16,
+  },
   section: {marginTop: ds.space.section, alignSelf: 'stretch'},
 });

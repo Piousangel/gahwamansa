@@ -51,7 +51,7 @@ test('리뷰 공식: 묶음 높이 = 높이 cos9 + 폭 sin9 + 높이 x 0.05 + �
   expect(stackLayout(312, 165)!.frameW).toBeLessThan(measureStack(130).frameW);
 });
 
-test('모션은 영역 측정 후 시작, 인화 덮개 500ms', async () => {
+test('모션은 영역 측정 후 시작, 웰컴 히어로 420ms 페이드', async () => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
   const timing = jest.spyOn(Animated, 'timing');
@@ -61,7 +61,7 @@ test('모션은 영역 측정 후 시작, 인화 덮개 500ms', async () => {
   await measure();
   await waitFor(() => expect(timing).toHaveBeenCalled());
   const d = timing.mock.calls.map(c => (c[1] as {duration: number}).duration);
-  expect(d).toContain(500);
+  expect(d).toContain(420);
   expect(d).not.toContain(1200);
 });
 
@@ -91,11 +91,10 @@ test('스크린리더가 켜져 있으면 모션 없이 끝 상태로 바로', a
   expect(timing).not.toHaveBeenCalled();
 });
 
-test('소개 아이콘 24, 사진 묶음 화면 읽기 "옛날 사진 예시, AI가 만든 그림"(눈에 보이는 표시는 없음)', async () => {
+test('웰컴 히어로 화면 읽기 "옛날 사진 예시, AI가 만든 그림"(눈에 보이는 표시는 없음)', async () => {
   render(<AppRoot api={createFakeApi()} />);
   await measure();
-  const icon = screen.getByTestId('icon-photo', {includeHiddenElements: true});
-  expect(icon.props.width ?? icon.props.style?.width).toBeDefined();
+  expect(screen.getByTestId('welcome-hero-photo')).toBeTruthy();
   expect(screen.getByLabelText('옛날 사진 예시, AI가 만든 그림')).toBeTruthy();
   expect(screen.queryByText(/AI/, {includeHiddenElements: true})).toBeNull();
 });
@@ -179,19 +178,16 @@ test('자녀 쪽(설정 → 앱 정보)에도 AI 고지', async () => {
   await waitFor(() => screen.getByText('앱의 옛날 사진은 AI가 만든 그림이에요. 실제 장소가 아니에요'));
 });
 
-test('리뷰 M1·디자인 9절 M4: 높이가 모자라면 기능 줄을 셋째 → 둘째 → 첫째 순으로 줄 단위로 숨긴다(소개 한 줄은 유지)', async () => {
+test('리뷰 M1·디자인 9절 M4: 높이가 모자라면 웰컴 히어로를 숨기고 소개 한 줄은 유지한다', async () => {
   mockHeight = 640;
   render(<AppRoot api={createFakeApi()} />);
-  const lines = () => [0, 1, 2].filter(i => screen.queryByTestId(`intro-icon-circle-${i}`, {includeHiddenElements: true})).length;
-  expect(lines()).toBe(3);
   const fire = async (h: number) =>
     act(async () => {
       fireEvent(screen.getByTestId('polaroid-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: h}}});
     });
-  await fire(0); // 사진 영역이 남지 않음 = 기능 줄이 질문 밑으로 밀림
-  expect(lines()).toBe(2);
-  expect(screen.queryByTestId('intro-icon-circle-2', {includeHiddenElements: true})).toBeNull(); // 셋째 줄부터
-  await fire(40); // 들어감 → 더 숨기지 않음
-  expect(lines()).toBe(2);
+  await fire(40); // 최소 높이 미만 → 히어로 숨김
+  expect(screen.queryByTestId('welcome-hero-photo')).toBeNull();
   expect(screen.getByText('하루 한 장, 우리 집 앨범')).toBeTruthy();
+  await fire(160); // 여유 확보 → 히어로 표시
+  expect(screen.getByTestId('welcome-hero-photo')).toBeTruthy();
 });

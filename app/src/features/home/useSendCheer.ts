@@ -26,6 +26,12 @@ export const CHEER_UNDO_MS = 4000;
 // "다시 하기"는 이번에 이미 받은 분을 건너뛴다(하루 한도를 중복으로 쓰지 않게). 기다리는 중·보내는 중에는 다시 누르기 무시.
 // returnFocusRef: 화면 읽기가 켜진 채 '되돌리기' 토스트가 닫히면(시간 끝·되돌리기) 초점을 돌려줄 곳 = 응원 보내기 버튼(#158 리뷰 M —
 //   초점을 가진 토스트 버튼이 사라지면 TalkBack 초점이 화면 처음으로 튄다)
+export type SendCheerCallbacks = {
+  toastText?: string;
+  onUndo?: () => void;
+  onFail?: () => void;
+};
+
 export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: RefObject<unknown>) {
   const {show, hide} = useToast();
   const [sending, setSending] = useState(false);
@@ -45,7 +51,14 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
   // requestIds: 보내기 한 번(누름)에 어르신마다 하나. '다시 하기'는 같은 표를 넘겨 같은 id 로 다시 보낸다(서버 0059 — 응답만 끊긴 응원이 두 번 가지 않게).
   //   새로 누르면 새 표(send), 끝나면 표를 들고 있는 것은 '다시 하기' 버튼뿐이라 토스트가 사라지면 함께 버려진다
   const deliver = useCallback(
-    async (key: CheerKey, targets: ChildParent[], requestIds: Map<string, string>, already: CheerResultRow[] = [], announced = false) => {
+    async (
+      key: CheerKey,
+      targets: ChildParent[],
+      requestIds: Map<string, string>,
+      already: CheerResultRow[] = [],
+      announced = false,
+      callbacks?: SendCheerCallbacks,
+    ) => {
       if (busy.current) {
         return; // 같은 틱·진행 중 '다시 하기' 중복 전송 차단(AP-14)
       }
@@ -78,20 +91,24 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
 
       const s = summarizeCheer(rows);
       // 다시 하기: 이번에 받은 분(ok)은 결과를 들고 가서 건너뛴다
-      const again = {label: copy.errors.offline.button, onPress: () => deliver(key, targets, requestIds, rows.filter(r => r.outcome === 'ok'))};
+      const again = {label: copy.errors.offline.button, onPress: () => deliver(key, targets, requestIds, rows.filter(r => r.outcome === 'ok'), false, callbacks)};
       if (s.kind === 'sent') {
         if (!announced) {
-          show({text: withTitle(c.sent, s.titles.join('·'))}); // 취소 토스트로 이미 알렸으면 다시 띄우지 않는다
+          show({text: callbacks?.toastText ?? withTitle(c.sent, s.titles.join('·'))}); // 취소 토스트로 이미 알렸으면 다시 띄우지 않는다
         }
       } else if (s.kind === 'partial') {
         show({text: withTitle(c.partial, s.titles.join('·')), action: s.retry ? again : undefined});
       } else if (s.kind === 'daily_limit') {
+        callbacks?.onFail?.();
         show({text: c.daily_limit});
       } else if (s.kind === 'disconnected') {
+        callbacks?.onFail?.();
         show({text: withTitle(c.disconnected, s.titles.join('·'))});
       } else if (s.retry) {
+        callbacks?.onFail?.();
         show({text: s.kind === 'offline' ? copy.errors.offline.title : copy.errors.server.title, kind: 'error', action: again});
       } else {
+        callbacks?.onFail?.();
         show({text: copy.errors.server.title});
       }
       if (s.reload && alive.current) {
@@ -102,7 +119,7 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
   );
 
   const send = useCallback(
-    (key: CheerKey, targets: ChildParent[]) => {
+    (key: CheerKey, targets: ChildParent[], callbacks?: SendCheerCallbacks) => {
       if (busy.current || pending.current || targets.length === 0) {
         return;
       }
@@ -114,7 +131,7 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
         done = true;
         pending.current = null;
         setSending(false);
-        deliver(key, targets, new Map(), [], true); // 이 누름의 request id 표(어르신마다 처음 보낼 때 만든다)
+        deliver(key, targets, new Map(), [], true, callbacks); // 이 누름의 request id 표(어르신마다 처음 보낼 때 만든다)
       };
       const refocus = () => {
         if (screenReader && returnFocusRef) {
@@ -129,7 +146,7 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
           fire(); // 시간 끝·다른 토스트로 바뀜·닫힘 → 보낸다
           refocus();
         },
-        text: withTitle(c.sent, targets.map(p => p.title).join('·')),
+        text: callbacks?.toastText ?? withTitle(c.sent, targets.map(p => p.title).join('·')),
         action: {
           label: c.undo,
           onPress: () => {
@@ -139,6 +156,7 @@ export function useSendCheer(api: Api, onReload: () => void, returnFocusRef?: Re
             done = true;
             pending.current = null;
             setSending(false);
+            callbacks?.onUndo?.();
             show({text: c.undone});
             refocus();
           },

@@ -323,9 +323,8 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   divider: {
-    borderTopWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: ds.color.lineSoft,
+    borderTopWidth: 1,
+    borderColor: ds.color.lineGhost,
   },
   signatureRow: {
     flexDirection: 'row',

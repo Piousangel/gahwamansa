@@ -42,13 +42,13 @@ test('Dock 있음 + 띠: 띠 아래 여백 없음(Dock 이 inset 을 가진다) 
   expect(flat(screen.getByTestId('screen-more-band', H).props.style).paddingBottom ?? 0).toBe(0);
 });
 
-test('DsScreen(Dock 없음)도 같은 여백, 접힘 창(onViewport)은 띠 + 여백을 뺀 값', () => {
+test('DsScreen(Dock 없음, v3): MoreBand 없이 접힘 창(onViewport)은 여백을 뺀 값', () => {
   const vp = jest.fn();
   render(<DsScreen variant="step" onViewport={vp}><Text>본문</Text></DsScreen>);
   overflow();
-  expect(flat(screen.getByTestId('screen-more-band', H).props.style).paddingBottom).toBe(48);
+  expect(screen.queryByTestId('screen-more-band', H)).toBeNull();
   act(() => fireEvent(screen.getByTestId('screen-body-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 500}}}));
-  expect(vp).toHaveBeenLastCalledWith(500 - MORE_BAND_H - 48);
+  expect(vp).toHaveBeenLastCalledWith(500 - 48);
 });
 
 test('DsScreen(Dock 있음) 접힘 창은 예전 그대로(본문 영역 − 띠)', () => {
@@ -62,13 +62,13 @@ test('L1: 끝까지 내려 띠가 숨은 상태에서 연 칸은 띠가 다시 �
   const ref = React.createRef<ScreenScroll>();
   render(<Screen moreBand={<MoreBand />} scrollRef={ref}><Text>본문</Text></Screen>);
   const body = overflow();
-  act(() => fireEvent(screen.getByTestId('screen-more-band', H), 'layout', {nativeEvent: {layout: {x: 0, y: 300, width: 320, height: MORE_BAND_H + 48}}}));
+  act(() => fireEvent(screen.getByTestId('screen-more-band', H), 'layout', {nativeEvent: {layout: {x: 0, y: 300, width: 320, height: 48}}}));
   act(() => fireEvent(body, 'momentumScrollEnd', {nativeEvent: {contentOffset: {y: 900}, contentSize: {height: 1200}, layoutMeasurement: {height: 300}}}));
   expect(screen.queryByTestId('screen-more-band', H)).toBeNull();
   const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
   scrollTo.mockClear();
-  act(() => ref.current?.showRange(1000, 1150)); // 칸이 본문 끝에 새로 생김(띠 자리를 뺀 창 228 안에 듦)
-  expect(scrollTo).toHaveBeenLastCalledWith({y: 1150 - (300 - MORE_BAND_H - 48) + 12, animated: true});
+  act(() => ref.current?.showRange(1000, 1170));
+  expect(scrollTo).toHaveBeenLastCalledWith({y: 1170 - (300 - 48) + 12, animated: true});
 });
 
 // D-06 리뷰 r2: 띠를 한 번도 그리지 않았으면 잰 높이가 0이라, 넘쳐서 곧 나올 띠 자리를 빼지 못해 칸 끝이 띠 뒤로 갔다(자판이 열리며 처음 넘칠 때).
@@ -154,7 +154,7 @@ test('L3: 자판이 열려 Dock 이 풀린 DsScreen 은 띠 아래 여백 0(내�
     }
     expect(screen.getByTestId('dock-undocked')).toBeTruthy();
     overflow();
-    expect(flat(screen.getByTestId('screen-more-band', H).props.style).paddingBottom ?? 0).toBe(0);
+    expect(screen.queryByTestId('screen-more-band', H)).toBeNull();
   } finally {
     spy.mockRestore();
   }

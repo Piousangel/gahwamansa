@@ -47,7 +47,7 @@ const ids = (prefix: string) =>
 async function layHome(top: number, rowH: number) {
   const items = ids('course-steps:');
   await act(async () => {
-    lay('screen-body-area', 0, 324); // 접힘 기준 = 324 − '더 있음' 띠 24 = 300
+    lay('screen-body-area', 0, 300); // 접힘 기준 = 324 − '더 있음' 띠 24 = 300
     lay('screen-body', 0, 300); // 스크롤 창
     // 창 300 은 띠(24)를 그린 뒤의 크기 — 기기에서는 내용이 넘쳐 띠가 그려져야 창이 준다. 내용 크기를 함께 보내 Screen 도 띠를 그린 상태로 둔다(D-06 r2: 띠를 그린 적 없으면 showRange 가 띠 자리를 뺀다)
     fireEvent(screen.getByTestId('screen-body'), 'contentSizeChange', 360, 2000);
@@ -201,7 +201,7 @@ describe('문제 1: 코스 홈 지금 행으로 스크롤', () => {
     });
     expect(scrollTo).toHaveBeenLastCalledWith({y: 386 - 300 + 12, animated: true});
     await act(async () => {
-      lay('screen-body-area', 0, 284); // '여기까지' 링크로 Dock 이 커짐: 접힘 기준 284 − 24 = 260
+      lay('screen-body-area', 0, 260); // '여기까지' 링크로 Dock 이 커짐: 접힘 기준 284 − 24 = 260
       lay('screen-body', 0, 260);
     });
     expect(scrollTo).toHaveBeenLastCalledWith({y: 386 - 260 + 12, animated: true});
@@ -251,7 +251,7 @@ describe('문제 1: 코스 홈 지금 행으로 스크롤', () => {
     await layHome(10, 80); // ④ 286~366 → 내림
     expect(scrollTo).toHaveBeenCalledTimes(1);
     await act(async () => {
-      lay('screen-body-area', 0, 284);
+      lay('screen-body-area', 0, 260);
       lay('screen-body', 0, 260);
     });
     expect(scrollTo).toHaveBeenCalledTimes(1);

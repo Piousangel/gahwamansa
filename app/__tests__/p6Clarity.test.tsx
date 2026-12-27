@@ -47,7 +47,7 @@ const lay = (id: string, y: number, h: number, width = 312) => fireEvent(screen.
 /** 접힘(viewport) = 본문 창 − '더 있음' 띠 24 */
 async function layout(viewport: number, card = 110, model = 50) {
   await act(async () => {
-    lay('screen-body-area', 0, viewport + 24);
+    lay('screen-body-area', 0, viewport);
     lay('kb-look', 0, 74);
     lay('kb-model', 12, model);
     lay('kb-card', 90, card);

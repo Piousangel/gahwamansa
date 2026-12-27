@@ -223,6 +223,20 @@ const DOCK_CASES: Case[] = [
     audience: 'elder',
     dock: {primary: {label: copy.course.step.pass_on, onPress: noop}, secondary: {kind: 'text', label: copy.course.stop_here, onPress: noop}},
   },
+  {
+    name: '3분 놀이 ② 옛 속담·노래 이어 말하기(오늘 거실로)',
+    screen: 'ProverbStep',
+    variant: 'step',
+    audience: 'elder',
+    dock: {primary: {label: copy.course.proverb_done_next, onPress: noop}},
+  },
+  {
+    name: 'P15 지난 날(불러오기 오류 다시 하기)',
+    screen: 'HistoryScreen',
+    variant: 'step',
+    audience: 'elder',
+    dock: {primary: {label: copy.errors.offline.button, onPress: noop}},
+  },
 ];
 
 const SIZES = [

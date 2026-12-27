@@ -30,7 +30,7 @@ async function openPast(api: ReturnType<typeof createFakeApi>) {
   await waitFor(() => screen.getByTestId('child-past-fold'));
 }
 
-test('접힘 단위 = 보조 줄 · 카드 하나씩 · 이야기 주제 행, 카드는 목록의 직계 그대로(R-22 예외 유지)', async () => {
+test('접힘 단위 = 보조 줄 · 카드 하나씩 · 영구 보관함 행, 카드는 목록의 직계 그대로(R-22 예외 유지)', async () => {
   await openPast(createFakeApi({consented: true, history: hist}));
   expect(ids(/^child-past-unit-/)).toEqual(['child-past-unit-sub', 'child-past-unit-topic']); // 카드는 감싸지 않고 카드 자체가 단위
   expect(cards()).toHaveLength(3);
@@ -89,8 +89,8 @@ test('흐림 대신 공용 \'더 있음\' 띠(R-19)', async () => {
     fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 400}}});
     fireEvent(body, 'contentSizeChange', 312, 1200);
   });
-  expect(screen.getByTestId('screen-more-band', {includeHiddenElements: true})).toBeTruthy();
-  expect(screen.queryByTestId('screen-more', {includeHiddenElements: true})).toBeNull();
+  // v3: MoreBand 영구 제거 — 갈색 띠 0건
+  expect(screen.queryByTestId('screen-more-band', {includeHiddenElements: true})).toBeNull();
 });
 
 test('어르신이 여럿이면 호칭 머리글은 첫 카드와 붙여 민다(머리글만 첫 화면 끝에 남지 않게)', async () => {

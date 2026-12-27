@@ -18,6 +18,7 @@ import {DeleteDoneScreen} from '../features/account/DeleteDoneScreen';
 import {KeyboardStep} from '../features/course/KeyboardStep';
 import {CourseDone} from '../features/course/CourseDone';
 import {RecallStep} from '../features/course/RecallStep';
+import {ProverbStep} from '../features/course/ProverbStep';
 import {WebScreen, type WebParams} from './WebScreen';
 import {OssScreen} from './OssScreen';
 import {FamilyPreviewScreen} from '../features/account/FamilyPreview';
@@ -27,7 +28,7 @@ export type ParentParams = {
   // prefill: 밖에서 들어온 번호(App Links·Install Referrer, ease-and-joy A②). 연결은 사람이 확인 화면에서 누른다
   Connect: {from?: 'course'; prefill?: Prefill} | undefined; Consent: undefined; CourseHome: undefined;
   PhotoStep: {review?: boolean} | undefined; QuestionStep: {review?: boolean} | undefined; KeyboardStep: {review?: boolean} | undefined; CourseDone: undefined;
-  RecallStep: {review?: boolean} | undefined; PassOnStep: {review?: boolean} | undefined; // 5단계 스위치 경로 ②. PassOnStep(⑤)은 4단계(기획 v2.1 Q7)로 등록하지 않는다 — 이름만 남김(뒤로 문구·알림 열기 타입)
+  RecallStep: {review?: boolean} | undefined; PassOnStep: {review?: boolean} | undefined; ProverbStep: undefined; // 5단계 스위치 경로 ② + B-4 속담 놀이
   TodayReview: undefined; // D-3 '오늘 코스 다시 보기' 안 A '오늘 한 장'
   History: undefined; HistoryDay: {day: HistoryDay};
   Settings: {expand?: 'resume'} | undefined; Family: undefined; DeleteAccount: undefined; DeleteDone: undefined;
@@ -47,6 +48,7 @@ export function ParentStack({initialRouteName = 'Connect', prefill}: {initialRou
       <Stack.Screen name="QuestionStep" component={QuestionStep} />
       <Stack.Screen name="KeyboardStep" component={KeyboardStep} />
       <Stack.Screen name="RecallStep" component={RecallStep} />
+      <Stack.Screen name="ProverbStep" component={ProverbStep} />
       <Stack.Screen name="CourseDone" component={CourseDone} />
       <Stack.Screen name="TodayReview" component={TodayReviewScreen} />
       <Stack.Screen name="Settings" component={ParentSettings} />

@@ -289,6 +289,9 @@ export function CourseDone({navigation}: NativeStackScreenProps<ParentParams, 'C
       <Text role="bodyLg" testID="done-family-body">
         {d.family_card}
       </Text>
+      <Text role="sub" tone="done" testID="done-family-shared-now">
+        {copy.course.shared_just_now}
+      </Text>
       {voiceLetters ? (
         <Button
           kind="secondary"

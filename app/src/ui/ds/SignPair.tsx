@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   cell: {flex: 1, minWidth: 0},
   other: {
     flexGrow: 1, minHeight: ds.sign.row.minHeight, paddingVertical: pad[0], paddingHorizontal: PAD_X,
-    borderWidth: ds.line.border, borderColor: ds.color.lineSoft, borderRadius: ds.sign.radius, alignItems: 'center', justifyContent: 'center',
+    borderWidth: ds.line.border, borderColor: ds.color.lineSoft, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
   },
   otherText: {textAlign: 'center'},
 });

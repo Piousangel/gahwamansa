@@ -6,10 +6,10 @@ import type {ParentParams} from '../../app/ParentStack';
 import {Button, DsScreen, Text, useAudience, type DockProps} from '../../ui/ds';
 import {AiNotice} from '../../ui/AiNotice';
 import {FoldStack} from '../../ui/FoldStack';
-import {shadow} from '../../ui/tokens';
 import {ds, roleText} from '../../ui/ds/roles';
 import {useBackAction} from '../../app/BackBar';
 import {Icon} from '../../ui/assets/icons';
+import {resolveBundledPhotoSource} from '../../ui/assets/bundledPhotos';
 import {useSession} from '../../app/session';
 import {appCopy, copy} from '../../copy/copy';
 import {StepErrorBanner, stepErrorDock, useErrorTop} from './StepError';
@@ -81,8 +81,9 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
     [gap],
   );
   const oneLine = Number(roleText('bodyLg', audience).style.lineHeight ?? 0) * fontScale; // 글자 확대만큼 줄 높이도 커진다
-  const fitH = !large && measure ? photoFit(viewport, measure.photoTop, gap, measure.notice, measure.q0 ?? oneLine) : undefined;
-  const frame = photoFrame(boxW || Math.max(0, winW - ds.space.screenX[audience] * 2), aspect, winH, fitH);
+  const innerBoxW = Math.max(0, (boxW || Math.max(0, winW - ds.space.screenX[audience] * 2)) - PHOTO_MATTE_CHROME.x);
+  const fitH = !large && measure ? photoFit(viewport, measure.photoTop + PHOTO_MATTE_CHROME.y, gap, measure.notice, measure.q0 ?? oneLine) : undefined;
+  const frame = photoFrame(innerBoxW, aspect, winH, fitH);
   // 100%라도 질문이 길어 '읽어 주세요'가 첫 화면에 못 들면 설명 줄을 읽어 주세요 아래로(200% 순서, 시안 '질문·읽어 주세요가 첫 화면')
   // 정한 순서는 그 화면 크기·배율에서만 유지(창이 바뀌면 다시 잰다)
   const fit = `${viewport}|${large}`;
@@ -103,8 +104,13 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
   if (!photo) {
     return null;
   }
-  const showImage = !photo.image_url.startsWith('pending://') && !imageFailed;
-  const canZoom = showImage && loaded;
+  const bundledSource = resolveBundledPhotoSource(
+    photo.image_url,
+    (content?.day_index ?? 1) - 1,
+    [content?.question?.id, photo.caption, photo.keyword].filter(Boolean).join(' '),
+  );
+  const showImage = !!bundledSource && !imageFailed;
+  const canZoom = showImage && (loaded || photo.image_url.startsWith('bundled://'));
   const openZoom = () => {
     setZoom(true);
     setHint(false);
@@ -150,36 +156,45 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
         {/* B1: 사진 전체가 누름 영역. 읽기 '오늘 사진, {caption}, AI가 만든 그림' + 힌트 '크게 보기'(copy 11-17: 두 번 누르라는 말은 TalkBack이 따로 읽음) */}
         {/* 바깥 칸은 본문 폭을 재는 자리(사진 틀이 좁아져도 폭 측정이 흔들리지 않게), 사진 틀은 그 안 가운데 */}
         <View key="photo" testID="photo-box" onLayout={e => setBoxW(Math.round(e.nativeEvent.layout.width))}>
-          <Pressable
-            ref={polaroidRef}
-            testID="photo-polaroid"
-            disabled={!canZoom}
-            accessible={canZoom}
-            accessibilityRole={canZoom ? 'button' : undefined}
-            accessibilityLabel={canZoom ? copy.photo.zoom_open_a11y.split('{caption}').join(photo.caption) : undefined}
-            accessibilityHint={canZoom ? copy.photo.zoom_open_hint : undefined}
-            onPress={openZoom}
-            style={[styles.photo, frame]}>
-            {photo.image_url.startsWith('pending://') || imageFailed ? (
-              // 사진 준비 중·불러오기 실패: 개발용 상자가 아니라 디자인된 빈 사진 칸(옅은 면 + 사진 아이콘 + 안내)
-              <View style={styles.pending}>
-                <Icon name="icon-photo" size={large ? 28 : 36} color={ds.color.inkSub} />
-                {/* 큰 글자에서는 안내 글이 사진 칸을 넘을 수 있어 칸 바로 아래 한 줄로 */}
-                {large ? null : <Text role="sub" tone="muted" style={styles.center}>{pendingText}</Text>}
-              </View>
-            ) : (
-              <Image
-                testID="photo-image"
-                source={{uri: photo.image_url}}
-                resizeMode="contain" // 틀이 사진 비율과 같아 잘리지 않는다(비율을 알기 전 기본 틀에서도 잘라 내지 않게 contain)
-                style={styles.image}
-                // AI 고지는 바로 아래 보이는 줄이 따로 읽힌다(같은 말을 두 번 읽지 않게)
-                accessibilityLabel={photo.caption || appCopy.ai_photo_label}
-                onLoad={onLoad}
-                onError={onError}
-              />
-            )}
-          </Pressable>
+          <View style={styles.photoMatte}>
+            <Pressable
+              ref={polaroidRef}
+              testID="photo-polaroid"
+              disabled={!canZoom}
+              accessible={canZoom}
+              accessibilityRole={canZoom ? 'button' : undefined}
+              accessibilityLabel={canZoom ? copy.photo.zoom_open_a11y.split('{caption}').join(photo.caption) : undefined}
+              accessibilityHint={canZoom ? copy.photo.zoom_open_hint : undefined}
+              onPress={openZoom}
+              style={[styles.photo, frame]}>
+              {!bundledSource || imageFailed ? (
+                // 사진 준비 중·불러오기 실패: 개발용 상자가 아니라 디자인된 빈 사진 칸(옅은 면 + 사진 아이콘 + 안내)
+                <View style={styles.pending}>
+                  <Icon name="icon-photo" size={large ? 28 : 36} color={ds.color.inkSub} />
+                  {/* 큰 글자에서는 안내 글이 사진 칸을 넘을 수 있어 칸 바로 아래 한 줄로 */}
+                  {large ? null : <Text role="sub" tone="muted" style={styles.center}>{pendingText}</Text>}
+                </View>
+              ) : (
+                <>
+                  <Image
+                    testID="photo-image"
+                    source={bundledSource}
+                    resizeMode={photo.image_url.startsWith('bundled://') ? 'cover' : 'contain'} // 번들 실사는 여백 없이 채우고, 원격 콘텐츠는 원본 비율 contain 유지
+                    style={StyleSheet.absoluteFill}
+                    // AI 고지는 바로 아래 보이는 줄이 따로 읽힌다(같은 말을 두 번 읽지 않게)
+                    accessibilityLabel={photo.caption || appCopy.ai_photo_label}
+                    onLoad={onLoad}
+                    onError={onError}
+                  />
+                  {canZoom ? (
+                    <View style={styles.zoomChip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                      <Icon name="icon-photo" size={16} color={ds.color.onAction} />
+                    </View>
+                  ) : null}
+                </>
+              )}
+            </Pressable>
+          </View>
         </View>
         {/* AI 고지(디자인 #95 최종): 칩 없이 사진 바로 아래 고정 한 줄. 설명 유무와 상관없이 같은 자리, 실제 사진일 때만 */}
         {showImage ? <AiNotice key="ai" text={aiNotice} /> : null}
@@ -214,14 +229,32 @@ export function PhotoStep({navigation, route}: NativeStackScreenProps<ParentPara
 /** P4 배치 값 한 곳. 사진 틀 크기는 photoFrame(원본 비율, 오너 S25 11-24 — 옛 고정 높이 124/88/80 폐기). 본문 간격 8 / 6.
  *  시안의 질문 사이 2(100%)는 쓰지 않는다: 질문을 문장마다 접힘 단위로 나눠 본문 간격(8)을 쓴다(위 주석) */
 export const P4_LAYOUT = {gap: {base: 8, large: 6}} as const;
+/** v3: 이중 흰 액자 제거 — 얇은 1px 외곽 테두리만(2dp) */
+export const PHOTO_MATTE_CHROME = {x: 2, y: 2} as const;
 
-// 사진(시안 ds4c): 둘레 카드·테두리 없이 반경 22 + 그림자. 본문 간격은 P4_LAYOUT.gap — FoldStack gap
+// 사진(v3): 이중 액자(box-in-box) 제거 — 본문 폭을 채우는 깔끔한 라운드 사진 + 1px 테두리 + 소프트 그림자
 const styles = StyleSheet.create({
   // 읽어 주는 중 표시: 옅은 하늘 면(글 폭·줄바꿈이 움직이지 않게 여백 없이 면만, 리뷰). 글자 inkBody 는 infoSoft 위 허용 짝
   readBar: {borderRadius: 8},
   reading: {backgroundColor: ds.color.infoSoft},
-  photo: {alignSelf: 'center', borderRadius: ds.radius.card, overflow: 'hidden', backgroundColor: ds.color.paperSoft, boxShadow: shadow.lifted},
-  image: {flex: 1, alignSelf: 'stretch'},
+  photoMatte: {
+    alignSelf: 'center',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
+    overflow: 'hidden',
+    boxShadow: '0px 6px 18px rgba(38, 28, 20, 0.09)',
+  },
+  photo: {alignSelf: 'center', borderRadius: 17, overflow: 'hidden', backgroundColor: ds.color.paperSoft},
+  zoomChip: {
+    position: 'absolute',
+    right: 10,
+    bottom: 10,
+    backgroundColor: ds.tactile.glassChipBg,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
   read: {gap: 8},
   center: {textAlign: 'center'},
   pending: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 8},

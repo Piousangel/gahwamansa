@@ -122,7 +122,9 @@ export function applyInviteConfig(html, values) {
     out = out.replace(INVITE_PACKAGE_RE, () => `var PACKAGE = '${packageName}';`);
   }
   const remaining = [];
-  if (out.includes("'example.test'")) {
+  if (!domain) {
+    remaining.push('domain 미입력 (c/index.html HOST 미지정)');
+  } else if (out.includes("'example.test'")) {
     remaining.push("var HOST = 'example.test' (domain 미입력)");
   }
   return { html: out, remaining };

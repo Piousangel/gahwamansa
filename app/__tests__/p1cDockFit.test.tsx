@@ -139,15 +139,14 @@ describe('D-05 후속 P1c: 옛 흐림 대신 ds 띠, 접힘 기준은 본문 영
   const items = () => ['title', 'card', 'from', 'safe', 'rest'].filter(k => screen.queryByTestId(`confirm-item-${k}`));
   const marginTop = (k: string) => (require('react-native').StyleSheet.flatten(screen.getByTestId(`confirm-item-${k}`).props.style)?.marginTop ?? 0) as number;
 
-  test('큰 글자 배치(200%): 본문이 넘치면 아래 \'더 있음\' 띠, 옛 흐림 없음', async () => {
+  test('큰 글자 배치(200%, v3): MoreBand 갈색 띠 0건', async () => {
     await p1c(320, 2);
     const body = screen.getByTestId('screen-body');
     act(() => {
       fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 320, height: 300}}});
       fireEvent(body, 'contentSizeChange', 320, 700);
     });
-    expect(screen.getByTestId('screen-more-band')).toBeTruthy();
-    expect(screen.queryByTestId('screen-more')).toBeNull();
+    expect(screen.queryByTestId('screen-more-band')).toBeNull();
   });
 
   test('작은 글자 배치(360·100%)는 예전 흐림 그대로 — 접힘 규칙이 없어 띠만큼 창이 줄면 번호 카드가 띠에 걸린다', async () => {
@@ -168,26 +167,24 @@ describe('D-05 후속 P1c: 옛 흐림 대신 ds 띠, 접힘 기준은 본문 영
     expect(screen.queryByTestId('screen-dock-more-band')).toBeNull();
   });
 
-  test('첫 화면 끝 띠 자리(24)에 걸친 요소는 민다(뒤 요소가 있어 넘침) — 띠가 나와 스크롤 창이 줄어도 간격은 그대로', async () => {
+  test('첫 화면 끝(접힘 경계)에 걸친 요소는 민다(뒤 요소가 있어 넘침) — 간격이 유지된다', async () => {
     await p1c(320, 2);
     const keys = items();
     const target = keys[2]; // 셋째 요소부터 민다(제목·카드는 밀지 않음)
     const hs = keys.map(() => 100);
     const tops = hs.map((_, i) => hs.slice(0, i).reduce((a, h) => a + h, 0) + i * G);
-    const area = tops[2] + hs[2] + 10; // 셋째 요소 아래 끝이 본문 영역 끝보다 10 위 = 띠 자리(24) 안
+    const area = tops[2] + 50; // 셋째 요소가 본문 영역 끝에 반쯤 걸림
     lay('screen-body-area', 0, area);
-    lay('screen-body', 0, area); // 띠가 아직 없다(스크롤 창 = 본문 영역)
+    lay('screen-body', 0, area);
     lay('confirm-block', 0, 900);
     keys.forEach((k, i) => lay(`confirm-item-${k}`, tops[i], hs[i]));
     await waitFor(() => expect(marginTop(target)).toBeGreaterThan(0));
     const pushed = marginTop(target);
-    expect(tops[2] + pushed).toBeGreaterThanOrEqual(area - MORE_BAND_H); // 민 요소의 위 끝(묶음 간격은 그대로 + 민 간격)이 접힘 기준(본문 영역 − 띠) 밖으로
-    lay('screen-body', 0, area - MORE_BAND_H); // 띠가 나와 스크롤 창이 줄었다
+    expect(tops[2] + pushed).toBeGreaterThanOrEqual(area - MORE_BAND_H);
+    lay('screen-body', 0, area);
     expect(marginTop(target)).toBe(pushed);
   });
 
-  // 리뷰 high I1: 묶음이 본문 영역에 들어가(내용 = 묶음 끝 + 아래 여백 24 가 넘침 판정 4 이내) 띠가 나오지 않으면 밀지 않는다.
-  //   늘 '본문 영역 − 띠'로 밀면 마지막 요소 아래 끝이 그 사이(4dp 폭)일 때 민 간격 때문에 없던 넘침·띠가 생긴다
   const {MORE_SLACK} = require('../src/ui/Screen');
   const fitCase = async (over: number) => {
     await p1c(320, 2);
@@ -203,14 +200,14 @@ describe('D-05 후속 P1c: 옛 흐림 대신 ds 띠, 접힘 기준은 본문 영
     return keys[keys.length - 1];
   };
 
-  test('묶음이 본문 영역에 들어가면(넘침 ≤ 판정 여유) 띠 자리에 걸쳐도 밀지 않는다', async () => {
+  test('묶음이 본문 영역에 들어가면(넘침 ≤ 판정 여유) 밀지 않는다', async () => {
     const last = await fitCase(MORE_SLACK);
-    await act(async () => {}); // 효과(접힘 계산)를 다 돌린 뒤
+    await act(async () => {});
     expect(marginTop(last)).toBe(0);
   });
 
-  test('판정 여유를 넘어 넘치면(띠가 나옴) 띠 자리에 걸친 마지막 요소를 민다', async () => {
-    const last = await fitCase(MORE_SLACK + 2);
+  test('판정 여유를 넘어 본문 끝에 걸치면 마지막 요소를 민다', async () => {
+    const last = await fitCase(layout.bodyPadding.bottom + 20);
     await waitFor(() => expect(marginTop(last)).toBeGreaterThan(0));
   });
 });
