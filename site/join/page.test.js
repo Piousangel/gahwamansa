@@ -58,7 +58,10 @@ a.ok(!/치료|예방|하루\s*\d|\d+\s*초|\d+일째/.test(copySurface), '의료
 
 const buttons = [...html.matchAll(/<a class="btn" href="([^"]*)"/g)].map((m) => m[1]);
 a.ok(buttons.length >= 1, '신청 버튼이 있어야 함');
-a.ok(buttons.every((h) => h === '{신청서 링크}'), '신청 버튼은 모두 {신청서 링크}: ' + buttons.join(', '));
+a.ok(
+  buttons.every((h) => h === '{신청서 링크}' || /^https:\/\/docs\.google\.com\/forms\/[^\s"'<>{}]+$/.test(h)),
+  '신청 버튼은 모두 {신청서 링크} 또는 유효한 Google Forms https 주소여야 함: ' + buttons.join(', '),
+);
 
 a.ok(/<meta name="robots" content="noindex">/.test(html), '검색에 올리지 않음');
 a.ok(/<meta name="referrer" content="no-referrer">/.test(html), '리퍼러 비전송');
@@ -82,8 +85,10 @@ a.ok(
 
 a.ok(/만 19세 이상/.test(visible), '성인만 모집 고지(guardrails §4)');
 a.ok(/30일 안에 지워요/.test(visible), '지우는 때 고지(guardrails §4)');
-// 국외 이전·거부권 고지(개인정보 보호법 제28조의8 공개 항목, CHANGES.md LG-12 거부 문장): 보관 나라 빈칸이 비면 게시되지 않는다
-a.ok(html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}'), '받는 곳·나라 빈칸');
+// 국외 이전·거부권 고지(개인정보 보호법 제28조의8 공개 항목, CHANGES.md LG-12 거부 문장): 자리표시 또는 PR #358 확정 문구 유지
+const hasTransferPlaceholder = html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}');
+const hasTransferConfirmed = html.includes('Google 설문지') && html.includes('미국 등 Google 데이터센터가 있는 나라');
+a.ok(hasTransferPlaceholder || hasTransferConfirmed, '받는 곳·나라 국외 이전 고지');
 a.ok(/테스트에 초대해 드릴 수 없어요/.test(visible), '안 주셔도 된다는 것과 그 결과');
 
 // 4) 시니어 200% 큰 글씨 · 모바일 접근성 · WCAG AAA 대비 · 랜드마크 구조 점검

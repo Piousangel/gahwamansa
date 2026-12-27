@@ -585,7 +585,7 @@ test('변이 8: domain 빈값 + --join-page-url 조합 launch 차단, /c var PAC
 
       // 3) 치환 대상 패턴(var HOST) 미매칭 시 무음 통과 대신 명시적 오류로 실패
       const vpFull = writeJson(dir, 'full.json', makeFullLaunchValues());
-      fs.writeFileSync(invitePath, origInvite.replace("var HOST = 'example.test';", "const INVITE_HOST = 'example.test';"));
+      fs.writeFileSync(invitePath, origInvite.replace(/var HOST = '[^']*';/, "const INVITE_HOST = 'example.test';"));
       const rPattern = runPreflight({ rootDir: dir, target: 'launch', valuesFile: vpFull });
       assert.equal(rPattern.exitCode, 1);
       const patErrs = rPattern.checks.find((x) => x.id === 'site_render_simulation').details.errors.join(' | ');

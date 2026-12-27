@@ -60,7 +60,7 @@ a.equal(parseInviteHash('#%E0%A4%A'), null);
 a.equal(parseInviteHash('#' + '1'.repeat(300)), null);
 
 a.equal(formatInviteGreeting('morning', 'mom'), '엄마, 매일 아침 인사 나눌게요');
-a.equal(formatInviteGreeting('miss_you', null), '보고 싶어서 만들었어요');
+a.equal(formatInviteGreeting('miss_you', null), '보고 싶어서 준비했어요');
 a.equal(formatInviteGreeting('__proto__', 'mom'), null);
 a.equal(formatInviteGreeting('constructor', 'mom'), null);
 a.equal(formatInviteGreeting('morning', 'constructor'), '매일 아침 인사 나눌게요');

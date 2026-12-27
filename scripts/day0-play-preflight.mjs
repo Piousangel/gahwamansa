@@ -529,11 +529,13 @@ function checkJoinHtmlInvariants(html, { isRendered = false } = {}) {
   if (buttons.length < 1) {
     errors.push('신청 CTA 버튼(<a class="btn" href="...">) 누락');
   } else if (!isRendered) {
-    if (!buttons.every((h) => h === '{신청서 링크}')) {
-      errors.push(`원본 /join 신청 버튼 href는 모두 {신청서 링크}여야 함: ${buttons.join(', ')}`);
+    if (!buttons.every((h) => h === '{신청서 링크}' || HTTPS_URL_RE.test(h.replace(/&amp;/g, '&')))) {
+      errors.push(`원본 /join 신청 버튼 href는 {신청서 링크} 또는 유효한 https 주소여야 함: ${buttons.join(', ')}`);
     }
-    if (!html.includes('{신청서 서비스 이름}') || !html.includes('{신청서 보관 나라}')) {
-      errors.push('원본 /join 국외 이전 자리표시({신청서 서비스 이름}/{신청서 보관 나라}) 누락');
+    const hasTransferPlaceholder = html.includes('{신청서 서비스 이름}') && html.includes('{신청서 보관 나라}');
+    const hasTransferConfirmed = html.includes('Google 설문지') && html.includes('미국 등 Google 데이터센터가 있는 나라');
+    if (!hasTransferPlaceholder && !hasTransferConfirmed) {
+      errors.push('원본 /join 국외 이전 고지({신청서 서비스 이름}/{신청서 보관 나라} 또는 확정 문구) 누락');
     }
   } else {
     if (!buttons.every((h) => HTTPS_URL_RE.test(h.replace(/&amp;/g, '&')))) {

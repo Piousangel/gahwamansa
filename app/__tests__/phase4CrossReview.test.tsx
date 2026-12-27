@@ -92,7 +92,7 @@ describe('H1·M1 자녀 홈: 꺼짐이면 정직한 라벨, 카드 안 보조 �
   const primaryBgs = [ds.color.action, ds.color.done];
   const bgOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).backgroundColor;
 
-  test('꺼짐(출시 빌드): "따뜻한 안부 보내기"·"편지 보내기", 목소리 범례·도트 숨김, 거짓 라벨 0', async () => {
+  test('꺼짐(출시 빌드): "따뜻한 인사 보내기"·"편지 보내기", 목소리 범례·도트 숨김, 거짓 라벨 0', async () => {
     render(<AppRoot api={createFakeApi({demoSeed: true})} role="child" />);
     await waitFor(() => screen.getByTestId('child-home-quick-reply'));
     expect(within(screen.getByTestId('child-home-quick-reply')).getByText(h.quick_reply_text)).toBeTruthy();

@@ -55,7 +55,7 @@
   - iPhone·iPad(데스크톱 UA 포함): Play 버튼 대신 "준비 중" 안내 + 번호. 데스크톱: 휴대폰에서 열라는 안내 + 번호. 판별은 platform.js
   - 번호가 없거나 JS 가 안 돌면: 메시지의 번호를 직접 쓰라는 안내(시안 밖 상태 — 라이터 확인 필요)
   - 기한 문구는 넣지 않는다(번호 종류마다 서버 만료가 달라 날짜를 단정하지 않음. 기한은 공유 메시지에 있음)
-  TODO(사용자): HOST 를 production.env 의 APP_LINK_HOST 와 같은 값으로(staging 서브도메인 페이지는 PACKAGE 도 .staging)
+  HOST 는 production.env 의 APP_LINK_HOST(gahwamansa.com)와 같은 값(staging 서브도메인 페이지는 PACKAGE 도 .staging)
 -->
 <a class="skip" href="#main-content">본문으로 바로 가기</a>
 <div class="page">
@@ -128,15 +128,15 @@
 <script src="platform.js"></script>
 <script>
 (function () {
-  // ---- 설정(도메인 확정 후 사용자) ----
-  var HOST = 'example.test';             // TODO: production.env 의 APP_LINK_HOST 와 같은 값
+  // ---- 설정(production 도메인 확정) ----
+  var HOST = 'gahwamansa.com';
   var PACKAGE = 'com.bumojasik.app';      // Play 에 있는 건 production 뿐
   // ----------------------------------
   var PLAY = 'https://play.google.com/store/apps/details?id=' + PACKAGE;
   var FALLBACK_GREETINGS = {
     morning: '매일 아침 인사 나눌게요',
     together: '사진 보며 옛날 얘기 들려주세요',
-    miss_you: '보고 싶어서 만들었어요',
+    miss_you: '보고 싶어서 준비했어요',
     healthy: '오늘도 편안한 하루 보내세요',
     thanks: '늘 고마워요, 자주 소식 전할게요',
     love_you: '사랑해요, 함께 이야기 나눠요'

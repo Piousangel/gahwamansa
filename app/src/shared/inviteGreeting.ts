@@ -12,7 +12,7 @@ export const DEFAULT_INVITE_GREETING: InviteGreetingKey = 'morning';
 export const INVITE_GREETINGS: Readonly<Record<InviteGreetingKey, string>> = Object.freeze({
   morning: '매일 아침 인사 나눌게요',
   together: '사진 보며 옛날 얘기 들려주세요',
-  miss_you: '보고 싶어서 만들었어요',
+  miss_you: '보고 싶어서 준비했어요',
   healthy: '오늘도 편안한 하루 보내세요',
   thanks: '늘 고마워요, 자주 소식 전할게요',
   love_you: '사랑해요, 함께 이야기 나눠요',
