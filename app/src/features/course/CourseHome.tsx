@@ -10,6 +10,7 @@ import {prefs} from '../../lib/prefs';
 import {isFeatureOn, subscribeFeatures} from '../../lib/features';
 import type {CachedCheer} from '../../lib/lastCheerCache';
 import {Icon} from '../../ui/assets/icons';
+import {getBundledPhotoByIndex} from '../../ui/assets/bundledPhotos';
 import {useScreenTitleRef} from '../../ui/screenTitle';
 import {useMotionMode} from '../../ui/motion';
 import {appCopy, copy} from '../../copy/copy';
@@ -353,6 +354,8 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
   // D-2 날짜 도장: 했어요 행은 오늘(KST) 마친 단계뿐이라 날짜 = 오늘
   const day = String(kstDayOfMonth());
   const stampLabel = c.done_stamp.split('{일}').join(day);
+  // Phase 4 H1: 가족 사진이 없을 때(voicePhotoLetters 꺼짐 출시 빌드 포함) 편지 카드 첫 폴드를 지키는 번들 옛 풍경 실사(날짜별 순환, 네트워크 0)
+  const curatedLetterPhoto = getBundledPhotoByIndex(kstDayOfMonth() - 1);
 
   const doneTitle = preview ? c.done_unlinked : c.done_today.replace('. ', '.\n');
   // 본문 묶음(간격 12) + R-15 접힘 경계: 첫 화면 끝에 걸치는 행·줄은 통째로 아래로. 높이는 key 로 기억한다
@@ -416,6 +419,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
             onMarkRead={voiceLetters ? markLetterRead : undefined}
             onVoiceReply={voiceLetters && !preview && consented ? () => setVoiceReplyOpen(true) : undefined}
             voiceReplyButtonRef={voiceReplyButtonRef}
+            fallbackPhotoSource={curatedLetterPhoto}
           />
         ) : null,
         /* 첫날 해님 인사 카드 1개(V1, 알림 안내는 첫 도장 뒤 N1). 200%는 인사 둘째 줄 '하나씩 차례로 해요'를 카드 밖 제목으로(시안 200% 보드) */
@@ -455,6 +459,7 @@ export function CourseHome({navigation}: NativeStackScreenProps<ParentParams, 'C
             onMarkRead={voiceLetters ? markLetterRead : undefined}
             onVoiceReply={voiceLetters && !preview && consented ? () => setVoiceReplyOpen(true) : undefined}
             voiceReplyButtonRef={voiceReplyButtonRef}
+            fallbackPhotoSource={curatedLetterPhoto}
           />
         ) : null,
         // 찍은 날이 0이면 도장 줄을 숨긴다(빈 칸 7개는 정보가 없고 '아직'으로 읽힘, 감사 M1)

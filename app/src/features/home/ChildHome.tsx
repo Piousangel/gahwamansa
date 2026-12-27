@@ -96,6 +96,7 @@ function buildWeekFamilyDays(
   voiceByDate: Record<string, ResolvedParentVoiceReply>,
   sentLetterDates: ReadonlySet<string>,
   todayStampLabel: string | null,
+  voiceLettersOn = false,
 ): WeekFamilyDay[] {
   const kst = new Date(Date.now() + 9 * 3600e3);
   const todayIdx = (kst.getUTCDay() + 6) % 7;
@@ -130,7 +131,9 @@ function buildWeekFamilyDays(
         ? `${dayLabel}요일 · ${todayLatest.choiceLabel}${todayStampLabel ? ` · ${todayStampLabel}` : ''}`
         : isToday && todayStampLabel
           ? `${dayLabel}요일 · ${todayStampLabel}`
-          : h.week_empty_body;
+          : voiceLettersOn
+            ? h.week_empty_body
+            : h.week_empty_body_text;
 
     return {
       key: ymd,
@@ -308,8 +311,8 @@ export function ChildHome() {
   );
   const visiblePromptChips = showAllPrompts ? promptChips : promptChips.slice(0, 2);
   const weekDays = useMemo(
-    () => (hasAnswer ? buildWeekFamilyDays(list, voiceRepliesByDate, sentLetterDates, todayStampBadge) : []),
-    [hasAnswer, list, voiceRepliesByDate, sentLetterDates, todayStampBadge],
+    () => (hasAnswer ? buildWeekFamilyDays(list, voiceRepliesByDate, sentLetterDates, todayStampBadge, voiceLetters) : []),
+    [hasAnswer, list, voiceRepliesByDate, sentLetterDates, todayStampBadge, voiceLetters],
   );
   const gazetteCuts = useMemo<GazetteStoryCut[]>(() => {
     const monthItems = list.flatMap(p => (p.shared && Array.isArray(p.month) ? p.month : [])).slice(0, 4);
@@ -525,6 +528,7 @@ export function ChildHome() {
                         }
                         onSendMedia={reachable.length > 0 ? () => openCheerSheet(voiceLetters ? 'photo' : 'text', null) : undefined}
                         onCall={reachable.length > 0 ? handleCallParent : undefined}
+                        voiceLettersOn={voiceLetters}
                       />
                     </View>
                     {i === 0 && inline ? (
@@ -582,9 +586,10 @@ export function ChildHome() {
                 legendPlay={h.week_legend_play}
                 legendLetter={h.week_legend_letter}
                 legendVoice={h.week_legend_voice}
+                showVoiceLegend={voiceLetters}
                 voicePlayLabel={h.week_voice_play}
-                emptyBody={h.week_empty_body}
-                emptyCtaLabel={reachable.length > 0 ? h.week_empty_cta : undefined}
+                emptyBody={voiceLetters ? h.week_empty_body : h.week_empty_body_text}
+                emptyCtaLabel={reachable.length > 0 ? (voiceLetters ? h.week_empty_cta : h.week_empty_cta_text) : undefined}
                 onPlayVoiceForDay={dayKey => {
                   const found = voiceRepliesByDate[dayKey] ?? null;
                   if (found) {
@@ -708,10 +713,13 @@ function AnswerCard({
   onQuickVoiceReply,
   onSendMedia,
   onCall,
+  voiceLettersOn = false,
 }: {
   parent: ChildParent;
   withHeader: boolean;
   voiceReply?: ResolvedParentVoiceReply | null;
+  /** Phase 4 H1: voicePhotoLetters 꺼짐(출시 빌드)에서는 텍스트 시트만 열리므로 '목소리·사진' 라벨을 쓰지 않는다 */
+  voiceLettersOn?: boolean;
   statusBadge: string | null;
   reacted?: boolean;
   onQuickReact?: () => void;
@@ -783,8 +791,7 @@ function AnswerCard({
       <View style={quickStack ? styles.quickCol : styles.quickRow} testID="child-home-quick-reaction">
         <View style={quickCellStyle}>
           <Button
-            kind={reacted ? 'primary' : 'secondary'}
-            accent={reacted ? 'forest' : 'wood'}
+            kind="secondary"
             size="dock"
             even
             fillHeight
@@ -796,13 +803,12 @@ function AnswerCard({
         </View>
         <View style={quickCellStyle}>
           <Button
-            kind="primary"
-            accent="wood"
+            kind="secondary"
             size="dock"
             even
             fillHeight
             compactPadding
-            label={h.quick_reply_voice}
+            label={voiceLettersOn ? h.quick_reply_voice : h.quick_reply_text}
             onPress={onQuickVoiceReply}
             testID="child-home-quick-reply"
           />
@@ -815,13 +821,12 @@ function AnswerCard({
       <View style={quickStack ? styles.quickCol : styles.quickRow} testID="child-home-quick-actions">
         <View style={quickCellStyle}>
           <Button
-            kind="primary"
-            accent="forest"
+            kind="secondary"
             size="dock"
             even
             fillHeight
             compactPadding
-            label={h.action_send_media}
+            label={voiceLettersOn ? h.action_send_media : h.action_send_letter}
             onPress={onSendMedia}
             testID="child-home-send-media"
           />

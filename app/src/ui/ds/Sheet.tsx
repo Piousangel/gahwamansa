@@ -24,7 +24,7 @@ import BottomSheet, {
 } from '@gorhom/bottom-sheet';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import Animated, {Extrapolation, interpolate, ReduceMotion, useAnimatedStyle} from 'react-native-reanimated';
-import Svg, {Path} from 'react-native-svg';
+import Svg, {Defs, LinearGradient, Path, Rect, Stop} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useModalFocus} from '../a11y';
 import {useToastModalGuard} from '../toastPlacement';
@@ -197,10 +197,13 @@ function SheetBackground({style}: BottomSheetBackgroundProps) {
  * 띠는 넘칠 때만 두고, 끝까지 내리면 높이는 그대로 둔 채 숨긴다 — 높이가 바뀌면 스크롤 아래 여백이 바뀌어 끝에서 튄다.
  */
 function SheetFooter({animatedFooterPosition}: BottomSheetFooterProps) {
-  const {testID, footer, insetBottom} = useContext(SheetFooterContext);
+  // Phase 4 총괄 (a): 넘칠 때만(more) footer 바로 위에 32 한지 흐림을 겹쳐 그린다. 절대배치라 줄 높이가 바뀌지 않아 끝에서 튀지 않고,
+  // 누름은 아래 내용으로 그대로 간다(pointerEvents none). Screen 의 흐림은 가져오지 않는다(레이어 경계).
+  const {testID, footer, insetBottom, more} = useContext(SheetFooterContext);
   return (
     <BottomSheetFooter animatedFooterPosition={animatedFooterPosition}>
       <View testID={`${testID}-bottom`} style={[styles.bottom, {paddingBottom: insetBottom}]}>
+        {more ? <SheetFade testID={`${testID}-fade`} /> : null}
         {footer ? (
           <View testID={`${testID}-footer`} style={styles.footer}>
             {footer}
@@ -208,6 +211,25 @@ function SheetFooter({animatedFooterPosition}: BottomSheetFooterProps) {
         ) : null}
       </View>
     </BottomSheetFooter>
+  );
+}
+
+/** 시트 아래 '더 있음' 흐림(한지 투명 → 불투명, 높이 SHEET_FADE_H). 장식이라 화면 읽기에서 숨긴다 */
+export const SHEET_FADE_H = 32;
+function SheetFade({testID}: {testID: string}) {
+  const gid = `${testID}-grad`;
+  return (
+    <View testID={testID} pointerEvents="none" style={styles.fade} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width="100%" height={SHEET_FADE_H}>
+        <Defs>
+          <LinearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.paper} stopOpacity={0} />
+            <Stop offset="1" stopColor={c.paper} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height={SHEET_FADE_H} fill={`url(#${gid})`} />
+      </Svg>
+    </View>
   );
 }
 
@@ -474,6 +496,7 @@ const styles = StyleSheet.create({
     backgroundColor: c.card, boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.06)', alignItems: 'center', justifyContent: 'center',
   },
   closePressed: {backgroundColor: c.actionSoft},
-  bottom: {backgroundColor: c.paper},
+  bottom: {backgroundColor: c.paper, overflow: 'visible'},
+  fade: {position: 'absolute', left: 0, right: 0, bottom: '100%', height: SHEET_FADE_H},
   footer: {gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20},
 });

@@ -4,6 +4,7 @@ import {act, fireEvent, getDefaultNormalizer, render, screen, waitFor} from '@te
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 import {formatAnswerDate} from '../src/features/home/formatDate';
+import {ds} from '../src/ui/ds/roles';
 import {setupWarmAppRoot} from '../testUtils/warm';
 
 // 첫 테스트만 콜드 스타트(첫 로드·첫 렌더)를 떠안지 않게 파일 시작 때 한 번 예열(#245 M2, testUtils/warm)
@@ -55,7 +56,8 @@ test('C4 첫날 빈 상태 안 B(#59): 한 줄 + 흐린 예시 카드 2장(예�
   for (const i of [1, 2]) {
     const card = screen.getByTestId(`child-home-example-${i}`);
     expect(card.props.accessibilityLabel).toMatch(/^예시, /); // 실제 답으로 오인하지 않게 '예시'부터 읽는다
-    expect(StyleSheet.flatten(card.props.style).borderStyle).toBe('dashed');
+    expect(StyleSheet.flatten(card.props.style).borderStyle).not.toBe('dashed'); // Phase 4 M2: 점선 0건 — 종이 면 + 1px 실선으로 예시 구분
+    expect(StyleSheet.flatten(card.props.style)).toMatchObject({borderWidth: 1, backgroundColor: ds.color.paperSoft});
     expect(card.props.accessibilityRole).toBeUndefined(); // 누르는 것 아님
   }
   expect(screen.getByTestId('child-home-example-1').props.accessibilityLabel).toBe('예시, 이렇게 보여요, 봄과 가을 중 가을'); // 토스 패널 r1: 보기 안의 답
@@ -63,7 +65,8 @@ test('C4 첫날 빈 상태 안 B(#59): 한 줄 + 흐린 예시 카드 2장(예�
   // 리뷰 M1·디자인 #92(a): 이야기 꺼내기도 예시 — 같은 모양(점선), 읽기 이름 '예시, 이야기 꺼내기, …'
   const starter = screen.getByTestId('child-home-empty-starter');
   expect(starter.props.accessibilityLabel).toBe('예시, 이야기 꺼내기, 가을에 자주 가시던 곳이 있었는지 여쭤봐요');
-  expect(StyleSheet.flatten(starter.props.style).borderStyle).toBe('dashed');
+  expect(StyleSheet.flatten(starter.props.style).borderStyle).not.toBe('dashed');
+  expect(StyleSheet.flatten(starter.props.style)).toMatchObject({borderWidth: 1, backgroundColor: ds.color.paperSoft});
   expect(screen.queryByText(/11월 1[56]일/)).toBeNull(); // 디자인 #89: 예시에 실제 날짜 없음
   // 재확인 L7: 읽기 이름에 '○' 기호가 없다(보이는 줄에만 ○월 ○일)
   for (const id of ['child-home-example-1', 'child-home-example-2', 'child-home-empty-starter']) {

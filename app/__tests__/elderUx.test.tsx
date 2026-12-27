@@ -192,7 +192,7 @@ describe('U6 도장 줄: 지난 빈 날은 표시 없이, 오늘은 굵은 점�
     const future = StyleSheet.flatten(screen.getByTestId('stamp-empty-3').props.style);
     expect(today.borderWidth).toBe(3);
     expect(future.borderColor).toBe(color.lineSoft);
-    expect(future.borderStyle).toBe('dashed');
+    expect(future.borderStyle).not.toBe('dashed'); // Phase 4 M2: 점선 0건 — 연한 실선(lineSoft)으로 이후 날 구분
   });
 });
 

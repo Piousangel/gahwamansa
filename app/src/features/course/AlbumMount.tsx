@@ -4,7 +4,7 @@ import {Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {shadow} from '../../ui/tokens';
 import {Icon} from '../../ui/assets/icons';
-import {SealStamp, Tape} from '../../ui/assets/album';
+import {SealStamp} from '../../ui/assets/album';
 import {appCopy} from '../../copy/copy';
 
 /** P7 앨범 마운트 값 한 곳(시안 P7_album_ds4, 디자인 #95 최종). 큰 글자 = 글자 150% 이상(200% 보드) */
@@ -13,17 +13,16 @@ export const P7_MOUNT = {
   photoH: {base: 150, large: 96},
   pad: {x: 14, top: 14, bottom: 12},
   tilt: '-3deg',
-  tape: {w: 92, h: 26, top: -12, tilt: '3deg'},
   // 도장: 사진 오른쪽 아래 모서리(100%) — 200%는 캡션 두 줄이 길어져 겹치므로 캡션 위(사진 오른쪽 위)로 올린다(#95)
   seal: {size: 116, right: -26, top: {base: 90, large: -2}, tilt: '-8deg'},
   inkRatio: 60 / 64, // 번짐 원 지름 = 도장 칸 × 60/64(시안 SVG r=30)
-  // afterBody: 200%에서 본문 뒤로 갈 때(대기열 33) 위 여백. 테이프(-12, 3° 기울임)·카드 기울임이 마운트 칸 위로 약 7 넘쳐서,
-  // R-15 로 마운트를 접힘 아래로 밀었을 때 테이프 끝이 접힘선 위에 걸쳐 보였다(에뮬레이터 실측) → 넘침보다 크게 둔다
+  // afterBody: 200%에서 본문 뒤로 갈 때(대기열 33) 위 여백. 카드 기울임(-3°)이 마운트 칸 위로 약 7 넘치므로 넘침보다 크게 둔다.
+  // Phase 4 H2: SVG 가짜 마스킹 테이프는 걷어 냈다(규칙 ① 도형 장식 금지) — 1px 한지 실선 + 매트 프레임만 남긴다
   margin: {top: 8, afterBody: 20, bottom: 22},
 } as const;
 
 export type MountMotion = {
-  /** 사진·테이프·캡션(0~300ms 페이드) */
+  /** 사진·캡션(0~300ms 페이드) */
   mount: Animated.Value;
   seal: {opacity: Animated.Value; scale: Animated.Value; squash: Animated.Value};
   /** 번짐 원(없으면 그리지 않음: 동작 줄이기) */
@@ -31,8 +30,8 @@ export type MountMotion = {
 };
 
 /**
- * 사진 한 장(마운트 모서리) + 테이프 + 큰 인장 '家'. 캡션 두 줄 'AI가 만든 그림 / 실제 장소가 아니에요'(sub, 법무 고지, #95).
- * 장식(사진·테이프·도장)은 화면 읽기에서 숨기고 캡션만 읽는다. 사진이 아직 없으면(pending·실패) 옅은 면 + 사진 아이콘.
+ * 사진 한 장(한지 매트 프레임 + 1px 실선) + 큰 인장 '家'. 캡션 두 줄 'AI가 만든 그림 / 실제 장소가 아니에요'(sub, 법무 고지, #95).
+ * 장식(사진·도장)은 화면 읽기에서 숨기고 캡션만 읽는다. 사진이 아직 없으면(pending·실패) 옅은 면 + 사진 아이콘.
  */
 export function AlbumMount({photoUrl, large, motion, afterBody = false}: {photoUrl: string | null; large: boolean; motion: MountMotion; afterBody?: boolean}) {
   const [failed, setFailed] = useState(false);
@@ -54,9 +53,6 @@ export function AlbumMount({photoUrl, large, motion, afterBody = false}: {photoU
             )}
           </View>
           <Text testID="p7-ai-caption" role="sub" style={styles.caption}>{`${appCopy.ai_photo_label}\n${appCopy.not_real_place}`}</Text>
-        </View>
-        <View style={styles.tape} pointerEvents="none">
-          <Tape width={P7_MOUNT.tape.w} height={P7_MOUNT.tape.h} />
         </View>
       </Animated.View>
       <View
@@ -89,6 +85,9 @@ const styles = StyleSheet.create({
     paddingTop: P7_MOUNT.pad.top,
     paddingBottom: P7_MOUNT.pad.bottom,
     borderRadius: 6,
+    // Kinfolk 한지 매트: 균일 1px 실선(paperEdge) + 소프트 그림자(테이프·중첩 테두리 0)
+    borderWidth: 1,
+    borderColor: ds.color.paperEdge,
     boxShadow: shadow.lifted,
     transform: [{rotate: P7_MOUNT.tilt}],
   },
@@ -96,7 +95,6 @@ const styles = StyleSheet.create({
   image: {flex: 1, alignSelf: 'stretch'},
   pending: {flex: 1, alignItems: 'center', justifyContent: 'center'},
   caption: {marginTop: 8},
-  tape: {position: 'absolute', top: P7_MOUNT.tape.top, left: '50%', marginLeft: -P7_MOUNT.tape.w / 2, transform: [{rotate: P7_MOUNT.tape.tilt}]},
   seal: {position: 'absolute', right: P7_MOUNT.seal.right, width: S, height: S, alignItems: 'center', justifyContent: 'center', transform: [{rotate: P7_MOUNT.seal.tilt}]},
   ink: {position: 'absolute', backgroundColor: ds.deprecatedColor.brandSealDeep},
 });

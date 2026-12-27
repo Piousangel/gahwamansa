@@ -47,7 +47,7 @@ const BASELINE: Record<string, number> = {
   text20Size: 40, // v3 RoleSelect 소개 간소화(−1)
   rnImport: 21,
   ellipsis: 0,
-  v3Color: 14, // v3 RoleChoiceButton color.ink 제거(−2)
+  v3Color: 13, // v3 RoleChoiceButton color.ink 제거(−2) · Phase 4 H2 KeyboardStep 안 쓰는 밑줄 skipText color.ink 제거(−1)
   sign: 0, // R-22 v5: 화면은 Sign 컴포넌트로만 노랑
 };
 
@@ -180,7 +180,6 @@ const V5_LEFTOVER: Record<string, number> = {
 };
 const INK_PRESSABLE: Record<string, number> = {
   'app/BackBar.tsx': 1, // 뒤로 바 글자(밑줄)
-  'features/course/KeyboardStep.tsx': 1, // '넘어가기' 링크(밑줄)
   'features/course/PhotoZoom.tsx': 1, // '닫기'(밑줄)
   'ui/SettingsRow.tsx': 1, // 행 chevron
   'ui/TextLink.tsx': 2, // 링크 글자(밑줄)·아이콘

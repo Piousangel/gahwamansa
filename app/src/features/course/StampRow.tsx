@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   row: {flexDirection: 'row', gap: 4},
   cell: {flex: 1, alignItems: 'center', gap: 2},
   hidden: {opacity: 0},
-  empty: {width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: color.line, marginVertical: 2},
+  empty: {width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: color.line, marginVertical: 2}, // Phase 4 M2: 점선 → 실선
   today: {borderWidth: 3, borderColor: color.action},
   future: {borderColor: color.lineSoft},
   past: {width: 36, height: 36, marginVertical: 2},

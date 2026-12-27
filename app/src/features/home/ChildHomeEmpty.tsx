@@ -67,9 +67,9 @@ export function ChildHomeEmpty({fold, action}: {fold: ReturnType<typeof useEmpty
 const styles = StyleSheet.create({
   block: {gap: GAP, alignSelf: 'stretch'},
   lineGroup: {gap: GAP},
-  // 흐린 예시 카드: 점선 + 종이 면(실제 답 카드의 흰 면·테이프와 다르게)
+  // 흐린 예시 카드: 종이 면(paperSoft) + 1px 연한 실선(실제 답 카드의 흰 면과 다르게). Phase 4 M2: 점선 0건
   example: {
-    borderWidth: 2, borderStyle: 'dashed', borderColor: ds.color.line, borderRadius: ds.radius.card,
+    borderWidth: 1, borderColor: ds.color.lineGhost, borderRadius: ds.radius.card,
     backgroundColor: ds.color.paperSoft, paddingVertical: 14, paddingHorizontal: 16, gap: 6, alignSelf: 'stretch',
   },
   chip: {alignSelf: 'flex-start', backgroundColor: ds.color.card, borderWidth: 1.5, borderColor: ds.color.line, borderRadius: ds.radius.button, paddingHorizontal: 10},

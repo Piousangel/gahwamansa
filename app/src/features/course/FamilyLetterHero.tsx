@@ -1,5 +1,5 @@
 import React, {useEffect, type RefObject} from 'react';
-import {StyleSheet, useWindowDimensions, View} from 'react-native';
+import {StyleSheet, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
 import {Button, Card, PolaroidPhotoCard, Text, VoiceWavePlayerCard, type ButtonHandle} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
@@ -31,6 +31,11 @@ export type FamilyLetterHeroProps = {
   /** 연결 + 동의 완료 어르신에게 64dp '목소리로 바로 답장하기' 진입 버튼 제공 */
   onVoiceReply?: () => void;
   voiceReplyButtonRef?: RefObject<ButtonHandle | null>;
+  /**
+   * Phase 4 H1: 가족이 보낸 사진이 없을 때(voicePhotoLetters 꺼짐 출시 빌드 포함) 첫 폴드를 지키는 번들 옛 풍경 실사.
+   * '가족이 보낸 사진'이라 거짓 표기하지 않도록 별도 testID·대체 글·칩('오늘의 옛 풍경')으로 렌더한다.
+   */
+  fallbackPhotoSource?: ImageSourcePropType | null;
 };
 
 // B안 Phase B1 + B3-2 + 12-27 v2 거실 리뉴얼: 어르신 홈 최상단 '오늘의 가족 편지' 카드.
@@ -45,6 +50,7 @@ export function FamilyLetterHero({
   onMarkRead,
   onVoiceReply,
   voiceReplyButtonRef,
+  fallbackPhotoSource = null,
 }: FamilyLetterHeroProps) {
   const {width, fontScale} = useWindowDimensions();
   const compact = fontScale >= 1.5 || width <= 320;
@@ -102,6 +108,17 @@ export function FamilyLetterHero({
           caption={shownBody}
           captionTestID="family-letter-body"
           testID="family-letter-photo"
+        />
+      ) : fallbackPhotoSource ? (
+        <PolaroidPhotoCard
+          source={fallbackPhotoSource}
+          alt={l.curated_photo_alt}
+          aspect="16/10"
+          embedded
+          glassChip={l.curated_photo_chip}
+          caption={shownBody}
+          captionTestID="family-letter-body"
+          testID="family-letter-curated-photo"
         />
       ) : (
         <Text role="bodyLg" testID="family-letter-body">

@@ -86,7 +86,8 @@ describe('배율별 배치', () => {
     await toDone3();
     expect(ids()).toEqual(['p7-item-title', 'p7-item-text', 'p7-item-mount', 'p7-item-family', 'p7-item-read']);
     expect(marginTop('p7-mount')).toBe(P7_MOUNT.margin.afterBody);
-    expect(P7_MOUNT.margin.afterBody).toBeGreaterThan(-P7_MOUNT.tape.top); // 테이프(-12)가 마운트 칸 위로 나가지 않게
+    expect(P7_MOUNT.margin.afterBody).toBeGreaterThan(12); // 카드 기울임(-3°) 넘침(약 7)보다 크게
+    expect('tape' in P7_MOUNT).toBe(false); // Phase 4 H2: SVG 가짜 마스킹 테이프 제거(규칙 ①)
   });
 
   test('4단계 200%: 「가족에게 건넸어요」 줄 없이 3단계와 같은 순서(제목 → 둘째 줄 → 마운트 → 가족 앨범 카드 → 읽어 주세요)', async () => {

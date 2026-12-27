@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   boardRow: {borderRadius: 16},
   filled: {backgroundColor: c.sign, borderWidth: ds.line.sign, borderColor: c.signEdge},
   filledRow: {backgroundColor: c.actionSoft, borderWidth: 2, borderColor: c.action},
-  empty: {backgroundColor: c.card, borderWidth: ds.line.border, borderColor: c.line, borderStyle: 'dashed'},
+  empty: {backgroundColor: c.card, borderWidth: ds.line.border, borderColor: c.line}, // Phase 4 M2: 점선 → 실선(앱 전체 점선 0건)
   label: {textAlign: 'center', color: c.signInk},
   labelRow: {textAlign: 'center', color: c.inkTitle},
 });

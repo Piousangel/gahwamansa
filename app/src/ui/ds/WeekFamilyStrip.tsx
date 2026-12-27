@@ -34,6 +34,8 @@ export type WeekFamilyStripProps = {
   legendPlay: string;
   legendLetter: string;
   legendVoice: string;
+  /** Phase 4 H1: voicePhotoLetters 꺼짐(출시 빌드)에서는 음성 답장 도트·범례를 숨긴다(기본 표시) */
+  showVoiceLegend?: boolean;
   voicePlayLabel?: string;
   emptyBody?: string;
   emptyCtaLabel?: string;
@@ -48,6 +50,7 @@ export function WeekFamilyStrip({
   legendPlay,
   legendLetter,
   legendVoice,
+  showVoiceLegend = true,
   voicePlayLabel,
   emptyBody,
   emptyCtaLabel,
@@ -90,7 +93,12 @@ export function WeekFamilyStrip({
         <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View style={[styles.dot, day.hasPlay ? styles.dotPlay : styles.dotOff]} />
           <View style={[styles.dot, day.hasChildLetter ? styles.dotLetter : styles.dotOff]} />
-          <View style={[styles.dot, day.hasParentVoice ? styles.dotVoice : styles.dotOff]} />
+          {showVoiceLegend ? (
+            <View
+              testID={`${testID}-day-${day.key}-voice-dot`}
+              style={[styles.dot, day.hasParentVoice ? styles.dotVoice : styles.dotOff]}
+            />
+          ) : null}
         </View>
       </Pressable>
     );
@@ -124,12 +132,14 @@ export function WeekFamilyStrip({
             {legendLetter}
           </Text>
         </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.dot, styles.dotVoice]} />
-          <Text role="sub" tone="muted">
-            {legendVoice}
-          </Text>
-        </View>
+        {showVoiceLegend ? (
+          <View style={styles.legendItem} testID={`${testID}-legend-voice`}>
+            <View style={[styles.dot, styles.dotVoice]} />
+            <Text role="sub" tone="muted">
+              {legendVoice}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {selected ? (
