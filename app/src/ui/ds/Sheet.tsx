@@ -197,13 +197,20 @@ function SheetBackground({style}: BottomSheetBackgroundProps) {
  * 띠는 넘칠 때만 두고, 끝까지 내리면 높이는 그대로 둔 채 숨긴다 — 높이가 바뀌면 스크롤 아래 여백이 바뀌어 끝에서 튄다.
  */
 function SheetFooter({animatedFooterPosition}: BottomSheetFooterProps) {
-  // Phase 4 총괄 (a): 넘칠 때만(more) footer 바로 위에 32 한지 흐림을 겹쳐 그린다. 절대배치라 줄 높이가 바뀌지 않아 끝에서 튀지 않고,
-  // 누름은 아래 내용으로 그대로 간다(pointerEvents none). Screen 의 흐림은 가져오지 않는다(레이어 경계).
-  const {testID, footer, insetBottom, more} = useContext(SheetFooterContext);
+  // Phase 4 총괄 (a): 넘칠 때만(canScroll) footer 위에 32 한지 흐림 자리(fadeSlot)를 둔다.
+  // Android 에서 BottomSheetFooter 바깥(bottom: '100%')은 네이티브 ViewGroup 이 잘라내므로
+  // fadeSlot 을 BottomSheetFooter 안쪽 상단 32px 에 배치(투명·pointerEvents none)해 클리핑 0% + 끝 도달 시 높이 불변(튀김 0)을 보장한다.
+  // Screen 의 흐림은 가져오지 않는다(레이어 경계).
+  const {testID, footer, insetBottom, canScroll, more} = useContext(SheetFooterContext);
   return (
     <BottomSheetFooter animatedFooterPosition={animatedFooterPosition}>
-      <View testID={`${testID}-bottom`} style={[styles.bottom, {paddingBottom: insetBottom}]}>
-        {more ? <SheetFade testID={`${testID}-fade`} /> : null}
+      <View testID={`${testID}-bottom`} pointerEvents="box-none" style={[styles.bottom, {paddingBottom: insetBottom}]}>
+        <View pointerEvents="none" style={[styles.bottomBg, canScroll ? styles.bottomBgAfterFade : null]} />
+        {canScroll ? (
+          <View pointerEvents="none" style={styles.fadeSlot}>
+            {more ? <SheetFade testID={`${testID}-fade`} /> : null}
+          </View>
+        ) : null}
         {footer ? (
           <View testID={`${testID}-footer`} style={styles.footer}>
             {footer}
@@ -496,7 +503,10 @@ const styles = StyleSheet.create({
     backgroundColor: c.card, boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.06)', alignItems: 'center', justifyContent: 'center',
   },
   closePressed: {backgroundColor: c.actionSoft},
-  bottom: {backgroundColor: c.paper, overflow: 'visible'},
-  fade: {position: 'absolute', left: 0, right: 0, bottom: '100%', height: SHEET_FADE_H},
+  bottom: {backgroundColor: 'transparent'},
+  bottomBg: {position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.paper},
+  bottomBgAfterFade: {top: SHEET_FADE_H},
+  fadeSlot: {height: SHEET_FADE_H},
+  fade: {position: 'absolute', left: 0, right: 0, top: 0, height: SHEET_FADE_H},
   footer: {gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20},
 });

@@ -191,7 +191,7 @@ describe('총괄 (a) Sheet 하단 한지 흐림', () => {
     const fade = screen.getByTestId('s-fade', H);
     expect(fade.props.pointerEvents).toBe('none');
     expect(fade.props.accessibilityElementsHidden).toBe(true);
-    expect(StyleSheet.flatten(fade.props.style)).toMatchObject({position: 'absolute', bottom: '100%', height: SHEET_FADE_H});
+    expect(StyleSheet.flatten(fade.props.style)).toMatchObject({position: 'absolute', top: 0, height: SHEET_FADE_H});
     expect(SHEET_FADE_H).toBe(32);
     expect(within(screen.getByTestId('s-bottom', H)).getByTestId('s-fade', H)).toBeTruthy();
     // 옛 갈색 띠는 여전히 없다
