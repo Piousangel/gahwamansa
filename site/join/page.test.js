@@ -63,8 +63,15 @@ a.ok(
   '신청 버튼은 모두 {신청서 링크} 또는 유효한 Google Forms https 주소여야 함: ' + buttons.join(', '),
 );
 
-a.ok(/<meta name="robots" content="noindex">/.test(html), '검색에 올리지 않음');
+a.ok(!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html), '검색 허용(noindex 제거)');
 a.ok(/<meta name="referrer" content="no-referrer">/.test(html), '리퍼러 비전송');
+a.ok(html.includes('href="mailto:hello@gahwamansa.com">hello@gahwamansa.com</a>'), '확정 문의 메일(hello@gahwamansa.com) 반영');
+a.ok(visible.includes('행복가게'), '확정 상호(행복가게) 반영');
+a.deepStrictEqual(
+  html.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').match(/\{[^{}]*\}/g) || [],
+  [],
+  '/join/index.html 미치환 자리표시({...}) 0건',
+);
 
 // OG / Twitter 공유 메타 & 정적 이미지 존재 검증
 a.ok(/<meta property="og:type" content="website">/.test(html), 'og:type 메타 필요');

@@ -216,6 +216,15 @@ test('변이 4: site/join 법적 고지 누락(만 19세/30일 파기/거부권)
       report.checks.find((x) => x.id === 'join_source_guardrails').details.errors.join(' | '),
       /WCAG AAA/,
     );
+
+    // 검색 허용 대상(/join)에 noindex 회귀 주입 차단
+    fs.writeFileSync(joinPath, orig.replace('<meta name="referrer" content="no-referrer">', '<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">'));
+    report = runPreflight({ rootDir: dir, target: 'check' });
+    assert.equal(report.exitCode, 1);
+    assert.match(
+      report.checks.find((x) => x.id === 'join_source_guardrails').details.errors.join(' | '),
+      /noindex/,
+    );
   });
 });
 

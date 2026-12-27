@@ -46,6 +46,9 @@ test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에
   assert.ok(!invite.includes("'example.test'"), '렌더된 /c 에 example.test 가 남지 않음');
   const join = fs.readFileSync(path.join(dir, 'join/index.html'), 'utf8');
   assert.equal(join.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, '').match(/\{[^{}]*\}/g), null);
+  assert.ok(join.includes('행복가게'), '확정 상호(행복가게) 반영');
+  assert.ok(join.includes('mailto:hello@gahwamansa.com'), '확정 문의 메일(hello@gahwamansa.com) 반영');
+  assert.ok(!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(join), '검색 허용(noindex 제거)');
   assert.ok(
     join.includes('href="https://forms.example.com/abc?x=1&amp;y=2"') ||
       join.includes('href="https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform"'),
@@ -60,10 +63,10 @@ test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에
   assert.ok(!fs.existsSync(path.join(dir, 'js/join-preview.test.mjs')), 'join-preview 테스트 파일은 복사되지 않음');
 });
 
-test('신청 페이지는 빈칸이 하나라도 남으면 게시하지 않고, 법률 문서 게시는 막지 않는다', () => {
-  // 1) join 전용 자리표시 4종 치환·미치환 검증
-  const joinTpl = '<a href="{신청서 링크}">신청</a><p>{신청서 서비스 이름} / {신청서 보관 나라} / {감사 방식}</p>';
-  for (const k of JOIN_KEYS) {
+test('신청 페이지는 빈칸이 하나라도 남으면 미치환으로 탐지하고, 확정된 원본 /join 은 빈칸 없이 게시된다', () => {
+  // 1) join 전용 자리표시 4종 + 문의 메일·상호 치환·미치환 검증
+  const joinTpl = '<a href="{신청서 링크}">신청</a><p>{신청서 서비스 이름} / {신청서 보관 나라} / {감사 방식} / {문의 메일} / {상호}</p>';
+  for (const k of [...JOIN_KEYS, 'contactEmail', 'bizName']) {
     const values = allValues();
     delete values[k];
     const r = fillPlaceholders(joinTpl, values);
@@ -73,22 +76,33 @@ test('신청 페이지는 빈칸이 하나라도 남으면 게시하지 않고, 
   assert.deepEqual(full.remaining, []);
   assert.ok(full.html.includes('href="https://forms.example.com/abc?x=1&amp;y=2"'));
 
-  // 2) 실제 site/join/index.html 에 남은 빈칸(문의 메일·상호)이 비면 join 폴더를 만들지 않음
+  // 2) 실제 site/join/index.html 은 확정값(행복가게·hello@gahwamansa.com) 반영으로 빈칸 0건이라 values 일부가 비어도 게시됨
   for (const k of ['contactEmail', 'bizName']) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
-    const values = allValues();
-    delete values[k];
-    const res = render({ values, outDir: dir });
-    assert.ok(res.skipped['join/index.html']?.length > 0, `${k} 가 비면 건너뜀으로 보고`);
-    assert.ok(!fs.existsSync(path.join(dir, 'join')), `${k} 가 비면 join 폴더를 만들지 않음`);
+    try {
+      const values = allValues();
+      delete values[k];
+      const res = render({ values, outDir: dir });
+      assert.equal(res.skipped['join/index.html'], undefined, '확정된 /join 은 건너뛰지 않음');
+      assert.ok(fs.existsSync(path.join(dir, 'join/index.html')), '확정된 /join/index.html 이 생성됨');
+      assert.ok(res.total > 0, `${k} 가 비면 법률 문서의 남은 자리표시는 계속 보고됨`);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 
-test('미리보기 옵션이면 빈칸이 남은 신청 페이지도 만든다', () => {
+test('미리보기 옵션이면 빈칸이 남은 법률 페이지와 확정된 신청 페이지를 모두 만든다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
-  const res = render({ values: {}, outDir: dir, allowRemaining: true });
-  assert.ok(fs.existsSync(path.join(dir, 'join/index.html')));
-  assert.ok(res.skipped['join/index.html'].length > 0);
+  try {
+    const res = render({ values: {}, outDir: dir, allowRemaining: true });
+    assert.equal(res.ok, true);
+    assert.ok(fs.existsSync(path.join(dir, 'join/index.html')));
+    assert.equal(res.skipped['join/index.html'], undefined);
+    assert.ok(res.total > 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('신청서 링크는 https 주소만 받는다', () => {
