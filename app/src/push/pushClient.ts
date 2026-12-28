@@ -7,7 +7,7 @@ import {isPushTokenShape} from '../api/contract/push';
 import {isQuietEventFailure, type EventProps} from '../api/contract/events';
 import type {Api} from '../features/types';
 import {accountKey, PUSH_PROMPT_KEY, PUSH_SKIP_DAY_KEY} from '../lib/accountStore';
-import {kstDate} from '../lib/localStamps';
+import {kstDate} from '../lib/kstDate';
 import type {KeyValueStore} from '../lib/kvStore';
 import {noteLateRegistration, pushGeneration, pushSigningOut, readPushToken, savePushToken, trackPushRegistration} from '../lib/pushToken';
 import type {PushTokenSource} from './tokenSource';

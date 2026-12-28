@@ -15,13 +15,12 @@ import {BigButton} from '../../ui/BigButton';
 import {SettingsGroup, SettingsRow} from '../../ui/SettingsRow';
 import {color, layout, radius, size} from '../../ui/tokens';
 import {CONSENT_VERSION, copy, Message} from '../../copy/copy';
-import {errorMessage} from '../course/useFinishStep';
+import {errorMessage} from '../../lib/errorMessage';
 import {APP_VERSION} from '../../lib/appInfo';
 import {useAppVersionTaps} from '../../dev/devGate';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 import {NotifyRows} from './NotifyRows';
 import {AppInfoRows} from './AppInfoRows';
-import {bgmAsset} from '../../lib/bgmAsset';
 import {stopSharing} from '../stopSharing';
 import {focusLater} from '../../ui/screenTitle';
 
@@ -198,7 +197,6 @@ export function ParentSettings() {
     {key: 'group-sound', node: <SettingsGroup title={t.group_sound} />, glue: true},
     // 알림 행(AU-04 뒤 법률 규칙 ③): 연결된 어르신만. 켬/끔 = set_push_enabled. 읽기 전에는 그리지 않아 단위에서 뺀다(빈 칸·간격 없음)
     ...(linked ? [{key: 'notify', node: <NotifyRows onShown={setNotifyShown} />, hidden: !notifyShown}] : []),
-    ...(bgmAsset() !== null ? [{key: 'bgm', node: <BgmRow />}] : []),
     {key: 'sfx', node: <SfxRow />},
     {key: 'group-app', node: <SettingsGroup title={t.group_app} />, glue: true},
     // 앱 정보 한 목록(법률 in-app-notices §3, AP-06): 약관·방침(앱 안 웹)·오픈소스·AI·병원 아님·사업자·문의하기. 화면 아래쪽이라 한 단위
@@ -308,50 +306,6 @@ export function ParentSettings() {
         )}
       </View>
     </Screen>
-  );
-}
-
-// 도장 소리 토글(시안 P7_motion·P13, DECISIONS: 효과음은 도장 소리 하나라 이름 '도장 소리', 기본 켜짐). 이 기기에만 저장.
-// 행 전체가 스위치(터치 64 이상, talkback R10 "도장 소리, 스위치, 켜짐, 도장을 찍을 때 짧은 소리").
-// 저장값을 읽기 전에는 스위치를 그리지 않는다(켜짐→꺼짐 깜빡임 방지).
-// AP-04 '배경 음악' 행(시안 PX_music·P13_more): 기본 꺼짐. 음원(CT-04)이 없으면 행을 그리지 않는다(호출부)
-function BgmRow() {
-  const [on, setOn] = useState<boolean | null>(null);
-  useEffect(() => {
-    let alive = true;
-    prefs()
-      .bgmEnabled()
-      .then(v => alive && setOn(v));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const toggle = () => {
-    if (on === null) {
-      return;
-    }
-    setOn(!on);
-    prefs().setBgmEnabled(!on);
-  };
-  return (
-    <Pressable
-      testID="bgm-row"
-      accessibilityRole="switch"
-      accessibilityLabel={copy.bgm.settings_row}
-      accessibilityHint={copy.bgm.settings_sub}
-      accessibilityState={{checked: !!on, disabled: on === null}}
-      onPress={toggle}
-      style={({pressed}) => [styles.section, styles.toggleRow, pressed ? styles.pressed : null]}>
-      <View style={styles.toggleText}>
-        <Text20 size={24} weight="bold">{copy.bgm.settings_row}</Text20>
-        <Text20 style={styles.sub}>{copy.bgm.settings_sub}</Text20>
-      </View>
-      {on === null ? null : (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Switch value={on} onValueChange={toggle} {...SWITCH_COLORS} />
-        </View>
-      )}
-    </Pressable>
   );
 }
 

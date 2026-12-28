@@ -2,7 +2,6 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Animated, Easing, Image, StyleSheet, View} from 'react-native';
 import {color} from '../../ui/tokens';
 import {assetRegistry} from '../../ui/assets/registry';
-import {Tape} from '../../ui/assets/album';
 import {copy} from '../../copy/copy';
 import type {MotionMode} from './useReduceMotion';
 import {FRONT_DEG, PAD, StackLayout} from './polaroidLayout';
@@ -120,9 +119,6 @@ export function PolaroidStack({lay, mode}: {lay: StackLayout; mode: MotionMode |
             ],
           },
         ]}>
-        <View style={styles.tape} pointerEvents="none">
-          <Tape width={Math.round(lay.frameW * 0.42)} height={lay.tape >= 12 ? 22 : 16} />
-        </View>
         <View>
           <Image testID="intro-photo" source={assetRegistry['intro-photo']!} style={[styles.photo, photoSize]} resizeMode="cover" />
           <Animated.View pointerEvents="none" style={[styles.cover, photoSize, {opacity: cover}]} />
@@ -140,5 +136,4 @@ const styles = StyleSheet.create({
   back: {boxShadow: '0px 3px 10px rgba(116,72,33,0.20)'},
   photo: {borderRadius: 0, backgroundColor: color.paperSoft},
   cover: {position: 'absolute', top: 0, left: 0, backgroundColor: color.paperSoft},
-  tape: {position: 'absolute', top: -10, alignSelf: 'center', zIndex: 1, transform: [{rotate: '3deg'}]},
 });

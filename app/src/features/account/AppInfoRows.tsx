@@ -10,7 +10,6 @@ import {useInAppWeb} from '../../shared/useInAppWeb';
 import {readAppInfo} from '../../lib/appInfo';
 import {openContactMail} from './contactMail';
 import {getAppEnv} from '../../lib/env';
-import {bgmAsset} from '../../lib/bgmAsset';
 import {hasAiVoiceClips} from '../../audio/voiceClips';
 import {copy} from '../../copy/copy';
 import {announce} from '../../ui/a11y';
@@ -67,7 +66,6 @@ export function AppInfoRows() {
       <View testID="settings-ai-notice" accessible style={styles.notice}>
         <Text20 weight="bold">{ai.ai_title}</Text20>
         <Text20>{ai.ai_photo}</Text20>
-        {bgmAsset() !== null ? <Text20>{ai.ai_music}</Text20> : null}
         {hasAiVoiceClips() ? <Text20>{ai.ai_voice}</Text20> : null}
       </View>
       <View testID="settings-not-medical" accessible style={styles.notice}>

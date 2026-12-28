@@ -1,0 +1,279 @@
+import React, {useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import {
+  StageAButton,
+  StageACard,
+  StageADivider,
+  StageAPhoto,
+  StageAProgressBar,
+  StageAScreen,
+  StageATabBar,
+  StageAText,
+} from '../../ui/stageA/Primitives';
+import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
+
+export interface ChildPrintStoreProps {
+  readonly recordedStoryCount?: number;
+  readonly showStandaloneTabs?: boolean;
+  readonly onSelectTab?: (tab: ChildTabKey) => void;
+}
+
+const BOOK_UNIT_SINGLE = 45000;
+const BOOK_PAIR_SET = 84000;
+const BOOK_EXTRA_COPY = 40000;
+
+export function calculateAutobiographyPrice(copies: number): number {
+  const safe = Math.max(1, Math.trunc(copies));
+  if (safe === 1) {
+    return BOOK_UNIT_SINGLE;
+  }
+  if (safe === 2) {
+    return BOOK_PAIR_SET;
+  }
+  return BOOK_PAIR_SET + (safe - 2) * BOOK_EXTRA_COPY;
+}
+
+function formatWon(amount: number): string {
+  return `₩${amount.toLocaleString('ko-KR')}`;
+}
+
+/**
+ * 100% 실물 우편 출판 전용 화면 (Apple 3.1.3(e) 정합 · FAMILY-ARCHIVE-BIBLE.md §5.1).
+ * - 실물 우편 배송 상품 전용이며 실결제 미연동 사전 파일럿 프리뷰 상태다.
+ * - 트랙 1: 월간 종이 소식지(첫 권 ₩2,900 · 매월 1일 우편 배송 ₩11,900 · 추가 1부 +₩7,900).
+ * - 트랙 2: 연간 오트밀 린넨 양장 가족 연감(1권 ₩45,000 · 2권 선물 세트 ₩84,000 · +1권당 ₩40,000).
+ */
+export function ChildPrintStoreScreen({
+  recordedStoryCount = 12,
+  showStandaloneTabs = false,
+  onSelectTab,
+}: ChildPrintStoreProps) {
+  const [extraRecipient, setExtraRecipient] = useState(false);
+  const [bookCopies, setBookCopies] = useState(2);
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+
+  const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
+  const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
+  const totalBookPrice = calculateAutobiographyPrice(bookCopies);
+  const monthlyRegularTotal = 11900 + (extraRecipient ? 7900 : 0);
+
+  const header = (
+    <View style={styles.headerRow}>
+      <StageAText role="childHeading" tone="walnut" accessibilityRole="header">
+        종이 소식지와 가족 연감
+      </StageAText>
+      <StageAText role="childMeta" tone="pine">
+        실물 우편 배송 전용
+      </StageAText>
+    </View>
+  );
+
+  const footer = showStandaloneTabs ? (
+    <StageATabBar
+      testID="child-print-tab-bar"
+      tabs={CHILD_STAGE_A_TABS}
+      activeKey="print"
+      onSelect={key => onSelectTab?.(key as ChildTabKey)}
+    />
+  ) : undefined;
+
+  return (
+    <StageAScreen testID="child-print-store" header={header} footer={footer} contentPadding={16} gap={14}>
+      {/* 트랙 1 · 월간 종이 소식지 */}
+      <StageACard tone="white" padding={16} gap={12} testID="print-monthly-magazine-card">
+        <View style={styles.titleRow}>
+          <StageAText role="childHeading" tone="primary">
+            월간 종이 소식지
+          </StageAText>
+          <StageAText role="childPrice" tone="pine">
+            첫 권 ₩2,900
+          </StageAText>
+        </View>
+
+        <StageAPhoto
+          testID="print-magazine-photo"
+          source={STAGE_A_PHOTOS.monthlyPaperMagazineSpread}
+          aspectRatio={16 / 10}
+          accessibilityLabel="큰 글씨 무광 코튼지로 인쇄된 월간 종이 소식지 펼침 미리보기"
+        />
+
+        <StageAText role="childBody" tone="primary">
+          매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
+        </StageAText>
+
+        <StageACard tone="sage" padding={12} gap={4}>
+          <StageAText role="childMeta" tone="pine">
+            · 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉
+          </StageAText>
+          <StageAText role="childMeta" tone="pine">
+            {`· 다음 달부터 매월 1일 우편 배송 ${formatWon(monthlyRegularTotal)} · 언제든 1탭 중단`}
+          </StageAText>
+        </StageACard>
+
+        <StageAButton
+          testID="print-extra-recipient-toggle"
+          label={extraRecipient ? '친정·시댁 추가 1부 포함 (+₩7,900)' : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'}
+          variant="paper"
+          selected={extraRecipient}
+          minHeight={46}
+          elder={false}
+          onPress={() => setExtraRecipient(v => !v)}
+        />
+
+        <StageAButton
+          testID="print-magazine-cta"
+          label="첫 권 ₩2,900 체험 신청 (파일럿 프리뷰)"
+          icon="newspaper"
+          variant="pine"
+          minHeight={52}
+          elder={false}
+          onPress={() =>
+            setPreviewNotice('사전 파일럿 프리뷰 화면이에요. 실결제 연결 전 인쇄 사양만 미리 확인할 수 있어요')
+          }
+        />
+      </StageACard>
+
+      <StageADivider />
+
+      {/* 트랙 2 · 연간 오트밀 린넨 양장 가족 연감 */}
+      <StageACard tone="white" padding={16} gap={12} testID="print-annual-autobiography-card">
+        <View style={styles.titleRow}>
+          <StageAText role="childHeading" tone="primary">
+            연간 오트밀 린넨 양장 가족 연감
+          </StageAText>
+        </View>
+
+        <StageAPhoto
+          testID="print-autobiography-photo"
+          source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
+          aspectRatio={16 / 10}
+          accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 실물 미리보기"
+        />
+
+        <View style={styles.progressBlock} testID="print-story-progress">
+          <StageAText role="childMeta" tone="pine">
+            {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 양장본 제작 가능)`}
+          </StageAText>
+          <StageAProgressBar current={recordedStoryCount} total={52} />
+        </View>
+
+        <StageAText role="childBody" tone="primary">
+          부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 양장본으로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
+        </StageAText>
+
+        <View style={styles.tierChoiceRow}>
+          <StageAButton
+            testID="print-book-1copy"
+            label="1권 ₩45,000"
+            variant={bookCopies === 1 ? 'pine' : 'paper'}
+            selected={bookCopies === 1}
+            minHeight={48}
+            elder={false}
+            onPress={() => setBookCopies(1)}
+            style={styles.flexOne}
+          />
+          <StageAButton
+            testID="print-book-2copies"
+            label="2권 선물 세트 ₩84,000"
+            variant={bookCopies === 2 ? 'pine' : 'paper'}
+            selected={bookCopies === 2}
+            minHeight={48}
+            elder={false}
+            onPress={() => setBookCopies(2)}
+            style={styles.flexOne}
+          />
+        </View>
+
+        <View style={styles.stepperRow} testID="print-book-stepper">
+          <StageAText role="childBody" tone="walnut">
+            {`제작 수량 ${bookCopies}권 (+1권당 ₩40,000)`}
+          </StageAText>
+          <View style={styles.stepperBtns}>
+            <StageAButton
+              testID="print-book-minus"
+              label="−"
+              variant="paper"
+              minHeight={44}
+              elder={false}
+              disabled={bookCopies <= 1}
+              onPress={() => setBookCopies(c => Math.max(1, c - 1))}
+              style={styles.stepBtn}
+            />
+            <StageAText role="childTitle" tone="primary" testID="print-book-count">
+              {`${bookCopies}권`}
+            </StageAText>
+            <StageAButton
+              testID="print-book-plus"
+              label="+"
+              variant="paper"
+              minHeight={44}
+              elder={false}
+              onPress={() => setBookCopies(c => Math.min(10, c + 1))}
+              style={styles.stepBtn}
+            />
+          </View>
+        </View>
+
+        <StageACard tone="walnutSoft" padding={12} gap={4} testID="print-promises-box">
+          <StageAText role="childMeta" tone="walnut">
+            {`· ${lifetimePromise.shortBadge} · 멤버십 없이도 영구 보관`}
+          </StageAText>
+          <StageAText role="childMeta" tone="walnut">
+            {`· ${privacyPromise.shortBadge}`}
+          </StageAText>
+        </StageACard>
+
+        <StageAButton
+          testID="print-book-cta"
+          label={`${bookCopies}권 ${formatWon(totalBookPrice)} · 안전결제(카드·간편결제) 미리보기`}
+          icon="book"
+          variant="walnut"
+          minHeight={54}
+          elder={false}
+          onPress={() =>
+            setPreviewNotice(`오트밀 린넨 양장 가족 연감 ${bookCopies}권(${formatWon(totalBookPrice)}) 사전 제작 미리보기 상태예요`)
+          }
+        />
+
+        {previewNotice ? (
+          <StageAText role="childMeta" tone="pine" align="center" testID="print-preview-notice">
+            {previewNotice}
+          </StageAText>
+        ) : null}
+      </StageACard>
+    </StageAScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  progressBlock: {gap: 6},
+  tierChoiceRow: {flexDirection: 'row', gap: 8},
+  flexOne: {flex: 1, paddingHorizontal: 10},
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  stepperBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  stepBtn: {minWidth: 44, paddingHorizontal: 12},
+});

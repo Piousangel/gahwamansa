@@ -1,6 +1,6 @@
 import {isQuietEventFailure, type EventName, type EventProps} from '../api/contract/events';
 import {prefs, type DailyEvent, type OnceEvent} from '../lib/prefs';
-import {kstDate} from '../lib/localStamps';
+import {kstDate} from '../lib/kstDate';
 import type {Api} from './types';
 
 // 계측(log_event, 0022)을 화면 흐름과 떼어 보낸다: 기다리지 않고, 실패해도 화면은 그대로.

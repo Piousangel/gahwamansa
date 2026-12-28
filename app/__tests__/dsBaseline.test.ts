@@ -35,20 +35,20 @@ const path: {join(...p: string[]): string; relative(a: string, b: string): strin
 // P4 사진 원본 비율(오너 S25 11-24, #234): fixedBox 10 → 11 — features/course/photoFrame.ts 가 계산한 사진 틀 {width, height} 1건.
 // 글자 상자가 아니라 이미지 틀이라 R-09(글자 상자는 고정 높이 금지, minHeight 로)의 예외에 해당
 const BASELINE: Record<string, number> = {
-  fontSize: 5,
-  fontWeight: 5,
+  fontSize: 4,
+  fontWeight: 4,
   lineHeight: 2,
   color: 0,
-  height: 0, // 글자 상자 후보(가로는 늘고 높이만 고정). AU-10 에 error
-  fixedBox: 10, // v3 ChildHome tape · RoleSelect circle 제거(−1)
+  height: 0,
+  fixedBox: 2,
   numberOfLines: 0,
-  fontScale: 11,
+  fontScale: 7,
   placeholder: 0,
-  text20Size: 40, // v3 RoleSelect 소개 간소화(−1)
-  rnImport: 21,
+  text20Size: 32,
+  rnImport: 15,
   ellipsis: 0,
-  v3Color: 13, // v3 RoleChoiceButton color.ink 제거(−2) · Phase 4 H2 KeyboardStep 안 쓰는 밑줄 skipText color.ink 제거(−1)
-  sign: 0, // R-22 v5: 화면은 Sign 컴포넌트로만 노랑
+  v3Color: 11,
+  sign: 0,
 };
 
 jest.setTimeout(180000);
@@ -80,12 +80,12 @@ test('DS 위반 수가 기준선과 같다(늘면 ui/ds 로, 줄면 숫자를 �
 // src/ 전체(ui/ 포함)에서 v3 토큰(ui/tokens)과 옛 컴포넌트 5종을 import·re-export 하는 문장 수를 센다. **완료 = 모두 0.**
 // 늘면 실패(새 코드는 ui/ds·tokensV4), 줄면 실패(숫자를 내린다). ui/ds/Screen 이 ui/Screen 을 감싸는 것도 센다(완료 전에 풀어야 할 의존).
 const LEGACY_BASELINE: Record<string, number> = {
-  v3Tokens: 46, // v7 HistoryScreen·HistoryDayScreen·PhotoStep v5.1 승격(−3)
-  Screen: 11, // v7 HistoryScreen·HistoryDayScreen DsScreen 승격(−2)
-  BigButton: 9, // v7 HistoryScreen DsScreen dock 승격(−1)
-  ChoiceGrid: 0, // ui/ChoiceGrid
-  BottomSheet: 1, // ui/BottomSheet
-  Text20: 29, // v7 HistoryScreen·HistoryDayScreen Text 승격(−2)
+  v3Tokens: 38,
+  Screen: 8,
+  BigButton: 7,
+  ChoiceGrid: 0,
+  BottomSheet: 1,
+  Text20: 22,
 };
 const LEGACY_MODULE: Record<string, string> = {v3Tokens: 'ui/tokens', Screen: 'ui/Screen', BigButton: 'ui/BigButton', ChoiceGrid: 'ui/ChoiceGrid', BottomSheet: 'ui/BottomSheet', Text20: 'ui/Text20'};
 
@@ -156,7 +156,7 @@ test.each([
   ['가로·세로 고정 상자', "import {StyleSheet} from 'react-native';\nexport const s = StyleSheet.create({dot: {width: 36, height: 36}});\n", 'fixedBox'],
 ])('규칙이 잡는다: %s', async (_n, code, kind) => {
   const eslint = new ESLint({cwd: path.join(__dirname, '..')});
-  for (const filePath of ['src/features/course/__dsProbe.tsx', 'src/app/__dsProbe.tsx', 'src/push/__dsProbe.tsx']) {
+  for (const filePath of ['src/features/frame/__dsProbe.tsx', 'src/app/__dsProbe.tsx', 'src/push/__dsProbe.tsx']) {
     const r = await eslint.lintText(code, {filePath: path.join(__dirname, '..', filePath)});
     expect([filePath, KINDS_OF(r)]).toEqual([filePath, expect.arrayContaining([kind])]);
   }
@@ -168,21 +168,20 @@ test.each([
 test('가로·세로 고정 상자는 height 로 세지 않는다(오탐 제외, 리뷰 L1)', async () => {
   const eslint = new ESLint({cwd: path.join(__dirname, '..')});
   const code = "import {StyleSheet} from 'react-native';\nexport const s = StyleSheet.create({dot: {width: 36, height: 36}, img: {width: 96, maxHeight: 84}});\n";
-  const r = await eslint.lintText(code, {filePath: path.join(__dirname, '..', 'src/features/course/__dsProbe.tsx')});
+  const r = await eslint.lintText(code, {filePath: path.join(__dirname, '..', 'src/features/frame/__dsProbe.tsx')});
   expect(KINDS_OF(r)).toEqual(['fixedBox', 'fixedBox']);
 });
 
 // #179 리뷰 M2: v5 이행 잔재가 줄기만 하게 — 쓰는 곳 수 기준선(늘면 실패, 줄면 숫자를 내린다). 0 이 되면 생성기의 표와 별칭을 지운다(DECISIONS 11-20)
 // #179 리뷰 M1: v3 color.ink(= v5 action 파랑)는 누를 수 있는 것에만 — 쓰는 파일·횟수 화이트리스트(읽는 글은 inkBody·inkTitle)
 const V5_LEFTOVER: Record<string, number> = {
-  deprecatedColor: 9, // v3 ChildHome tape 제거(10→9)
-  radiusAlias: 56, // v7 HistoryScreen·PhotoStep radiusAlias −2
+  deprecatedColor: 7,
+  radiusAlias: 34,
 };
 const INK_PRESSABLE: Record<string, number> = {
-  'app/BackBar.tsx': 1, // 뒤로 바 글자(밑줄)
-  'features/course/PhotoZoom.tsx': 1, // '닫기'(밑줄)
-  'ui/SettingsRow.tsx': 1, // 행 chevron
-  'ui/TextLink.tsx': 2, // 링크 글자(밑줄)·아이콘
+  'app/BackBar.tsx': 1,
+  'ui/SettingsRow.tsx': 1,
+  'ui/TextLink.tsx': 2,
 };
 
 function scanSrc(re: RegExp): Record<string, number> {

@@ -5,7 +5,6 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Modal, ScrollView, StyleSheet, View} from 'react-native';
 import type {Api} from '../features/types';
 import {getAppEnv} from '../lib/env';
-import {localStamps} from '../lib/localStamps';
 import {Text20} from '../ui/Text20';
 import {BigButton} from '../ui/BigButton';
 import {color, radius} from '../ui/tokens';
@@ -14,8 +13,7 @@ import {ALL_DEV_KEYS, createSessionSlots, type DevRole} from './sessionSlots';
 import {cleanupTestFamily, createTestFamily, supabaseDevAuth} from './testFamily';
 import {DEV_RESET_REASON_TEXT, devResetTodayChecked} from './devResetToday';
 import type {FakeDevHooks} from '../features/fakeApi';
-import {bgmPreview, setBgmPreview} from '../lib/bgmAsset';
-import {DEV_FEATURE_KEY, DEV_VOICE_PHOTO_LETTERS_KEY, isFeatureOn, setFeature} from '../lib/features';
+import {DEV_VOICE_PHOTO_LETTERS_KEY, isFeatureOn, setFeature} from '../lib/features';
 import {defaultStore} from '../lib/kvStore';
 
 // 번들 검사 표식(scripts/check-dev-menu-bundle.sh): production 번들에 이 글자가 있으면 실패
@@ -88,13 +86,7 @@ export function DevMenuHost({api, children}: Props) {
   const [busy, setBusy] = useState(false);
   const fake = env.API_MODE === 'fake';
   const dev = (api as Api & {__dev?: FakeDevHooks}).__dev;
-  const [five, setFive] = useState(isFeatureOn('fiveSteps'));
   const [voiceLetters, setVoiceLetters] = useState(isFeatureOn('voicePhotoLetters'));
-  // 기능 스위치(4단계, 오너 승인 O-11): 기본 켬. 메뉴 스위치는 '끄기 시험용'(3단계 폴백 확인) — fake·실서버 모두.
-  // 실서버에 0061·0067 표지가 없으면 스위치가 켜져 있어도 3단계로 돈다(fiveStepsActive). 예전 fake 전용 제한(#254 M1)은 0067 뒤 필요 없다.
-  // B3 가족 사진·음성 편지·음성 답장(voicePhotoLetters): 기본 꺼짐(출시 빌드도 항상 꺼짐). staging·local 개발 빌드에서만 개발자 메뉴로 켠다.
-  // 메뉴가 남긴 값은 앱을 그리기 전에 읽는다(QA-1 L3 — 다른 단계 수로 먼저 그렸다가 다시 그리면 알림으로 연 이동을 잃을 수 있다).
-  // 읽는 동안은 아무것도 그리지 않아 시작 스플래시가 그대로 덮는다. 이 파일은 production 번들에 없다 — 출시 빌드는 늘 기본값
   const [flagsReady, setFlagsReady] = useState(!allowed);
   useEffect(() => {
     if (!allowed) {
@@ -102,14 +94,11 @@ export function DevMenuHost({api, children}: Props) {
     }
     let alive = true;
     const store = defaultStore();
-    Promise.all([store.getItem(DEV_FEATURE_KEY), store.getItem(DEV_VOICE_PHOTO_LETTERS_KEY)])
-      .then(([v, vVoice]) => {
+    store
+      .getItem(DEV_VOICE_PHOTO_LETTERS_KEY)
+      .then(vVoice => {
         if (!alive) {
           return;
-        }
-        if (v === 'on' || v === 'off') {
-          setFeature('fiveSteps', v === 'on');
-          setFive(v === 'on');
         }
         if (vVoice === '1') {
           setFeature('voicePhotoLetters', true);
@@ -292,26 +281,6 @@ export function DevMenuHost({api, children}: Props) {
                     <BigButton variant="secondary" label={T.serverReset} disabled={busy || who === 'child'} onPress={resetServerToday} />
                   </>
                 )}
-                <BigButton variant="secondary" label={T.stamps} onPress={() => run(async () => {
-                  await localStamps().clear();
-                  setMsg(T.done);
-                })} />
-
-                {/* 기능 스위치: 오늘 코스 4단계(기본 켬, O-11). 끄기는 3단계 폴백 시험용. 켜고 끄면 앱을 처음부터 */}
-                <BigButton
-                  variant="secondary"
-                  label={five ? T.fiveOff : T.fiveOn}
-                  onPress={() => {
-                    const next = !five;
-                    setFeature('fiveSteps', next);
-                    setFive(next);
-                    defaultStore().setItem(DEV_FEATURE_KEY, next ? 'on' : 'off').catch(() => {});
-                    restart(role);
-                  }}
-                />
-                <Text20>{T.fiveHint}</Text20>
-
-                {/* 기능 스위치: B3 가족 사진·음성 편지·음성 답장(기본 꺼짐, Staging QA용). 켜고 끄면 앱을 처음부터 */}
                 <BigButton
                   variant="secondary"
                   label={voiceLetters ? T.voiceLettersOff : T.voiceLettersOn}
@@ -324,16 +293,6 @@ export function DevMenuHost({api, children}: Props) {
                   }}
                 />
                 <Text20>{T.voiceLettersHint}</Text20>
-
-                {/* AP-04: 음원 공개 전 실기기 스피커 청취 확인(lib/bgmAsset RELEASED 전에는 이 실행 동안만) */}
-                <BigButton
-                  variant="secondary"
-                  label={bgmPreview() ? T.bgmOff : T.bgmOn}
-                  onPress={() => {
-                    setBgmPreview(!bgmPreview());
-                    setMsg(T.bgmHint);
-                  }}
-                />
                 {msg ? <Text20 weight="bold" accessibilityLiveRegion="polite">{msg}</Text20> : null}
                 <BigButton label={T.close} onPress={() => setVisible(false)} />
               </ScrollView>

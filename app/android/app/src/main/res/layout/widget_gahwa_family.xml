@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FAF7F2"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <TextView
+        android:id="@+id/widget_sender"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="큰딸 수진이가 보낸 사진"
+        android:textColor="#1F4A32"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_date"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="오늘 가족 액자"
+        android:textColor="#4E3D2E"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/widget_caption"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:text="은행나무 공원에서 할아버지와 서준이가 낙엽을 주웠어요"
+        android:textColor="#2B1E14"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_cta"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="#1F4A32"
+        android:gravity="center"
+        android:text="목소리 듣기"
+        android:textColor="#FAF7F2"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

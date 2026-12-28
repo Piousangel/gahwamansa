@@ -3,7 +3,7 @@
 // 저장(보안 리뷰 2026-11-18 M2): 앱 전용 저장소(AsyncStorage, 백업 꺼짐)에 토큰 쌍 + 보관 시각. 7일 지나면 버린다.
 //   로그아웃·계정 지우기·처음으로(역할 초기화) 때 devGate.clearDevSessions 로 모두 지운다. 암호화 저장은 새 의존성
 //   (androidx.security-crypto)이 필요해 보류(리드 보고). 토큰은 로그에 찍지 않는다.
-import type {KeyValueStore} from '../lib/localStamps';
+import type {KeyValueStore} from '../lib/kvStore';
 
 export type DevRole = 'parent' | 'child';
 type Tokens = {access_token: string; refresh_token: string};

@@ -1,7 +1,6 @@
 declare const __dirname: string;
 import {Image, Platform} from 'react-native';
 import {createTtsEngine, getRinger, GOOGLE_TTS_ENGINE, loadSfx, loadSound, pickLocalVoice, pickVoice, subscribeRinger, TTS_RATE, TTS_TUNING, ttsVoicePick} from '../src/audio/engines';
-import {newStampFeedback, setStampFeedbackForTest} from '../src/features/course/stampFeedback';
 import {setPrefsForTest, createPrefs} from '../src/lib/prefs';
 import {memoryStore} from '../src/lib/kvStore';
 import {setAudioForTest} from '../src/audio/instance';
@@ -16,7 +15,6 @@ const OS = Platform.OS;
 beforeEach(() => {
   Platform.OS = 'android';
   setPrefsForTest(createPrefs(memoryStore()));
-  setStampFeedbackForTest(null);
   setAudioForTest(null);
   vm.getRingerMode.mockResolvedValue(2);
 });
@@ -87,19 +85,6 @@ test('효과음: 디버그(Metro http 주소)도 그대로 문자열로 넘긴�
 test('효과음: 주소를 못 풀면 null(소리 없이 계속)', () => {
   const spy = jest.spyOn(Image, 'resolveAssetSource').mockReturnValue(null as never);
   expect(loadSound(7)).toBeNull();
-  spy.mockRestore();
-});
-
-test('도장 피드백 기본 연결: 벨소리 보통이면 도장 소리, 무음이면 소리 없음, 소리 장치는 하나만 연다', async () => {
-  const spy = jest.spyOn(Image, 'resolveAssetSource').mockReturnValue({uri: 'src_ui_assets_stamp', width: 0, height: 0, scale: 1});
-  const before = Sound.__instances.length;
-  vm.getRingerMode.mockResolvedValue(2);
-  expect((await newStampFeedback().fire()).sound).toBe(true);
-  vm.getRingerMode.mockResolvedValue(0);
-  expect((await newStampFeedback().fire()).sound).toBe(false);
-  vm.getRingerMode.mockResolvedValue(2);
-  expect((await newStampFeedback().fire()).sound).toBe(true);
-  expect(Sound.__instances.length - before).toBe(1);
   spy.mockRestore();
 });
 

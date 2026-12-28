@@ -1,33 +1,58 @@
-// 조사 자동(라이터 확정 docs/team/copy/2026-11-25-five-steps-copy.md 2절). React 를 모른다(lib 규칙).
-// 값의 마지막 글자가 한글 완성형(가~힣)이면 (code - 0xAC00) % 28 로 받침을 본다. ㄹ 받침도 '을'(으로/로만 ㄹ 을 따로 다룬다).
-// 한글로 끝나지 않으면(영문·숫자·빈 값) null — 부르는 쪽은 그 줄을 그리지 않는다('을(를)' 꼴은 쓰지 않는다).
-// {호칭} 뒤에는 쓰지 않는다(호칭은 조사 없이 잇는다, copyBan).
-
-const FIRST = 0xac00;
-const LAST = 0xd7a3;
+// 한국어 받침 조사 자동 처리 (FAMILY-ARCHIVE-BIBLE.md §3.2 정본 + 기존 objectParticle/fillObject 호환).
+const HANGUL_START = 0xac00;
+const HANGUL_END = 0xd7a3;
 
 /** 마지막 글자에 받침이 있나. 한글 완성형으로 끝나지 않으면 null */
-export function hasFinalConsonant(word: string): boolean | null {
-  const w = word.normalize('NFC').trim();
-  if (!w) {
+export function hasBatchim(word: string): boolean | null {
+  const trimmed = word.normalize('NFC').trim();
+  if (trimmed.length === 0) {
     return null;
   }
-  const code = w.charCodeAt(w.length - 1);
-  if (code < FIRST || code > LAST) {
+  const code = trimmed.charCodeAt(trimmed.length - 1);
+  if (code < HANGUL_START || code > HANGUL_END) {
     return null;
   }
-  return (code - FIRST) % 28 !== 0;
+  return (code - HANGUL_START) % 28 > 0;
+}
+
+/** 기존 API 호환 별칭 */
+export const hasFinalConsonant = hasBatchim;
+
+/** 친근한 이름 접미: 받침 있으면 '이' 부착 (수진 -> 수진이, 민수 -> 민수) */
+export function withFriendlyName(name: string): string {
+  const trimmed = name.normalize('NFC').trim();
+  const batchim = hasBatchim(trimmed);
+  if (batchim === true) {
+    return `${trimmed}이`;
+  }
+  return trimmed;
+}
+
+/** 대상 표시: 수진 -> 수진이에게, 민수 -> 민수에게, 큰사위 -> 큰사위에게 */
+export function toRecipientLabel(name: string, useFriendlySuffix: boolean): string {
+  const base = useFriendlySuffix ? withFriendlyName(name) : name.normalize('NFC').trim();
+  return `${base}에게`;
+}
+
+/** 주격 조사: 수진 -> 수진이가, 민수 -> 민수가, 엄마 -> 엄마가 */
+export function withSubjectParticle(name: string, useFriendlySuffix: boolean): string {
+  const base = useFriendlySuffix ? withFriendlyName(name) : name.normalize('NFC').trim();
+  const batchim = hasBatchim(base);
+  if (batchim === null) {
+    return base;
+  }
+  return `${base}${batchim ? '이' : '가'}`;
 }
 
 /** 목적격 조사 '을'·'를'. 판정할 수 없으면 null */
 export function objectParticle(word: string): '을' | '를' | null {
-  const f = hasFinalConsonant(word);
+  const f = hasBatchim(word);
   return f === null ? null : f ? '을' : '를';
 }
 
 /**
- * 문장 틀의 {값}{을를} 자리를 채운다. 예: fillObject('사진 보고 {떠올린 것}{을를} 떠올리셨어요', '떠올린 것', '누룽지')
- * → '사진 보고 누룽지를 떠올리셨어요'. 조사를 정할 수 없으면 null(줄 생략)
+ * 문장 틀의 {값}{을를} 자리를 채운다.
+ * 예: fillObject('사진 보고 {떠올린 것}{을를} 떠올리셨어요', '떠올린 것', '누룽지')
  */
 export function fillObject(template: string, slot: string, value: string): string | null {
   const p = objectParticle(value);

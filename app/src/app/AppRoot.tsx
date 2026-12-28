@@ -11,7 +11,7 @@ import {BigButton} from '../ui/BigButton';
 import {Screen} from '../ui/Screen';
 import {Text20} from '../ui/Text20';
 import {appCopy, offlineMessage, Message} from '../copy/copy';
-import {errorMessage} from '../features/course/useFinishStep';
+import {errorMessage} from '../lib/errorMessage';
 import {useMotionMode} from '../features/link/useReduceMotion';
 import {color} from '../ui/tokens';
 import {
@@ -27,7 +27,6 @@ import {
   useSplashTarget,
 } from './splash';
 import {SplashOverlay} from './SplashOverlay';
-import {localStamps} from '../lib/localStamps';
 import {clearDevSessions} from '../dev/devGate';
 import {startInviteSources, subscribeInvite, type InviteBanner} from '../lib/linkSources';
 import {emitRouteChange, navRef} from '../navigation/navRef';
@@ -37,16 +36,13 @@ import {configureCoverQueue} from '../ui/ds/coverQueue';
 import {prefs} from '../lib/prefs';
 import {isFeatureOn} from '../lib/features';
 import {flushFamilyMediaOutbox} from '../shared/familyMediaOutbox';
-import {EMPTY_PICKS, fiveStepsActive, useFiveSteps, type CoursePicks} from '../features/course/fiveSteps';
-import type {PassOnKey} from '../api/contract/fiveSteps';
 
 // 덮개 하루 하나(A8): 마지막으로 보인 날을 이 기기에 남긴다(ui 는 저장소를 모르므로 조립 계층에서 붙인다)
 configureCoverQueue({load: () => prefs().coverDay(), save: day => prefs().setCoverDay(day)});
 
 export type Role = 'parent' | 'child';
-type Start = 'loading' | 'Connect' | 'CourseHome' | 'offline';
-// 자정 경과 포그라운드 복귀 시 새 날 코스 홈으로 돌릴 코스 하위 화면(설정·번호 쓰기·동의·지난 날 등 비코스 화면은 유지)
-const COURSE_SUB_ROUTES = new Set(['PhotoStep', 'RecallStep', 'QuestionStep', 'KeyboardStep', 'CourseDone', 'TodayReview']);
+type Start = 'loading' | 'Connect' | 'LivingFrame' | 'offline';
+const FRAME_SUB_ROUTES = new Set(['StandByFrame', 'VoiceReply', 'SundayInterview']);
 
 // 역할에 따라 어르신 스택 / 자녀 스택 분기. role 을 주지 않으면 첫 화면에서 역할을 고른다(P0·C0).
 // restore: 시작 시 서버에서 이 기기 상태(연결된 어르신 / 로그인한 자녀 / 없음)를 확인해 첫 화면을 정한다(real 모드).
@@ -94,8 +90,8 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       setContentLoadSeq(n => n + 1);
       if (opts?.resetOnDayChange && prev && next && prev.day_index !== next.day_index && navRef.isReady()) {
         const routeName = navRef.getCurrentRoute()?.name;
-        if (routeName && COURSE_SUB_ROUTES.has(routeName)) {
-          navRef.reset({index: 0, routes: [{name: 'CourseHome'}]});
+        if (routeName && FRAME_SUB_ROUTES.has(routeName)) {
+          navRef.reset({index: 0, routes: [{name: 'LivingFrame'}]});
         }
       }
       return next;
@@ -124,12 +120,6 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
     });
     return pending;
   }, [load]);
-  // 5단계 고른 값(이 기기 화면). 날(day_index)이 바뀌면 비운 값으로 본다
-  const [rawPicks, setRawPicks] = useState<CoursePicks>(EMPTY_PICKS);
-  const picks = content && rawPicks.day === content.day_index ? rawPicks : EMPTY_PICKS;
-  const switchOn = useFiveSteps();
-  const five = fiveStepsActive(switchOn, content);
-
   useEffect(() => {
     if (!restore || role === 'child') {
       return;
@@ -144,7 +134,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         // 역할이 지정돼 있으면(어르신 전용 실행) 그 역할을 유지하고 첫 화면만 정한다
         setStartError(null);
         setWho(role ?? (w === 'none' ? null : w));
-        setStart(w === 'parent' ? 'CourseHome' : 'Connect');
+        setStart(w === 'parent' ? 'LivingFrame' : 'Connect');
       })
       .catch(e => {
         if (alive) {
@@ -216,7 +206,6 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
                 ...c,
                 streak,
                 completed_steps: c.completed_steps.includes(step) ? c.completed_steps : [...c.completed_steps, step],
-                // 5단계만: 넘김이면 넘긴 목록에, 다시 했으면 빼기(서버 skipped_steps 와 같게). 3단계 호출은 skipped 를 주지 않는다
                 ...(skipped === undefined
                   ? {}
                   : {skipped_steps: [...(c.skipped_steps ?? []).filter(x => x !== step), ...(skipped ? [step] : [])]}),
@@ -224,39 +213,12 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
             : c,
         );
       },
-      five,
-      picks,
-      setPicks: (patch: Partial<Omit<CoursePicks, 'day'>>) => {
-        const day = contentRef.current?.day_index ?? null;
-        setRawPicks(prev => ({...(prev.day === day ? prev : EMPTY_PICKS), ...patch, day}));
-      },
-      applySaved: (patch: {picked_slot?: number | null; picked_key?: PassOnKey | null}) => {
-        loadSeqRef.current += 1;
-        setContent(c =>
-          c
-            ? {
-                ...c,
-                ...(patch.picked_slot !== undefined && c.recall ? {recall: {...c.recall, picked_slot: patch.picked_slot}} : {}),
-                ...(patch.picked_key !== undefined && c.pass_on ? {pass_on: {...c.pass_on, picked_key: patch.picked_key}} : {}),
-              }
-            : c,
-        );
-      },
       setConsented: (v: boolean) => {
         loadSeqRef.current += 1;
         if (contentRef.current) {
-          setContent(c => {
-            if (!c) {
-              return c;
-            }
-            const next = {...c, consented: v, answered_choice: v ? c.answered_choice : null};
-            // 5단계: 철회면 오늘 저장된 ②·⑤ 값도 비운다(서버가 지운다 — 고른 답과 같은 조건). 칸이 없으면(스위치 꺼짐·옛 서버) 건드리지 않는다
-            return !v && c.recall && c.pass_on
-              ? {...next, recall: {...c.recall, picked_slot: null}, pass_on: {...c.pass_on, picked_key: null}}
-              : next;
-          });
+          setContent(c => (c ? {...c, consented: v, answered_choice: v ? c.answered_choice : null} : c));
         } else {
-          sync(); // 콘텐츠가 없으면(null·불러오는 중) 동의 상태를 서버에서 다시 받는다
+          sync();
         }
       },
       syncError,
@@ -266,25 +228,20 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         startingRef.current = null;
         contentRef.current = undefined;
         setContent(undefined);
-        setRawPicks(EMPTY_PICKS);
-        localStamps().clear(); // 모두 지우기: 기기 도장 목록(날짜만)도 지운다(기다리지 않음)
-        clearDevSessions(); // 개발자 메뉴가 보관한 역할별 세션도(staging·개발 빌드만, production 은 아무것도 안 함)
+        clearDevSessions();
       },
       resetRole: () => {
-        // 처음 화면으로는 데이터를 지우지 않는다(PR #133 리뷰 M1: 뒤로가기로 닿는 길이라 기기 도장이 사라지면 안 된다).
-        // 기기 도장을 지우는 것은 '모두 지우기'(clear)뿐
         loadSeqRef.current += 1;
         syncingRef.current = null;
         startingRef.current = null;
         contentRef.current = undefined;
-        clearDevSessions(); // 로그아웃·처음으로: 개발자 메뉴 보관 세션도 지운다
+        clearDevSessions();
         setContent(undefined);
-        setRawPicks(EMPTY_PICKS);
         setStart('Connect');
         setWho(null);
       },
     }),
-    [api, content, syncError, sync, startToday, picks, five],
+    [api, content, syncError, sync, startToday],
   );
 
   // 스플래시 이어가기: 시작 대기(어느 경로든 첫 로딩)는 이 한 곳의 심볼 대기 화면만 보인다.

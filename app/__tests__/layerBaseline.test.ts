@@ -21,7 +21,7 @@ const fs: {
 const os: {tmpdir(): string} = require('os');
 const path: {dirname(p: string): string; join(...p: string[]): string; relative(a: string, b: string): string; resolve(...p: string[]): string; sep: string} = require('path');
 
-const BASELINE = {app: 59, crossFeature: 5, uiDeps: 1}; // v7 HistoryScreen·HistoryDayScreen BackBar 제거(app 61→59)
+const BASELINE = {app: 32, crossFeature: 1, uiDeps: 1};
 
 // Studio OS v5 Wave 3, Wave 5 Stage 2 & v7: ParentStack 영구 0원·무광고·결제·만료 유료배너·월간소식지 모듈 침투 0건 정적/동적 의존성 가드.
 const MONETIZATION_MODULE_RE =
@@ -36,7 +36,7 @@ const RUNTIME_SPECIFIER_RE =
 const ANY_SPECIFIER_RE =
   /(?:^|[;\n])\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|\brequire\(\s*['"]([^'"]+)['"]\s*\)|(?<![.\w$])import\(\s*['"`]([^'"`$]+)['"`]\s*\)/g;
 
-const PARENT_DEDICATED_DIRS = ['features/course', 'features/family'] as const;
+const PARENT_DEDICATED_DIRS = ['features/frame', 'features/interview', 'features/family', 'features/course'] as const;
 const PARENT_DEDICATED_FILES = [
   'app/ParentStack.tsx',
   'features/account/ParentSettings.tsx',

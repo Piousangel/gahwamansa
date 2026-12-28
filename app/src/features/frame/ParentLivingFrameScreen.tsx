@@ -1,0 +1,224 @@
+import React, {useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
+import {SUNDAY_LIFE_QUESTIONS_52} from '../../data/sundayLifeQuestions52';
+import {withSubjectParticle} from '../../lib/josa';
+import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import {getRelationQuickReplies} from '../../shared/relationQuickReplies';
+import {
+  StageAButton,
+  StageACard,
+  StageAPhoto,
+  StageAScreen,
+  StageAText,
+  StageAWaveform,
+} from '../../ui/stageA/Primitives';
+
+export interface ParentLivingFrameProps {
+  readonly entries?: readonly LivingFrameEntry[];
+  readonly initialIndex?: number;
+  readonly onOpenStandBy?: (entry: LivingFrameEntry, index: number) => void;
+  readonly onOpenVoiceReply?: (entry: LivingFrameEntry) => void;
+  readonly onOpenSundayInterview?: () => void;
+  readonly onOpenSettings?: () => void;
+}
+
+function formatSec(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * 부모님 단일 통합 액자 (FAMILY-ARCHIVE-BIBLE.md §1.3 약속 2 · §2.2).
+ * - 앨범 전환 탭 0건, 댓글창 0건, 광고·결제 0건, 사진 위 텍스트 오버레이 0건.
+ * - 전 텍스트 >= 20px, 터치 타깃 52~64px, WCAG AAA >= 8.77:1.
+ */
+export function ParentLivingFrameScreen({
+  entries = STAGE_A_LIVING_FRAME_ENTRIES,
+  initialIndex = 0,
+  onOpenStandBy,
+  onOpenVoiceReply,
+  onOpenSundayInterview,
+  onOpenSettings,
+}: ParentLivingFrameProps) {
+  const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
+  const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
+  const [playing, setPlaying] = useState(false);
+
+  const entry = safeList[index];
+  const relationSpec = getRelationQuickReplies(entry.relation);
+  const senderSubject = withSubjectParticle(entry.senderName, relationSpec.useFriendlyNameSuffix);
+  const thisWeekQuestion = SUNDAY_LIFE_QUESTIONS_52[0];
+  const unifiedPromise = PERMANENT_FAMILY_PROMISES[1];
+
+  const handlePrev = () => {
+    setPlaying(false);
+    setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
+  };
+
+  const handleNext = () => {
+    setPlaying(false);
+    setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
+  };
+
+  const header = (
+    <View style={styles.topBar}>
+      <View style={styles.brandCol}>
+        <StageAText role="elderBrand" tone="walnut" accessibilityRole="header">
+          가화만사성
+        </StageAText>
+      </View>
+      <View style={styles.topActions}>
+        <StageAButton
+          testID="living-frame-standby-btn"
+          label="탁상 액자"
+          icon="frame"
+          variant="sage"
+          minHeight={52}
+          elder
+          onPress={() => onOpenStandBy?.(entry, index)}
+          style={styles.topBtn}
+        />
+        {onOpenSettings ? (
+          <StageAButton
+            testID="living-frame-settings-btn"
+            label="설정"
+            variant="paper"
+            minHeight={52}
+            elder
+            onPress={onOpenSettings}
+            style={styles.topBtn}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+
+  return (
+    <StageAScreen testID="parent-living-frame" header={header} contentPadding={18} gap={14}>
+      <View style={styles.senderBlock}>
+        <StageAText role="elderLabel" tone="pine" testID="living-frame-sender">
+          {`${entry.senderRoleLabel} ${senderSubject} 보낸 사진`}
+        </StageAText>
+        <StageAText role="elderBody" tone="muted">
+          {entry.dateLabel}
+        </StageAText>
+      </View>
+
+      <StageAPhoto
+        testID="living-frame-photo"
+        source={entry.photo}
+        aspectRatio={4 / 3}
+        accessibilityLabel={entry.photoAlt}
+      />
+
+      <View style={styles.navRow} testID="living-frame-photo-nav">
+        <StageAButton
+          testID="living-frame-prev"
+          label="이전 사진"
+          icon="chevronLeft"
+          variant="paper"
+          minHeight={52}
+          elder
+          onPress={handlePrev}
+          style={styles.navBtn}
+        />
+        <View style={styles.counterWrap}>
+          <StageAText role="elderCounter" tone="walnut" align="center" testID="living-frame-counter">
+            {`${index + 1} / ${safeList.length}`}
+          </StageAText>
+        </View>
+        <StageAButton
+          testID="living-frame-next"
+          label="다음 사진"
+          trailingIcon="chevronRight"
+          variant="paper"
+          minHeight={52}
+          elder
+          onPress={handleNext}
+          style={styles.navBtn}
+        />
+      </View>
+
+      <StageACard tone="white" padding={18} gap={12}>
+        <StageAText role="elderCaption" tone="primary" testID="living-frame-caption">
+          {entry.caption}
+        </StageAText>
+        {playing ? (
+          <View style={styles.playingBox} testID="living-frame-playing">
+            <StageAWaveform active tone="pine" />
+            <StageAText role="elderBody" tone="pine">
+              {entry.voiceTranscript}
+            </StageAText>
+          </View>
+        ) : null}
+      </StageACard>
+
+      <View style={styles.ctaStack}>
+        <StageAButton
+          testID="living-frame-listen-btn"
+          label={playing ? '잠시 멈추기' : `목소리 듣기 (${formatSec(entry.voiceDurationSec)})`}
+          icon={playing ? 'pause' : 'volume'}
+          variant="pine"
+          minHeight={64}
+          elder
+          onPress={() => setPlaying(v => !v)}
+        />
+        <StageAButton
+          testID="living-frame-reply-btn"
+          label="목소리로 답장하기"
+          icon="mic"
+          variant="outline"
+          minHeight={60}
+          elder
+          onPress={() => onOpenVoiceReply?.(entry)}
+        />
+      </View>
+
+      <StageACard tone="sage" padding={18} gap={12} testID="living-frame-sunday-card">
+        <StageAText role="elderLabel" tone="pine">
+          이번 주 일요일 이야기
+        </StageAText>
+        <StageAText role="elderCaption" tone="primary">
+          {thisWeekQuestion.parentQuestion}
+        </StageAText>
+        <StageAText role="elderBody" tone="muted">
+          {`평생 무료 · 최대 3분 · ${unifiedPromise.shortBadge}`}
+        </StageAText>
+        <StageAButton
+          testID="living-frame-sunday-btn"
+          label="일요일 이야기 남기기"
+          icon="book"
+          variant="pine"
+          minHeight={56}
+          elder
+          onPress={() => onOpenSundayInterview?.()}
+        />
+      </StageACard>
+    </StageAScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  brandCol: {flexShrink: 1},
+  topActions: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  topBtn: {paddingHorizontal: 14},
+  senderBlock: {gap: 2},
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  navBtn: {flex: 1, paddingHorizontal: 10},
+  counterWrap: {minWidth: 56, alignItems: 'center', justifyContent: 'center'},
+  playingBox: {gap: 10, paddingTop: 4},
+  ctaStack: {gap: 12},
+});

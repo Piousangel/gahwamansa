@@ -8,7 +8,7 @@ import {Banner, Button, DsScreen, Heading, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {CONSENT_VERSION, copy, Message} from '../../copy/copy';
-import {errorMessage} from '../course/useFinishStep';
+import {errorMessage} from '../../lib/errorMessage';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 import {track} from '../track';
 

@@ -6,7 +6,7 @@
 // 그리고 테스트 도메인 이메일만 받는다. 번호·토큰은 결과·로그에 싣지 않는다.
 import type {Api} from '../features/types';
 import {isServerError} from '../features/types';
-import type {KeyValueStore} from '../lib/localStamps';
+import type {KeyValueStore} from '../lib/kvStore';
 import {createSessionSlots, SLOT_KEEP_MS, slotKey, TEST_FAMILY_KEY, type AuthLike} from './sessionSlots';
 
 export type DevUser = {id: string; email: string | null};

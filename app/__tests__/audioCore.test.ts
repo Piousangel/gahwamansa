@@ -1,6 +1,5 @@
 import {createAudio, ringerFromNative, type TtsEngine, type SoundHandle} from '../src/audio/audioCore';
 import {BGM_DUCK_VOLUME, readAloudAllowed, sfxAllowed} from '../src/lib/audioPolicy';
-import {stampSoundAllowed} from '../src/features/course/stampFeedback';
 
 // 공용 오디오 모듈(AU-03, dev-audio-spike 5절): 화면은 useReadAloud·useBgm, 효과음은 sfx(이름) + sfxAllowed 로.
 // 정책: 읽어 주기는 사용자가 직접 누른 소리라 무음·진동 모드에서도 허용, 화면 읽기 켜짐이면 막음(R16).
@@ -97,9 +96,6 @@ describe('효과음 판단 한 곳(sfxAllowed, 리뷰 M3)', () => {
       expect(sfxAllowed({sfxEnabled: true, ringer, ttsSpeaking: false})).toBe(false);
     }
     expect(sfxAllowed({sfxEnabled: true, ringer: 'normal', ttsSpeaking: true})).toBe(false);
-  });
-  test('도장 피드백의 판단도 같은 함수다', () => {
-    expect(stampSoundAllowed).toBe(sfxAllowed);
   });
   test('효과음 소리 장치는 이름별로 한 번만 열고 같이 쓴다', () => {
     const loadSfx = jest.fn(() => fakeSound());
