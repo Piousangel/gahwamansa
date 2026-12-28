@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {Image, StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {SUNDAY_LIFE_QUESTIONS_52} from '../../data/sundayLifeQuestions52';
@@ -45,6 +45,14 @@ function extractPhotoUri(source: LivingFrameEntry['photo']): string | null {
   if (source && typeof source === 'object' && !Array.isArray(source) && 'uri' in source) {
     const u = (source as {uri?: unknown}).uri;
     return typeof u === 'string' && u.trim().length > 0 ? u.trim() : null;
+  }
+  try {
+    const resolved = Image.resolveAssetSource?.(source);
+    if (resolved && typeof resolved.uri === 'string' && resolved.uri.trim().length > 0) {
+      return resolved.uri.trim();
+    }
+  } catch {
+    // 미지원 환경 안전 폴백
   }
   return null;
 }

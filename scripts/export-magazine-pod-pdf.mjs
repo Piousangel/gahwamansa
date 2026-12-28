@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 /**
- * 가화만사성 Stage C POD 인쇄용 16쪽 A5 (148×210mm + 3mm 재단선 = 154×216mm) PDF 익스포터.
- * - 실제 magazineLayoutCore.ts + qrMatrixCore.ts (quietZone: 4) + podPdfCore.ts + 한국 가족 실사 사진 6종을
- *   esbuild로 번들링해 16쪽 A5+3mm 재단선 HTML 조판을 생성하고 Playwright Chromium page.pdf()로 출력한다.
- * - 실행 전 반드시 studio_resource_lock("playwright-chrome", owner_bot="moblead-gahwa-stageC") 획득 후 실행하고,
- *   종료 후 고아 Chromium 0건 확인 및 studio_resource_unlock 을 호출한다.
+ * 가화만사성 Stage C Round 2 POD 인쇄용 16쪽 A5 (148×210mm + 3mm 재단선 = 154×216mm) PDF 익스포터.
+ * Red-Team H-1 / M-1 / M-2 / L-1 전수 반영:
+ *  - [H-1] 기본 인쇄 제출용 PDF에는 4모서리 crop marks만 출력(점선 안전선·재단 실선 박스 완전 제거 → 텍스트 관통 0px).
+ *          교정용 가이드가 필요할 때만 --proof-guides 플래그 사용(이 경우 .safe-area 내부 padding 2.5mm 확보).
+ *  - [M-1] page.slots 1슬롯(대형) + 2슬롯(13~24장 사진 입력 시 상하 2분할) 모두 완전 지원.
+ *  - [M-2] pypdf 후처리로 표준 PDF TrimBox(8.50, 8.50, 428.03, 603.78 = 148×210mm) 및 BleedBox 설정,
+ *          p.16 뒤표지 인쇄소 기술 문구 제거 및 어르신용 담백한 판권 순화.
+ *  - [L-1] p.2 차례 · p.15 본문 "1주차" 표기 통일.
  *
  * 사용법:
  *   node scripts/export-magazine-pod-pdf.mjs \
  *     --out-pdf /Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/gahwa-monthly-16p-a5-bleed.pdf \
- *     [--harness-dir /tmp/gahwa-stageb-harness]
+ *     [--proof-guides] [--harness-dir /tmp/gahwa-stageb-harness]
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 
@@ -22,6 +26,7 @@ function parseArgs(argv) {
   const opts = {
     outPdf: '/Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/gahwa-monthly-16p-a5-bleed.pdf',
     harnessDir: '/tmp/gahwa-stageb-harness',
+    proofGuides: false,
     executablePath:
       process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
       '/Users/hyunseok/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',
@@ -32,6 +37,8 @@ function parseArgs(argv) {
       opts.outPdf = path.resolve(argv[++i]);
     } else if (a === '--harness-dir' && argv[i + 1]) {
       opts.harnessDir = path.resolve(argv[++i]);
+    } else if (a === '--proof-guides') {
+      opts.proofGuides = true;
     } else if (a === '--executable-path' && argv[i + 1]) {
       opts.executablePath = argv[++i];
     }
@@ -64,8 +71,17 @@ function renderQrSvg(qr, sizeMm) {
   </svg>`;
 }
 
-function renderCropMarksSvg() {
-  // 154 x 216 mm sheet; trim at x=3..151, y=3..213; mark length 2.2mm, offset 0.4mm outside trim
+/**
+ * 154 × 216 mm 판형 4모서리 재단선(crop marks) 전용 SVG.
+ * - 기본 인쇄 제출용 PDF(proofGuides=false)에는 3mm bleed 밖 4모서리 crop marks만 출력한다(trim 실선·안전 점선 0건).
+ * - --proof-guides 교정본에서만 비인쇄 참조용 가이드 박스를 추가하며, 이 경우 본문은 안쪽 2.5mm 패딩을 갖는다.
+ */
+function renderCropMarksSvg(proofGuides) {
+  const guides = proofGuides
+    ? `
+    <rect x="3" y="3" width="148" height="210" fill="none" stroke="rgba(43,30,20,0.16)" stroke-width="0.12" />
+    <rect x="15" y="15" width="124" height="186" fill="none" stroke="rgba(124,71,22,0.24)" stroke-width="0.12" stroke-dasharray="1.2 1.2" />`
+    : '';
   return `<svg class="crop-marks" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 154 216" width="154mm" height="216mm" aria-hidden="true">
     <g stroke="#111111" stroke-width="0.14" fill="none">
       <!-- Top-Left (3, 3) -->
@@ -80,11 +96,7 @@ function renderCropMarksSvg() {
       <!-- Bottom-Right (151, 213) -->
       <line x1="151.4" y1="213" x2="153.6" y2="213" />
       <line x1="151" y1="213.4" x2="151" y2="215.6" />
-    </g>
-    <!-- Trim outline (3mm bleed boundary, subtle print-proof guide) -->
-    <rect x="3" y="3" width="148" height="210" fill="none" stroke="rgba(43,30,20,0.14)" stroke-width="0.12" />
-    <!-- 12mm Safe Margin inside trim (x=15..139, y=15..201) -->
-    <rect x="15" y="15" width="124" height="186" fill="none" stroke="rgba(124,71,22,0.22)" stroke-width="0.12" stroke-dasharray="1.2 1.2" />
+    </g>${guides}
   </svg>`;
 }
 
@@ -105,6 +117,31 @@ function resolvePhotoDataUri(photoRef, photoCache) {
   const uri = `data:image/jpeg;base64,${b64}`;
   photoCache.set(filePath, uri);
   return uri;
+}
+
+function renderPhotoSlotDual(slot, photoCache) {
+  const photoUri = resolvePhotoDataUri(slot.photo, photoCache);
+  const qrHtml = slot.qr
+    ? `<div class="dual-qr-frame">${renderQrSvg(slot.qr, 20)}</div>`
+    : '';
+  return `
+    <div class="dual-slot">
+      <div class="dual-photo-box">
+        <img src="${photoUri}" alt="${escapeHtml(slot.photoAlt)}" />
+      </div>
+      <div class="dual-meta">
+        <div class="dual-text-col">
+          <div class="dual-sender-row">
+            <span class="dual-sender">${escapeHtml(slot.senderLine)}</span>
+            <span class="dual-date">${escapeHtml(slot.dateLabel)}</span>
+          </div>
+          <p class="dual-caption">${escapeHtml(slot.caption)}</p>
+          ${slot.voiceUrl ? `<div class="dual-qr-hint">목소리 ${escapeHtml(slot.voiceDurationLabel || '0:15')} · 카메라로 비춰 듣기</div>` : ''}
+        </div>
+        ${qrHtml}
+      </div>
+    </div>
+  `;
 }
 
 function renderPageBody(page, photoCache) {
@@ -166,8 +203,7 @@ function renderPageBody(page, photoCache) {
   }
 
   if (page.kind === 'photo_page') {
-    const slot = page.slots[0];
-    if (!slot) {
+    if (page.slots.length === 0) {
       return `
         <div class="inner-page">
           <div class="page-head">
@@ -178,6 +214,25 @@ function renderPageBody(page, photoCache) {
         </div>
       `;
     }
+
+    // [M-1] 13~24장 사진 입력 시 2슬롯 상하 분할 레이아웃 지원
+    if (page.slots.length >= 2) {
+      const dualHtml = page.slots
+        .slice(0, 2)
+        .map(s => renderPhotoSlotDual(s, photoCache))
+        .join('');
+      return `
+        <div class="inner-page photo-page-dual">
+          <div class="page-head">
+            <span class="head-kicker">${escapeHtml(page.sectionTitle)}</span>
+            <span class="head-num">${page.pageNumber}쪽</span>
+          </div>
+          <div class="dual-stack">${dualHtml}</div>
+        </div>
+      `;
+    }
+
+    const slot = page.slots[0];
     const photoUri = resolvePhotoDataUri(slot.photo, photoCache);
     const qrHtml = slot.qr
       ? `
@@ -234,7 +289,7 @@ function renderPageBody(page, photoCache) {
     `;
   }
 
-  // p.16 back_cover
+  // p.16 back_cover ([M-2] 어르신 책자 판권에 어울리는 담백한 문구, 인쇄소 기술 스펙 비노출)
   const promisesHtml = page.promises
     .map(
       (p, idx) => `
@@ -255,21 +310,23 @@ function renderPageBody(page, photoCache) {
       <div class="guarantee-banner">${escapeHtml(page.lifetimeGuaranteeLine)}</div>
       <div class="promise-list">${promisesHtml}</div>
       <div class="colophon-box">
-        <div class="colophon-line">${escapeHtml(page.colophon)}</div>
-        <div class="colophon-sub">재단 크기 148×210mm · 사방 3mm 재단 여백 포함 154×216mm · 안전 여백 12mm · 300dpi CMYK-safe</div>
+        <div class="colophon-line">발행 ${escapeHtml(page.issueLabel)} · 가화만사성 가족 아카이브 · A5 무광 코튼지</div>
+        <div class="colophon-sub">${escapeHtml(page.familyName)}의 소중한 사진과 목소리를 한 권에 오래도록 간직합니다</div>
       </div>
     </div>
   `;
 }
 
-function buildMagazineHtml(bundle) {
+export function buildMagazineHtml(bundle, options = {}) {
+  const proofGuides = Boolean(options.proofGuides);
   const photoCache = new Map();
+  const safeClass = proofGuides ? 'safe-area proof-padded' : 'safe-area';
   const pagesHtml = bundle.document.pages
     .map(
       page => `
       <section class="pod-page" data-page="${page.pageNumber}" data-kind="${page.kind}">
-        ${renderCropMarksSvg()}
-        <div class="safe-area">
+        ${renderCropMarksSvg(proofGuides)}
+        <div class="${safeClass}">
           ${renderPageBody(page, photoCache)}
         </div>
       </section>`,
@@ -329,9 +386,13 @@ function buildMagazineHtml(bundle) {
       flex-direction: column;
       z-index: 2;
     }
+    .safe-area.proof-padded {
+      padding: 2.5mm;
+    }
     .kicker, .head-kicker, .head-num, .sender-date, .qr-badge, .qr-guide, .qr-url,
     .toc-range, .participant-note, .sub-section-title, .chapter-pill, .sunday-meta,
-    .promise-num, .promise-body, .colophon-line, .colophon-sub, .cover-meta-row, .guarantee-banner {
+    .promise-num, .promise-body, .colophon-line, .colophon-sub, .cover-meta-row, .guarantee-banner,
+    .dual-date, .dual-qr-hint {
       font-family: 'Apple SD Gothic Neo', 'Nanum Gothic', sans-serif;
     }
     .cover-wrap {
@@ -518,6 +579,79 @@ function buildMagazineHtml(bundle) {
     .photo-caption {
       flex: 1;
     }
+    .dual-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 4mm;
+      flex: 1;
+    }
+    .dual-slot {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+      border: 0.3mm solid #E5DDD0;
+      border-radius: 2.8mm;
+      padding: 2.8mm;
+      gap: 2.2mm;
+    }
+    .dual-photo-box {
+      width: 100%;
+      height: 46mm;
+      border-radius: 2mm;
+      overflow: hidden;
+      background: #EFE9DF;
+    }
+    .dual-photo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .dual-meta {
+      display: flex;
+      align-items: center;
+      gap: 3mm;
+      flex: 1;
+    }
+    .dual-text-col {
+      flex: 1;
+      min-width: 0;
+    }
+    .dual-sender-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 1mm;
+    }
+    .dual-sender {
+      font-size: 10pt;
+      font-weight: 800;
+      color: #1F4A32;
+    }
+    .dual-date {
+      font-size: 8pt;
+      color: #483728;
+    }
+    .dual-caption {
+      margin: 0 0 1mm 0;
+      font-size: 13pt;
+      line-height: 1.38;
+      font-weight: 700;
+      color: #2B1E14;
+      word-break: keep-all;
+    }
+    .dual-qr-hint {
+      font-size: 7.8pt;
+      color: #483728;
+    }
+    .dual-qr-frame {
+      flex: 0 0 auto;
+      padding: 0.8mm;
+      background: #FFFFFF;
+      border: 0.25mm solid #D7CEC0;
+      border-radius: 1.5mm;
+    }
     .qr-card {
       margin-top: auto;
       display: flex;
@@ -654,7 +788,7 @@ function buildMagazineHtml(bundle) {
       margin-bottom: 1mm;
     }
     .colophon-sub {
-      font-size: 7.6pt;
+      font-size: 7.8pt;
       color: #483728;
     }
   </style>
@@ -664,6 +798,34 @@ ${pagesHtml}
 </body>
 </html>`;
 }
+
+const PYTHON_SET_TRIM_BLEED_BOX = `
+import sys
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import RectangleObject
+
+pdf_path = sys.argv[1]
+reader = PdfReader(pdf_path)
+writer = PdfWriter()
+
+# Exact POD A5 + 3mm bleed boxes in PDF points:
+# BleedBox = MediaBox = (0, 0, page_w, page_h) ~ (0, 0, 436.54, 612.28)
+# TrimBox  = (8.50, 8.50, 428.03, 603.78) = 148 x 210 mm centered inside 3mm bleed
+TRIM_BOX = RectangleObject((8.50, 8.50, 428.03, 603.78))
+
+for page in reader.pages:
+    mb = page.mediabox
+    bleed_box = RectangleObject((0.0, 0.0, float(mb.width), float(mb.height)))
+    page.bleedbox = bleed_box
+    page.trimbox = TRIM_BOX
+    writer.add_page(page)
+
+tmp_out = pdf_path + ".boxes.tmp"
+with open(tmp_out, "wb") as fh:
+    writer.write(fh)
+import os
+os.replace(tmp_out, pdf_path)
+`;
 
 async function loadMagazineBundle(harnessDir, workDir) {
   const req = createRequire(path.join(harnessDir, 'package.json'));
@@ -684,10 +846,10 @@ async function loadMagazineBundle(harnessDir, workDir) {
             namespace: 'rn-stub',
           }));
           build.onLoad({filter: /.*/, namespace: 'rn-stub'}, () => ({
-            contents: 'module.exports = { Platform: { OS: "node" } };',
+            contents: 'module.exports = { Platform: { OS: "node" }, Image: { resolveAssetSource: () => null } };',
             loader: 'js',
           }));
-          build.onLoad({filter: /\.(jpg|jpeg|png)$/i}, args => ({
+          build.onLoad({filter: /\.(jpg|jpeg|png|m4a)$/i}, args => ({
             contents: `module.exports = ${JSON.stringify(args.path)};`,
             loader: 'js',
           }));
@@ -716,7 +878,7 @@ async function main() {
       throw new Error(`POD QR 매트릭스 검증 실패: ${JSON.stringify(invalidQrs)}`);
     }
 
-    const html = buildMagazineHtml(bundle);
+    const html = buildMagazineHtml(bundle, {proofGuides: opts.proofGuides});
     const htmlPath = path.join(workDir, 'magazine-16p.html');
     fs.writeFileSync(htmlPath, html, 'utf8');
 
@@ -745,20 +907,22 @@ async function main() {
       margin: {top: '0mm', right: '0mm', bottom: '0mm', left: '0mm'},
     });
 
+    // [M-2] 표준 PDF TrimBox (148×210mm) 및 BleedBox (154×216mm) 설정
+    execFileSync('python3', ['-c', PYTHON_SET_TRIM_BLEED_BOX, opts.outPdf], {encoding: 'utf8'});
+
     const stat = fs.statSync(opts.outPdf);
     console.log(
       JSON.stringify(
         {
           ok: true,
           outPdf: opts.outPdf,
+          proofGuides: opts.proofGuides,
           sizeBytes: stat.size,
           pages: bundle.document.pages.length,
           qrCount: bundle.qrVerification.length,
-          spec: {
-            trimMm: `${bundle.spec.trimWidthMm}x${bundle.spec.trimHeightMm}`,
-            bleedMm: bundle.spec.bleedMm,
-            sheetMm: `${bundle.spec.pageWidthMm}x${bundle.spec.pageHeightMm}`,
-            sheetPt: `${bundle.spec.pageWidthPt}x${bundle.spec.pageHeightPt}`,
+          boxes: {
+            mediaBoxPt: `${bundle.spec.pageWidthPt}x${bundle.spec.pageHeightPt}`,
+            trimBoxPt: '8.50,8.50,428.03,603.78 (148x210mm)',
           },
           copyAudit: bundle.copyAudit,
         },
@@ -775,7 +939,9 @@ async function main() {
   }
 }
 
-main().catch(err => {
-  console.error('[EXPORT-POD-PDF FAIL]', err);
-  process.exit(1);
-});
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  main().catch(err => {
+    console.error('[EXPORT-POD-PDF FAIL]', err);
+    process.exit(1);
+  });
+}

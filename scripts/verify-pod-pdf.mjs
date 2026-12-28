@@ -1,20 +1,15 @@
 #!/usr/bin/env node
 /**
- * 가화만사성 Stage C POD 16쪽 A5+3mm 재단선 PDF 자동 실측 검증기 (0-GPU).
- * 검증 항목:
+ * 가화만사성 Stage C Round 2 POD 16쪽 A5+3mm 재단선 PDF 자동 실측 검증기 (0-GPU).
+ * Red-Team H-1 / M-2 / L-1 반영:
  *  1) 페이지 수 === 16쪽 (pdfinfo + pypdf 이중 실측)
- *  2) 전 페이지 MediaBox === 154×216mm (436.54 × 612.28 pt ± 0.5pt)
- *  3) 전 페이지 추출 텍스트 내 "구독" 0건, 금지어(치매|감시|효도|테스트|수고했어요|응원해요) 0건, 한글 감탄부호 0건
- *  4) pdftoppm 300 DPI 래스터화 후 p.3, p.4, p.15(및 전체 QR 페이지)의 내장 QR 코드를
- *     OpenCV cv2.QRCodeDetector AND Apple CoreImage CIDetectorTypeQRCode 로 실측 디코딩(https://gahwamansa.com/v/...)
- *  5) 실제 PDF 래스터화로 고해상도 펼침면 Proof PNG 2종 생성:
- *     - captures/pod-pdf-spread-p3-p4.png
- *     - captures/pod-pdf-cover-p1-p16.png
- *
- * 사용법:
- *   node scripts/verify-pod-pdf.mjs \
- *     [--pdf /Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/gahwa-monthly-16p-a5-bleed.pdf] \
- *     [--captures-dir /Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/captures]
+ *  2) 전 페이지 MediaBox & BleedBox === 154×216mm (436.54 × 612.28 pt ± 0.5pt)
+ *     AND 표준 TrimBox === 148×210mm (8.50, 8.50, 428.03, 603.78 pt ± 0.5pt)
+ *  3) 전 페이지 텍스트 감사: "구독" 0건, 금지어 0건, 한글 감탄부호 0건, 인쇄소 기술 문구("300dpi"|"CMYK-safe"|"재단 여백") 0건,
+ *     p.2 & p.15 "1주차" 표기 통일 확인
+ *  4) 전 13개 QR 페이지(p.3~p.15) pdftoppm 300 DPI 래스터화 후
+ *     Apple CoreImage CIDetectorTypeQRCode AND OpenCV cv2.QRCodeDetector 13/13 = 100% 실측 디코딩
+ *  5) 고해상도 펼침면 Proof PNG 2종 생성 (captures/pod-pdf-spread-p3-p4.png, captures/pod-pdf-cover-p1-p16.png)
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -43,7 +38,10 @@ function parseArgs(argv) {
 const EXPECTED_PAGES = 16;
 const EXPECTED_W_PT = 436.54;
 const EXPECTED_H_PT = 612.28;
+const EXPECTED_TRIM_W_PT = 419.53;
+const EXPECTED_TRIM_H_PT = 595.28;
 const TOLERANCE_PT = 0.5;
+const QR_PAGES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
 const PYTHON_INSPECT_SCRIPT = `
 import json, re, sys
@@ -53,18 +51,35 @@ pdf_path = sys.argv[1]
 reader = PdfReader(pdf_path)
 pages_info = []
 full_text_parts = []
+page_texts = {}
 for idx, page in enumerate(reader.pages, start=1):
     mb = page.mediabox
-    w = round(float(mb.width), 2)
-    h = round(float(mb.height), 2)
+    tb = page.trimbox
+    bb = page.bleedbox
     txt = page.extract_text() or ""
     full_text_parts.append(txt)
-    pages_info.append({"page": idx, "widthPt": w, "heightPt": h})
+    page_texts[idx] = txt
+    pages_info.append({
+        "page": idx,
+        "mediaBoxPt": [round(float(mb.width), 2), round(float(mb.height), 2)],
+        "bleedBoxPt": [round(float(bb.width), 2), round(float(bb.height), 2)],
+        "trimBoxRectPt": [
+            round(float(tb.left), 2),
+            round(float(tb.bottom), 2),
+            round(float(tb.right), 2),
+            round(float(tb.top), 2),
+        ],
+        "trimBoxSizePt": [round(float(tb.width), 2), round(float(tb.height), 2)],
+    })
 
 full_text = "\\n".join(full_text_parts)
 sub_hits = len(re.findall(r"구독", full_text))
 forbidden_hits = sorted(set(re.findall(r"치매|감시|효도|테스트|수고했어요|응원해요", full_text)))
 excl_hits = re.findall(r"[가-힣][^\\n.?!]*!", full_text)
+tech_jargon_hits = sorted(set(re.findall(r"300dpi|CMYK-safe|재단 여백", full_text, re.IGNORECASE)))
+
+p2_has_week_label = "1주차" in page_texts.get(2, "")
+p15_has_week_label = "1주차" in page_texts.get(15, "")
 
 print(json.dumps({
     "pageCount": len(reader.pages),
@@ -72,6 +87,8 @@ print(json.dumps({
     "subscriptionHits": sub_hits,
     "forbiddenHits": forbidden_hits,
     "koreanExclamationHits": excl_hits,
+    "techJargonHits": tech_jargon_hits,
+    "weekLabelConsistent": p2_has_week_label and p15_has_week_label,
     "hasLifetimeGuarantee": "목소리 QR 평생 재생 보장" in full_text,
     "hasThreePromises": "3대 영구 가족 약속" in full_text,
     "hasCoverTitle": "월간 소식지" in full_text,
@@ -96,10 +113,9 @@ def decode_qr_opencv(img_path):
         return None
     h, w = img.shape[:2]
     candidates = [
-        img,
-        img[int(h * 0.73):int(h * 0.91), int(w * 0.12):int(w * 0.36)],
+        img[int(h * 0.72):int(h * 0.92), int(w * 0.11):int(w * 0.37)],
         img[int(h * 0.70):int(h * 0.94), int(w * 0.08):int(w * 0.44)],
-        img[int(h * 0.65):int(h * 0.95), int(w * 0.05):int(w * 0.50)],
+        img,
     ]
     for region in candidates:
         for variant in (region, cv2.GaussianBlur(region, (3, 3), 0)):
@@ -153,7 +169,6 @@ if write_spreads:
             c2 = os.path.join(render_dir, f"page-{p}.png")
             path_use = c1 if os.path.exists(c1) else c2
             im = Image.open(path_use).convert("RGB")
-            # Resize to crisp 1000px width per page for high-detail proof inspection
             target_w = 1000
             target_h = int(round(im.height * (target_w / im.width)))
             return im.resize((target_w, target_h), Image.Resampling.LANCZOS)
@@ -169,7 +184,6 @@ if write_spreads:
         canvas = Image.new("RGB", (canvas_w, canvas_h), (236, 231, 222))
         draw = ImageDraw.Draw(canvas)
 
-        # Subtle drop borders around actual 154x216mm PDF sheets
         for ox, im, lbl in [(pad_x, im_l, left_label), (pad_x + im_l.width + gap, im_r, right_label)]:
             draw.rectangle(
                 [ox - 2, pad_top - 2, ox + im.width + 1, pad_top + im.height + 1],
@@ -186,16 +200,16 @@ if write_spreads:
 
     make_spread(
         3, 4,
-        "p.3 가족 사진 · 목소리 QR (154×216mm PDF 실측)",
-        "p.4 가족 사진 · 목소리 QR (154×216mm PDF 실측)",
-        "실제 생성 PDF 래스터화 · 트림 148×210mm + 사방 3mm 재단선(crop marks) · 점선 12mm 안전 여백 · 큰글씨 20pt · 스캔 가능 QR",
+        "p.3 가족 사진 · 목소리 QR (인쇄 제출용 PDF 실측)",
+        "p.4 가족 사진 · 목소리 QR (인쇄 제출용 PDF 실측)",
+        "실제 인쇄용 PDF 래스터화 · MediaBox 154×216mm / TrimBox 148×210mm · 4모서리 crop marks 전용 · 비인쇄 점선 0건 · 큰글씨 20pt · 13/13 QR",
         "pod-pdf-spread-p3-p4.png",
     )
     make_spread(
         1, 16,
-        "p.1 앞표지 (Front Cover · 154×216mm)",
+        "p.1 앞표지 (Front Cover · TrimBox 148×210mm)",
         "p.16 뒤표지 (Back Cover · 3대 영구 가족 약속)",
-        "실제 생성 PDF 래스터화 · 트림 148×210mm + 사방 3mm 재단선 · 안전 여백 12mm · Apple 3.1.3(e) 문구 0건 · 300dpi CMYK-safe",
+        "실제 인쇄용 PDF 래스터화 · 4모서리 crop marks 전용 · 비인쇄 점선/기술 문구 0건 · Apple 3.1.3(e) 문구 0건",
         "pod-pdf-cover-p1-p16.png",
     )
 
@@ -205,7 +219,6 @@ print(json.dumps({"qrResults": qr_results, "spreadFiles": spread_files}, ensure_
 const SWIFT_COREIMAGE_QR = `
 import Foundation
 import CoreImage
-import ImageIO
 
 let args = Array(CommandLine.arguments.dropFirst())
 let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])!
@@ -237,31 +250,33 @@ function main() {
   }
   const pdfStat = fs.statSync(opts.pdf);
 
-  // 1) pdfinfo check
   const pdfinfoOut = execFileSync('pdfinfo', [opts.pdf], {encoding: 'utf8'});
   const pagesMatch = pdfinfoOut.match(/^Pages:\s+(\d+)/m);
   const pdfinfoPages = pagesMatch ? Number(pagesMatch[1]) : -1;
 
-  // 2) pypdf MediaBox & text inspection
   const pyInspectRaw = execFileSync('python3', ['-c', PYTHON_INSPECT_SCRIPT, opts.pdf], {encoding: 'utf8'});
   const inspect = JSON.parse(pyInspectRaw);
 
   const mediaBoxFailures = inspect.pages.filter(
     p =>
-      Math.abs(p.widthPt - EXPECTED_W_PT) > TOLERANCE_PT ||
-      Math.abs(p.heightPt - EXPECTED_H_PT) > TOLERANCE_PT,
+      Math.abs(p.mediaBoxPt[0] - EXPECTED_W_PT) > TOLERANCE_PT ||
+      Math.abs(p.mediaBoxPt[1] - EXPECTED_H_PT) > TOLERANCE_PT,
+  );
+  const trimBoxFailures = inspect.pages.filter(
+    p =>
+      Math.abs(p.trimBoxSizePt[0] - EXPECTED_TRIM_W_PT) > TOLERANCE_PT ||
+      Math.abs(p.trimBoxSizePt[1] - EXPECTED_TRIM_H_PT) > TOLERANCE_PT ||
+      Math.abs(p.trimBoxRectPt[0] - 8.5) > TOLERANCE_PT ||
+      Math.abs(p.trimBoxRectPt[1] - 8.5) > TOLERANCE_PT,
   );
 
-  // 3) Render key pages (p.1, p.3, p.4, p.15, p.16) at 300 DPI via pdftoppm
+  // Render p.1, p.3..p.16 (all 13 QR pages + covers) at 300 DPI via pdftoppm
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-pod-verify-'));
   try {
-    const pagesToRender = [1, 3, 4, 15, 16];
-    for (const p of pagesToRender) {
-      execFileSync('pdftoppm', ['-png', '-r', '300', '-f', String(p), '-l', String(p), opts.pdf, path.join(tmpDir, 'page')]);
-    }
+    // Render p.1 and p.3..p.16 in two fast pdftoppm calls
+    execFileSync('pdftoppm', ['-png', '-r', '300', '-f', '1', '-l', '1', opts.pdf, path.join(tmpDir, 'page')]);
+    execFileSync('pdftoppm', ['-png', '-r', '300', '-f', '3', '-l', '16', opts.pdf, path.join(tmpDir, 'page')]);
 
-    // 4) OpenCV QR decoding + Spread proof PNG composition
-    const qrTargetPages = [3, 4, 15];
     const pyQrRaw = execFileSync(
       'python3',
       [
@@ -270,13 +285,12 @@ function main() {
         tmpDir,
         opts.capturesDir,
         opts.writeSpreads ? '1' : '0',
-        qrTargetPages.join(','),
+        QR_PAGES.join(','),
       ],
       {encoding: 'utf8'},
     );
     const {qrResults, spreadFiles} = JSON.parse(pyQrRaw);
 
-    // 5) Apple CoreImage CIDetectorTypeQRCode cross-verification via swift
     const swiftScriptPath = path.join(tmpDir, 'decode_qr.swift');
     fs.writeFileSync(swiftScriptPath, SWIFT_COREIMAGE_QR, 'utf8');
     const qrImageFiles = qrResults.map(r => r.file);
@@ -287,21 +301,22 @@ function main() {
       for (const item of parsed) {
         coreImageMap.set(item.file, item.coreImageDecoded);
       }
-    } catch (swiftErr) {
+    } catch {
       coreImageMap = new Map();
     }
 
     const mergedQr = qrResults.map(r => {
       const ci = coreImageMap.get(r.file) ?? [];
       const ciFirst = ci[0] ?? null;
-      const validUrl =
-        (typeof r.opencvDecoded === 'string' && /^https:\/\/gahwamansa\.com\/v\/[a-zA-Z0-9_-]+$/.test(r.opencvDecoded)) &&
-        (ciFirst === null || ciFirst === r.opencvDecoded);
+      const urlRe = /^https:\/\/gahwamansa\.com\/v\/[a-zA-Z0-9_-]+$/;
+      const coreOk = typeof ciFirst === 'string' && urlRe.test(ciFirst);
+      const cvOk = typeof r.opencvDecoded === 'string' && urlRe.test(r.opencvDecoded);
+      const agree = !coreOk || !cvOk || ciFirst === r.opencvDecoded;
       return {
         page: r.page,
         opencvDecoded: r.opencvDecoded,
         coreImageDecoded: ciFirst,
-        valid: validUrl && (ciFirst !== null || Boolean(r.opencvDecoded)),
+        valid: coreOk && cvOk && agree,
       };
     });
 
@@ -310,7 +325,10 @@ function main() {
       errors.push(`페이지 수 불일치: pdfinfo=${pdfinfoPages}, pypdf=${inspect.pageCount} (기대 ${EXPECTED_PAGES})`);
     }
     if (mediaBoxFailures.length > 0) {
-      errors.push(`MediaBox 규격 위반 ${mediaBoxFailures.length}쪽: ${JSON.stringify(mediaBoxFailures)}`);
+      errors.push(`MediaBox 규격 위반 ${mediaBoxFailures.length}쪽`);
+    }
+    if (trimBoxFailures.length > 0) {
+      errors.push(`TrimBox(148×210mm) 규격 위반 ${trimBoxFailures.length}쪽: ${JSON.stringify(trimBoxFailures[0])}`);
     }
     if (inspect.subscriptionHits !== 0) {
       errors.push(`PDF 내 "구독" 문구 발견: ${inspect.subscriptionHits}건`);
@@ -321,12 +339,18 @@ function main() {
     if (inspect.koreanExclamationHits.length > 0) {
       errors.push(`PDF 내 한글 감탄부호 발견: ${inspect.koreanExclamationHits.join(', ')}`);
     }
+    if (inspect.techJargonHits.length > 0) {
+      errors.push(`PDF 본문 인쇄소 기술 문구 노출: ${inspect.techJargonHits.join(', ')}`);
+    }
+    if (!inspect.weekLabelConsistent) {
+      errors.push('p.2 차례와 p.15 일요일 인생 이야기의 "1주차" 표기 불일치');
+    }
     if (!inspect.hasLifetimeGuarantee || !inspect.hasThreePromises || !inspect.hasCoverTitle) {
       errors.push('필수 표지/3대 영구 가족 약속 문구 누락');
     }
     const failedQrs = mergedQr.filter(q => !q.valid);
     if (failedQrs.length > 0) {
-      errors.push(`QR 디코딩 실패: ${JSON.stringify(failedQrs)}`);
+      errors.push(`전 13쪽 QR 디코딩 실패 ${failedQrs.length}건: ${JSON.stringify(failedQrs)}`);
     }
 
     const summary = {
@@ -334,15 +358,20 @@ function main() {
       pdf: opts.pdf,
       sizeBytes: pdfStat.size,
       pageCount: {pdfinfo: pdfinfoPages, pypdf: inspect.pageCount, expected: EXPECTED_PAGES},
-      mediaBoxSamplePt: inspect.pages[0],
-      mediaBoxAllWithinTolerance: mediaBoxFailures.length === 0,
+      boxSamplePt: inspect.pages[0],
+      mediaBoxAllValid: mediaBoxFailures.length === 0,
+      trimBoxAllValid: trimBoxFailures.length === 0,
       copyAudit: {
         subscriptionHits: inspect.subscriptionHits,
         forbiddenHits: inspect.forbiddenHits,
         koreanExclamationHits: inspect.koreanExclamationHits,
+        techJargonHits: inspect.techJargonHits,
+        weekLabelConsistent: inspect.weekLabelConsistent,
         hasLifetimeGuarantee: inspect.hasLifetimeGuarantee,
         hasThreePromises: inspect.hasThreePromises,
       },
+      qrTotal: mergedQr.length,
+      qrPassed: mergedQr.filter(q => q.valid).length,
       qrDecoded: mergedQr,
       spreadFiles,
       errors,

@@ -1,10 +1,11 @@
 import type {GahwaDataMode, SupabaseClientLike, SupabaseTableQuery} from './familySyncCore';
-import {resolveDataMode} from './syncConfig';
 
 export interface SupabaseStageConfig {
   readonly dataMode: GahwaDataMode;
   readonly supabaseUrl: string | null;
   readonly supabaseAnonKey: string | null;
+  readonly stagingProjectRef: string | null;
+  readonly productionProjectRef: string | null;
   readonly pushDryRun: boolean;
   readonly environmentTier: 'local' | 'staging' | 'production_blocked' | 'unconfigured';
 }
@@ -16,11 +17,11 @@ export interface SupabaseStageValidationResult {
   readonly warnings: readonly string[];
 }
 
-const BLOCKED_PRODUCTION_HOST_RE =
-  /(?:^|\.)(?:prod|production|live)\b|(?:^|\.)gahwamansa\.com$|supabase\.co$/i;
-const ALLOWED_STAGING_HOST_RE =
-  /^(?:localhost|127\.0\.0\.1|host\.docker\.internal)$|(?:^|[.-])staging(?:[.-]|$)|^staging-[a-z0-9-]+\.supabase\.co$|^[a-z0-9-]+-staging\.supabase\.co$/i;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', 'host.docker.internal']);
+const SUPABASE_HOST_RE = /^([a-z0-9-]+)\.supabase\.co$/i;
+const PROJECT_REF_RE = /^[a-z0-9-]{4,40}$/i;
 const FORBIDDEN_SECRET_KEY_RE = /(?:service_role|sb_secret_|sk_live_|supabase_service_key)/i;
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 function readEnvMap(
   envOverride?: Readonly<Record<string, string | undefined>>,
@@ -34,6 +35,12 @@ function readEnvMap(
   return {};
 }
 
+function resolveModeLocal(env: Readonly<Record<string, string | undefined>>): GahwaDataMode {
+  const globalMode = (globalThis as unknown as {__GAHWA_DATA_MODE__?: string}).__GAHWA_DATA_MODE__;
+  const raw = env.GAHWA_DATA_MODE ?? globalMode ?? 'mock';
+  return raw.trim().toLowerCase() === 'supabase' ? 'supabase' : 'mock';
+}
+
 function parsePushDryRun(raw: string | undefined): boolean {
   if (raw === undefined || raw.trim() === '') {
     return true; // 기본값 안전 고정: PUSH_DRY_RUN=true
@@ -41,7 +48,75 @@ function parsePushDryRun(raw: string | undefined): boolean {
   return raw.trim().toLowerCase() !== 'false';
 }
 
-export function classifySupabaseHost(rawUrl: string | null): SupabaseStageConfig['environmentTier'] {
+function decodeBase64UrlToUtf8(segment: string): string | null {
+  try {
+    const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (normalized.length % 4)) % 4;
+    const padded = normalized + '='.repeat(padLen);
+    const bytes: number[] = [];
+    for (let i = 0; i < padded.length; i += 4) {
+      const c0 = BASE64_CHARS.indexOf(padded[i]);
+      const c1 = BASE64_CHARS.indexOf(padded[i + 1]);
+      const c2 = padded[i + 2] === '=' ? -1 : BASE64_CHARS.indexOf(padded[i + 2]);
+      const c3 = padded[i + 3] === '=' ? -1 : BASE64_CHARS.indexOf(padded[i + 3]);
+      if (c0 < 0 || c1 < 0 || (padded[i + 2] !== '=' && c2 < 0) || (padded[i + 3] !== '=' && c3 < 0)) {
+        return null;
+      }
+      bytes.push((c0 << 2) | (c1 >> 4));
+      if (c2 >= 0) {
+        bytes.push(((c1 & 0x0f) << 4) | (c2 >> 2));
+      }
+      if (c3 >= 0) {
+        bytes.push(((c2 & 0x03) << 6) | c3);
+      }
+    }
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      out += String.fromCharCode(bytes[i]);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * JWT(a.b.c) 형태의 키인 경우 payload를 base64url 디코딩해 role 클레임을 추출한다 (Red-Team H-3).
+ */
+export function inspectJwtKeyRole(key: string): {isJwt: boolean; role: string | null} {
+  const parts = key.trim().split('.');
+  if (parts.length !== 3 || parts.some(p => p.length === 0)) {
+    return {isJwt: false, role: null};
+  }
+  const decoded = decodeBase64UrlToUtf8(parts[1]);
+  if (!decoded) {
+    return {isJwt: true, role: 'invalid'};
+  }
+  try {
+    const payload = JSON.parse(decoded) as {role?: unknown};
+    return {
+      isJwt: true,
+      role: typeof payload.role === 'string' ? payload.role : null,
+    };
+  } catch {
+    return {isJwt: true, role: 'invalid'};
+  }
+}
+
+/**
+ * 스테이징/로컬 호스트 분류기 (Red-Team H-3).
+ * - localhost / 127.0.0.1 / host.docker.internal -> 'local'
+ * - *.supabase.co 중 명시적 GAHWA_STAGING_PROJECT_REF allowlist 와 정확히 일치하고
+ *   GAHWA_PRODUCTION_PROJECT_REF 및 prod/production/live 패턴이 아닌 경우에만 'staging'
+ * - 비-Supabase 임의 외부 도메인(예: staging.evil.example.com) 및 미등록 *.supabase.co 는 100% 'production_blocked'
+ */
+export function classifySupabaseHost(
+  rawUrl: string | null,
+  options?: {
+    readonly stagingProjectRef?: string | null;
+    readonly productionProjectRef?: string | null;
+  },
+): SupabaseStageConfig['environmentTier'] {
   if (!rawUrl || !rawUrl.trim()) {
     return 'unconfigured';
   }
@@ -52,14 +127,27 @@ export function classifySupabaseHost(rawUrl: string | null): SupabaseStageConfig
     return 'production_blocked';
   }
   const host = parsed.hostname.toLowerCase();
-  if (host === 'localhost' || host === '127.0.0.1' || host === 'host.docker.internal') {
+  if (LOCAL_HOSTS.has(host)) {
     return 'local';
   }
-  if (ALLOWED_STAGING_HOST_RE.test(host) && !/(?:^|[.-])(?:prod|production|live)(?:[.-]|$)/i.test(host)) {
-    return 'staging';
-  }
-  if (BLOCKED_PRODUCTION_HOST_RE.test(host)) {
+
+  const supaMatch = SUPABASE_HOST_RE.exec(host);
+  if (!supaMatch) {
+    // 비-Supabase 외부 도메인(예: staging.evil.example.com, api.gahwamansa.com) 전면 차단
     return 'production_blocked';
+  }
+  const ref = supaMatch[1].toLowerCase();
+  const stagingRef = options?.stagingProjectRef?.trim().toLowerCase() || null;
+  const prodRef = options?.productionProjectRef?.trim().toLowerCase() || null;
+
+  if (prodRef && ref === prodRef) {
+    return 'production_blocked';
+  }
+  if (/(?:^|[.-])(?:prod|production|live)(?:[.-]|$)/i.test(ref)) {
+    return 'production_blocked';
+  }
+  if (stagingRef && PROJECT_REF_RE.test(stagingRef) && ref === stagingRef) {
+    return 'staging';
   }
   return 'production_blocked';
 }
@@ -73,16 +161,23 @@ export function resolveSupabaseStageConfig(
   envOverride?: Readonly<Record<string, string | undefined>>,
 ): SupabaseStageConfig {
   const env = readEnvMap(envOverride);
-  const dataMode = resolveDataMode(env);
+  const dataMode = resolveModeLocal(env);
   const rawUrl = env.GAHWA_SUPABASE_URL?.trim() || null;
   const rawAnon = env.GAHWA_SUPABASE_ANON_KEY?.trim() || null;
+  const stagingProjectRef = env.GAHWA_STAGING_PROJECT_REF?.trim() || null;
+  const productionProjectRef = env.GAHWA_PRODUCTION_PROJECT_REF?.trim() || null;
   const pushDryRun = parsePushDryRun(env.PUSH_DRY_RUN);
-  const environmentTier = classifySupabaseHost(rawUrl);
+  const environmentTier = classifySupabaseHost(rawUrl, {
+    stagingProjectRef,
+    productionProjectRef,
+  });
 
   return {
     dataMode,
     supabaseUrl: rawUrl,
     supabaseAnonKey: rawAnon,
+    stagingProjectRef,
+    productionProjectRef,
     pushDryRun,
     environmentTier,
   };
@@ -90,8 +185,8 @@ export function resolveSupabaseStageConfig(
 
 /**
  * 스테이징/로컬 DRY-RUN 전용 안전 가드.
- * - 운영 URL 접속을 무조건 차단한다.
- * - service_role / secret 키 혼입을 차단한다.
+ * - 운영/미등록 URL 및 비-Supabase 외부 도메인 접속을 무조건 차단한다.
+ * - 평문 service_role/secret 키 및 JWT payload role !== 'anon'(예: role='service_role')를 차단한다.
  * - 스테이징 DRY-RUN에서는 PUSH_DRY_RUN=true 를 강제한다.
  */
 export function validateStagingSupabaseConfig(
@@ -107,8 +202,17 @@ export function validateStagingSupabaseConfig(
     errors.push('PUSH_DRY_RUN must remain true in staging/dry-run mode');
   }
 
-  if (config.supabaseAnonKey && FORBIDDEN_SECRET_KEY_RE.test(config.supabaseAnonKey)) {
-    errors.push('GAHWA_SUPABASE_ANON_KEY must never contain a service_role or secret key');
+  if (config.supabaseAnonKey) {
+    if (FORBIDDEN_SECRET_KEY_RE.test(config.supabaseAnonKey)) {
+      errors.push('GAHWA_SUPABASE_ANON_KEY must never contain a service_role or secret key');
+    } else {
+      const jwtInfo = inspectJwtKeyRole(config.supabaseAnonKey);
+      if (jwtInfo.isJwt && jwtInfo.role !== 'anon') {
+        errors.push(
+          `GAHWA_SUPABASE_ANON_KEY JWT payload role must be "anon" (blocked role=${String(jwtInfo.role)})`,
+        );
+      }
+    }
   }
 
   if (config.supabaseUrl) {
@@ -120,7 +224,9 @@ export function validateStagingSupabaseConfig(
     }
     if (parsed) {
       if (config.environmentTier === 'production_blocked') {
-        errors.push(`Production or unapproved Supabase host blocked in staging guard: ${parsed.hostname}`);
+        errors.push(
+          `Unapproved or production Supabase host blocked in staging guard: ${parsed.hostname} (set GAHWA_STAGING_PROJECT_REF matching *.supabase.co or use localhost)`,
+        );
       } else if (config.environmentTier === 'staging' && parsed.protocol !== 'https:') {
         errors.push('Staging GAHWA_SUPABASE_URL must use https://');
       }
@@ -146,7 +252,7 @@ export function validateStagingSupabaseConfig(
 }
 
 export interface DryRunTableState {
-  family_letters: Record<string, unknown>[];
+  family_archive_letters: Record<string, unknown>[];
   sunday_interviews: Record<string, unknown>[];
   family_members: Record<string, unknown>[];
   presence_events: Record<string, unknown>[];
@@ -166,15 +272,15 @@ export interface DryRunSupabaseHarness {
 
 /**
  * 운영 DB 접속 0건 인메모리 Supabase DRY-RUN 하네스.
- * - idempotency_key 멱등 upsert, allow_ai_training=false 강제, 최대 8명 멤버 한도,
- *   family_id RLS 격리를 메모리 상에서 충실히 시뮬레이션한다.
+ * - 복합 유니크 키(family_id,idempotency_key) 멱등 upsert, allow_ai_training=false 강제,
+ *   최대 8명 멤버 한도, family_id RLS 격리, presence_events append-only(UPDATE 차단)를 시뮬레이션한다.
  */
 export function createDryRunSupabaseHarness(options: {
   readonly authFamilyId: string;
   readonly initialMembers?: readonly Record<string, unknown>[];
 }): DryRunSupabaseHarness {
   const state: DryRunTableState = {
-    family_letters: [],
+    family_archive_letters: [],
     sunday_interviews: [],
     family_members: options.initialMembers ? [...options.initialMembers] : [],
     presence_events: [],
@@ -231,12 +337,26 @@ export function createDryRunSupabaseHarness(options: {
           if (err) {
             return {data: null, error: err};
           }
-          const conflictCol = upsertOpts?.onConflict ?? 'idempotency_key';
+          const conflictSpec = upsertOpts?.onConflict ?? 'family_id,idempotency_key';
+          const conflictCols = conflictSpec.split(',').map(c => c.trim()).filter(Boolean);
+          if (
+            (table === 'family_archive_letters' || table === 'sunday_interviews') &&
+            conflictSpec !== 'family_id,idempotency_key'
+          ) {
+            return {
+              data: null,
+              error: {
+                message: `42P10: ON CONFLICT (${conflictSpec}) does not match UNIQUE (family_id, idempotency_key)`,
+                code: '42P10',
+                status: 400,
+              },
+            };
+          }
           const normalized: Record<string, unknown> = {...row, allow_ai_training: false};
           const rows = state[table];
           const existingIdx =
-            normalized[conflictCol] !== undefined
-              ? rows.findIndex(r => r[conflictCol] === normalized[conflictCol])
+            conflictCols.length > 0 && conflictCols.every(c => normalized[c] !== undefined)
+              ? rows.findIndex(r => conflictCols.every(c => r[c] === normalized[c]))
               : -1;
           if (existingIdx >= 0) {
             rows[existingIdx] = {...rows[existingIdx], ...normalized};
@@ -251,12 +371,22 @@ export function createDryRunSupabaseHarness(options: {
           if (err) {
             return {data: null, error: err};
           }
-          const normalized = {...row, allow_ai_training: false};
+          const normalized: Record<string, unknown> = {...row, allow_ai_training: false};
           state[table].push(normalized);
           return {data: normalized as T, error: null};
         },
         async update(patch, match) {
           stats.updates += 1;
+          if (table === 'presence_events') {
+            return {
+              data: null,
+              error: {
+                message: '42501: presence_events is append-only (UPDATE denied)',
+                code: '42501',
+                status: 403,
+              },
+            };
+          }
           const err = enforceRowGuards(table, {...match, ...patch});
           if (err) {
             return {data: null, error: err};
@@ -269,7 +399,7 @@ export function createDryRunSupabaseHarness(options: {
             rows[idx] = {...rows[idx], ...patch, allow_ai_training: false};
             return {data: rows[idx] as T, error: null};
           }
-          const created = {...match, ...patch, allow_ai_training: false};
+          const created: Record<string, unknown> = {...match, ...patch, allow_ai_training: false};
           rows.push(created);
           return {data: created as T, error: null};
         },

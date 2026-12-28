@@ -222,7 +222,7 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
       {label: '표지 · 우리 집 이달의 사진', pageRange: '1쪽'},
       {label: '차례와 가족 참여자 명단', pageRange: '2쪽'},
       {label: `가족 사진과 목소리 편지 (${boundedPhotos.length}장)`, pageRange: '3~14쪽'},
-      {label: `이달의 일요일 인생 이야기 · ${input.sundayHighlight.week}주`, pageRange: '15쪽'},
+      {label: `이달의 일요일 인생 이야기 · ${input.sundayHighlight.week}주차`, pageRange: '15쪽'},
       {label: '3대 영구 가족 약속', pageRange: '16쪽'},
     ],
     participants,

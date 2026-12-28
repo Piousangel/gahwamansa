@@ -1,6 +1,7 @@
 import {
   createFamilySyncCore,
   fnv1a32Hex,
+  mapFamilyMemberRow,
   type FamilySyncAdapter,
   type GahwaDataMode,
   type MediaOutboxSender,
@@ -8,8 +9,12 @@ import {
   type SupabaseClientLike,
 } from './familySyncCore';
 import type {KeyValueStore} from './kvStore';
+import {
+  resolveSupabaseStageConfig,
+  validateStagingSupabaseConfig,
+} from './supabaseStageConfig';
 
-export {fnv1a32Hex};
+export {fnv1a32Hex, mapFamilyMemberRow, resolveSupabaseStageConfig, validateStagingSupabaseConfig};
 export type {FamilySyncAdapter, GahwaDataMode, MediaOutboxSender};
 
 export interface CreateFamilySyncAdapterOptions {
@@ -21,6 +26,7 @@ export interface CreateFamilySyncAdapterOptions {
   readonly offline?: boolean;
   readonly storage?: KeyValueStore;
   readonly storageKey?: string;
+  readonly enforceStagingGuard?: boolean;
 }
 
 /**
@@ -30,19 +36,26 @@ export interface CreateFamilySyncAdapterOptions {
 export function resolveDataMode(
   envOverride?: Readonly<Record<string, string | undefined>>,
 ): GahwaDataMode {
-  const procEnv =
-    typeof process !== 'undefined' && process && typeof process.env === 'object'
-      ? (process.env as Record<string, string | undefined>)
-      : undefined;
-  const globalMode = (globalThis as unknown as {__GAHWA_DATA_MODE__?: string}).__GAHWA_DATA_MODE__;
-  const raw = envOverride?.GAHWA_DATA_MODE ?? procEnv?.GAHWA_DATA_MODE ?? globalMode ?? 'mock';
-  return raw.trim().toLowerCase() === 'supabase' ? 'supabase' : 'mock';
+  return resolveSupabaseStageConfig(envOverride).dataMode;
 }
 
 export function createFamilySyncAdapter(
   options: CreateFamilySyncAdapterOptions = {},
 ): FamilySyncAdapter {
-  const mode = options.modeOverride ?? resolveDataMode(options.env);
+  const stageConfig = resolveSupabaseStageConfig(options.env);
+  const mode = options.modeOverride ?? stageConfig.dataMode;
+
+  // Red-Team M-4: supabase 런타임 모드에서 URL/키 환경변수가 주어지거나 가드 강제 시 스테이징 안전 가드를 실제 실행한다.
+  if (
+    mode === 'supabase' &&
+    (options.enforceStagingGuard || stageConfig.supabaseUrl || stageConfig.supabaseAnonKey)
+  ) {
+    const check = validateStagingSupabaseConfig(options.env);
+    if (!check.ok) {
+      throw new Error(`Staging Supabase guard blocked initialization: ${check.errors.join('; ')}`);
+    }
+  }
+
   return createFamilySyncCore({
     mode,
     client: options.client,

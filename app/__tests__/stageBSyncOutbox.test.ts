@@ -17,7 +17,7 @@ function createMockSupabaseClient(options?: {
   let remainingFailures = options?.failFirstCalls ?? 0;
 
   const tables: Record<string, Record<string, unknown>[]> = {
-    family_letters: [],
+    family_archive_letters: [],
     sunday_interviews: [],
     family_members: [
       {id: 'm-1', familyId: 'fam-1', name: '수진', roleLabel: '큰딸', statusText: '오늘 차례', sentCountThisWeek: 1},
@@ -26,7 +26,7 @@ function createMockSupabaseClient(options?: {
   };
 
   const client: SupabaseClientLike = {
-    from<T = Record<string, unknown>>(table: 'family_letters' | 'sunday_interviews' | 'family_members' | 'presence_events'): SupabaseTableQuery<T> {
+    from<T = Record<string, unknown>>(table: 'family_archive_letters' | 'sunday_interviews' | 'family_members' | 'presence_events'): SupabaseTableQuery<T> {
       return {
         async select() {
           calls.push({table, op: 'select', payload: null});
@@ -125,7 +125,7 @@ describe('Stage B 단일 환경변수 스위치(MOCK <-> SUPABASE) & 멱등성 �
     const syncedFlush = await adapter.flushOutbox(clock);
     expect(syncedFlush).toEqual({synced: 1, retried: 0, failed: 0, remaining: 0});
     expect(adapter.getOutboxEntries()[0].state).toBe('synced');
-    expect(tables.family_letters).toHaveLength(1);
+    expect(tables.family_archive_letters).toHaveLength(1);
 
     // 4) 동일 idempotencyKey 재요청 -> 중복 삽입 0건, 원격 추가 호출 0건
     const callCountBefore = calls.length;
@@ -140,7 +140,7 @@ describe('Stage B 단일 환경변수 스위치(MOCK <-> SUPABASE) & 멱등성 �
     });
     expect(duplicate.status).toBe('synced');
     expect(calls.length).toBe(callCountBefore);
-    expect(tables.family_letters).toHaveLength(1);
+    expect(tables.family_archive_letters).toHaveLength(1);
   });
 
   test('Supabase 모드 4개 테이블 CRUD + RLS 가드 차단 + 5xx 백오프 재시도 + 바이너리 MediaOutbox 통합', async () => {
@@ -291,7 +291,7 @@ describe('Stage B 단일 환경변수 스위치(MOCK <-> SUPABASE) & 멱등성 �
     clock += OUTBOX_BACKOFF_MS[0] + 50;
     const flushed = await afterRestart.flushOutbox(clock);
     expect(flushed).toEqual({synced: 1, retried: 0, failed: 0, remaining: 0});
-    expect(tables.family_letters).toHaveLength(1);
+    expect(tables.family_archive_letters).toHaveLength(1);
     expect(afterRestart.getSnapshot().letters[0].photo).toEqual({uri: 'file:///cache/picked-family.jpg'});
   });
 });
