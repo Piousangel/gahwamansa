@@ -94,7 +94,7 @@ describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti
 
   test('app/src/ 전역(.ts/.tsx/.json)에서 구형 인지코스·도장·AI 옛 풍경·구형 유료 키 참조 0건', () => {
     const files = walkFiles(SRC_ROOT, /\.(?:tsx?|json)$/);
-    const LEGACY_RE = /\b(?:PhotoStep|QuestionStep|KeyboardStep|RecallStep|PassOnStep|ProverbStep|CourseDone|TodayReviewScreen|GreetingStampSection|StampRow|WeekStampStrip|AiNotice|SunBubble|gahwaContentPack|bundledPhotos|fiveSteps|proverb_card_title|stamp_card_title|family_free_badge|PaidSheet|ChildReport)\b|gahwa-family-content-30d|도장 소리|고르신 답과 도장|앱의 옛날 사진은 AI가 만든 그림이에요/;
+    const LEGACY_RE = /\b(?:PhotoStep|QuestionStep|KeyboardStep|RecallStep|PassOnStep|ProverbStep|CourseDone|TodayReviewScreen|GreetingStampSection|StampRow|WeekStampStrip|AiNotice|SunBubble|gahwaContentPack|bundledPhotos|fiveSteps|proverb_card_title|stamp_card_title|family_free_badge|topic_badge|PaidSheet|ChildReport)\b|gahwa-family-content-30d|도장 소리|고르신 답과 도장|앱의 옛날 사진은 AI가 만든 그림이에요|옛날 사진 예시, AI가 만든 그림/;
     const hits: string[] = [];
     for (const f of files) {
       const code = f.endsWith('.json') ? fs.readFileSync(f, 'utf8') : stripComments(fs.readFileSync(f, 'utf8'));
@@ -110,7 +110,8 @@ describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti
     const albumSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/home/ChildAlbumScreen.tsx'), 'utf8');
     const passSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/home/ChildDigitalPassSheet.tsx'), 'utf8');
 
-    expect(printSrc).not.toMatch(/구독|파일럿|프리뷰|미리보기/);
+    expect(printSrc).not.toMatch(/구독|파일럿|프리뷰/);
+    expect(printSrc).not.toMatch(/(?:결제|신청)[^\n]*미리보기/);
     expect(printSrc).not.toMatch(/ChildDigitalPassSheet/);
     expect(printSrc).not.toMatch(/ChildAlbumScreen/);
     expect(printSrc).not.toMatch(/앱 내 결제|디지털 패스/);

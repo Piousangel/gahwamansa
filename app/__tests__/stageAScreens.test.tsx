@@ -151,7 +151,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(onOpenWeek).toHaveBeenCalledWith(1);
   });
 
-  test('5. 자녀 6단 경량 홈: 정직 안부, quiet_48h 데이터 분기(예시 토글 0건), 설정 진입, 바로 보내는 안부', () => {
+  test('5. 자녀 6단 경량 홈: 정직 안부, quiet_48h 데이터 분기(예시 토글 0건), 설정 진입, 10초 오타 교정 시트 연동', async () => {
     const onOpenSettings = jest.fn();
     const activeView = render(<ChildHome showStandaloneTabs onOpenSettings={onOpenSettings} />);
 
@@ -164,12 +164,18 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
 
     fireEvent.press(activeView.getByTestId('child-home-dialect-toggle'));
-    expect(activeView.getByTestId('child-home-dialect-editor')).toBeTruthy();
-    fireEvent.press(activeView.getByTestId('child-home-dialect-save'));
-    expect(activeView.getByText('원고 다듬기 완료')).toBeTruthy();
+    expect(activeView.getByTestId('child-dialect-polish-sheet')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(activeView.getByTestId('dialect-polish-save-btn'));
+    });
+    expect(activeView.getByTestId('dialect-polish-saved-notice')).toBeTruthy();
+    fireEvent.press(activeView.getByTestId('dialect-polish-close'));
+    expect(activeView.getByText('일요일 이야기 1주 · 원고 다듬기 완료')).toBeTruthy();
 
     fireEvent.press(activeView.getByTestId('child-home-mission-lunch_table'));
-    fireEvent.press(activeView.getByTestId('child-home-submit-btn'));
+    await act(async () => {
+      fireEvent.press(activeView.getByTestId('child-home-submit-btn'));
+    });
     expect(activeView.getByTestId('child-home-sent-notice')).toBeTruthy();
 
     const quietView = render(<ChildHome presenceState="quiet_48h" />);
@@ -203,7 +209,8 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(printStore.getByText('첫 권 ₩2,900')).toBeTruthy();
     expect(printStore.getByText('현재 12/52편 기록됨 (12편부터 미니 양장본 제작 가능)')).toBeTruthy();
     expect(printStore.getByTestId('print-book-count').props.children).toBe('2권');
-    expect(printStore.queryByText(/구독|파일럿|프리뷰|미리보기/)).toBeNull();
+    expect(printStore.queryByText(/구독|파일럿|프리뷰/)).toBeNull();
+    expect(printStore.getByTestId('print-open-spread-preview')).toBeTruthy();
 
     fireEvent.press(printStore.getByTestId('print-book-plus'));
     expect(printStore.getByTestId('print-book-count').props.children).toBe('3권');

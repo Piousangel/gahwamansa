@@ -32,12 +32,12 @@ class GahwaFamilyWidgetProvider : AppWidgetProvider() {
   }
 
   companion object {
-    private const val PREFS_NAME = "gahwa_family_widget_prefs"
-    private const val KEY_SENDER = "sender_label"
-    private const val KEY_CAPTION = "caption"
-    private const val KEY_DATE = "date_label"
-    private const val KEY_HAS_VOICE = "has_voice"
-    private const val KEY_PHOTO_URI = "photo_uri"
+    const val PREFS_NAME = "gahwa_family_widget_prefs"
+    const val KEY_SENDER = "sender_label"
+    const val KEY_CAPTION = "caption"
+    const val KEY_DATE = "date_label"
+    const val KEY_HAS_VOICE = "has_voice"
+    const val KEY_PHOTO_URI = "photo_uri"
 
     fun saveSnapshotAndRefresh(
       context: Context,
@@ -120,11 +120,11 @@ class GahwaFamilyWidgetProvider : AppWidgetProvider() {
       )
 
       val bitmap = decodeSafeThumbnail(photoUri)
+      views.setViewVisibility(R.id.widget_photo, View.VISIBLE)
       if (bitmap != null) {
-        views.setViewVisibility(R.id.widget_photo, View.VISIBLE)
         views.setImageViewBitmap(R.id.widget_photo, bitmap)
       } else {
-        views.setViewVisibility(R.id.widget_photo, View.GONE)
+        views.setImageViewResource(R.id.widget_photo, R.drawable.widget_photo_placeholder)
       }
 
       val openIntent =

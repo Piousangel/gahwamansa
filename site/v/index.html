@@ -8,10 +8,10 @@
   <style>
     :root {
       --paper: #FAF7F2;
-      --paper-soft: #F2EBE0;
+      --paper-soft: #F3ECE2;
       --card: #FFFDF9;
-      --border: #DFD5C5;
-      --border-strong: #BFAEA0;
+      --border: #E5DDD0;
+      --border-strong: #C5B7A6;
       --ink-primary: #2B1E14;
       --ink-walnut: #3D2614;
       --ink-muted: #483728;
@@ -45,10 +45,10 @@
     .page {
       max-width: 440px;
       margin: 0 auto;
-      padding: 18px 18px 32px;
+      padding: 20px 20px 36px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
     }
 
     .topbar {
@@ -57,6 +57,8 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
     }
 
     .brand {
@@ -374,6 +376,12 @@
         }
         try {
           audioCtx = new AudioCtor();
+          var clarityFilter = audioCtx.createBiquadFilter();
+          clarityFilter.type = 'peaking';
+          clarityFilter.frequency.value = 3000;
+          clarityFilter.Q.value = 1.1;
+          clarityFilter.gain.value = slowMode ? 4 : 0;
+          clarityFilter.connect(audioCtx.destination);
           var notes = [293.66, 329.63, 392.0, 329.63, 293.66];
           var step = slowMode ? 0.55 : 0.44;
           var now = audioCtx.currentTime;
@@ -386,7 +394,7 @@
             gain.gain.exponentialRampToValueAtTime(0.08, now + idx * step + 0.08);
             gain.gain.exponentialRampToValueAtTime(0.001, now + (idx + 1) * step - 0.04);
             osc.connect(gain);
-            gain.connect(audioCtx.destination);
+            gain.connect(clarityFilter);
             osc.start(now + idx * step);
             osc.stop(now + (idx + 1) * step);
           });

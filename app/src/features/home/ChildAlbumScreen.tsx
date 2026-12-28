@@ -1,13 +1,11 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {
-  STAGE_A_LIVING_FRAME_ENTRIES,
-  STAGE_A_SUNDAY_ARCHIVE,
-} from '../../data/stageADemoData';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import {
   StageAButton,
   StageACard,
+  StageADivider,
   StageAPhoto,
   StageAScreen,
   StageATabBar,
@@ -18,6 +16,8 @@ import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
 
 export interface ChildAlbumScreenProps {
   readonly showStandaloneTabs?: boolean;
+  readonly initialPassOpen?: boolean;
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onOpenSettings?: () => void;
   readonly onOpenTerms?: () => void;
@@ -26,17 +26,26 @@ export interface ChildAlbumScreenProps {
 
 /**
  * 가족 앨범 탭 (FAMILY-ARCHIVE-BIBLE.md §2.2 · §5.1).
- * - 최대 8명 무료 멀티-가족 타임라인 + 일요일 인생 이야기 아카이브.
+ * - 최대 8명 무료 멀티-가족 타임라인 + 일요일 인생 이야기 아카이브(실시간 교정 동기화).
  * - 하단 단독으로 순수 디지털 가화 가족 패스(Apple 3.1.1 IAP) 연결. 실물 출판·우편 배송 언급 0건.
  */
 export function ChildAlbumScreen({
   showStandaloneTabs = false,
+  initialPassOpen = false,
+  syncAdapter,
   onSelectTab,
   onOpenSettings,
   onOpenTerms,
   onOpenPrivacy,
 }: ChildAlbumScreenProps) {
-  const [passOpen, setPassOpen] = useState(false);
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+  const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
+  const [passOpen, setPassOpen] = useState(initialPassOpen);
+
+  useEffect(() => {
+    setSnapshot(adapter.getSnapshot());
+    return adapter.subscribe(setSnapshot);
+  }, [adapter]);
 
   const header = (
     <View style={styles.headerRow}>
@@ -73,13 +82,14 @@ export function ChildAlbumScreen({
 
   return (
     <View style={styles.flexOne}>
-      <StageAScreen testID="child-album-screen" header={header} footer={footer} contentPadding={16} gap={14}>
-        <StageAText role="childTitle" tone="primary">
+      <StageAScreen testID="child-album-screen" header={header} footer={footer} contentPadding={18} gap={16}>
+        <StageADivider />
+        <StageAText role="childHeading" tone="primary" serif>
           최근 주고받은 가족 사진
         </StageAText>
 
-        {STAGE_A_LIVING_FRAME_ENTRIES.map(item => (
-          <StageACard key={item.id} tone="white" padding={14} gap={10}>
+        {snapshot.letters.slice(0, 3).map(item => (
+          <StageACard key={item.id} tone="white" padding={16} gap={12}>
             <StageAText role="childMeta" tone="pine">
               {`${item.senderRoleLabel} ${item.senderName} · ${item.dateLabel}`}
             </StageAText>
@@ -90,12 +100,14 @@ export function ChildAlbumScreen({
           </StageACard>
         ))}
 
-        <StageAText role="childTitle" tone="primary">
+        <StageADivider />
+
+        <StageAText role="childHeading" tone="primary" serif>
           엄마 일요일 인생 이야기 기록
         </StageAText>
 
-        {STAGE_A_SUNDAY_ARCHIVE.map(story => (
-          <StageACard key={story.week} tone="paper" padding={14} gap={6}>
+        {snapshot.sundayArchive.map(story => (
+          <StageACard key={story.week} tone="white" padding={16} gap={8}>
             <StageAText role="childMeta" tone="pine">
               {`${story.chapterTitle} · ${story.recordedDate} · ${story.durationLabel}`}
             </StageAText>
@@ -108,8 +120,8 @@ export function ChildAlbumScreen({
           </StageACard>
         ))}
 
-        <StageACard tone="sage" padding={16} gap={10} testID="child-album-digital-pass-card">
-          <StageAText role="childTitle" tone="pine">
+        <StageACard tone="sage" padding={18} gap={12} testID="child-album-digital-pass-card">
+          <StageAText role="childHeading" tone="pine" serif>
             가화 가족 패스 (디지털 전용)
           </StageAText>
           <StageAText role="childBody" tone="primary">
@@ -122,7 +134,7 @@ export function ChildAlbumScreen({
             testID="child-album-open-pass"
             label="디지털 가족 패스 보기"
             variant="pine"
-            minHeight={48}
+            minHeight={50}
             elder={false}
             onPress={() => setPassOpen(true)}
           />

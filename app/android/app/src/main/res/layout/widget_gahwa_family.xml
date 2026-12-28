@@ -16,13 +16,14 @@
 
         <ImageView
             android:id="@+id/widget_photo"
-            android:layout_width="76dp"
-            android:layout_height="76dp"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
             android:layout_marginEnd="12dp"
-            android:background="#F2EBE0"
+            android:background="@drawable/widget_photo_placeholder"
             android:contentDescription="가족 사진"
             android:scaleType="centerCrop"
-            android:visibility="gone" />
+            android:src="@drawable/widget_photo_placeholder"
+            android:visibility="visible" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -50,7 +51,7 @@
                 android:ellipsize="end"
                 android:text="오늘 가족 액자"
                 android:textColor="#483728"
-                android:textSize="18sp" />
+                android:textSize="20sp" />
 
             <TextView
                 android:id="@+id/widget_caption"

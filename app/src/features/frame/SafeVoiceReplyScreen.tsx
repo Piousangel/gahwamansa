@@ -160,7 +160,7 @@ export function SafeVoiceReplyScreen({
   );
 
   return (
-    <StageAScreen testID="parent-safe-voice-reply" header={header} contentPadding={18} gap={14}>
+    <StageAScreen testID="parent-safe-voice-reply" header={header} contentPadding={20} gap={16}>
       <StageACard tone="white" padding={14} gap={10} testID="voice-reply-context">
         <View style={styles.contextRow}>
           <View style={styles.thumbBox}>

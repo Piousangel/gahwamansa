@@ -1,7 +1,10 @@
-import React, {useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import {createDefaultMonthlyMagazine} from '../../shared/magazineLayoutCore';
+import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
 import {
   StageAButton,
   StageACard,
@@ -17,6 +20,7 @@ import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
 export interface ChildPrintStoreProps {
   readonly recordedStoryCount?: number;
   readonly showStandaloneTabs?: boolean;
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
 }
 
@@ -48,11 +52,28 @@ function formatWon(amount: number): string {
 export function ChildPrintStoreScreen({
   recordedStoryCount = 12,
   showStandaloneTabs = false,
+  syncAdapter,
   onSelectTab,
 }: ChildPrintStoreProps) {
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
+  const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
+  const [latestSundayText, setLatestSundayText] = useState(
+    () => adapter.getSnapshot().sundayArchive[0]?.editedTranscript,
+  );
+
+  useEffect(() => {
+    return adapter.subscribe(snap => {
+      setLatestSundayText(snap.sundayArchive[0]?.editedTranscript);
+    });
+  }, [adapter]);
+
+  const magazineDoc = useMemo(
+    () => createDefaultMonthlyMagazine({sundayTranscript: latestSundayText}),
+    [latestSundayText],
+  );
 
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
@@ -80,179 +101,200 @@ export function ChildPrintStoreScreen({
   ) : undefined;
 
   return (
-    <StageAScreen testID="child-print-store" header={header} footer={footer} contentPadding={16} gap={14}>
-      {/* 트랙 1 · 월간 종이 소식지 */}
-      <StageACard tone="white" padding={16} gap={12} testID="print-monthly-magazine-card">
-        <View style={styles.titleRow}>
-          <StageAText role="childHeading" tone="primary">
-            월간 종이 소식지
-          </StageAText>
-          <StageAText role="childPrice" tone="pine">
-            첫 권 ₩2,900
-          </StageAText>
-        </View>
-
-        <StageAPhoto
-          testID="print-magazine-photo"
-          source={STAGE_A_PHOTOS.monthlyPaperMagazineSpread}
-          aspectRatio={16 / 10}
-          accessibilityLabel="큰 글씨 무광 코튼지로 인쇄된 월간 종이 소식지 펼침 사진"
-        />
-
-        <StageAText role="childBody" tone="primary">
-          매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
-        </StageAText>
-
-        <StageACard tone="sage" padding={12} gap={4}>
-          <StageAText role="childMeta" tone="pine">
-            {extraRecipient
-              ? '· 첫 권 체험 ₩2,900 (친정·시댁 추가 1부는 다음 달부터 +₩7,900 적용) · 첫 권 종이 탁상 거치대 동봉'
-              : '· 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉'}
-          </StageAText>
-          <StageAText role="childMeta" tone="pine">
-            {`· 첫 권 체험 후 매월 ${formatWon(monthlyRegularTotal)} 안전결제 · 배송지 입력 후 언제든 1탭 중단`}
-          </StageAText>
-        </StageACard>
-
-        <StageAButton
-          testID="print-extra-recipient-toggle"
-          label={extraRecipient ? '친정·시댁 추가 1부 포함 (+₩7,900)' : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'}
-          variant="paper"
-          selected={extraRecipient}
-          minHeight={46}
-          elder={false}
-          onPress={() => setExtraRecipient(v => !v)}
-        />
-
-        <StageAButton
-          testID="print-magazine-cta"
-          label="첫 권 ₩2,900 체험 신청하기"
-          icon="newspaper"
-          variant="pine"
-          minHeight={52}
-          elder={false}
-          onPress={() => setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')}
-        />
-      </StageACard>
-
-      <StageADivider />
-
-      {/* 트랙 2 · 연간 오트밀 린넨 양장 가족 연감 */}
-      <StageACard tone="white" padding={16} gap={12} testID="print-annual-autobiography-card">
-        <View style={styles.titleRow}>
-          <StageAText role="childHeading" tone="primary">
-            연간 오트밀 린넨 양장 가족 연감
-          </StageAText>
-        </View>
-
-        <StageAPhoto
-          testID="print-autobiography-photo"
-          source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
-          aspectRatio={16 / 10}
-          accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 사진"
-        />
-
-        <View style={styles.progressBlock} testID="print-story-progress">
-          <StageAText role="childMeta" tone="pine">
-            {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 양장본 제작 가능)`}
-          </StageAText>
-          <StageAProgressBar current={recordedStoryCount} total={52} />
-        </View>
-
-        <StageAText role="childBody" tone="primary">
-          부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 양장본으로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
-        </StageAText>
-
-        <View style={styles.tierChoiceRow}>
-          <StageAButton
-            testID="print-book-1copy"
-            label="1권 ₩45,000"
-            variant={bookCopies === 1 ? 'pine' : 'paper'}
-            selected={bookCopies === 1}
-            minHeight={48}
-            elder={false}
-            onPress={() => setBookCopies(1)}
-            style={styles.flexOne}
-          />
-          <StageAButton
-            testID="print-book-2copies"
-            label="2권 선물 세트 ₩84,000"
-            variant={bookCopies === 2 ? 'pine' : 'paper'}
-            selected={bookCopies === 2}
-            minHeight={48}
-            elder={false}
-            onPress={() => setBookCopies(2)}
-            style={styles.flexOne}
-          />
-        </View>
-
-        <View style={styles.stepperRow} testID="print-book-stepper">
-          <View style={styles.stepperLabelCol}>
-            <StageAText role="childBody" tone="walnut">
-              {`제작 수량 ${bookCopies}권`}
+    <View style={styles.rootFlex}>
+      <StageAScreen testID="child-print-store" header={header} footer={footer} contentPadding={18} gap={16}>
+        <StageADivider />
+        {/* 트랙 1 · 월간 종이 소식지 */}
+        <StageACard tone="white" padding={18} gap={14} testID="print-monthly-magazine-card">
+          <View style={styles.titleRow}>
+            <StageAText role="childHeading" tone="primary" serif>
+              월간 종이 소식지
             </StageAText>
-            <StageAText role="childMeta" tone="muted">
-              추가 +1권당 ₩40,000
+            <StageAText role="childPrice" tone="pine">
+              첫 권 ₩2,900
             </StageAText>
           </View>
-          <View style={styles.stepperBtns}>
-            <StageAButton
-              testID="print-book-minus"
-              label="−"
-              variant="paper"
-              minHeight={44}
-              elder={false}
-              disabled={bookCopies <= 1}
-              onPress={() => setBookCopies(c => Math.max(1, c - 1))}
-              style={styles.stepBtn}
-            />
-            <StageAText role="childTitle" tone="primary" testID="print-book-count">
-              {`${bookCopies}권`}
-            </StageAText>
-            <StageAButton
-              testID="print-book-plus"
-              label="+"
-              variant="paper"
-              minHeight={44}
-              elder={false}
-              onPress={() => setBookCopies(c => Math.min(10, c + 1))}
-              style={styles.stepBtn}
-            />
-          </View>
-        </View>
 
-        <StageACard tone="walnutSoft" padding={12} gap={4} testID="print-promises-box">
-          <StageAText role="childMeta" tone="walnut">
-            {`· ${lifetimePromise.shortBadge} · 멤버십 없이도 영구 보관`}
+          <StageAPhoto
+            testID="print-magazine-photo"
+            source={STAGE_A_PHOTOS.monthlyPaperMagazineSpread}
+            aspectRatio={16 / 10}
+            accessibilityLabel="큰 글씨 무광 코튼지로 인쇄된 월간 종이 소식지 펼침 사진"
+          />
+
+          <StageAText role="childBody" tone="primary">
+            매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
           </StageAText>
-          <StageAText role="childMeta" tone="walnut">
-            {`· ${privacyPromise.shortBadge}`}
-          </StageAText>
+
+          <StageAButton
+            testID="print-open-spread-preview"
+            label="16쪽 펼침면 미리보기"
+            icon="book"
+            variant="sage"
+            minHeight={48}
+            elder={false}
+            onPress={() => setSpreadPreviewOpen(true)}
+          />
+
+          <StageACard tone="sage" padding={12} gap={4}>
+            <StageAText role="childMeta" tone="pine">
+              {extraRecipient
+                ? '· 첫 권 체험 ₩2,900 (친정·시댁 추가 1부는 다음 달부터 +₩7,900 적용) · 첫 권 종이 탁상 거치대 동봉'
+                : '· 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉'}
+            </StageAText>
+            <StageAText role="childMeta" tone="pine">
+              {`· 첫 권 체험 후 매월 ${formatWon(monthlyRegularTotal)} 안전결제 · 배송지 입력 후 언제든 1탭 중단`}
+            </StageAText>
+          </StageACard>
+
+          <StageAButton
+            testID="print-extra-recipient-toggle"
+            label={extraRecipient ? '친정·시댁 추가 1부 포함 (+₩7,900)' : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'}
+            variant="paper"
+            selected={extraRecipient}
+            minHeight={46}
+            elder={false}
+            onPress={() => setExtraRecipient(v => !v)}
+          />
+
+          <StageAButton
+            testID="print-magazine-cta"
+            label="첫 권 ₩2,900 체험 신청하기"
+            icon="newspaper"
+            variant="pine"
+            minHeight={54}
+            elder={false}
+            onPress={() => setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')}
+          />
         </StageACard>
 
-        <StageAButton
-          testID="print-book-cta"
-          label={`${bookCopies}권 ${formatWon(totalBookPrice)} 안전결제로 신청하기`}
-          icon="book"
-          variant="walnut"
-          minHeight={54}
-          elder={false}
-          onPress={() =>
-            setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')
-          }
-        />
+        <StageADivider />
 
-        {requestNotice ? (
-          <StageAText role="childMeta" tone="pine" align="center" testID="print-request-notice">
-            {requestNotice}
+        {/* 트랙 2 · 연간 오트밀 린넨 양장 가족 연감 */}
+        <StageACard tone="white" padding={18} gap={14} testID="print-annual-autobiography-card">
+          <View style={styles.titleRow}>
+            <StageAText role="childHeading" tone="primary" serif>
+              연간 오트밀 린넨 양장 가족 연감
+            </StageAText>
+          </View>
+
+          <StageAPhoto
+            testID="print-autobiography-photo"
+            source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
+            aspectRatio={16 / 10}
+            accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 사진"
+          />
+
+          <View style={styles.progressBlock} testID="print-story-progress">
+            <StageAText role="childMeta" tone="pine">
+              {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 양장본 제작 가능)`}
+            </StageAText>
+            <StageAProgressBar current={recordedStoryCount} total={52} />
+          </View>
+
+          <StageAText role="childBody" tone="primary">
+            부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 양장본으로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
           </StageAText>
-        ) : null}
-      </StageACard>
-    </StageAScreen>
+
+          <View style={styles.tierChoiceRow}>
+            <StageAButton
+              testID="print-book-1copy"
+              label="1권 ₩45,000"
+              variant={bookCopies === 1 ? 'pine' : 'paper'}
+              selected={bookCopies === 1}
+              minHeight={48}
+              elder={false}
+              onPress={() => setBookCopies(1)}
+              style={styles.flexOne}
+            />
+            <StageAButton
+              testID="print-book-2copies"
+              label="2권 선물 세트 ₩84,000"
+              variant={bookCopies === 2 ? 'pine' : 'paper'}
+              selected={bookCopies === 2}
+              minHeight={48}
+              elder={false}
+              onPress={() => setBookCopies(2)}
+              style={styles.flexOne}
+            />
+          </View>
+
+          <View style={styles.stepperRow} testID="print-book-stepper">
+            <View style={styles.stepperLabelCol}>
+              <StageAText role="childBody" tone="walnut">
+                {`제작 수량 ${bookCopies}권`}
+              </StageAText>
+              <StageAText role="childMeta" tone="muted">
+                추가 +1권당 ₩40,000
+              </StageAText>
+            </View>
+            <View style={styles.stepperBtns}>
+              <StageAButton
+                testID="print-book-minus"
+                label="−"
+                variant="paper"
+                minHeight={44}
+                elder={false}
+                disabled={bookCopies <= 1}
+                onPress={() => setBookCopies(c => Math.max(1, c - 1))}
+                style={styles.stepBtn}
+              />
+              <StageAText role="childTitle" tone="primary" testID="print-book-count">
+                {`${bookCopies}권`}
+              </StageAText>
+              <StageAButton
+                testID="print-book-plus"
+                label="+"
+                variant="paper"
+                minHeight={44}
+                elder={false}
+                onPress={() => setBookCopies(c => Math.min(10, c + 1))}
+                style={styles.stepBtn}
+              />
+            </View>
+          </View>
+
+          <StageACard tone="walnutSoft" padding={12} gap={4} testID="print-promises-box">
+            <StageAText role="childMeta" tone="walnut">
+              {`· ${lifetimePromise.shortBadge} · 멤버십 없이도 영구 보관`}
+            </StageAText>
+            <StageAText role="childMeta" tone="walnut">
+              {`· ${privacyPromise.shortBadge}`}
+            </StageAText>
+          </StageACard>
+
+          <StageAButton
+            testID="print-book-cta"
+            label={`${bookCopies}권 ${formatWon(totalBookPrice)} 안전결제로 신청하기`}
+            icon="book"
+            variant="walnut"
+            minHeight={54}
+            elder={false}
+            onPress={() =>
+              setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')
+            }
+          />
+
+          {requestNotice ? (
+            <StageAText role="childMeta" tone="pine" align="center" testID="print-request-notice">
+              {requestNotice}
+            </StageAText>
+          ) : null}
+        </StageACard>
+      </StageAScreen>
+
+      <MagazineSpreadModal
+        visible={spreadPreviewOpen}
+        document={magazineDoc}
+        initialSpreadIndex={1}
+        onClose={() => setSpreadPreviewOpen(false)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rootFlex: {flex: 1},
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',

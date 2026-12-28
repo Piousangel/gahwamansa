@@ -1,0 +1,32 @@
+export {
+  createFamilySyncCore,
+  RlsGuardError,
+  type FamilyLetterRecord,
+  type FamilyMemberRecord,
+  type FamilySyncAdapter,
+  type FamilySyncAdapterOptions,
+  type FamilySyncSnapshot,
+  type GahwaDataMode,
+  type OutboxFlushResult,
+  type OutboxSyncState,
+  type PresenceEventRecord,
+  type RecordPresenceSyncInput,
+  type RlsAuthContext,
+  type SavePolishedTranscriptSyncInput,
+  type SaveSundayInterviewSyncInput,
+  type SendFamilyLetterSyncInput,
+  type SundayInterviewRecord,
+  type SupabaseClientLike,
+  type SupabaseTableQuery,
+  type SyncOperationResult,
+  type SyncOutboxEntry,
+  type SyncOutboxKind,
+} from '../../lib/familySyncCore';
+
+export {
+  createFamilySyncAdapter,
+  getSharedFamilySyncAdapter,
+  resetSharedFamilySyncAdapterForTest,
+  resolveDataMode,
+  type CreateFamilySyncAdapterOptions,
+} from '../../lib/syncConfig';

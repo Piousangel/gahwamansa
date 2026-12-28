@@ -4,6 +4,11 @@ import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {SUNDAY_LIFE_QUESTIONS_52} from '../../data/sundayLifeQuestions52';
 import {withSubjectParticle} from '../../lib/josa';
+import {
+  createAudioClarityController,
+  type AudioClarityController,
+} from '../../native/audioClarityBridge';
+import {syncFamilyWidgetSnapshot} from '../../native/familyWidget';
 import {getRelationQuickReplies} from '../../shared/relationQuickReplies';
 import {
   createSafeStageAPlayer,
@@ -14,6 +19,7 @@ import {
 import {
   StageAButton,
   StageACard,
+  StageADivider,
   StageAPhoto,
   StageAScreen,
   StageAText,
@@ -52,12 +58,16 @@ export function ParentLivingFrameScreen({
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
   const playerRef = useRef<VoicePlayer | null>(null);
+  const clarityRef = useRef<AudioClarityController | null>(null);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
+    clarityRef.current = createAudioClarityController({playbackRate: 0.85, consonantBoostDb: 4});
     return () => {
       releaseStageAVoice(playerRef.current).catch(() => {});
+      clarityRef.current?.release().catch(() => {});
       playerRef.current = null;
+      clarityRef.current = null;
     };
   }, []);
 
@@ -66,14 +76,26 @@ export function ParentLivingFrameScreen({
   const senderSubject = withSubjectParticle(entry.senderName, relationSpec.useFriendlyNameSuffix);
   const thisWeekQuestion = SUNDAY_LIFE_QUESTIONS_52[0];
 
+  useEffect(() => {
+    syncFamilyWidgetSnapshot({
+      senderLabel: `${entry.senderRoleLabel} ${senderSubject} 보낸 사진`,
+      caption: entry.caption,
+      dateLabel: entry.dateLabel,
+      hasVoice: entry.voiceDurationSec > 0,
+      photoUri: null,
+    }).catch(() => {});
+  }, [entry.caption, entry.dateLabel, entry.senderRoleLabel, entry.voiceDurationSec, senderSubject]);
+
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
+    clarityRef.current?.stop().catch(() => {});
     setPlaying(false);
     setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
   };
 
   const handleNext = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
+    clarityRef.current?.stop().catch(() => {});
     setPlaying(false);
     setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
   };
@@ -81,10 +103,12 @@ export function ParentLivingFrameScreen({
   const handleTogglePlay = async () => {
     if (playing) {
       await stopStageAVoice(playerRef.current);
+      await clarityRef.current?.stop();
       setPlaying(false);
       return;
     }
     setPlaying(true);
+    await clarityRef.current?.play(entry.voiceUri, {playbackRate: 1.0, consonantBoostDb: 4});
     await playStageAVoice(playerRef.current, entry.voiceUri, entry.voiceDurationSec, 1.0);
   };
 
@@ -122,7 +146,8 @@ export function ParentLivingFrameScreen({
   );
 
   return (
-    <StageAScreen testID="parent-living-frame" header={header} contentPadding={18} gap={14}>
+    <StageAScreen testID="parent-living-frame" header={header} contentPadding={20} gap={16}>
+      <StageADivider />
       <View style={styles.senderBlock}>
         <StageAText role="elderLabel" tone="pine" testID="living-frame-sender">
           {`${entry.senderRoleLabel} ${senderSubject} 보낸 사진`}

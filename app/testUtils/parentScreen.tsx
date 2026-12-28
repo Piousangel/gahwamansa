@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import {initialWindowMetrics, SafeAreaProvider} from 'react-native-safe-area-context';
-import {render, screen, waitFor} from '@testing-library/react-native';
+import {act, render, screen, waitFor} from '@testing-library/react-native';
 import {ParentStack, type ParentParams} from '../src/app/ParentStack';
 import {SessionContext, type Session} from '../src/app/session';
 import {createFakeApi} from '../src/features/fakeApi';
@@ -71,6 +71,7 @@ export async function renderParentScreen({
   const initial = await api.getTodayContent();
   const r = render(<Harness api={api} initial={initial} route={route} />);
   await waitFor(() => screen.getByTestId(ready));
+  await act(async () => {});
   return r;
 }
 

@@ -8,6 +8,8 @@ import {
   SUNDAY_LIFE_QUESTIONS_52,
   type LifeStoryChapterId,
 } from '../../data/sundayLifeQuestions52';
+import {kstDateLine} from '../../lib/kstDate';
+import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
 import {
   cancelStageARecording,
   createSafeStageAPlayer,
@@ -171,7 +173,7 @@ export function SundayInterviewScreen({
   );
 
   return (
-    <StageAScreen testID="parent-sunday-interview" header={header} contentPadding={18} gap={14}>
+    <StageAScreen testID="parent-sunday-interview" header={header} contentPadding={20} gap={16}>
       <View style={styles.chapterBlock}>
         <StageAText role="elderLabel" tone="pine" testID="sunday-chapter-heading">
           {`일요일 인생 이야기 · ${week} / ${SUNDAY_LIFE_QUESTIONS_52.length}주`}
@@ -327,6 +329,18 @@ export function SundayInterviewScreen({
                 stopStageAVoice(playerRef.current).catch(() => {});
                 setPlaying(false);
                 setRecordState('saved');
+                getSharedFamilySyncAdapter()
+                  .saveSundayInterview({
+                    idempotencyKey: `sunday-w${currentQuestion.week}-${durationSec}`,
+                    familyId: 'family-gahwa-1',
+                    week: currentQuestion.week,
+                    chapterTitle: currentQuestion.chapter,
+                    question: currentQuestion.parentQuestion,
+                    recordedDate: kstDateLine(),
+                    durationSec: Math.max(1, durationSec),
+                    rawTranscript: `${currentQuestion.parentQuestion} (${currentQuestion.hint})`,
+                  })
+                  .catch(() => {});
               }}
             />
           </View>
@@ -366,10 +380,10 @@ const styles = StyleSheet.create({
   chapterGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
   chapterCell: {
-    width: '48%',
+    width: '47.5%',
     flexGrow: 1,
   },
   weekNavRow: {

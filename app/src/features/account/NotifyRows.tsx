@@ -35,6 +35,13 @@ export function NotifyRows({onShown}: {onShown?: (shown: boolean) => void} = {})
     onShown?.(shown);
   }, [shown, onShown]);
   const {busy, isBusy, begin, end} = useBusyLatch();
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   // 앱 복귀(active) 때 다시 읽는 값이 진행 중인 토글을 덮지 않게(리뷰 L6): 읽기 시작 뒤 토글이 시작·끝났으면 그 결과를 버린다
   const toggles = useRef(0);
   const [failed, setFailed] = useState<string | null>(null); // 켬·끔 실패 한 줄(리뷰 낮음, 어르신은 토스트 대신 행 아래 글)
@@ -48,7 +55,7 @@ export function NotifyRows({onShown}: {onShown?: (shown: boolean) => void} = {})
         channelEnabled('daily'),
         channelEnabled('cheer'),
       ]);
-      if (receive === 'offline' || isBusy() || at !== toggles.current) {
+      if (!mountedRef.current || receive === 'offline' || isBusy() || at !== toggles.current) {
         return; // 읽기 실패·토글 중·읽는 사이 토글함: 지난 값 유지(처음이면 그리지 않음)
       }
       setS({
@@ -59,7 +66,9 @@ export function NotifyRows({onShown}: {onShown?: (shown: boolean) => void} = {})
       // 다시 읽기에 성공하면 지난 실패 줄(켬·끔 실패·ask_failed)은 지운다 — 앱 복귀 뒤 이미 켜져 있는데 줄이 남지 않게(PR #9 리뷰 낮음)
       setFailed(null);
     } catch {
-      setS(prev => prev); // 읽기 실패: 지난 값 유지(처음이면 그리지 않음)
+      if (mountedRef.current) {
+        setS(prev => prev); // 읽기 실패: 지난 값 유지(처음이면 그리지 않음)
+      }
     }
   }, [isBusy]);
   useEffect(() => {

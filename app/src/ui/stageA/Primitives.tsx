@@ -36,22 +36,22 @@ export type StageATextRole =
 export type StageATextTone = 'primary' | 'walnut' | 'muted' | 'pine' | 'onDark' | 'onDarkMuted' | 'record';
 
 const ROLE_STYLES: Record<StageATextRole, TextStyle> = {
-  elderBrand: {fontSize: 22, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.3},
-  elderQuestion: {fontSize: 26, lineHeight: 37, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.4},
-  elderCaption: {fontSize: 22, lineHeight: 32, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.3},
-  elderSubtitle: {fontSize: 23, lineHeight: 34, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.2},
-  elderBody: {fontSize: 20, lineHeight: 30, fontWeight: '400', fontFamily: stageAFonts.sans},
-  elderLabel: {fontSize: 20, lineHeight: 28, fontWeight: '600', fontFamily: stageAFonts.sans},
-  elderButton: {fontSize: 21, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
-  elderCounter: {fontSize: 20, lineHeight: 26, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums']},
-  childBrand: {fontSize: 21, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.4},
-  childHeading: {fontSize: 20, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.3},
-  childTitle: {fontSize: 17, lineHeight: 24, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
-  childBody: {fontSize: 15, lineHeight: 22, fontWeight: '400', fontFamily: stageAFonts.sans},
-  childMeta: {fontSize: 14, lineHeight: 20, fontWeight: '500', fontFamily: stageAFonts.sans},
-  childButton: {fontSize: 16, lineHeight: 22, fontWeight: '700', fontFamily: stageAFonts.sans},
-  childTab: {fontSize: 14, lineHeight: 19, fontWeight: '700', fontFamily: stageAFonts.sans},
-  childPrice: {fontSize: 22, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums']},
+  elderBrand: {fontSize: 22, lineHeight: 32, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
+  elderQuestion: {fontSize: 26, lineHeight: 39, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.52},
+  elderCaption: {fontSize: 22, lineHeight: 33, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
+  elderSubtitle: {fontSize: 23, lineHeight: 35, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.46},
+  elderBody: {fontSize: 20, lineHeight: 30, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
+  elderLabel: {fontSize: 20, lineHeight: 29, fontWeight: '600', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
+  elderButton: {fontSize: 21, lineHeight: 29, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.3},
+  elderCounter: {fontSize: 20, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums']},
+  childBrand: {fontSize: 22, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
+  childHeading: {fontSize: 20, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.4},
+  childTitle: {fontSize: 17, lineHeight: 25, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.34},
+  childBody: {fontSize: 15, lineHeight: 23, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: -0.15},
+  childMeta: {fontSize: 14, lineHeight: 21, fontWeight: '500', fontFamily: stageAFonts.sans, letterSpacing: -0.14},
+  childButton: {fontSize: 16, lineHeight: 22, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.24},
+  childTab: {fontSize: 14, lineHeight: 20, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.14},
+  childPrice: {fontSize: 22, lineHeight: 29, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums'], letterSpacing: -0.4},
 };
 
 const TONE_COLOR: Record<StageATextTone, string> = {
@@ -660,9 +660,9 @@ export function StageAProgressBar({
 
 const styles = StyleSheet.create({
   screenRoot: {flex: 1},
-  screenHeader: {paddingTop: 14, paddingBottom: 8},
+  screenHeader: {paddingTop: 18, paddingBottom: 10},
   screenScroll: {flex: 1},
-  screenContent: {paddingTop: 6, paddingBottom: 24},
+  screenContent: {paddingTop: 8, paddingBottom: 32},
   screenFooter: {borderTopWidth: 1, borderTopColor: stageAColors.border, backgroundColor: stageAColors.card},
   buttonBase: {
     flexDirection: 'row',
@@ -671,13 +671,13 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: stageARadii.button,
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   buttonPressed: {opacity: 0.85},
   buttonDisabled: {opacity: 0.5},
   cardBase: {
     borderRadius: stageARadii.card,
-    borderWidth: 1.2,
+    borderWidth: 1,
   },
   photoFrame: {
     width: '100%',
@@ -717,7 +717,7 @@ const styles = StyleSheet.create({
     fontFamily: stageAFonts.sans,
   },
   inputMulti: {
-    minHeight: 82,
+    minHeight: 124,
     textAlignVertical: 'top',
   },
   divider: {height: 1, width: '100%'},

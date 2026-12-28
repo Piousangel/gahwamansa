@@ -1,5 +1,5 @@
 import React from 'react';
-import {render, screen, waitFor} from '@testing-library/react-native';
+import {act, render, screen, waitFor} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
 import {createFakeApi} from '../src/features/fakeApi';
 
@@ -24,6 +24,7 @@ const WARM_TIMEOUT_MS = 120000;
 async function warmAppRoot() {
   const r = render(<AppRoot api={createFakeApi()} />);
   await waitFor(() => screen.getByText('쓰실 분을 골라 주세요'), {timeout: WARM_TIMEOUT_MS - 5000});
+  await act(async () => {});
   r.unmount();
 }
 

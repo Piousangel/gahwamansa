@@ -4,6 +4,10 @@ import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {kstClockLabel} from '../../lib/kstDate';
 import {
+  createAudioClarityController,
+  type AudioClarityController,
+} from '../../native/audioClarityBridge';
+import {
   createSafeStageAPlayer,
   playStageAVoice,
   releaseStageAVoice,
@@ -47,14 +51,22 @@ export function StandByDeskFrameView({
   const [playing, setPlaying] = useState(true);
   const [liveClock, setLiveClock] = useState(() => clockLabel ?? kstClockLabel());
   const playerRef = useRef<VoicePlayer | null>(null);
+  const clarityRef = useRef<AudioClarityController | null>(null);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
+    clarityRef.current = createAudioClarityController({
+      playbackRate: initialSlowClear ? 0.85 : 1.0,
+      consonantBoostDb: initialSlowClear ? 4 : 0,
+      speakerphone: true,
+    });
     return () => {
       releaseStageAVoice(playerRef.current).catch(() => {});
+      clarityRef.current?.release().catch(() => {});
       playerRef.current = null;
+      clarityRef.current = null;
     };
-  }, []);
+  }, [initialSlowClear]);
 
   useEffect(() => {
     if (clockLabel) {
@@ -71,11 +83,13 @@ export function StandByDeskFrameView({
 
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
+    clarityRef.current?.stop().catch(() => {});
     setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
   };
 
   const handleNext = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
+    clarityRef.current?.stop().catch(() => {});
     setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
   };
 
@@ -83,6 +97,7 @@ export function StandByDeskFrameView({
     setSlowClear(prev => {
       const next = !prev;
       playerRef.current?.setRate?.(next ? 0.85 : 1.0);
+      clarityRef.current?.setSlowClearMode(next).catch(() => {});
       return next;
     });
   };
@@ -90,10 +105,16 @@ export function StandByDeskFrameView({
   const handleTogglePlay = async () => {
     if (playing) {
       await stopStageAVoice(playerRef.current);
+      await clarityRef.current?.stop();
       setPlaying(false);
       return;
     }
     setPlaying(true);
+    await clarityRef.current?.play(entry.voiceUri, {
+      playbackRate: slowClear ? 0.85 : 1.0,
+      consonantBoostDb: slowClear ? 4 : 0,
+      speakerphone: true,
+    });
     await playStageAVoice(
       playerRef.current,
       entry.voiceUri,
@@ -123,7 +144,7 @@ export function StandByDeskFrameView({
   );
 
   return (
-    <StageAScreen testID="parent-standby-frame" dark header={header} contentPadding={18} gap={14}>
+    <StageAScreen testID="parent-standby-frame" dark header={header} contentPadding={20} gap={16}>
       <View style={styles.metaRow}>
         <StageAText role="elderBody" tone="onDarkMuted">
           {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName}`}
