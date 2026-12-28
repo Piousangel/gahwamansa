@@ -10,7 +10,25 @@ import {
   outboxBackoffDelayMs,
   type MediaOutbox,
   type MediaOutboxItem,
+  type MediaOutboxSendOutcome,
 } from './mediaOutbox';
+import type {KeyValueStore} from './kvStore';
+
+export type MediaOutboxSender = (item: MediaOutboxItem) => Promise<MediaOutboxSendOutcome>;
+
+/**
+ * 결정적 FNV-1a 32-bit 해시(8자리 소문자 hex).
+ * 동일 글자수 오타 재교정("영천장 날" -> "영천 장날", "봉투체" -> "봉투째")에서도 충돌 없는 멱등성 키를 생성한다.
+ */
+export function fnv1a32Hex(input: string): string {
+  const normalized = input.normalize('NFC');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
 
 export type GahwaDataMode = 'mock' | 'supabase';
 export type OutboxSyncState = 'queued' | 'uploading' | 'synced' | 'failed';
@@ -182,9 +200,10 @@ export interface FamilySyncAdapter {
   listFamilyMembers(familyId: string): Promise<readonly FamilyMemberRecord[]>;
   recordPresenceEvent(input: RecordPresenceSyncInput): Promise<PresenceEventRecord>;
   flushOutbox(nowMs?: number): Promise<OutboxFlushResult>;
+  hydrateOutbox(): Promise<readonly SyncOutboxEntry[]>;
   getOutboxEntries(): readonly SyncOutboxEntry[];
   setOffline(offline: boolean): void;
-  attachMediaOutbox?(mediaBox: MediaOutbox, outboxScopeKey: string): void;
+  attachMediaOutbox?(mediaBox: MediaOutbox, outboxScopeKey: string, sendMediaItem?: MediaOutboxSender): void;
 }
 
 function assertFamilyRlsGuard(auth: RlsAuthContext, targetFamilyId: string): void {
@@ -226,19 +245,27 @@ export interface FamilySyncAdapterOptions {
   readonly auth?: RlsAuthContext;
   readonly now?: () => number;
   readonly offline?: boolean;
+  readonly storage?: KeyValueStore;
+  readonly storageKey?: string;
 }
+
+const DEFAULT_OUTBOX_STORAGE_KEY = 'gahwa_family_sync_outbox_v1';
 
 /**
  * MOCK <-> SUPABASE 단일 어댑터 코어 + 멱등성 미디어 아웃박스 통합 엔진.
  * - 상태 전이: queued -> uploading -> synced | failed (지수 백오프 재시도).
  * - idempotencyKey 중복 요청 시 재전송·중복 삽입을 원천 차단한다.
+ * - 선택적 KeyValueStore 영속 저장·복원으로 프로세스 재시작 시에도 오프라인 대기열을 보존한다.
  */
 export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilySyncAdapter {
   const now = options.now ?? (() => Date.now());
   const mode = options.mode;
   const auth: RlsAuthContext = options.auth ?? {userId: 'local-user-1', familyId: 'family-gahwa-1'};
+  const storage = options.storage;
+  const storageKey = options.storageKey ?? DEFAULT_OUTBOX_STORAGE_KEY;
   let offline = Boolean(options.offline);
-  let attachedMediaOutbox: {box: MediaOutbox; tag: string} | null = null;
+  let hydrated = !storage;
+  let attachedMediaOutbox: {box: MediaOutbox; tag: string; sendMediaItem?: MediaOutboxSender} | null = null;
 
   const letters: LivingFrameEntry[] = [...STAGE_A_LIVING_FRAME_ENTRIES];
   const sundayArchive: SundayInterviewArchiveItem[] = [...STAGE_A_SUNDAY_ARCHIVE];
@@ -260,6 +287,55 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   const outboxMap = new Map<string, SyncOutboxEntry>();
   const committedKeys = new Map<string, unknown>();
   const listeners = new Set<(snapshot: FamilySyncSnapshot) => void>();
+
+  const persistOutbox = async (): Promise<void> => {
+    if (!storage) {
+      return;
+    }
+    try {
+      const pending = Array.from(outboxMap.values()).filter(e => e.state === 'queued' || e.state === 'uploading');
+      if (pending.length === 0) {
+        await storage.removeItem(storageKey);
+      } else {
+        await storage.setItem(storageKey, JSON.stringify(pending));
+      }
+    } catch {
+      // 저장소 오류 격리
+    }
+  };
+
+  const hydrateOutboxInternal = async (): Promise<readonly SyncOutboxEntry[]> => {
+    if (!storage || hydrated) {
+      return Array.from(outboxMap.values());
+    }
+    hydrated = true;
+    try {
+      const raw = await storage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (
+              item &&
+              typeof item === 'object' &&
+              typeof item.idempotencyKey === 'string' &&
+              typeof item.kind === 'string' &&
+              !outboxMap.has(item.idempotencyKey)
+            ) {
+              outboxMap.set(item.idempotencyKey, {
+                ...(item as SyncOutboxEntry),
+                state: item.state === 'uploading' ? 'queued' : (item.state as OutboxSyncState),
+              });
+            }
+          }
+          emit();
+        }
+      }
+    } catch {
+      // 손상된 영속 캐시 무시
+    }
+    return Array.from(outboxMap.values());
+  };
 
   const getSnapshot = (): FamilySyncSnapshot => ({
     mode,
@@ -292,6 +368,10 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
     };
     const alreadyInLetters = letters.some(l => l.id === rec.id);
     if (!alreadyInLetters) {
+      const resolvedPhoto =
+        input.localPhotoUri && input.localPhotoUri.trim().length > 0
+          ? {uri: input.localPhotoUri.trim()}
+          : STAGE_A_LIVING_FRAME_ENTRIES[0].photo;
       letters.unshift({
         id: rec.id,
         senderName: input.senderName,
@@ -302,7 +382,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         voiceTranscript: input.caption,
         voiceDurationSec: input.voiceDurationSec ?? 15,
         thumbLabel: '방금 · 사진',
-        photo: STAGE_A_LIVING_FRAME_ENTRIES[0].photo,
+        photo: resolvedPhoto,
         photoAlt: `${input.senderName}님이 보낸 가족 사진`,
       });
     }
@@ -461,6 +541,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
     kind: SyncOutboxKind,
     payload: Record<string, unknown>,
   ): Promise<SyncOperationResult<T>> => {
+    await hydrateOutboxInternal();
     // 멱등성 보장: 이미 동기화된 키는 중복 전송·중복 적재 없이 기존 결과 반환
     if (committedKeys.has(idempotencyKey)) {
       const existingEntry = outboxMap.get(idempotencyKey);
@@ -496,6 +577,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         state: 'synced',
         updatedAt: now(),
       });
+      await persistOutbox();
       emit();
       return {
         status: 'synced',
@@ -516,6 +598,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
           lastError: errMsg,
           updatedAt: now(),
         });
+        await persistOutbox();
         emit();
         return {
           status: 'failed',
@@ -534,6 +617,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         lastError: errMsg,
         updatedAt: now(),
       });
+      await persistOutbox();
       emit();
       return {
         status: 'queued',
@@ -624,7 +708,12 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
       return rec;
     },
 
+    async hydrateOutbox() {
+      return hydrateOutboxInternal();
+    },
+
     async flushOutbox(nowMs) {
+      await hydrateOutboxInternal();
       const ts = nowMs ?? now();
       let synced = 0;
       let retried = 0;
@@ -644,9 +733,13 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         }
       }
 
-      // 연결된 바이너리 MediaOutbox도 함께 플러시
+      // 연결된 바이너리 MediaOutbox도 실제 업로더 콜백으로만 플러시한다.
+      // 업로더가 주입되지 않은 경우(특히 supabase 모드) 절대 'sent'를 반환해 로컬 파일을 삭제하지 않고 'retry'로 보존한다.
       if (attachedMediaOutbox && !offline) {
-        await attachedMediaOutbox.box.flush(attachedMediaOutbox.tag, async (_item: MediaOutboxItem) => 'sent');
+        const sender: MediaOutboxSender =
+          attachedMediaOutbox.sendMediaItem ??
+          (async () => (mode === 'supabase' ? 'retry' : 'retry'));
+        await attachedMediaOutbox.box.flush(attachedMediaOutbox.tag, sender);
       }
 
       const remaining = Array.from(outboxMap.values()).filter(e => e.state === 'queued').length;
@@ -661,8 +754,8 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
       offline = nextOffline;
     },
 
-    attachMediaOutbox(mediaBox: MediaOutbox, outboxScopeKey: string) {
-      attachedMediaOutbox = {box: mediaBox, tag: outboxScopeKey};
+    attachMediaOutbox(mediaBox: MediaOutbox, outboxScopeKey: string, sendMediaItem?: MediaOutboxSender) {
+      attachedMediaOutbox = {box: mediaBox, tag: outboxScopeKey, sendMediaItem};
     },
   };
 }

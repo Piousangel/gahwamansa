@@ -521,7 +521,7 @@ export function generateQrMatrix(data: string): QrMatrixResult {
     ecLevel: 'M',
     data,
     modules: bestGrid,
-    quietZone: 2,
+    quietZone: 4,
   };
 }
 

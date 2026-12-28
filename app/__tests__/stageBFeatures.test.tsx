@@ -20,8 +20,12 @@ import {
 import {ChildDialectPolishSheet} from '../src/features/home/ChildDialectPolishSheet';
 import {ChildAlbumScreen} from '../src/features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../src/features/home/ChildPrintStoreScreen';
+import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
+import {StandByDeskFrameView} from '../src/features/frame/StandByDeskFrameView';
+import {STAGE_A_LIVING_FRAME_ENTRIES, STAGE_A_SUNDAY_ARCHIVE} from '../src/data/stageADemoData';
+import * as stageAMedia from '../src/shared/stageAMedia';
 import {createAudioClarityController} from '../src/native/audioClarityBridge';
-import {createFamilySyncAdapter} from '../src/features/sync/familySyncAdapter';
+import {createFamilySyncAdapter, fnv1a32Hex} from '../src/features/sync/familySyncAdapter';
 
 declare const __dirname: string;
 const fs: {existsSync(p: string): boolean; readFileSync(p: string, e: 'utf8'): string} = require('fs');
@@ -38,6 +42,7 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
     for (const url of urls) {
       const qr = generateQrMatrix(url);
       expect(qr.ecLevel).toBe('M');
+      expect(qr.quietZone).toBe(4);
       expect(qr.version).toBeGreaterThanOrEqual(2);
       expect(qr.version).toBeLessThanOrEqual(5);
       expect(qr.modules).toHaveLength(qr.size);
@@ -280,8 +285,12 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
     expect(dreamSrc).toContain('390');
     expect(dreamSrc).toContain('60_000L');
     expect(dreamSrc).toContain('23');
+    expect(dreamSrc).toContain('ContextCompat.registerReceiver');
+    expect(dreamSrc).toContain('RECEIVER_NOT_EXPORTED');
+    expect(dreamSrc).toContain('ExecutorService');
     expect(manifest).toContain('.dream.GahwaDreamService');
     expect(manifest).toContain('android.permission.BIND_DREAM_SERVICE');
+    expect(manifest).toContain('android.permission.MODIFY_AUDIO_SETTINGS');
 
     const audioSrc = fs.readFileSync(audioKt, 'utf8');
     expect(audioSrc).toContain('PlaybackParams');
@@ -290,5 +299,121 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
     expect(audioSrc).toContain('2_000_000');
     expect(audioSrc).toContain('4_000_000');
     expect(mainApp).toContain('GahwaAudioClarityPackage()');
+  });
+
+  test('6. [H-2 & M-1] Android 네이티브 EQ 재생 성공 시 VoicePlayer 이중 재생 0회 & 실제 photoUri 위젯 전달', async () => {
+    const origOs = Platform.OS;
+    const origAudio = NativeModules.GahwaAudioClarity;
+    const origWidget = NativeModules.GahwaFamilyWidget;
+    const playWithClarity = jest.fn(async () => true);
+    const updateWidgetSnapshot = jest.fn(async () => true);
+    const playVoiceSpy = jest.spyOn(stageAMedia, 'playStageAVoice');
+
+    try {
+      Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true});
+      NativeModules.GahwaAudioClarity = {
+        playWithClarity,
+        setPlaybackRate: jest.fn(async () => true),
+        setConsonantBoostEnabled: jest.fn(async () => true),
+        setSpeakerphoneEnabled: jest.fn(async () => true),
+        stop: jest.fn(async () => true),
+      };
+      NativeModules.GahwaFamilyWidget = {
+        updateWidgetSnapshot,
+        requestPinWidget: jest.fn(async () => true),
+        openDreamSettings: jest.fn(async () => true),
+      };
+
+      const entryWithNativeMedia = {
+        ...STAGE_A_LIVING_FRAME_ENTRIES[0],
+        photo: {uri: 'file:///cache/living-frame-real.jpg'},
+        voiceUri: 'file:///cache/voice-letter.m4a',
+      };
+
+      // ParentLivingFrameScreen: 네이티브 재생 시 VoicePlayer.play 0회 + 실제 photoUri 전달
+      const livingView = render(<ParentLivingFrameScreen entries={[entryWithNativeMedia]} />);
+      expect(updateWidgetSnapshot).toHaveBeenCalledWith(
+        expect.stringContaining('수진'),
+        entryWithNativeMedia.caption,
+        entryWithNativeMedia.dateLabel,
+        true,
+        'file:///cache/living-frame-real.jpg',
+      );
+      await act(async () => {
+        fireEvent.press(livingView.getByTestId('living-frame-listen-btn'));
+      });
+      expect(playWithClarity).toHaveBeenCalledWith('file:///cache/voice-letter.m4a', 1.0, 400, true);
+      expect(playVoiceSpy).not.toHaveBeenCalled();
+
+      // StandByDeskFrameView: 재생 시작(멈춤 -> 다시 듣기) 시 네이티브 단독 재생, VoicePlayer.play 0회
+      const standbyView = render(
+        <StandByDeskFrameView entries={[entryWithNativeMedia]} initialControlsOpen initialSlowClear />,
+      );
+      await act(async () => {
+        fireEvent.press(standbyView.getByTestId('standby-play-btn')); // stop
+      });
+      await act(async () => {
+        fireEvent.press(standbyView.getByTestId('standby-play-btn')); // play
+      });
+      expect(playWithClarity).toHaveBeenCalledWith('file:///cache/voice-letter.m4a', 0.85, 400, true);
+      expect(playVoiceSpy).not.toHaveBeenCalled();
+    } finally {
+      playVoiceSpy.mockRestore();
+      Object.defineProperty(Platform, 'OS', {value: origOs, configurable: true});
+      NativeModules.GahwaAudioClarity = origAudio;
+      NativeModules.GahwaFamilyWidget = origWidget;
+    }
+  });
+
+  test('7. [H-4 & M-4] 동일 글자수 오타 재교정("영천장 날"->"영천 장날", "봉투체"->"봉투째") 재저장 반영 및 주차 전환 초기화', async () => {
+    expect(fnv1a32Hex('영천장 날')).not.toBe(fnv1a32Hex('영천 장날'));
+    expect(fnv1a32Hex('봉투체')).not.toBe(fnv1a32Hex('봉투째'));
+
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const week1Story = {
+      ...STAGE_A_SUNDAY_ARCHIVE[0],
+      rawTranscript: '영천장 날 시장에서 봉투체 들고 샀단다.',
+    };
+
+    const polishView = render(
+      <ChildDialectPolishSheet visible standalone story={week1Story} syncAdapter={adapter} />,
+    );
+
+    // 1차 저장: 원문 그대로 저장
+    await act(async () => {
+      fireEvent.press(polishView.getByTestId('dialect-polish-save-btn'));
+    });
+    expect(adapter.getSnapshot().sundayArchive.find(s => s.week === 1)?.editedTranscript).toBe(
+      '영천장 날 시장에서 봉투체 들고 샀단다.',
+    );
+
+    // 2차 재교정: 동일 글자수 오타 2곳 교정("영천장 날" -> "영천 장날", "봉투체" -> "봉투째")
+    fireEvent.press(polishView.getByText('영천 장날'));
+    fireEvent.press(polishView.getByText('봉투째'));
+    await act(async () => {
+      fireEvent.press(polishView.getByTestId('dialect-polish-save-btn'));
+    });
+
+    const expectedUpdated = '영천 장날 시장에서 봉투째 들고 샀단다.';
+    expect(expectedUpdated.length).toBe(week1Story.rawTranscript.length);
+    expect(adapter.getSnapshot().sundayArchive.find(s => s.week === 1)?.editedTranscript).toBe(expectedUpdated);
+
+    // 가족 앨범과 16쪽 소식지 p.15 모두 실제로 갱신되었는지 검증
+    const albumView = render(<ChildAlbumScreen syncAdapter={adapter} />);
+    expect(albumView.getByText(expectedUpdated)).toBeTruthy();
+
+    const printView = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
+    fireEvent.press(printView.getByTestId('print-open-spread-preview'));
+    for (let i = 0; i < 6; i += 1) {
+      fireEvent.press(printView.getByTestId('magazine-spread-next'));
+    }
+    expect(printView.getByText(expectedUpdated)).toBeTruthy();
+
+    // [M-4] 다른 주차 story로 rerender 시 draft/appliedMap이 새 주차 원문으로 초기화
+    const week2Story = STAGE_A_SUNDAY_ARCHIVE[1];
+    polishView.rerender(
+      <ChildDialectPolishSheet visible standalone story={week2Story} syncAdapter={adapter} />,
+    );
+    expect(polishView.getByTestId('dialect-polish-input').props.value).toBe(week2Story.rawTranscript);
   });
 });

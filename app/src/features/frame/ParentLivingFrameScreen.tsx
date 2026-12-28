@@ -41,6 +41,14 @@ function formatSec(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+function extractPhotoUri(source: LivingFrameEntry['photo']): string | null {
+  if (source && typeof source === 'object' && !Array.isArray(source) && 'uri' in source) {
+    const u = (source as {uri?: unknown}).uri;
+    return typeof u === 'string' && u.trim().length > 0 ? u.trim() : null;
+  }
+  return null;
+}
+
 /**
  * 부모님 통합 가족 액자 (FAMILY-ARCHIVE-BIBLE.md §1.3 약속 2 · §2.2).
  * - 앨범 전환 탭 0건, 댓글창 0건, 광고·결제 0건, 사진 위 텍스트 오버레이 0건.
@@ -62,7 +70,7 @@ export function ParentLivingFrameScreen({
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
-    clarityRef.current = createAudioClarityController({playbackRate: 0.85, consonantBoostDb: 4});
+    clarityRef.current = createAudioClarityController({playbackRate: 1.0, consonantBoostDb: 4, speakerphone: true});
     return () => {
       releaseStageAVoice(playerRef.current).catch(() => {});
       clarityRef.current?.release().catch(() => {});
@@ -75,6 +83,7 @@ export function ParentLivingFrameScreen({
   const relationSpec = getRelationQuickReplies(entry.relation);
   const senderSubject = withSubjectParticle(entry.senderName, relationSpec.useFriendlyNameSuffix);
   const thisWeekQuestion = SUNDAY_LIFE_QUESTIONS_52[0];
+  const entryPhotoUri = extractPhotoUri(entry.photo);
 
   useEffect(() => {
     syncFamilyWidgetSnapshot({
@@ -82,9 +91,9 @@ export function ParentLivingFrameScreen({
       caption: entry.caption,
       dateLabel: entry.dateLabel,
       hasVoice: entry.voiceDurationSec > 0,
-      photoUri: null,
+      photoUri: entryPhotoUri,
     }).catch(() => {});
-  }, [entry.caption, entry.dateLabel, entry.senderRoleLabel, entry.voiceDurationSec, senderSubject]);
+  }, [entry.caption, entry.dateLabel, entry.senderRoleLabel, entry.voiceDurationSec, entryPhotoUri, senderSubject]);
 
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
@@ -108,8 +117,14 @@ export function ParentLivingFrameScreen({
       return;
     }
     setPlaying(true);
-    await clarityRef.current?.play(entry.voiceUri, {playbackRate: 1.0, consonantBoostDb: 4});
-    await playStageAVoice(playerRef.current, entry.voiceUri, entry.voiceDurationSec, 1.0);
+    const clarityStatus = await clarityRef.current?.play(entry.voiceUri, {
+      playbackRate: 1.0,
+      consonantBoostDb: 4,
+      speakerphone: true,
+    });
+    if (clarityStatus?.mode !== 'native') {
+      await playStageAVoice(playerRef.current, entry.voiceUri, entry.voiceDurationSec, 1.0);
+    }
   };
 
   const header = (

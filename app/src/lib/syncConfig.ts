@@ -1,12 +1,16 @@
 import {
   createFamilySyncCore,
+  fnv1a32Hex,
   type FamilySyncAdapter,
   type GahwaDataMode,
+  type MediaOutboxSender,
   type RlsAuthContext,
   type SupabaseClientLike,
 } from './familySyncCore';
+import type {KeyValueStore} from './kvStore';
 
-export type {FamilySyncAdapter, GahwaDataMode};
+export {fnv1a32Hex};
+export type {FamilySyncAdapter, GahwaDataMode, MediaOutboxSender};
 
 export interface CreateFamilySyncAdapterOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -15,6 +19,8 @@ export interface CreateFamilySyncAdapterOptions {
   readonly auth?: RlsAuthContext;
   readonly now?: () => number;
   readonly offline?: boolean;
+  readonly storage?: KeyValueStore;
+  readonly storageKey?: string;
 }
 
 /**
@@ -43,6 +49,8 @@ export function createFamilySyncAdapter(
     auth: options.auth,
     now: options.now,
     offline: options.offline,
+    storage: options.storage,
+    storageKey: options.storageKey,
   });
 }
 

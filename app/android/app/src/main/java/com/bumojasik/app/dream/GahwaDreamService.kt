@@ -15,6 +15,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.bumojasik.app.MainActivity
 import com.bumojasik.app.R
 import com.bumojasik.app.widget.GahwaFamilyWidgetProvider
@@ -24,6 +25,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * 가화만사성 Android DreamService 충전 탁상 액자 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 1).
@@ -35,6 +38,8 @@ import java.util.Locale
 class GahwaDreamService : DreamService() {
 
   private val mainHandler = Handler(Looper.getMainLooper())
+  private val decodeExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+  private var attached = false
   private var rootContainer: View? = null
   private var shiftContent: View? = null
   private var clockView: TextView? = null
@@ -80,6 +85,7 @@ class GahwaDreamService : DreamService() {
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    attached = true
     isInteractive = true
     isFullscreen = true
     isScreenBright = false
@@ -104,7 +110,12 @@ class GahwaDreamService : DreamService() {
 
   override fun onDreamingStarted() {
     super.onDreamingStarted()
-    registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    ContextCompat.registerReceiver(
+      this,
+      batteryReceiver,
+      IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
     batteryReceiverRegistered = true
     mainHandler.removeCallbacks(periodicTick)
     mainHandler.postDelayed(periodicTick, SHIFT_INTERVAL_MS)
@@ -123,6 +134,13 @@ class GahwaDreamService : DreamService() {
     super.onDreamingStopped()
   }
 
+  override fun onDetachedFromWindow() {
+    attached = false
+    mainHandler.removeCallbacks(periodicTick)
+    decodeExecutor.shutdownNow()
+    super.onDetachedFromWindow()
+  }
+
   private fun bindLatestSnapshot() {
     val prefs = getSharedPreferences(GahwaFamilyWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
     val sender = prefs.getString(GahwaFamilyWidgetProvider.KEY_SENDER, "가화만사성 가족 액자") ?: "가화만사성 가족 액자"
@@ -135,12 +153,19 @@ class GahwaDreamService : DreamService() {
     captionView?.text = caption
     dateView?.text = date
     voiceHintView?.text = if (hasVoice) "화면을 누르면 큰 목소리로 들을 수 있어요" else "화면을 누르면 가족 액자가 열려요"
+    photoView?.setImageResource(R.drawable.widget_photo_placeholder)
 
-    val bitmap = decodeSafeBitmap(photoUri)
-    if (bitmap != null) {
-      photoView?.setImageBitmap(bitmap)
-    } else {
-      photoView?.setImageResource(R.drawable.widget_photo_placeholder)
+    if (!photoUri.isNullOrBlank() && !decodeExecutor.isShutdown) {
+      decodeExecutor.execute {
+        val bitmap = decodeSafeBitmap(photoUri)
+        if (bitmap != null) {
+          mainHandler.post {
+            if (attached) {
+              photoView?.setImageBitmap(bitmap)
+            }
+          }
+        }
+      }
     }
   }
 

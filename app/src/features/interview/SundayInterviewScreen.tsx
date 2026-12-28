@@ -65,6 +65,8 @@ export function SundayInterviewScreen({
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const playerRef = useRef<VoicePlayer | null>(null);
+  const recordSeqRef = useRef(0);
+  const recordedAtMsRef = useRef(Date.now());
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
@@ -120,6 +122,8 @@ export function SundayInterviewScreen({
     setPlaying(false);
     setRecordedUri(undefined);
     setDurationSec(0);
+    recordSeqRef.current += 1;
+    recordedAtMsRef.current = Date.now();
     setRecordState('recording');
     await startStageARecording(MAX_INTERVIEW_SEC * 1000);
   };
@@ -329,9 +333,12 @@ export function SundayInterviewScreen({
                 stopStageAVoice(playerRef.current).catch(() => {});
                 setPlaying(false);
                 setRecordState('saved');
+                recordSeqRef.current += 1;
+                const seq = recordSeqRef.current;
+                const recordedAtMs = recordedAtMsRef.current || Date.now();
                 getSharedFamilySyncAdapter()
                   .saveSundayInterview({
-                    idempotencyKey: `sunday-w${currentQuestion.week}-${durationSec}`,
+                    idempotencyKey: `sunday-w${currentQuestion.week}-${seq}-${recordedAtMs}`,
                     familyId: 'family-gahwa-1',
                     week: currentQuestion.week,
                     chapterTitle: currentQuestion.chapter,

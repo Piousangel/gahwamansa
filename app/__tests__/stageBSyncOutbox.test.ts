@@ -153,7 +153,7 @@ describe('Stage B 단일 환경변수 스위치(MOCK <-> SUPABASE) & 멱등성 �
       now: () => clock,
     });
 
-    // MediaOutbox 연동
+    // MediaOutbox 연동 ([H-1] 실제 업로더 콜백 필수 주입 검증)
     const mediaBox = createMediaOutbox(memoryStore(), {now: () => clock});
     await mediaBox.enqueue('acc-1', {
       requestId: '11111111-1111-4111-8111-111111111111',
@@ -164,7 +164,24 @@ describe('Stage B 단일 환경변수 스위치(MOCK <-> SUPABASE) & 멱등성 �
       captionKey: 'miss_you',
       targetParentId: 'parent-1',
     });
+
+    // 업로더 미주입 시 supabase 모드에서는 절대 'sent'로 삭제하지 않고 'retry'(로컬 큐/파일 보존!)
     adapter.attachMediaOutbox?.(mediaBox, 'acc-1');
+    await adapter.flushOutbox(clock);
+    expect(await mediaBox.list('acc-1')).toHaveLength(1);
+
+    // 실제 업로더 주입: 1차 실패('retry') 시 큐 보존 -> 2차 성공('sent') 시 정상 전송 및 정리
+    const uploadedPayloads: {requestId: string; localUri: string}[] = [];
+    let shouldFailUpload = true;
+    const sendMediaItem = jest.fn(async (item: {requestId: string; localUri: string}) => {
+      uploadedPayloads.push({requestId: item.requestId, localUri: item.localUri});
+      if (shouldFailUpload) {
+        shouldFailUpload = false;
+        return 'retry' as const;
+      }
+      return 'sent' as const;
+    });
+    adapter.attachMediaOutbox?.(mediaBox, 'acc-1', sendMediaItem);
 
     // 일요 구술: 첫 번째 503 실패 -> queued -> 백오프 후 synced
     const firstAttempt = await adapter.saveSundayInterview({
@@ -179,9 +196,21 @@ describe('Stage B 단일 환경변수 스위치(MOCK <-> SUPABASE) & 멱등성 �
     });
     expect(firstAttempt.status).toBe('queued');
 
-    clock += OUTBOX_BACKOFF_MS[0] + 100;
-    const flush = await adapter.flushOutbox(clock);
-    expect(flush.synced).toBe(1);
+    // 백오프 경과 후 1차 플러시: 업로더 1회 호출 후 'retry' -> 로컬 미디어 큐 1건 보존
+    clock += OUTBOX_BACKOFF_MS[1] + 100;
+    const flush1 = await adapter.flushOutbox(clock);
+    expect(flush1.synced).toBe(1);
+    expect(sendMediaItem).toHaveBeenCalledTimes(1);
+    expect(uploadedPayloads[0]).toEqual({
+      requestId: '11111111-1111-4111-8111-111111111111',
+      localUri: 'file:///cache/photo.jpg',
+    });
+    expect(await mediaBox.list('acc-1')).toHaveLength(1);
+
+    // 다음 백오프 경과 후 2차 플러시: 업로더 'sent' -> 큐 정상 비움
+    clock += OUTBOX_BACKOFF_MS[2] + 100;
+    await adapter.flushOutbox(clock);
+    expect(sendMediaItem).toHaveBeenCalledTimes(2);
     expect(await mediaBox.list('acc-1')).toHaveLength(0);
 
     // 교정 저장 -> sunday_interviews update + 로컬 스냅샷 즉시 반영
@@ -219,5 +248,50 @@ describe('Stage B 단일 환경변수 스위치(MOCK <-> SUPABASE) & 멱등성 �
     });
     expect(rlsBlocked.status).toBe('failed');
     await expect(adapter.listFamilyMembers('fam-other-999')).rejects.toThrow(RlsGuardError);
+  });
+
+  test('[M-2] KeyValueStore 영속 저장·복원 및 선택 사진 localPhotoUri 실제 반영 검증', async () => {
+    let clock = 1_700_000_000_000;
+    const sharedStore = memoryStore();
+    const {client, tables} = createMockSupabaseClient();
+
+    // 1) 오프라인 적재 후 앱 재시작 시뮬레이션
+    const beforeRestart = createFamilySyncAdapter({
+      modeOverride: 'supabase',
+      client,
+      auth: {userId: 'u-1', familyId: 'fam-1'},
+      now: () => clock,
+      offline: true,
+      storage: sharedStore,
+    });
+    const queued = await beforeRestart.sendFamilyLetter({
+      idempotencyKey: 'idem-persist-photo-1',
+      familyId: 'fam-1',
+      senderName: '수진',
+      senderRoleLabel: '큰딸',
+      caption: '사진첩에서 고른 가족 사진이에요',
+      hasVoice: false,
+      localPhotoUri: 'file:///cache/picked-family.jpg',
+    });
+    expect(queued.status).toBe('queued');
+
+    // 2) 새 인스턴스(프로세스 재시작)에서 동일 KeyValueStore 복원 후 온라인 플러시
+    const afterRestart = createFamilySyncAdapter({
+      modeOverride: 'supabase',
+      client,
+      auth: {userId: 'u-1', familyId: 'fam-1'},
+      now: () => clock,
+      offline: false,
+      storage: sharedStore,
+    });
+    const hydrated = await afterRestart.hydrateOutbox();
+    expect(hydrated).toHaveLength(1);
+    expect(hydrated[0].idempotencyKey).toBe('idem-persist-photo-1');
+
+    clock += OUTBOX_BACKOFF_MS[0] + 50;
+    const flushed = await afterRestart.flushOutbox(clock);
+    expect(flushed).toEqual({synced: 1, retried: 0, failed: 0, remaining: 0});
+    expect(tables.family_letters).toHaveLength(1);
+    expect(afterRestart.getSnapshot().letters[0].photo).toEqual({uri: 'file:///cache/picked-family.jpg'});
   });
 });

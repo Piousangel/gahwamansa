@@ -15,7 +15,7 @@ export interface QrCodeSvgProps {
 
 /**
  * ISO/IEC 18004 QR 매트릭스 벡터 렌더러 (외부 CDN/네트워크 0%).
- * - Quiet Zone 2~4 모듈 포함, crisp 정사각 <Rect> 배치로 휴대폰 카메라 즉시 스캔 가능.
+ * - ISO/IEC 18004 표준 Quiet Zone 4모듈 보장, crisp 정사각 <Rect> 배치로 인쇄물·멀티 디코더 즉시 스캔 가능.
  */
 export function QrCodeSvg({
   qr,
@@ -25,7 +25,7 @@ export function QrCodeSvg({
   testID,
   accessibilityLabel,
 }: QrCodeSvgProps) {
-  const qz = Math.max(2, qr.quietZone);
+  const qz = Math.max(4, qr.quietZone);
   const totalModules = qr.size + qz * 2;
   const darkRects: {x: number; y: number; key: string}[] = [];
 

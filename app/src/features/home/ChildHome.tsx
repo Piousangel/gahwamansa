@@ -160,6 +160,14 @@ export function ChildHome({
   const handleUploadToFrame = async () => {
     submitSeqRef.current += 1;
     const key = `child-letter-${selectedPhotoIdx}-${submitSeqRef.current}`;
+    const localPhotoUri =
+      pickedPhotoSource &&
+      typeof pickedPhotoSource === 'object' &&
+      !Array.isArray(pickedPhotoSource) &&
+      'uri' in pickedPhotoSource &&
+      typeof pickedPhotoSource.uri === 'string'
+        ? pickedPhotoSource.uri
+        : undefined;
     const res = await adapter.sendFamilyLetter({
       idempotencyKey: key,
       familyId: 'family-gahwa-1',
@@ -168,6 +176,7 @@ export function ChildHome({
       caption: memo.trim() || chosenEntry.caption,
       hasVoice: voiceAttached,
       voiceDurationSec: voiceAttached ? 15 : undefined,
+      localPhotoUri,
     });
     if (res.status === 'queued') {
       setSentNotice('오프라인 대기열에 안전하게 담겼어요. 연결되면 엄마 액자에 바로 올라가요');

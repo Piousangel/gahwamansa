@@ -21,13 +21,17 @@ interface GahwaFamilyWidgetNative {
   consumeInitialTarget?(): Promise<string | null>;
 }
 
-const nativeWidget = NativeModules.GahwaFamilyWidget as GahwaFamilyWidgetNative | undefined;
+function getNativeWidget(): GahwaFamilyWidgetNative | undefined {
+  return NativeModules.GahwaFamilyWidget as GahwaFamilyWidgetNative | undefined;
+}
 
 export function isAndroidWidgetSupported(): boolean {
+  const nativeWidget = getNativeWidget();
   return Platform.OS === 'android' && typeof nativeWidget?.updateWidgetSnapshot === 'function';
 }
 
 export async function syncFamilyWidgetSnapshot(snapshot: FamilyWidgetSnapshot): Promise<boolean> {
+  const nativeWidget = getNativeWidget();
   if (!isAndroidWidgetSupported() || !nativeWidget) {
     return false;
   }
@@ -45,6 +49,7 @@ export async function syncFamilyWidgetSnapshot(snapshot: FamilyWidgetSnapshot): 
 }
 
 export async function requestPinFamilyWidget(): Promise<boolean> {
+  const nativeWidget = getNativeWidget();
   if (Platform.OS !== 'android' || typeof nativeWidget?.requestPinWidget !== 'function') {
     return false;
   }
@@ -56,6 +61,7 @@ export async function requestPinFamilyWidget(): Promise<boolean> {
 }
 
 export async function openAndroidDreamFrameSettings(): Promise<boolean> {
+  const nativeWidget = getNativeWidget();
   if (Platform.OS !== 'android' || typeof nativeWidget?.openDreamSettings !== 'function') {
     return false;
   }
@@ -67,6 +73,7 @@ export async function openAndroidDreamFrameSettings(): Promise<boolean> {
 }
 
 export async function consumeWidgetOpenTarget(): Promise<string | null> {
+  const nativeWidget = getNativeWidget();
   if (Platform.OS !== 'android' || typeof nativeWidget?.consumeInitialTarget !== 'function') {
     return null;
   }

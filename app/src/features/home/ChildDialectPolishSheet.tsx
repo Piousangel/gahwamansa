@@ -1,7 +1,11 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Modal, StyleSheet, View} from 'react-native';
 import {STAGE_A_SUNDAY_ARCHIVE, type SundayInterviewArchiveItem} from '../../data/stageADemoData';
-import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
+import {
+  fnv1a32Hex,
+  getSharedFamilySyncAdapter,
+  type FamilySyncAdapter,
+} from '../../lib/syncConfig';
 import {
   createAudioClarityController,
   type AudioClarityController,
@@ -63,6 +67,13 @@ export function ChildDialectPolishSheet({
     [story.rawTranscript],
   );
 
+  // [M-4] 다른 주차 story로 전환될 때 이전 주차 draft/appliedMap 잔존 방지
+  useEffect(() => {
+    setDraft(initialDraft ?? story.rawTranscript);
+    setAppliedMap({});
+    setSavedNotice(null);
+  }, [story.week, story.rawTranscript, initialDraft]);
+
   useEffect(() => {
     audioRef.current = createAudioClarityController({
       playbackRate: initialSlowClear ? 0.85 : 1.0,
@@ -112,18 +123,19 @@ export function ChildDialectPolishSheet({
     setSaving(true);
     try {
       const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+      const normalized = (draft.trim() || story.editedTranscript).normalize('NFC');
       const res = await adapter.savePolishedTranscript({
-        idempotencyKey: `polish-w${story.week}-${draft.length}`,
+        idempotencyKey: `polish-w${story.week}-${fnv1a32Hex(normalized)}`,
         familyId: 'family-gahwa-1',
         week: story.week,
-        editedTranscript: draft.trim() || story.editedTranscript,
+        editedTranscript: normalized,
       });
       setSavedNotice(
         res.status === 'queued'
           ? '오프라인 대기열에 담겼어요. 연결되면 가족 앨범과 16쪽 소식지에 바로 반영돼요'
           : '교정 원고를 저장했어요. 가족 앨범과 이번 달 16쪽 소식지 15쪽에 바로 반영됐어요',
       );
-      onSaved?.(draft.trim() || story.editedTranscript);
+      onSaved?.(normalized);
     } finally {
       setSaving(false);
     }

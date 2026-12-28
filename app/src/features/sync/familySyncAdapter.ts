@@ -1,5 +1,6 @@
 export {
   createFamilySyncCore,
+  fnv1a32Hex,
   RlsGuardError,
   type FamilyLetterRecord,
   type FamilyMemberRecord,
@@ -7,6 +8,7 @@ export {
   type FamilySyncAdapterOptions,
   type FamilySyncSnapshot,
   type GahwaDataMode,
+  type MediaOutboxSender,
   type OutboxFlushResult,
   type OutboxSyncState,
   type PresenceEventRecord,

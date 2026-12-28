@@ -18,6 +18,7 @@ function parseArgs(argv) {
   const opts = {
     outDir: '/Users/hyunseok/.orca/bots/bot-6/reports/stage-b-1229/gahwa/captures',
     harnessDir: '/tmp/gahwa-stageb-harness',
+    onlyScreen: null,
     executablePath:
       process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
       '/Users/hyunseok/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',
@@ -28,6 +29,8 @@ function parseArgs(argv) {
       opts.outDir = path.resolve(argv[++i]);
     } else if (a === '--harness-dir' && argv[i + 1]) {
       opts.harnessDir = path.resolve(argv[++i]);
+    } else if (a === '--only-screen' && argv[i + 1]) {
+      opts.onlyScreen = argv[++i];
     } else if (a === '--executable-path' && argv[i + 1]) {
       opts.executablePath = argv[++i];
     }
@@ -272,7 +275,7 @@ function SpreadPreviewApp() {
       spread,
       document: doc,
       sideBySide: true,
-      qrSize: 124,
+      qrSize: 150,
     }),
   );
 }
@@ -581,7 +584,11 @@ async function main() {
     const page = context.pages()[0] || (await context.newPage());
     const report = [];
 
-    for (const spec of SCREENS) {
+    const targetScreens = opts.onlyScreen
+      ? SCREENS.filter(s => s.id === opts.onlyScreen || s.file === opts.onlyScreen)
+      : SCREENS;
+
+    for (const spec of targetScreens) {
       await page.setViewportSize(spec.viewport);
       await page.goto(`http://127.0.0.1:${srv.port}${spec.urlPath}`, {waitUntil: 'networkidle'});
       await page.evaluate(() => document.fonts && document.fonts.ready);
@@ -593,7 +600,9 @@ async function main() {
       console.log(`[CAPTURE ${spec.id}] ${spec.file} | ${JSON.stringify(audit)}`);
     }
 
-    fs.writeFileSync(path.join(opts.outDir, 'dom-audit.json'), JSON.stringify(report, null, 2));
+    if (!opts.onlyScreen) {
+      fs.writeFileSync(path.join(opts.outDir, 'dom-audit.json'), JSON.stringify(report, null, 2));
+    }
     const failed = report.filter(
       r =>
         r.overflowX > 0 ||

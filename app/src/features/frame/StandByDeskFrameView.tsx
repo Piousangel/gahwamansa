@@ -110,17 +110,19 @@ export function StandByDeskFrameView({
       return;
     }
     setPlaying(true);
-    await clarityRef.current?.play(entry.voiceUri, {
+    const clarityStatus = await clarityRef.current?.play(entry.voiceUri, {
       playbackRate: slowClear ? 0.85 : 1.0,
       consonantBoostDb: slowClear ? 4 : 0,
       speakerphone: true,
     });
-    await playStageAVoice(
-      playerRef.current,
-      entry.voiceUri,
-      entry.voiceDurationSec,
-      slowClear ? 0.85 : 1.0,
-    );
+    if (clarityStatus?.mode !== 'native') {
+      await playStageAVoice(
+        playerRef.current,
+        entry.voiceUri,
+        entry.voiceDurationSec,
+        slowClear ? 0.85 : 1.0,
+      );
+    }
   };
 
   const header = (
