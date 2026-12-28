@@ -187,9 +187,14 @@ export function ChildPrintStoreScreen({
         </View>
 
         <View style={styles.stepperRow} testID="print-book-stepper">
-          <StageAText role="childBody" tone="walnut">
-            {`제작 수량 ${bookCopies}권 (+1권당 ₩40,000)`}
-          </StageAText>
+          <View style={styles.stepperLabelCol}>
+            <StageAText role="childBody" tone="walnut">
+              {`제작 수량 ${bookCopies}권`}
+            </StageAText>
+            <StageAText role="childMeta" tone="muted">
+              추가 +1권당 ₩40,000
+            </StageAText>
+          </View>
           <View style={styles.stepperBtns}>
             <StageAButton
               testID="print-book-minus"
@@ -269,6 +274,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  stepperLabelCol: {
+    flex: 1,
+    gap: 2,
   },
   stepperBtns: {
     flexDirection: 'row',

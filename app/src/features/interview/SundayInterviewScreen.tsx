@@ -11,7 +11,6 @@ import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import {
   StageAButton,
   StageACard,
-  StageAChipRow,
   StageAPhoto,
   StageAScreen,
   StageAText,
@@ -104,19 +103,20 @@ export function SundayInterviewScreen({
         <StageAText role="elderLabel" tone="pine" testID="sunday-chapter-heading">
           {`일요일 인생 이야기 · ${week} / ${SUNDAY_LIFE_QUESTIONS_52.length}주`}
         </StageAText>
-        <StageAChipRow gap={8}>
+        <View style={styles.chapterGrid}>
           {LIFE_STORY_CHAPTERS.map(ch => (
             <StageATouchChip
               key={ch.id}
               testID={`sunday-chapter-${ch.id}`}
               label={ch.seasonLabel}
               selected={currentQuestion.chapterId === ch.id}
-              minHeight={48}
+              minHeight={52}
               elder
               onPress={() => handleSelectChapter(ch.id)}
+              style={styles.chapterCell}
             />
           ))}
-        </StageAChipRow>
+        </View>
       </View>
 
       <StageAPhoto
@@ -285,6 +285,15 @@ const styles = StyleSheet.create({
   },
   topBtn: {paddingHorizontal: 14},
   chapterBlock: {gap: 10},
+  chapterGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chapterCell: {
+    width: '48%',
+    flexGrow: 1,
+  },
   weekNavRow: {
     flexDirection: 'row',
     gap: 10,

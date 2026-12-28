@@ -525,6 +525,7 @@ export function StageATouchChip({
   elder = false,
   dark = false,
   testID,
+  style,
 }: {
   label: string;
   selected?: boolean;
@@ -533,6 +534,7 @@ export function StageATouchChip({
   elder?: boolean;
   dark?: boolean;
   testID?: string;
+  style?: StyleProp<ViewStyle>;
 }) {
   const bg = dark
     ? selected
@@ -561,6 +563,7 @@ export function StageATouchChip({
         styles.chipBase,
         {minHeight, backgroundColor: bg, borderColor: border},
         pressed ? styles.buttonPressed : null,
+        style,
       ]}>
       <StageAText role={elder ? 'elderLabel' : 'childMeta'} tone={tone}>
         {label}

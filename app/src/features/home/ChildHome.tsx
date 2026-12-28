@@ -9,7 +9,6 @@ import {
 import {
   StageAButton,
   StageACard,
-  StageAChipRow,
   StageAInput,
   StageAPhoto,
   StageAPhotoTile,
@@ -62,7 +61,7 @@ export function ChildHome({
 
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   const [selectedMissionId, setSelectedMissionId] = useState<string>('one_year_ago');
-  const [memo, setMemo] = useState('은행나무 공원에서 할아버지와 서준이가 낙엽을 주웠어요');
+  const [memo, setMemo] = useState('은행나무 공원에서 서준이가 낙엽을 주웠어요');
   const [voiceAttached, setVoiceAttached] = useState(true);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -133,7 +132,7 @@ export function ChildHome({
             testID="child-home-fallback-toggle"
             label={fallback48h ? '오늘 안부 보기' : '48시간 무신호 예시'}
             selected={fallback48h}
-            minHeight={36}
+            minHeight={44}
             onPress={() => setFallback48h(v => !v)}
           />
         </View>
@@ -250,18 +249,19 @@ export function ChildHome({
         <StageAText role="childMeta" tone="walnut">
           3초 퀵 미션
         </StageAText>
-        <StageAChipRow gap={8}>
+        <View style={styles.missionGrid}>
           {STAGE_A_QUICK_MISSIONS.map(m => (
             <StageATouchChip
               key={m.id}
               testID={`child-home-mission-${m.id}`}
               label={m.title}
               selected={selectedMissionId === m.id}
-              minHeight={40}
+              minHeight={44}
               onPress={() => handleSelectMission(m.id)}
+              style={styles.missionCell}
             />
           ))}
-        </StageAChipRow>
+        </View>
       </StageACard>
 
       {/* ④ 선택 사진 + 통합 1줄 메모·음성 바 */}
@@ -377,6 +377,15 @@ const styles = StyleSheet.create({
   thumbGrid: {
     flexDirection: 'row',
     gap: 8,
+  },
+  missionGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  missionCell: {
+    width: '48%',
+    flexGrow: 1,
   },
   selectedPreviewRow: {
     flexDirection: 'row',

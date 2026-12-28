@@ -7,7 +7,7 @@ export const stageAColors = {
   borderStrong: '#BFAEA0',
   inkPrimary: '#2B1E14',
   inkWalnut: '#3D2614',
-  inkMuted: '#4E3D2E',
+  inkMuted: '#483728',
   pine: '#1F4A32',
   pinePressed: '#173826',
   pineInkOnLight: '#1F4A32',
@@ -22,7 +22,7 @@ export const stageAColors = {
   standbyBg: '#191613',
   standbySurface: '#24201B',
   standbyBorder: '#433B33',
-  standbyActive: '#2A593E',
+  standbyActive: '#1F4A32',
   scrim: 'rgba(25, 22, 19, 0.58)',
 } as const;
 
