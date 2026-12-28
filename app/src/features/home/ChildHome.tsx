@@ -1,5 +1,6 @@
-import React, {useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {StyleSheet, View, type ImageSourcePropType} from 'react-native';
+import type {VoicePlayer} from '../../audio/voicePlayer';
 import {
   STAGE_A_FAMILY_RELAY,
   STAGE_A_LIVING_FRAME_ENTRIES,
@@ -7,8 +8,19 @@ import {
   STAGE_A_SUNDAY_ARCHIVE,
 } from '../../data/stageADemoData';
 import {
+  cancelStageARecording,
+  createSafeStageAPlayer,
+  pickStageAFamilyPhoto,
+  playStageAVoice,
+  releaseStageAVoice,
+  startStageARecording,
+  stopStageARecording,
+  stopStageAVoice,
+} from '../../shared/stageAMedia';
+import {
   StageAButton,
   StageACard,
+  StageADivider,
   StageAInput,
   StageAPhoto,
   StageAPhotoTile,
@@ -22,6 +34,7 @@ import {
 import {stageAColors, stageARadii} from '../../ui/stageA/stageATokens';
 
 export type ChildTabKey = 'send' | 'album' | 'print';
+export type ChildPresenceState = 'active' | 'quiet_48h';
 
 export const CHILD_STAGE_A_TABS: readonly {key: ChildTabKey; label: string; icon: StageAIconName}[] = [
   {key: 'send', label: '보내기', icon: 'send'},
@@ -30,44 +43,58 @@ export const CHILD_STAGE_A_TABS: readonly {key: ChildTabKey; label: string; icon
 ] as const;
 
 export interface ChildHomeProps {
-  readonly initialFallback48h?: boolean;
+  readonly presenceState?: ChildPresenceState;
   readonly initialEditorOpen?: boolean;
   readonly showStandaloneTabs?: boolean;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onInviteFamily?: () => void;
+  readonly onOpenSettings?: () => void;
 }
 
 /**
  * 자녀 6단 경량 홈 & 멀티-가족 릴레이 (FAMILY-ARCHIVE-BIBLE.md §2.2 · §3.4).
- * ① 헤더(가화만사성 · 가족 4/8명 · 초대 +)
- * ② 엄마 목소리 답장 + 정직 안부 사실(48h 무신호 안심 폴백 전환) + 10초 방언 오타 다듬기 + 8명 릴레이
- * ③ 최근 사진 3장 1탭 피커 + 3초 퀵 미션 4종
+ * ① 헤더(가화만사성 · 가족 4/8명 · 초대 + · 설정)
+ * ② 엄마 목소리 답장 + 정직 안부 사실(48h 무신호 안심 폴백 데이터 분기) + 10초 방언 오타 다듬기 + 8명 릴레이
+ * ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종
  * ④ 선택 사진 + 통합 1줄 메모·음성 바
  * ⑤ 단일 채움 CTA(엄마 액자에 올리기)
  * ⑥ 하단 3탭(보내기 · 가족 앨범 · 종이 소식지)
  */
 export function ChildHome({
-  initialFallback48h = false,
+  presenceState = 'active',
   initialEditorOpen = false,
   showStandaloneTabs = false,
   onSelectTab,
   onInviteFamily,
+  onOpenSettings,
 }: ChildHomeProps) {
-  const [fallback48h, setFallback48h] = useState(initialFallback48h);
   const [playingReply, setPlayingReply] = useState(false);
   const [editorOpen, setEditorOpen] = useState(initialEditorOpen);
   const [transcriptDraft, setTranscriptDraft] = useState(STAGE_A_SUNDAY_ARCHIVE[0].rawTranscript);
   const [transcriptSaved, setTranscriptSaved] = useState(false);
 
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
+  const [pickedPhotoSource, setPickedPhotoSource] = useState<ImageSourcePropType | null>(null);
   const [selectedMissionId, setSelectedMissionId] = useState<string>('one_year_ago');
   const [memo, setMemo] = useState('은행나무 공원에서 서준이가 낙엽을 주웠어요');
   const [voiceAttached, setVoiceAttached] = useState(true);
+  const [recordingMemo, setRecordingMemo] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const playerRef = useRef<VoicePlayer | null>(null);
+
+  useEffect(() => {
+    playerRef.current = createSafeStageAPlayer();
+    return () => {
+      cancelStageARecording().catch(() => {});
+      releaseStageAVoice(playerRef.current).catch(() => {});
+      playerRef.current = null;
+    };
+  }, []);
 
   const recentPhotos = STAGE_A_LIVING_FRAME_ENTRIES;
   const chosenEntry = recentPhotos[selectedPhotoIdx] ?? recentPhotos[0];
+  const activePhotoSource = pickedPhotoSource ?? chosenEntry.photo;
 
   const handleSelectMission = (missionId: string) => {
     const found = STAGE_A_QUICK_MISSIONS.find(m => m.id === missionId);
@@ -76,12 +103,54 @@ export function ChildHome({
     }
     setSelectedMissionId(found.id);
     setSelectedPhotoIdx(found.photoIndex);
+    setPickedPhotoSource(null);
     setMemo(found.defaultMemo);
     setSentNotice(null);
   };
 
+  const handlePickCustomPhoto = async () => {
+    const picked = await pickStageAFamilyPhoto();
+    if (picked) {
+      setPickedPhotoSource({uri: picked.uri});
+      setSentNotice(null);
+    }
+  };
+
+  const handleTogglePlayReply = async () => {
+    if (playingReply) {
+      await stopStageAVoice(playerRef.current);
+      setPlayingReply(false);
+      return;
+    }
+    setPlayingReply(true);
+    await playStageAVoice(playerRef.current, chosenEntry.voiceUri, 11, 1.0);
+  };
+
+  const handleToggleVoiceMemo = async () => {
+    if (recordingMemo) {
+      await stopStageARecording();
+      setRecordingMemo(false);
+      setVoiceAttached(true);
+      return;
+    }
+    if (voiceAttached) {
+      setVoiceAttached(false);
+      return;
+    }
+    const res = await startStageARecording(15_000);
+    if (res.mode === 'native') {
+      setRecordingMemo(true);
+    } else {
+      setVoiceAttached(true);
+    }
+  };
+
   const handleUploadToFrame = () => {
-    setSentNotice('엄마 거실 액자에 사진과 15초 목소리를 올렸어요');
+    setSentNotice(
+      voiceAttached
+        ? '엄마 거실 액자에 사진과 15초 목소리를 올렸어요'
+        : '엄마 거실 액자에 사진과 한 줄 메모를 올렸어요',
+    );
   };
 
   const handleInvite = () => {
@@ -94,15 +163,28 @@ export function ChildHome({
       <StageAText role="childBrand" tone="walnut" accessibilityRole="header">
         가화만사성
       </StageAText>
-      <StageAButton
-        testID="child-home-invite-btn"
-        label={inviteCopied ? '초대 링크 복사됨' : '가족 4/8명 · 초대 +'}
-        variant="sage"
-        minHeight={44}
-        elder={false}
-        onPress={handleInvite}
-        style={styles.headerBtn}
-      />
+      <View style={styles.headerActions}>
+        <StageAButton
+          testID="child-home-invite-btn"
+          label={inviteCopied ? '초대 링크 복사됨' : '가족 4/8명 · 초대 +'}
+          variant="sage"
+          minHeight={44}
+          elder={false}
+          onPress={handleInvite}
+          style={styles.headerBtn}
+        />
+        {onOpenSettings ? (
+          <StageAButton
+            testID="child-home-settings-btn"
+            label="설정"
+            variant="paper"
+            minHeight={44}
+            elder={false}
+            onPress={onOpenSettings}
+            style={styles.settingsBtn}
+          />
+        ) : null}
+      </View>
     </View>
   );
 
@@ -123,25 +205,17 @@ export function ChildHome({
       contentPadding={16}
       gap={12}>
       {/* ② 엄마 목소리 답장 + 정직 안부 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
-      <StageACard tone="white" padding={14} gap={10} testID="child-home-presence-card">
-        <View style={styles.rowBetween}>
+      <StageACard tone="white" padding={16} gap={12} testID="child-home-presence-card">
+        <View style={styles.presenceTop}>
           <StageAText role="childTitle" tone="pine">
             엄마 액자 안부
           </StageAText>
-          <StageATouchChip
-            testID="child-home-fallback-toggle"
-            label={fallback48h ? '오늘 안부 보기' : '48시간 무신호 예시'}
-            selected={fallback48h}
-            minHeight={44}
-            onPress={() => setFallback48h(v => !v)}
-          />
+          <StageAText role="childBody" tone="primary" testID="child-home-presence-fact">
+            {presenceState === 'quiet_48h'
+              ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
+              : '오늘 오전 9:12 · 엄마가 은행나무 공원 사진을 2번 보셨어요'}
+          </StageAText>
         </View>
-
-        <StageAText role="childBody" tone="primary" testID="child-home-presence-fact">
-          {fallback48h
-            ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
-            : '오늘 오전 9:12 · 엄마가 은행나무 공원 사진을 2번 보셨어요'}
-        </StageAText>
 
         <View style={styles.voiceReplyRow}>
           <View style={styles.voiceReplyText}>
@@ -159,12 +233,16 @@ export function ChildHome({
             variant="pine"
             minHeight={44}
             elder={false}
-            onPress={() => setPlayingReply(v => !v)}
+            onPress={() => {
+              handleTogglePlayReply().catch(() => {});
+            }}
             style={styles.compactBtn}
           />
         </View>
 
         {playingReply ? <StageAWaveform active tone="pine" /> : null}
+
+        <StageADivider />
 
         <View style={styles.dialectBox} testID="child-home-dialect-section">
           <View style={styles.rowBetween}>
@@ -176,7 +254,7 @@ export function ChildHome({
               label={editorOpen ? '접기' : '엄마 목소리 들으며 오타 다듬기'}
               icon="edit"
               variant="sage"
-              minHeight={40}
+              minHeight={44}
               elder={false}
               onPress={() => setEditorOpen(v => !v)}
               style={styles.smallInlineBtn}
@@ -207,6 +285,8 @@ export function ChildHome({
           ) : null}
         </View>
 
+        <StageADivider />
+
         <View style={styles.relayRow} testID="child-home-family-relay">
           {STAGE_A_FAMILY_RELAY.map(member => (
             <View
@@ -220,14 +300,28 @@ export function ChildHome({
         </View>
       </StageACard>
 
-      {/* ③ 최근 사진 3장 1탭 피커 + 3초 퀵 미션 4종 */}
+      {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종 */}
       <StageACard tone="white" padding={14} gap={10} testID="child-home-picker-card">
-        <StageAText role="childTitle" tone="primary">
-          최근 사진 1탭 고르기
-        </StageAText>
+        <View style={styles.rowBetween}>
+          <StageAText role="childTitle" tone="primary">
+            최근 사진 1탭 고르기
+          </StageAText>
+          <StageAButton
+            testID="child-home-pick-photo-btn"
+            label="사진첩에서 고르기"
+            icon="camera"
+            variant="paper"
+            minHeight={44}
+            elder={false}
+            onPress={() => {
+              handlePickCustomPhoto().catch(() => {});
+            }}
+            style={styles.smallInlineBtn}
+          />
+        </View>
         <View style={styles.thumbGrid}>
           {recentPhotos.map((item, idx) => {
-            const active = idx === selectedPhotoIdx;
+            const active = !pickedPhotoSource && idx === selectedPhotoIdx;
             return (
               <StageAPhotoTile
                 key={item.id}
@@ -235,9 +329,10 @@ export function ChildHome({
                 source={item.photo}
                 accessibilityLabel={`${item.photoAlt} 선택`}
                 selected={active}
-                caption={active ? '선택됨' : `${idx + 1}번 사진`}
+                caption={item.thumbLabel}
                 onPress={() => {
                   setSelectedPhotoIdx(idx);
+                  setPickedPhotoSource(null);
                   setMemo(item.caption);
                   setSentNotice(null);
                 }}
@@ -247,7 +342,7 @@ export function ChildHome({
         </View>
 
         <StageAText role="childMeta" tone="walnut">
-          3초 퀵 미션
+          바로 보내는 안부
         </StageAText>
         <View style={styles.missionGrid}>
           {STAGE_A_QUICK_MISSIONS.map(m => (
@@ -269,7 +364,7 @@ export function ChildHome({
         <View style={styles.selectedPreviewRow}>
           <View style={styles.selectedThumbWrap}>
             <StageAPhoto
-              source={chosenEntry.photo}
+              source={activePhotoSource}
               aspectRatio={1}
               radius={10}
               accessibilityLabel={chosenEntry.photoAlt}
@@ -280,7 +375,11 @@ export function ChildHome({
               엄마 액자에 올릴 한 줄
             </StageAText>
             <StageAText role="childMeta" tone="muted">
-              {voiceAttached ? '15초 목소리 함께 담김 (큰글씨 자막 자동 변환)' : '글 메모만 보내기'}
+              {recordingMemo
+                ? '15초 목소리를 녹음하고 있어요'
+                : voiceAttached
+                  ? '15초 목소리 함께 담김 (큰글씨 자막 자동 변환)'
+                  : '글 메모만 보내기'}
             </StageAText>
           </View>
         </View>
@@ -295,13 +394,21 @@ export function ChildHome({
         <View style={styles.voiceAttachRow}>
           <StageAButton
             testID="child-home-voice-toggle"
-            label={voiceAttached ? '15초 목소리 함께 보내기 켜짐' : '15초 목소리 함께 담기'}
-            icon="mic"
-            variant="sage"
+            label={
+              recordingMemo
+                ? '목소리 녹음 마침'
+                : voiceAttached
+                  ? '15초 목소리 함께 보내기 켜짐'
+                  : '15초 목소리 함께 담기'
+            }
+            icon={recordingMemo ? 'check' : 'mic'}
+            variant={recordingMemo ? 'record' : 'sage'}
             selected={voiceAttached}
             minHeight={46}
             elder={false}
-            onPress={() => setVoiceAttached(v => !v)}
+            onPress={() => {
+              handleToggleVoiceMemo().catch(() => {});
+            }}
             style={styles.flexOne}
           />
         </View>
@@ -331,11 +438,20 @@ export function ChildHome({
 const styles = StyleSheet.create({
   tierHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    columnGap: 8,
+    rowGap: 8,
   },
-  headerBtn: {paddingHorizontal: 14},
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerBtn: {paddingHorizontal: 12},
+  settingsBtn: {paddingHorizontal: 12},
+  presenceTop: {gap: 4},
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -355,13 +471,12 @@ const styles = StyleSheet.create({
   voiceReplyText: {flex: 1, gap: 2},
   compactBtn: {paddingHorizontal: 14},
   smallInlineBtn: {paddingHorizontal: 12},
-  dialectBox: {gap: 8, paddingTop: 4},
+  dialectBox: {gap: 8},
   editorCol: {gap: 8},
   relayRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    paddingTop: 4,
   },
   relayPill: {
     backgroundColor: stageAColors.paperSoft,

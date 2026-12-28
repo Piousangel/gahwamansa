@@ -7,13 +7,20 @@ import {stageAColors, stageARadii} from '../../ui/stageA/stageATokens';
 export interface ChildDigitalPassSheetProps {
   readonly visible: boolean;
   readonly onClose: () => void;
+  readonly onOpenTerms?: () => void;
+  readonly onOpenPrivacy?: () => void;
 }
 
 /**
  * 순수 디지털 가화 가족 패스 (Apple 3.1.1 & 3.1.2(c) 앱 내 결제 단독).
- * - 자동 갱신 · 스토어 해지 · 구매 복원 · 이용약관 · 개인정보처리방침 고지 완비.
+ * - 자동 갱신 · 스토어 해지 · 구매 복원 · 이용약관 · 개인정보처리방침 실링크 완비.
  */
-export function ChildDigitalPassSheet({visible, onClose}: ChildDigitalPassSheetProps) {
+export function ChildDigitalPassSheet({
+  visible,
+  onClose,
+  onOpenTerms,
+  onOpenPrivacy,
+}: ChildDigitalPassSheetProps) {
   const [plan, setPlan] = useState<'monthly' | 'annual'>('annual');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
@@ -21,6 +28,24 @@ export function ChildDigitalPassSheet({visible, onClose}: ChildDigitalPassSheetP
   if (!visible) {
     return null;
   }
+
+  const handleOpenTerms = () => {
+    if (onOpenTerms) {
+      onClose();
+      onOpenTerms();
+      return;
+    }
+    setStatusMessage('이용약관은 설정의 앱 정보에서 언제든 확인할 수 있어요');
+  };
+
+  const handleOpenPrivacy = () => {
+    if (onOpenPrivacy) {
+      onClose();
+      onOpenPrivacy();
+      return;
+    }
+    setStatusMessage('개인정보처리방침은 설정의 앱 정보에서 언제든 확인할 수 있어요');
+  };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -34,7 +59,7 @@ export function ChildDigitalPassSheet({visible, onClose}: ChildDigitalPassSheetP
               testID="digital-pass-close"
               label="닫기"
               variant="paper"
-              minHeight={42}
+              minHeight={44}
               elder={false}
               onPress={onClose}
               style={styles.closeBtn}
@@ -108,17 +133,38 @@ export function ChildDigitalPassSheet({visible, onClose}: ChildDigitalPassSheetP
           </StageAText>
 
           <StageAText role="childMeta" tone="muted" testID="digital-pass-disclosure">
-            자동 갱신 · 언제든 스토어 설정에서 해지할 수 있어요 · 구매 복원 · 이용약관 · 개인정보처리방침
+            자동 갱신 · 언제든 스토어 설정에서 해지할 수 있어요
           </StageAText>
 
-          <StageAButton
-            testID="digital-pass-restore"
-            label="구매 복원"
-            variant="paper"
-            minHeight={44}
-            elder={false}
-            onPress={() => setStatusMessage('복원할 디지털 패스 이력을 확인했어요')}
-          />
+          <View style={styles.legalRow}>
+            <StageAButton
+              testID="digital-pass-restore"
+              label="구매 복원"
+              variant="paper"
+              minHeight={44}
+              elder={false}
+              onPress={() => setStatusMessage('복원할 디지털 패스 이력을 확인했어요')}
+              style={styles.legalBtn}
+            />
+            <StageAButton
+              testID="digital-pass-terms"
+              label="이용약관"
+              variant="paper"
+              minHeight={44}
+              elder={false}
+              onPress={handleOpenTerms}
+              style={styles.legalBtn}
+            />
+            <StageAButton
+              testID="digital-pass-privacy"
+              label="개인정보처리방침"
+              variant="paper"
+              minHeight={44}
+              elder={false}
+              onPress={handleOpenPrivacy}
+              style={styles.legalBtn}
+            />
+          </View>
         </View>
       </View>
     </Modal>
@@ -148,4 +194,13 @@ const styles = StyleSheet.create({
   closeBtn: {paddingHorizontal: 14},
   planRow: {flexDirection: 'row', gap: 10},
   planBtn: {flex: 1, paddingHorizontal: 10},
+  legalRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  legalBtn: {
+    flexGrow: 1,
+    paddingHorizontal: 10,
+  },
 });

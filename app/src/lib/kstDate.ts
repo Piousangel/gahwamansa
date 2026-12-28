@@ -30,3 +30,12 @@ export function kstWeekStart(now: Date = new Date()): string {
   const d = kst(now);
   return new Date(d.getTime() - kstWeekdayIndex(now) * 86400e3).toISOString().slice(0, 10);
 }
+
+export function kstClockLabel(now: Date = new Date()): string {
+  const d = kst(now);
+  const hour24 = d.getUTCHours();
+  const minute = d.getUTCMinutes();
+  const period = hour24 < 12 ? '오전' : '오후';
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${period} ${hour12}:${String(minute).padStart(2, '0')}`;
+}

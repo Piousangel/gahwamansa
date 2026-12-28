@@ -10,6 +10,8 @@ export interface LivingFrameEntry {
   readonly caption: string;
   readonly voiceTranscript: string;
   readonly voiceDurationSec: number;
+  readonly voiceUri?: string;
+  readonly thumbLabel: string;
   readonly photo: ImageSourcePropType;
   readonly photoAlt: string;
 }
@@ -37,6 +39,8 @@ export interface SundayInterviewArchiveItem {
   readonly question: string;
   readonly recordedDate: string;
   readonly durationLabel: string;
+  readonly voiceDurationSec: number;
+  readonly voiceUri?: string;
   readonly rawTranscript: string;
   readonly editedTranscript: string;
   readonly reviewedByChild: boolean;
@@ -61,6 +65,7 @@ export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
     caption: '은행나무 공원에서 할아버지와 서준이가 낙엽을 주웠어요',
     voiceTranscript: '엄마, 주말에 공원 다녀왔어요. 서준이가 노란 은행잎을 주워서 할머니 드린다고 주머니에 넣었어요.',
     voiceDurationSec: 18,
+    thumbLabel: '오늘 · 공원',
     photo: STAGE_A_PHOTOS.ginkgoPark,
     photoAlt: '가을 은행나무 공원에서 조부모와 손자가 함께 걷는 가족 사진',
   },
@@ -73,6 +78,7 @@ export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
     caption: '어머니께서 담아 주신 김치로 된장찌개 끓여 점심 먹었습니다',
     voiceTranscript: '어머니, 보내 주신 배추김치가 딱 알맞게 익어서 오늘 점심에 맛있게 먹었습니다. 환절기 감기 조심하세요.',
     voiceDurationSec: 16,
+    thumbLabel: '어제 · 점심',
     photo: STAGE_A_PHOTOS.homemadeLunch,
     photoAlt: '된장찌개와 반찬이 정갈하게 차려진 집밥 점심 식탁 사진',
   },
@@ -85,6 +91,7 @@ export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
     caption: '엄마랑 귤 까먹으면서 할머니 생각했어요',
     voiceTranscript: '할머니, 저 서준이에요. 귤이 아주 달아요. 다음 주에 놀러 가서 같이 까먹어요.',
     voiceDurationSec: 12,
+    thumbLabel: '금요일 · 귤',
     photo: STAGE_A_PHOTOS.motherDaughterTangerines,
     photoAlt: '따뜻한 실내에서 가족이 귤을 나누며 미소 짓는 사진',
   },
@@ -135,7 +142,8 @@ export const STAGE_A_SUNDAY_ARCHIVE: readonly SundayInterviewArchiveItem[] = [
     question: '어릴 적 뛰놀던 골목은 어떤 모습이었나요?',
     recordedDate: '11월 16일 일요일',
     durationLabel: '1분 24초',
-    rawTranscript: '우리 어릴 적엔 흙길 골목 끝 구멍가게 앞에 해 질 녘까지 모여서 고무줄을 했지. 영천 장날이면 어머니가 사 오신 엿을 나눠 먹던 기억이 아직도 선명하단다.',
+    voiceDurationSec: 84,
+    rawTranscript: '우리 어릴 적엔 흙길 골목 끝 구멍 가계 앞에 해 질 녘까지 모여서 고무줄 놀이 했지. 영천장 날이면 어머니가 사 오신 엿을 나눠 먹던 기억이 아직도 선명하단다.',
     editedTranscript: '우리 어릴 적엔 흙길 골목 끝 구멍가게 앞에 해 질 녘까지 모여서 고무줄을 했지. 영천 장날이면 어머니가 사 오신 엿을 나눠 먹던 기억이 아직도 선명하단다.',
     reviewedByChild: false,
   },
@@ -145,7 +153,8 @@ export const STAGE_A_SUNDAY_ARCHIVE: readonly SundayInterviewArchiveItem[] = [
     question: '어머니 부엌에서 늘 나던 냄새는 무엇인가요?',
     recordedDate: '11월 9일 일요일',
     durationLabel: '1분 48초',
-    rawTranscript: '새벽마다 가마솥에 누룽지 끓는 냄새랑 보리차 구수한 냄새가 마루까지 퍼졌어.',
+    voiceDurationSec: 108,
+    rawTranscript: '새벽마다 가마 솥에 누릉지 끓는 냄새랑 보리차 구수한 냄새가 마루까지 퍼졌어.',
     editedTranscript: '새벽마다 가마솥에 누룽지 끓는 냄새랑 보리차 구수한 냄새가 마루까지 퍼졌어.',
     reviewedByChild: true,
   },
@@ -155,7 +164,8 @@ export const STAGE_A_SUNDAY_ARCHIVE: readonly SundayInterviewArchiveItem[] = [
     question: '첫 월급을 받아 가장 먼저 산 것은 무엇인가요?',
     recordedDate: '11월 2일 일요일',
     durationLabel: '2분 05초',
-    rawTranscript: '봉투째 들고 시장에 들러서 아버지 빨간 내복 한 벌이랑 사과 한 봉지를 샀단다.',
+    voiceDurationSec: 125,
+    rawTranscript: '봉투체 들고 시장에 들러서 아버지 빨간 내복 한 벌이랑 사과 한 봉지를 샀단다.',
     editedTranscript: '봉투째 들고 시장에 들러서 아버지 빨간 내복 한 벌이랑 사과 한 봉지를 샀단다.',
     reviewedByChild: true,
   },

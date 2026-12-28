@@ -15,7 +15,7 @@ export const stageAColors = {
   sageBorder: '#BFD3C3',
   walnut: '#5A3416',
   walnutSoft: '#F3E9DC',
-  record: '#8A2B1D',
+  record: '#751F13',
   recordSoft: '#F9ECE9',
   onDark: '#FAF7F2',
   onDarkMuted: '#E5DDD0',

@@ -1,8 +1,18 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {toRecipientLabel} from '../../lib/josa';
 import {getRelationQuickReplies} from '../../shared/relationQuickReplies';
+import {
+  cancelStageARecording,
+  createSafeStageAPlayer,
+  playStageAVoice,
+  releaseStageAVoice,
+  startStageARecording,
+  stopStageARecording,
+  stopStageAVoice,
+} from '../../shared/stageAMedia';
 import {
   StageAButton,
   StageACard,
@@ -20,8 +30,10 @@ export interface SafeVoiceReplyProps {
   readonly initialStep?: VoiceReplyStep;
   readonly initialRecordedSec?: number;
   readonly onBack?: () => void;
-  readonly onSent?: (payload: {kind: 'voice' | 'quick'; text?: string; durationSec?: number}) => void;
+  readonly onSent?: (payload: {kind: 'voice' | 'quick'; text?: string; durationSec?: number; uri?: string}) => void;
 }
+
+const MAX_REPLY_SEC = 30;
 
 function formatTimer(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -31,45 +43,96 @@ function formatTimer(sec: number): string {
 
 /**
  * 2-스텝 안전 음성 답장 (FAMILY-ARCHIVE-BIBLE.md §2.2 · §3.3).
- * - 녹음 -> 미리듣기 / 다시 말하기 / 보내기 2단계 구조로 오발송 방지.
- * - 상단 48px 사진 맥락 스트립 + 실시간 파형 + 0:06 / 0:30 카운터.
- * - 발신자 관계(친자녀 반말 / 사위·며느리 해요체 / 손주 애정체) 자동 1탭 간편 인사 2종.
+ * - 기본 진입은 'ready'(0:00 / 0:30)이며 녹음 -> 미리듣기 / 다시 말하기 / 보내기 2단계로 오발송을 방지한다.
+ * - 상단 52px 사진 맥락 스트립 + 실시간 파형 + 발신자 관계별 1탭 간편 인사 2종 자동 분기.
  */
 export function SafeVoiceReplyScreen({
   entry = STAGE_A_LIVING_FRAME_ENTRIES[0],
-  initialStep = 'preview',
-  initialRecordedSec = 6,
+  initialStep = 'ready',
+  initialRecordedSec = 0,
   onBack,
   onSent,
 }: SafeVoiceReplyProps) {
   const [step, setStep] = useState<VoiceReplyStep>(initialStep);
   const [recordedSec, setRecordedSec] = useState(initialRecordedSec);
+  const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [sentNote, setSentNote] = useState<string | null>(null);
+  const playerRef = useRef<VoicePlayer | null>(null);
+
+  useEffect(() => {
+    playerRef.current = createSafeStageAPlayer();
+    return () => {
+      cancelStageARecording().catch(() => {});
+      releaseStageAVoice(playerRef.current).catch(() => {});
+      playerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step !== 'recording') {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setRecordedSec(prev => {
+        if (prev + 1 >= MAX_REPLY_SEC) {
+          stopStageARecording().catch(() => {});
+          setStep('preview');
+          return MAX_REPLY_SEC;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [step]);
 
   const relationReplies = getRelationQuickReplies(entry.relation);
   const recipient = toRecipientLabel(entry.senderName, relationReplies.useFriendlyNameSuffix);
   const fullRecipient = `${entry.senderRoleLabel} ${recipient}`;
 
-  const handleStartRecord = () => {
+  const handleStartRecord = async () => {
+    await stopStageAVoice(playerRef.current);
     setPreviewPlaying(false);
     setSentNote(null);
+    setRecordedUri(undefined);
+    setRecordedSec(0);
     setStep('recording');
-    setRecordedSec(6);
+    await startStageARecording(MAX_REPLY_SEC * 1000);
   };
 
-  const handleStopRecord = () => {
+  const handleStopRecord = async () => {
+    const result = await stopStageARecording();
+    if (result.mode === 'native') {
+      setRecordedUri(result.uri);
+      if (result.durationSec) {
+        setRecordedSec(result.durationSec);
+      }
+    } else {
+      setRecordedSec(prev => (prev > 0 ? prev : 1));
+    }
     setStep('preview');
   };
 
+  const handleTogglePreview = async () => {
+    if (previewPlaying) {
+      await stopStageAVoice(playerRef.current);
+      setPreviewPlaying(false);
+      return;
+    }
+    setPreviewPlaying(true);
+    await playStageAVoice(playerRef.current, recordedUri, recordedSec, 1.0);
+  };
+
   const handleSendVoice = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
     setPreviewPlaying(false);
     setSentNote(`${fullRecipient} 목소리 답장을 보냈어요`);
     setStep('sent');
-    onSent?.({kind: 'voice', durationSec: recordedSec});
+    onSent?.({kind: 'voice', durationSec: recordedSec, uri: recordedUri});
   };
 
   const handleQuickReply = (text: string) => {
+    stopStageAVoice(playerRef.current).catch(() => {});
     setPreviewPlaying(false);
     setSentNote(`${fullRecipient} "${text}" 인사를 보냈어요`);
     setStep('sent');
@@ -150,7 +213,9 @@ export function SafeVoiceReplyScreen({
             variant="pine"
             minHeight={64}
             elder
-            onPress={handleStartRecord}
+            onPress={() => {
+              handleStartRecord().catch(() => {});
+            }}
           />
         ) : null}
 
@@ -162,7 +227,9 @@ export function SafeVoiceReplyScreen({
             variant="record"
             minHeight={64}
             elder
-            onPress={handleStopRecord}
+            onPress={() => {
+              handleStopRecord().catch(() => {});
+            }}
           />
         ) : null}
 
@@ -179,7 +246,9 @@ export function SafeVoiceReplyScreen({
                 variant="sage"
                 minHeight={58}
                 elder
-                onPress={() => setPreviewPlaying(v => !v)}
+                onPress={() => {
+                  handleTogglePreview().catch(() => {});
+                }}
                 style={styles.halfBtn}
               />
               <StageAButton
@@ -189,7 +258,9 @@ export function SafeVoiceReplyScreen({
                 variant="paper"
                 minHeight={58}
                 elder
-                onPress={handleStartRecord}
+                onPress={() => {
+                  handleStartRecord().catch(() => {});
+                }}
                 style={styles.halfBtn}
               />
             </View>
@@ -217,7 +288,9 @@ export function SafeVoiceReplyScreen({
               variant="outline"
               minHeight={56}
               elder
-              onPress={handleStartRecord}
+              onPress={() => {
+                handleStartRecord().catch(() => {});
+              }}
             />
           </View>
         ) : null}

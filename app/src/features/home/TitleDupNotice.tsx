@@ -147,11 +147,12 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
 
 const withName = (tpl: string, name: string) => tpl.split('{이름}').join(name);
 
-// "연결된 분 이름, 부모님, 부모님. 새로 연결된 분은 두 번째예요" — {순서}는 첫·두·세(keyboard.count_words, 첫째만 '첫')
+const COUNT_WORDS = ['한', '두', '세', '네', '다섯', '여섯'] as const;
+
+// "연결된 분 이름, 부모님, 부모님. 새로 연결된 분은 두 번째예요" — {순서}는 첫·두·세(첫째만 '첫')
 export function chipsA11y(parents: ChildParent[], targetId: string): string {
   const n = parents.findIndex(p => p.parentId === targetId) + 1;
-  const words = copy.keyboard.count_words;
-  const order = n === 1 ? '첫' : words[n - 1] ?? String(n);
+  const order = n === 1 ? '첫' : COUNT_WORDS[n - 1] ?? String(n);
   return h.title_dup_chips_a11y.split('{이름들}').join(parents.map(p => p.title).join(', ')).split('{순서}').join(order);
 }
 

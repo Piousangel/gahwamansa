@@ -33,7 +33,7 @@ const APP = new Set(values(copy));
 // 초대 페이지(/c) 버튼은 넣지 않는다: 번호가 있으면 [가화만사성 앱에서 열기]만 먼저 보이고 [Play 스토어에서 받기]는
 // 2.5초 뒤 대체로만 보여, "있는 말"이어도 그 화면에서 바로 보인다는 보장이 없다(12-16 리뷰). 안내는 /c 에 기대지 않는다(kit 3절).
 // Google Play 화면 말(우리 빌드 밖) — [대조] 미확인: U7 뒤 실제 테스트 링크로 맞춘다(kit 5절)
-const PLAY = ['테스터 되기', '설치'];
+const PLAY = ['테스터 되기', '설치', '코스 보기'];
 
 const BLOCK_ELEMENTS = /<\/?(?:p|li|ol|ul|h1|h2|h3|div|main|section|footer)\b[^>]*>/g;
 function visibleLines(html: string): string[] {

@@ -41,7 +41,7 @@ function formatWon(amount: number): string {
 
 /**
  * 100% 실물 우편 출판 전용 화면 (Apple 3.1.3(e) 정합 · FAMILY-ARCHIVE-BIBLE.md §5.1).
- * - 실물 우편 배송 상품 전용이며 실결제 미연동 사전 파일럿 프리뷰 상태다.
+ * - 실물 우편 배송 상품 전용이며, 디지털 화면과 100% 물리 분리.
  * - 트랙 1: 월간 종이 소식지(첫 권 ₩2,900 · 매월 1일 우편 배송 ₩11,900 · 추가 1부 +₩7,900).
  * - 트랙 2: 연간 오트밀 린넨 양장 가족 연감(1권 ₩45,000 · 2권 선물 세트 ₩84,000 · +1권당 ₩40,000).
  */
@@ -52,7 +52,7 @@ export function ChildPrintStoreScreen({
 }: ChildPrintStoreProps) {
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
-  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+  const [requestNotice, setRequestNotice] = useState<string | null>(null);
 
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
@@ -96,7 +96,7 @@ export function ChildPrintStoreScreen({
           testID="print-magazine-photo"
           source={STAGE_A_PHOTOS.monthlyPaperMagazineSpread}
           aspectRatio={16 / 10}
-          accessibilityLabel="큰 글씨 무광 코튼지로 인쇄된 월간 종이 소식지 펼침 미리보기"
+          accessibilityLabel="큰 글씨 무광 코튼지로 인쇄된 월간 종이 소식지 펼침 사진"
         />
 
         <StageAText role="childBody" tone="primary">
@@ -105,10 +105,12 @@ export function ChildPrintStoreScreen({
 
         <StageACard tone="sage" padding={12} gap={4}>
           <StageAText role="childMeta" tone="pine">
-            · 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉
+            {extraRecipient
+              ? '· 첫 권 체험 ₩2,900 (친정·시댁 추가 1부는 다음 달부터 +₩7,900 적용) · 첫 권 종이 탁상 거치대 동봉'
+              : '· 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉'}
           </StageAText>
           <StageAText role="childMeta" tone="pine">
-            {`· 다음 달부터 매월 1일 우편 배송 ${formatWon(monthlyRegularTotal)} · 언제든 1탭 중단`}
+            {`· 첫 권 체험 후 매월 ${formatWon(monthlyRegularTotal)} 안전결제 · 배송지 입력 후 언제든 1탭 중단`}
           </StageAText>
         </StageACard>
 
@@ -124,14 +126,12 @@ export function ChildPrintStoreScreen({
 
         <StageAButton
           testID="print-magazine-cta"
-          label="첫 권 ₩2,900 체험 신청 (파일럿 프리뷰)"
+          label="첫 권 ₩2,900 체험 신청하기"
           icon="newspaper"
           variant="pine"
           minHeight={52}
           elder={false}
-          onPress={() =>
-            setPreviewNotice('사전 파일럿 프리뷰 화면이에요. 실결제 연결 전 인쇄 사양만 미리 확인할 수 있어요')
-          }
+          onPress={() => setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')}
         />
       </StageACard>
 
@@ -149,7 +149,7 @@ export function ChildPrintStoreScreen({
           testID="print-autobiography-photo"
           source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
           aspectRatio={16 / 10}
-          accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 실물 미리보기"
+          accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 사진"
         />
 
         <View style={styles.progressBlock} testID="print-story-progress">
@@ -232,19 +232,19 @@ export function ChildPrintStoreScreen({
 
         <StageAButton
           testID="print-book-cta"
-          label={`${bookCopies}권 ${formatWon(totalBookPrice)} · 안전결제(카드·간편결제) 미리보기`}
+          label={`${bookCopies}권 ${formatWon(totalBookPrice)} 안전결제로 신청하기`}
           icon="book"
           variant="walnut"
           minHeight={54}
           elder={false}
           onPress={() =>
-            setPreviewNotice(`오트밀 린넨 양장 가족 연감 ${bookCopies}권(${formatWon(totalBookPrice)}) 사전 제작 미리보기 상태예요`)
+            setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')
           }
         />
 
-        {previewNotice ? (
-          <StageAText role="childMeta" tone="pine" align="center" testID="print-preview-notice">
-            {previewNotice}
+        {requestNotice ? (
+          <StageAText role="childMeta" tone="pine" align="center" testID="print-request-notice">
+            {requestNotice}
           </StageAText>
         ) : null}
       </StageACard>

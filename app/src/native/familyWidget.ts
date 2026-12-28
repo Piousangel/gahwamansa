@@ -18,6 +18,7 @@ interface GahwaFamilyWidgetNative {
   ): Promise<boolean>;
   requestPinWidget(): Promise<boolean>;
   openDreamSettings(): Promise<boolean>;
+  consumeInitialTarget?(): Promise<string | null>;
 }
 
 const nativeWidget = NativeModules.GahwaFamilyWidget as GahwaFamilyWidgetNative | undefined;
@@ -62,5 +63,16 @@ export async function openAndroidDreamFrameSettings(): Promise<boolean> {
     return await nativeWidget.openDreamSettings();
   } catch {
     return false;
+  }
+}
+
+export async function consumeWidgetOpenTarget(): Promise<string | null> {
+  if (Platform.OS !== 'android' || typeof nativeWidget?.consumeInitialTarget !== 'function') {
+    return null;
+  }
+  try {
+    return await nativeWidget.consumeInitialTarget();
+  } catch {
+    return null;
   }
 }

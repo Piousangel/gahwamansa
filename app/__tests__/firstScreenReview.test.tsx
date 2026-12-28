@@ -99,9 +99,10 @@ test('웰컴 히어로 화면 읽기 "옛날 사진 예시, AI가 만든 그림"
   expect(screen.queryByText(/AI/, {includeHiddenElements: true})).toBeNull();
 });
 
-test('글자 130%: 하단 영역 높이 상한을 없앤다', () => {
+test('글자 130%: 하단 영역 높이 상한을 없앤다', async () => {
   mockFontScale = 1.3;
   render(<AppRoot api={createFakeApi()} />);
+  await act(async () => {});
   const dock = screen.getByTestId('screen-dock');
   expect(StyleSheet.flatten(dock.props.style).maxHeight).toBeGreaterThanOrEqual(780);
 });
@@ -125,17 +126,19 @@ describe('N54: Android 글자 배율 float 값', () => {
     expect(screen.queryByTestId('screen-dock')).toBeNull();
   });
   // 1.3 미만 Dock 상한 = 창 − 위 여백(52) − 머리 자리(워드마크·소개 제목 120), 단 예전 0.6 보다 작지 않게
-  test('115%(1.149999976158142)·320×640: Dock 상한이 0.6(384)보다 커 두 버튼이 Dock 안에서 잘리지 않는다(넘치면 사진 영역이 줄고 기능 줄이 숨는다)', () => {
+  test('115%(1.149999976158142)·320×640: Dock 상한이 0.6(384)보다 커 두 버튼이 Dock 안에서 잘리지 않는다(넘치면 사진 영역이 줄고 기능 줄이 숨는다)', async () => {
     mockFontScale = 1.149999976158142;
     mockHeight = 640;
     render(<AppRoot api={createFakeApi()} />);
+    await act(async () => {});
     const cap = StyleSheet.flatten(screen.getByTestId('screen-dock').props.style).maxHeight;
     expect(cap).toBeGreaterThan(384);
     expect(cap).toBeLessThanOrEqual(640 - 52 - 120);
   });
-  test('리뷰: 짧은 창(100%·높이 480)에서도 Dock 이 머리 자리를 남긴다 — 넘치면 예전처럼 Dock 안 스크롤', () => {
+  test('리뷰: 짧은 창(100%·높이 480)에서도 Dock 이 머리 자리를 남긴다 — 넘치면 예전처럼 Dock 안 스크롤', async () => {
     mockHeight = 480;
     render(<AppRoot api={createFakeApi()} />);
+    await act(async () => {});
     expect(StyleSheet.flatten(screen.getByTestId('screen-dock').props.style).maxHeight).toBeLessThanOrEqual(480 - 52 - 120);
   });
 });
@@ -164,18 +167,18 @@ test('글자 200%: 하단 영역이 넘치면 고정을 풀고 화면 전체 스
   expect(within(body).getByRole('button', {name: /자녀 휴대폰이에요/})).toBeTruthy();
 });
 
-test('코스 사진·설정에 AI 고지', async () => {
+test('설정에 가족 기록 보호 약속 고지', async () => {
   await renderLinkedSettings(createFakeApi({consented: true})); // 설정만 바로(대기열 71)
-  await waitFor(() => screen.getByText('AI가 만든 것')); // 앱 정보 한 목록의 AI 안내(AP-06)
-  expect(screen.getByText('앱의 옛날 사진은 AI가 만든 그림이에요. 실제 장소가 아니에요')).toBeTruthy();
+  await waitFor(() => screen.getByText('가족 기록 보호 약속'));
+  expect(screen.getByText('우리 가족의 사진과 목소리는 AI 학습에 사용하지 않으며 100% 가족 소유예요')).toBeTruthy();
 });
 
-test('자녀 쪽(설정 → 앱 정보)에도 AI 고지', async () => {
+test('자녀 쪽(설정 → 앱 정보)에도 가족 기록 보호 약속 고지', async () => {
   await renderChildScreen({api: createFakeApi(), ready: () => screen.getByRole('button', {name: '앱 정보, 버전 1.0.0'})}); // C7 부터(대기열 71)
   await act(async () => {
     fireEvent.press(screen.getByRole('button', {name: '앱 정보, 버전 1.0.0'}));
   });
-  await waitFor(() => screen.getByText('앱의 옛날 사진은 AI가 만든 그림이에요. 실제 장소가 아니에요'));
+  await waitFor(() => screen.getByText('우리 가족의 사진과 목소리는 AI 학습에 사용하지 않으며 100% 가족 소유예요'));
 });
 
 test('리뷰 M1·디자인 9절 M4: 높이가 모자라면 웰컴 히어로를 숨기고 소개 한 줄은 유지한다', async () => {

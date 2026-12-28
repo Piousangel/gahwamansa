@@ -84,7 +84,7 @@ export async function toHome(api: Api, accept = true) {
   await press(accept ? '보여 줄게요' : '안 보여 줄게요');
   if (!accept) {
     await waitFor(() => screen.getByText('고른 답은 저장되지 않아요'));
-    await press('오늘 코스로');
+    await press('가족 액자로');
   }
   await waitFor(courseHomeShown);
 }

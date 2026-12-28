@@ -1,6 +1,14 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
+import {kstClockLabel} from '../../lib/kstDate';
+import {
+  createSafeStageAPlayer,
+  playStageAVoice,
+  releaseStageAVoice,
+  stopStageAVoice,
+} from '../../shared/stageAMedia';
 import {
   StageAButton,
   StageACard,
@@ -15,19 +23,21 @@ export interface StandByDeskFrameProps {
   readonly initialIndex?: number;
   readonly initialControlsOpen?: boolean;
   readonly initialSlowClear?: boolean;
+  readonly clockLabel?: string;
   readonly onExitStandBy?: () => void;
 }
 
 /**
  * 충전 중 탁상 액자 + 시니어 청력 모드 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 1).
  * - 대기 시 하단 컨트롤 숨김(OLED 번인 방지), 1탭 시 60~64px 청력 컨트롤 표시.
- * - 0.85x 또렷 듣기(2~4kHz 자음 EQ) · 23px 명조 자막(15.15:1) · 스피커폰 강제 · 39.0°C / 23:00~06:30 자동 절전.
+ * - 0.85x 또렷 듣기 · 23px 명조 자막(>= 15:1) · 밤 11시~아침 6시 반 자동 어두워짐.
  */
 export function StandByDeskFrameView({
   entries = STAGE_A_LIVING_FRAME_ENTRIES,
   initialIndex = 0,
   initialControlsOpen = true,
   initialSlowClear = true,
+  clockLabel,
   onExitStandBy,
 }: StandByDeskFrameProps) {
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
@@ -35,11 +45,62 @@ export function StandByDeskFrameView({
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
   const [slowClear, setSlowClear] = useState(initialSlowClear);
   const [playing, setPlaying] = useState(true);
+  const [liveClock, setLiveClock] = useState(() => clockLabel ?? kstClockLabel());
+  const playerRef = useRef<VoicePlayer | null>(null);
+
+  useEffect(() => {
+    playerRef.current = createSafeStageAPlayer();
+    return () => {
+      releaseStageAVoice(playerRef.current).catch(() => {});
+      playerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (clockLabel) {
+      setLiveClock(clockLabel);
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setLiveClock(kstClockLabel());
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [clockLabel]);
 
   const entry = safeList[index];
 
-  const handlePrev = () => setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
-  const handleNext = () => setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
+  const handlePrev = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
+    setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
+  };
+
+  const handleNext = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
+    setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
+  };
+
+  const handleToggleSlow = () => {
+    setSlowClear(prev => {
+      const next = !prev;
+      playerRef.current?.setRate?.(next ? 0.85 : 1.0);
+      return next;
+    });
+  };
+
+  const handleTogglePlay = async () => {
+    if (playing) {
+      await stopStageAVoice(playerRef.current);
+      setPlaying(false);
+      return;
+    }
+    setPlaying(true);
+    await playStageAVoice(
+      playerRef.current,
+      entry.voiceUri,
+      entry.voiceDurationSec,
+      slowClear ? 0.85 : 1.0,
+    );
+  };
 
   const header = (
     <View style={styles.topBar}>
@@ -55,7 +116,7 @@ export function StandByDeskFrameView({
       />
       <View style={styles.clockWrap}>
         <StageAText role="elderCounter" tone="onDark" testID="standby-clock">
-          오전 9:12
+          {liveClock}
         </StageAText>
       </View>
     </View>
@@ -109,7 +170,7 @@ export function StandByDeskFrameView({
         <StageACard tone="dark" padding={18} gap={14} testID="standby-hearing-panel">
           <View style={styles.hearingMetaRow}>
             <StageAText role="elderLabel" tone="onDark">
-              큰글씨 자막 · 스피커폰 출력
+              큰글씨 자막과 함께 듣기
             </StageAText>
           </View>
 
@@ -128,7 +189,7 @@ export function StandByDeskFrameView({
               selected={slowClear}
               minHeight={60}
               elder
-              onPress={() => setSlowClear(v => !v)}
+              onPress={handleToggleSlow}
             />
             <StageAButton
               testID="standby-play-btn"
@@ -137,7 +198,9 @@ export function StandByDeskFrameView({
               variant="darkPine"
               minHeight={64}
               elder
-              onPress={() => setPlaying(v => !v)}
+              onPress={() => {
+                handleTogglePlay().catch(() => {});
+              }}
             />
             <StageAButton
               testID="standby-hide-controls"
@@ -167,7 +230,7 @@ export function StandByDeskFrameView({
 
       <View style={styles.safetyFooter} testID="standby-thermal-status">
         <StageAText role="elderBody" tone="onDarkMuted" align="center">
-          39.0°C 자동 보호 · 야간 23:00~06:30 절전
+          밤 11시부터 아침 6시 반까지는 화면이 자동으로 어두워져요
         </StageAText>
       </View>
     </StageAScreen>

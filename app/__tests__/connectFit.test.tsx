@@ -379,7 +379,7 @@ test('링크 두 개는 한 줄에 나란히', async () => {
   await openConnect();
   const row = screen.getByTestId('connect-links');
   expect(within(row).getByRole('button', {name: '번호가 없어요'})).toBeTruthy();
-  expect(within(row).getByRole('button', {name: '코스 보기'})).toBeTruthy();
+  expect(within(row).getByRole('button', {name: '액자 보기'})).toBeTruthy();
   expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
 });
 

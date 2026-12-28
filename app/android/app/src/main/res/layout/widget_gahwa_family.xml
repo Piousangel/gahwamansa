@@ -7,36 +7,66 @@
     android:orientation="vertical"
     android:padding="14dp">
 
-    <TextView
-        android:id="@+id/widget_sender"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="큰딸 수진이가 보낸 사진"
-        android:textColor="#1F4A32"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/widget_date"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="오늘 가족 액자"
-        android:textColor="#4E3D2E"
-        android:textSize="16sp" />
-
-    <TextView
-        android:id="@+id/widget_caption"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
         android:layout_weight="1"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:text="은행나무 공원에서 할아버지와 서준이가 낙엽을 주웠어요"
-        android:textColor="#2B1E14"
-        android:textSize="20sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_photo"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_marginEnd="12dp"
+            android:background="#F2EBE0"
+            android:contentDescription="가족 사진"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_sender"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="가화만사성 가족 액자"
+                android:textColor="#1F4A32"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_date"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="오늘 가족 액자"
+                android:textColor="#483728"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/widget_caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:text="가족 사진을 기다리고 있어요"
+                android:textColor="#2B1E14"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+    </LinearLayout>
 
     <TextView
         android:id="@+id/widget_cta"
@@ -45,7 +75,7 @@
         android:layout_marginTop="8dp"
         android:background="#1F4A32"
         android:gravity="center"
-        android:text="목소리 듣기"
+        android:text="가족 액자 열기"
         android:textColor="#FAF7F2"
         android:textSize="20sp"
         android:textStyle="bold" />

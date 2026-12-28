@@ -49,14 +49,14 @@ function resolveLocal(fromFile: string, spec: string): string | null {
 }
 
 describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti-AI-Slop 검증', () => {
-  test('ParentStack 정적 import 그래프(BFS)에서 유료·결제·구독·구형 인지코스 참조 0건', () => {
+  test('ParentStack 정적 import 그래프(BFS)에서 유료·결제·구독·자녀스택·구형 인지코스 참조 0건', () => {
     const entry = path.join(SRC_ROOT, 'app/ParentStack.tsx');
     const visited = new Set<string>();
     const queue = [entry];
     const violations: string[] = [];
 
-    const FORBIDDEN_MOD = /(?:ChildDigitalPassSheet|ChildPrintStoreScreen|PaidSheet|MonthlyGazette|ExpiryVaultBanner|IAP|PortOne|Billing|Purchase|PhotoStep|QuestionStep|KeyboardStep|RecallStep|ProverbStep|CourseDone|TodayReviewScreen|GreetingStamp|WeekStampStrip|AiNotice|SunBubble|gahwaContentPack|bundledPhotos)/i;
-    const SPEC_RE = /(?:^|[;\n])\s*(?:import|export)\s+(?!type\b)(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|\brequire\(\s*['"]([^'"]+)['"]\s*\)/g;
+    const FORBIDDEN_MOD = /(?:ChildStack|childBackDestination|ChildDigitalPassSheet|ChildPrintStoreScreen|PaidSheet|MonthlyGazette|ExpiryVaultBanner|IAP|PortOne|Billing|Purchase|PhotoStep|QuestionStep|KeyboardStep|RecallStep|ProverbStep|CourseDone|TodayReviewScreen|GreetingStamp|WeekStampStrip|AiNotice|SunBubble|gahwaContentPack|bundledPhotos)/i;
+    const SPEC_RE = /(?:^|[;\n])\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|\brequire\(\s*['"]([^'"]+)['"]\s*\)/g;
 
     while (queue.length > 0) {
       const current = queue.shift()!;
@@ -69,6 +69,9 @@ describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti
         violations.push(`module:${rel}`);
       }
       const code = stripComments(fs.readFileSync(current, 'utf8'));
+      if (rel !== 'copy/copy.ko.json' && /종이 소식지로/.test(code)) {
+        violations.push(`child-string:${rel}`);
+      }
       for (const m of code.matchAll(SPEC_RE)) {
         const spec = m[1] ?? m[2];
         if (!spec) {
@@ -89,12 +92,12 @@ describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti
     expect(violations).toEqual([]);
   });
 
-  test('app/src/ 전역에서 구형 인지코스·도장·AI 옛 풍경 참조 0건', () => {
-    const files = walkFiles(SRC_ROOT, /\.tsx?$/);
-    const LEGACY_RE = /\b(?:PhotoStep|QuestionStep|KeyboardStep|RecallStep|ProverbStep|CourseDone|TodayReviewScreen|GreetingStampSection|StampRow|WeekStampStrip|AiNotice|SunBubble|gahwaContentPack|bundledPhotos)\b|gahwa-family-content-30d/;
+  test('app/src/ 전역(.ts/.tsx/.json)에서 구형 인지코스·도장·AI 옛 풍경·구형 유료 키 참조 0건', () => {
+    const files = walkFiles(SRC_ROOT, /\.(?:tsx?|json)$/);
+    const LEGACY_RE = /\b(?:PhotoStep|QuestionStep|KeyboardStep|RecallStep|PassOnStep|ProverbStep|CourseDone|TodayReviewScreen|GreetingStampSection|StampRow|WeekStampStrip|AiNotice|SunBubble|gahwaContentPack|bundledPhotos|fiveSteps|proverb_card_title|stamp_card_title|family_free_badge|PaidSheet|ChildReport)\b|gahwa-family-content-30d|도장 소리|고르신 답과 도장|앱의 옛날 사진은 AI가 만든 그림이에요/;
     const hits: string[] = [];
     for (const f of files) {
-      const code = stripComments(fs.readFileSync(f, 'utf8'));
+      const code = f.endsWith('.json') ? fs.readFileSync(f, 'utf8') : stripComments(fs.readFileSync(f, 'utf8'));
       if (LEGACY_RE.test(code)) {
         hits.push(path.relative(SRC_ROOT, f));
       }
@@ -102,12 +105,12 @@ describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti
     expect(hits).toEqual([]);
   });
 
-  test('Apple 3.1.3(e) 실물(ChildPrintStoreScreen) vs 3.1.1 디지털(ChildAlbumScreen/ChildDigitalPassSheet) 100% 물리 분리 & 실물 화면 "구독" 0건', () => {
+  test('Apple 3.1.3(e) 실물(ChildPrintStoreScreen) vs 3.1.1 디지털(ChildAlbumScreen/ChildDigitalPassSheet) 100% 물리 분리 & 실물 화면 "구독"·"프리뷰" 0건', () => {
     const printSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/home/ChildPrintStoreScreen.tsx'), 'utf8');
     const albumSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/home/ChildAlbumScreen.tsx'), 'utf8');
     const passSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/home/ChildDigitalPassSheet.tsx'), 'utf8');
 
-    expect(printSrc).not.toMatch(/구독/);
+    expect(printSrc).not.toMatch(/구독|파일럿|프리뷰|미리보기/);
     expect(printSrc).not.toMatch(/ChildDigitalPassSheet/);
     expect(printSrc).not.toMatch(/ChildAlbumScreen/);
     expect(printSrc).not.toMatch(/앱 내 결제|디지털 패스/);
@@ -140,7 +143,6 @@ describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti
       if (FORBIDDEN_WORDS.test(raw)) {
         hits.push(`forbidden-word:${path.relative(REPO_ROOT, file)}`);
       }
-      // Check Korean string literals / JSX text for exclamation marks
       const koreanExcl = /[가-힣][^'"`\n<>]*!/;
       if (koreanExcl.test(raw)) {
         hits.push(`korean-exclamation:${path.relative(REPO_ROOT, file)}`);
@@ -150,26 +152,41 @@ describe('Stage A 아키텍처 방화벽 · Apple 3.1.3(e) 물리 분리 · Anti
     expect(hits).toEqual([]);
   });
 
-  test('0초 카톡 웹 엽서(site/v/index.html) 자립성 및 Android 홈 위젯 구조 검증', () => {
+  test('0초 카톡 웹 엽서(site/v/index.html) 자립성 및 Android 4x2 홈 위젯 네이티브 완결 검증', () => {
     const webPath = path.join(REPO_ROOT, 'site/v/index.html');
     expect(fs.existsSync(webPath)).toBe(true);
     const html = fs.readFileSync(webPath, 'utf8');
     expect(html).not.toMatch(/<(?:script|link)[^>]+https?:\/\//i);
     expect(html).toContain('img/ginkgo-park.jpg');
+    expect(html).toContain('<audio id="voice-audio"');
     expect(html).toContain('목소리 듣기');
     expect(html).toContain('0.85x 또렷 듣기');
-    expect(html).toContain('1탭으로 엄마 액자 연결');
+    expect(html).toContain('우리 집 액자 열기');
+    expect(html).toContain('/c#');
 
-    const widgetKt = path.join(APP_ROOT, 'android/app/src/main/java/com/bumojasik/app/widget/GahwaFamilyWidgetProvider.kt');
+    const widgetDir = path.join(APP_ROOT, 'android/app/src/main/java/com/bumojasik/app/widget');
+    const widgetKt = path.join(widgetDir, 'GahwaFamilyWidgetProvider.kt');
+    const moduleKt = path.join(widgetDir, 'GahwaFamilyWidgetModule.kt');
+    const pkgKt = path.join(widgetDir, 'GahwaFamilyWidgetPackage.kt');
+    const intentKt = path.join(widgetDir, 'WidgetLaunchIntent.kt');
     const widgetXml = path.join(APP_ROOT, 'android/app/src/main/res/xml/gahwa_family_widget_info.xml');
     const widgetLayout = path.join(APP_ROOT, 'android/app/src/main/res/layout/widget_gahwa_family.xml');
     const manifest = fs.readFileSync(path.join(APP_ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+    const mainApp = fs.readFileSync(path.join(APP_ROOT, 'android/app/src/main/java/com/bumojasik/app/MainApplication.kt'), 'utf8');
+    const mainAct = fs.readFileSync(path.join(APP_ROOT, 'android/app/src/main/java/com/bumojasik/app/MainActivity.kt'), 'utf8');
+    const layoutSrc = fs.readFileSync(widgetLayout, 'utf8');
 
     expect(fs.existsSync(widgetKt)).toBe(true);
+    expect(fs.existsSync(moduleKt)).toBe(true);
+    expect(fs.existsSync(pkgKt)).toBe(true);
+    expect(fs.existsSync(intentKt)).toBe(true);
     expect(fs.existsSync(widgetXml)).toBe(true);
-    expect(fs.existsSync(widgetLayout)).toBe(true);
     expect(manifest).toContain('.widget.GahwaFamilyWidgetProvider');
     expect(manifest).toContain('@xml/gahwa_family_widget_info');
+    expect(mainApp).toContain('GahwaFamilyWidgetPackage()');
+    expect(mainAct).toContain('WidgetLaunchIntent.captureFromIntent(intent)');
+    expect(layoutSrc).toContain('widget_photo');
+    expect(layoutSrc).toContain('가족 사진을 기다리고 있어요');
   });
 });
 

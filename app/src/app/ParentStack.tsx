@@ -8,6 +8,7 @@ import {ParentLivingFrameScreen} from '../features/frame/ParentLivingFrameScreen
 import {StandByDeskFrameView} from '../features/frame/StandByDeskFrameView';
 import {SafeVoiceReplyScreen} from '../features/frame/SafeVoiceReplyScreen';
 import {SundayInterviewScreen} from '../features/interview/SundayInterviewScreen';
+import {SundayArchiveScreen} from '../features/interview/SundayArchiveScreen';
 import {ParentFamilyScreen} from '../features/family/ParentFamilyScreen';
 import {DeleteAccountScreen} from '../features/account/DeleteAccountScreen';
 import {ParentSettings} from '../features/account/ParentSettings';
@@ -26,6 +27,7 @@ export type ParentParams = {
   StandByFrame: {initialIndex?: number} | undefined;
   VoiceReply: {entry?: LivingFrameEntry} | undefined;
   SundayInterview: {week?: number} | undefined;
+  SundayArchive: undefined;
   Settings: {expand?: 'resume'} | undefined;
   Family: undefined;
   DeleteAccount: undefined;
@@ -62,6 +64,9 @@ function VoiceReplyRoute({navigation, route}: NativeStackScreenProps<ParentParam
     <SafeVoiceReplyScreen
       entry={route.params?.entry}
       onBack={() => navigation.goBack()}
+      onSent={() => {
+        // 전송 완료 배너를 화면에 유지하며 사용자가 원할 때 액자로 돌아간다
+      }}
     />
   );
 }
@@ -71,6 +76,16 @@ function SundayInterviewRoute({navigation, route}: NativeStackScreenProps<Parent
     <SundayInterviewScreen
       initialWeek={route.params?.week ?? 1}
       onBack={() => navigation.goBack()}
+      onOpenArchive={() => navigation.navigate('SundayArchive')}
+    />
+  );
+}
+
+function SundayArchiveRoute({navigation}: NativeStackScreenProps<ParentParams, 'SundayArchive'>) {
+  return (
+    <SundayArchiveScreen
+      onBack={() => navigation.goBack()}
+      onOpenWeek={week => navigation.navigate('SundayInterview', {week})}
     />
   );
 }
@@ -91,6 +106,7 @@ export function ParentStack({
       <Stack.Screen name="StandByFrame" component={StandByFrameRoute} />
       <Stack.Screen name="VoiceReply" component={VoiceReplyRoute} />
       <Stack.Screen name="SundayInterview" component={SundayInterviewRoute} />
+      <Stack.Screen name="SundayArchive" component={SundayArchiveRoute} />
       <Stack.Screen name="Settings" component={ParentSettings} />
       <Stack.Screen name="Family" component={ParentFamilyScreen} />
       <Stack.Screen name="DeleteAccount">{() => <DeleteAccountScreen role="parent" />}</Stack.Screen>

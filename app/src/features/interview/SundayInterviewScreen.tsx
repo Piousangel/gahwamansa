@@ -1,5 +1,6 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {
   getQuestionByWeek,
@@ -7,7 +8,15 @@ import {
   SUNDAY_LIFE_QUESTIONS_52,
   type LifeStoryChapterId,
 } from '../../data/sundayLifeQuestions52';
-import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import {
+  cancelStageARecording,
+  createSafeStageAPlayer,
+  playStageAVoice,
+  releaseStageAVoice,
+  startStageARecording,
+  stopStageARecording,
+  stopStageAVoice,
+} from '../../shared/stageAMedia';
 import {
   StageAButton,
   StageACard,
@@ -28,6 +37,8 @@ export interface SundayInterviewProps {
   readonly onOpenArchive?: () => void;
 }
 
+const MAX_INTERVIEW_SEC = 180;
+
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -36,40 +47,102 @@ function formatDuration(sec: number): string {
 
 /**
  * 매주 일요일 1분 구술 인생 인터뷰 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 2 · 제4장 52선 직연동).
- * - 전 가족 평생 무료, 실제 녹음 상한 3:00 개방.
+ * - 기본 진입은 'idle'(0:00 / 3:00), 전 가족 무료, 실제 녹음 상한 3:00 개방.
  * - 부모 화면 타자 부담 0%: "자녀가 오타를 다듬어 드려요 · 영구 보관".
  */
 export function SundayInterviewScreen({
   initialWeek = 1,
-  initialRecordState = 'recorded',
-  initialDurationSec = 48,
+  initialRecordState = 'idle',
+  initialDurationSec = 0,
   onBack,
   onOpenArchive,
 }: SundayInterviewProps) {
   const [week, setWeek] = useState(Math.max(1, Math.min(SUNDAY_LIFE_QUESTIONS_52.length, initialWeek)));
   const [recordState, setRecordState] = useState<InterviewRecordState>(initialRecordState);
   const [durationSec, setDurationSec] = useState(initialDurationSec);
+  const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
+  const playerRef = useRef<VoicePlayer | null>(null);
+
+  useEffect(() => {
+    playerRef.current = createSafeStageAPlayer();
+    return () => {
+      cancelStageARecording().catch(() => {});
+      releaseStageAVoice(playerRef.current).catch(() => {});
+      playerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (recordState !== 'recording') {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setDurationSec(prev => {
+        if (prev + 1 >= MAX_INTERVIEW_SEC) {
+          stopStageARecording().catch(() => {});
+          setRecordState('recorded');
+          return MAX_INTERVIEW_SEC;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [recordState]);
 
   const currentQuestion = getQuestionByWeek(week);
-  const promiseLifetime = PERMANENT_FAMILY_PROMISES[0];
 
   const handleSelectChapter = (chapterId: LifeStoryChapterId) => {
     const chapter = LIFE_STORY_CHAPTERS.find(ch => ch.id === chapterId);
     if (chapter) {
+      stopStageAVoice(playerRef.current).catch(() => {});
       setWeek(chapter.weekRange[0]);
       setPlaying(false);
     }
   };
 
   const handlePrevWeek = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
     setWeek(w => (w <= 1 ? SUNDAY_LIFE_QUESTIONS_52.length : w - 1));
   };
 
   const handleNextWeek = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
     setWeek(w => (w >= SUNDAY_LIFE_QUESTIONS_52.length ? 1 : w + 1));
+  };
+
+  const handleStartRecord = async () => {
+    await stopStageAVoice(playerRef.current);
+    setPlaying(false);
+    setRecordedUri(undefined);
+    setDurationSec(0);
+    setRecordState('recording');
+    await startStageARecording(MAX_INTERVIEW_SEC * 1000);
+  };
+
+  const handleStopRecord = async () => {
+    const result = await stopStageARecording();
+    if (result.mode === 'native') {
+      setRecordedUri(result.uri);
+      if (result.durationSec) {
+        setDurationSec(result.durationSec);
+      }
+    } else {
+      setDurationSec(prev => (prev > 0 ? prev : 1));
+    }
+    setRecordState('recorded');
+  };
+
+  const handleTogglePlay = async () => {
+    if (playing) {
+      await stopStageAVoice(playerRef.current);
+      setPlaying(false);
+      return;
+    }
+    setPlaying(true);
+    await playStageAVoice(playerRef.current, recordedUri, durationSec, 1.0);
   };
 
   const header = (
@@ -171,7 +244,7 @@ export function SundayInterviewScreen({
               ? '이야기를 듣고 있어요'
               : recordState === 'saved'
                 ? '가족 책자에 영구 보관됐어요'
-                : '전 가족 평생 무료 녹음'}
+                : '편하게 말씀해 주세요'}
           </StageAText>
           <StageAText role="elderCounter" tone="walnut" testID="sunday-timer">
             {`${formatDuration(durationSec)} / 3:00`}
@@ -196,8 +269,7 @@ export function SundayInterviewScreen({
             minHeight={64}
             elder
             onPress={() => {
-              setDurationSec(48);
-              setRecordState('recording');
+              handleStartRecord().catch(() => {});
             }}
           />
         ) : null}
@@ -210,7 +282,9 @@ export function SundayInterviewScreen({
             variant="record"
             minHeight={64}
             elder
-            onPress={() => setRecordState('recorded')}
+            onPress={() => {
+              handleStopRecord().catch(() => {});
+            }}
           />
         ) : null}
 
@@ -224,7 +298,9 @@ export function SundayInterviewScreen({
                 variant="paper"
                 minHeight={58}
                 elder
-                onPress={() => setPlaying(v => !v)}
+                onPress={() => {
+                  handleTogglePlay().catch(() => {});
+                }}
                 style={styles.weekNavBtn}
               />
               <StageAButton
@@ -235,8 +311,7 @@ export function SundayInterviewScreen({
                 minHeight={58}
                 elder
                 onPress={() => {
-                  setPlaying(false);
-                  setRecordState('recording');
+                  handleStartRecord().catch(() => {});
                 }}
                 style={styles.weekNavBtn}
               />
@@ -249,6 +324,7 @@ export function SundayInterviewScreen({
               minHeight={64}
               elder
               onPress={() => {
+                stopStageAVoice(playerRef.current).catch(() => {});
                 setPlaying(false);
                 setRecordState('saved');
               }}
@@ -264,12 +340,14 @@ export function SundayInterviewScreen({
             variant="outline"
             minHeight={58}
             elder
-            onPress={() => setRecordState('recording')}
+            onPress={() => {
+              handleStartRecord().catch(() => {});
+            }}
           />
         ) : null}
 
         <StageAText role="elderBody" tone="pine">
-          {promiseLifetime.shortBadge}
+          남기신 목소리는 가족 모두가 언제든 다시 들을 수 있어요
         </StageAText>
       </StageACard>
     </StageAScreen>

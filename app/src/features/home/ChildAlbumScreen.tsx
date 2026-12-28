@@ -19,6 +19,9 @@ import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
 export interface ChildAlbumScreenProps {
   readonly showStandaloneTabs?: boolean;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
+  readonly onOpenSettings?: () => void;
+  readonly onOpenTerms?: () => void;
+  readonly onOpenPrivacy?: () => void;
 }
 
 /**
@@ -29,17 +32,33 @@ export interface ChildAlbumScreenProps {
 export function ChildAlbumScreen({
   showStandaloneTabs = false,
   onSelectTab,
+  onOpenSettings,
+  onOpenTerms,
+  onOpenPrivacy,
 }: ChildAlbumScreenProps) {
   const [passOpen, setPassOpen] = useState(false);
 
   const header = (
     <View style={styles.headerRow}>
-      <StageAText role="childHeading" tone="walnut" accessibilityRole="header">
-        우리 가족 앨범
-      </StageAText>
-      <StageAText role="childMeta" tone="pine">
-        최대 8명 평생 무료
-      </StageAText>
+      <View style={styles.headerTitleCol}>
+        <StageAText role="childHeading" tone="walnut" accessibilityRole="header">
+          우리 가족 앨범
+        </StageAText>
+        <StageAText role="childMeta" tone="pine">
+          최대 8명 평생 무료
+        </StageAText>
+      </View>
+      {onOpenSettings ? (
+        <StageAButton
+          testID="child-album-settings-btn"
+          label="설정"
+          variant="paper"
+          minHeight={44}
+          elder={false}
+          onPress={onOpenSettings}
+          style={styles.settingsBtn}
+        />
+      ) : null}
     </View>
   );
 
@@ -110,7 +129,12 @@ export function ChildAlbumScreen({
         </StageACard>
       </StageAScreen>
 
-      <ChildDigitalPassSheet visible={passOpen} onClose={() => setPassOpen(false)} />
+      <ChildDigitalPassSheet
+        visible={passOpen}
+        onClose={() => setPassOpen(false)}
+        onOpenTerms={onOpenTerms}
+        onOpenPrivacy={onOpenPrivacy}
+      />
     </View>
   );
 }
@@ -121,5 +145,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
+  headerTitleCol: {gap: 2},
+  settingsBtn: {paddingHorizontal: 14},
 });

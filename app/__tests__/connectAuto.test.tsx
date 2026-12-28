@@ -25,7 +25,7 @@ test('"다음" 버튼이 없고, 안심 줄·칸 아래 안내·링크 둘·약�
   expect(screen.getByText('이 앱은 돈이나 통장 번호를 묻지 않아요')).toBeTruthy();
   expect(screen.getByText('6자리를 다 쓰면 바로 확인해요')).toBeTruthy();
   expect(screen.getByRole('button', {name: '번호가 없어요'})).toBeTruthy();
-  expect(screen.getByRole('button', {name: '코스 보기'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: '액자 보기'})).toBeTruthy();
   expect(screen.getByTestId('legal-line')).toHaveTextContent('연결하면 이용약관에 동의하고 개인정보 처리방침을 확인해요');
   expect(StyleSheet.flatten(screen.getByTestId('connect-links').props.style).columnGap).toBe(24);
 });
@@ -250,10 +250,12 @@ test('0029 퍼널: 링크로 들어온 번호는 link_opened{source}·code_prefi
   expect(JSON.stringify(log.mock.calls)).not.toContain('123456');
 });
 
-test('첫 화면 띠(FS_link): 번호가 들어왔을 때만, 질문은 그대로', () => {
+test('첫 화면 띠(FS_link): 번호가 들어왔을 때만, 질문은 그대로', async () => {
   const {rerender} = render(<RoleSelect onChoose={jest.fn()} />);
+  await act(async () => {});
   expect(screen.queryByTestId('code-found-band')).toBeNull();
   rerender(<RoleSelect onChoose={jest.fn()} codeFound />);
+  await act(async () => {});
   expect(screen.getByText('가족이 보낸 번호가 있어요')).toBeTruthy();
   expect(screen.getByTestId('icon-mail', {includeHiddenElements: true})).toBeTruthy(); // 시안 봉투 아이콘
   expect(screen.getByText('쓰실 분을 골라 주세요')).toBeTruthy();

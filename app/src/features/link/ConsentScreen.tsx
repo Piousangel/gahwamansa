@@ -3,7 +3,7 @@ import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
 import {useSession} from '../../app/session';
-import {backDestination} from '../../app/backDestination';
+import {parentBackDestination} from '../../app/parentBackDestination';
 import {Banner, Button, DsScreen, Heading, Text} from '../../ui/ds';
 import {ds} from '../../ui/ds/roles';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
@@ -94,7 +94,7 @@ export function ConsentScreen({navigation}: NativeStackScreenProps<ParentParams,
   }
 
   // 뒤로: 스택 바로 아래 화면(번호 쓰기 등)이 있을 때만, 목적지 이름으로(W-09)
-  const dest = navigation.canGoBack() ? backDestination(navigation.getState() as never) : null;
+  const dest = navigation.canGoBack() ? parentBackDestination(navigation.getState() as never) : null;
   const back = dest ? {to: dest, onPress: () => navigation.goBack()} : undefined;
   // 오류는 버튼 바로 앞(읽기 순서: 본문 → 오류 → 보여 줄게요)
   const errorBand = shown ? <Banner tone="danger" text={`${shown.title}. ${shown.body}`} testID="consent-error" /> : null;

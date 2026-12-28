@@ -1,10 +1,16 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {SUNDAY_LIFE_QUESTIONS_52} from '../../data/sundayLifeQuestions52';
 import {withSubjectParticle} from '../../lib/josa';
-import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import {getRelationQuickReplies} from '../../shared/relationQuickReplies';
+import {
+  createSafeStageAPlayer,
+  playStageAVoice,
+  releaseStageAVoice,
+  stopStageAVoice,
+} from '../../shared/stageAMedia';
 import {
   StageAButton,
   StageACard,
@@ -30,7 +36,7 @@ function formatSec(sec: number): string {
 }
 
 /**
- * 부모님 단일 통합 액자 (FAMILY-ARCHIVE-BIBLE.md §1.3 약속 2 · §2.2).
+ * 부모님 통합 가족 액자 (FAMILY-ARCHIVE-BIBLE.md §1.3 약속 2 · §2.2).
  * - 앨범 전환 탭 0건, 댓글창 0건, 광고·결제 0건, 사진 위 텍스트 오버레이 0건.
  * - 전 텍스트 >= 20px, 터치 타깃 52~64px, WCAG AAA >= 8.77:1.
  */
@@ -45,21 +51,41 @@ export function ParentLivingFrameScreen({
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
+  const playerRef = useRef<VoicePlayer | null>(null);
+
+  useEffect(() => {
+    playerRef.current = createSafeStageAPlayer();
+    return () => {
+      releaseStageAVoice(playerRef.current).catch(() => {});
+      playerRef.current = null;
+    };
+  }, []);
 
   const entry = safeList[index];
   const relationSpec = getRelationQuickReplies(entry.relation);
   const senderSubject = withSubjectParticle(entry.senderName, relationSpec.useFriendlyNameSuffix);
   const thisWeekQuestion = SUNDAY_LIFE_QUESTIONS_52[0];
-  const unifiedPromise = PERMANENT_FAMILY_PROMISES[1];
 
   const handlePrev = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
     setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
   };
 
   const handleNext = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
     setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
+  };
+
+  const handleTogglePlay = async () => {
+    if (playing) {
+      await stopStageAVoice(playerRef.current);
+      setPlaying(false);
+      return;
+    }
+    setPlaying(true);
+    await playStageAVoice(playerRef.current, entry.voiceUri, entry.voiceDurationSec, 1.0);
   };
 
   const header = (
@@ -163,7 +189,9 @@ export function ParentLivingFrameScreen({
           variant="pine"
           minHeight={64}
           elder
-          onPress={() => setPlaying(v => !v)}
+          onPress={() => {
+            handleTogglePlay().catch(() => {});
+          }}
         />
         <StageAButton
           testID="living-frame-reply-btn"
@@ -184,7 +212,7 @@ export function ParentLivingFrameScreen({
           {thisWeekQuestion.parentQuestion}
         </StageAText>
         <StageAText role="elderBody" tone="muted">
-          {`평생 무료 · 최대 3분 · ${unifiedPromise.shortBadge}`}
+          편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요
         </StageAText>
         <StageAButton
           testID="living-frame-sunday-btn"
@@ -203,12 +231,19 @@ export function ParentLivingFrameScreen({
 const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    columnGap: 10,
+    rowGap: 8,
   },
   brandCol: {flexShrink: 1},
-  topActions: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  topActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
   topBtn: {paddingHorizontal: 14},
   senderBlock: {gap: 2},
   navRow: {

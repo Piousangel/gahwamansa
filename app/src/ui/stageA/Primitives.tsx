@@ -163,8 +163,8 @@ export function StageAIcon({
       ) : null}
       {name === 'book' ? (
         <>
-          <Path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" stroke={color} strokeWidth={sw} strokeLinejoin="round" />
+          <Path d="M2 5h7a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H2V5z" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M22 5h-7a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H22V5z" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
         </>
       ) : null}
       {name === 'frame' ? (
@@ -689,6 +689,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   waveRow: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -698,6 +699,7 @@ const styles = StyleSheet.create({
   },
   waveBar: {
     flex: 1,
+    minWidth: 4,
     maxWidth: 6,
     borderRadius: 3,
   },

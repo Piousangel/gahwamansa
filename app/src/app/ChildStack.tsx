@@ -1,7 +1,8 @@
 import React from 'react';
 import {Platform} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import {createNativeStackNavigator, type NativeStackScreenProps} from '@react-navigation/native-stack';
+import {createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps} from '@react-navigation/native-stack';
 import {ChildHome} from '../features/home/ChildHome';
 import {ChildAlbumScreen} from '../features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../features/home/ChildPrintStoreScreen';
@@ -22,6 +23,7 @@ import {useSession} from './session';
 import {stackScreenOptions} from '../navigation/stackOptions';
 import {WebScreen, type WebParams} from './WebScreen';
 import {OssScreen} from './OssScreen';
+import './childBackDestination';
 
 const Tab = createBottomTabNavigator();
 export type ChildParams = {
@@ -46,11 +48,19 @@ const renderTabBar = (props: React.ComponentProps<typeof ChildTabBar>) => <Child
 const TAB_BAR_H = 68;
 
 function SendTab() {
-  return <ChildHome />;
+  const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
+  return <ChildHome onOpenSettings={() => navigation.navigate('Settings')} />;
 }
 
 function AlbumTab() {
-  return <ChildAlbumScreen />;
+  const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
+  return (
+    <ChildAlbumScreen
+      onOpenSettings={() => navigation.navigate('Settings')}
+      onOpenTerms={() => navigation.navigate('Web', {target: 'terms'})}
+      onOpenPrivacy={() => navigation.navigate('Web', {target: 'privacy'})}
+    />
+  );
 }
 
 function PrintTab() {
