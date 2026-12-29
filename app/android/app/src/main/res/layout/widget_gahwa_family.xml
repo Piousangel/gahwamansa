@@ -3,7 +3,7 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FAF7F2"
+    android:background="#F5EFE6"
     android:orientation="vertical"
     android:padding="14dp">
 
@@ -38,7 +38,7 @@
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="가화만사성 가족 액자"
-                android:textColor="#1F4A32"
+                android:textColor="#682312"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -50,7 +50,7 @@
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="오늘 가족 액자"
-                android:textColor="#483728"
+                android:textColor="#3E342C"
                 android:textSize="20sp" />
 
             <TextView
@@ -61,7 +61,7 @@
                 android:maxLines="2"
                 android:ellipsize="end"
                 android:text="가족 사진을 기다리고 있어요"
-                android:textColor="#2B1E14"
+                android:textColor="#231D19"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -74,10 +74,10 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginTop="8dp"
-        android:background="#1F4A32"
+        android:background="#762A18"
         android:gravity="center"
         android:text="가족 액자 열기"
-        android:textColor="#FAF7F2"
+        android:textColor="#FAF6F0"
         android:textSize="20sp"
         android:textStyle="bold" />
 

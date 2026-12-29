@@ -18,10 +18,13 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
-  StageAButton,
-  StageACard,
-  StageADivider,
+  HybridCapsule,
+  HybridText,
+  HybridToneSurface,
+} from '../../ui/hybrid/HybridPrimitives';
+import {
   StageAInput,
   StageAPhoto,
   StageAPhotoTile,
@@ -32,7 +35,6 @@ import {
   StageAWaveform,
   type StageAIconName,
 } from '../../ui/stageA/Primitives';
-import {stageAColors, stageARadii} from '../../ui/stageA/stageATokens';
 import {ChildDialectPolishSheet} from './ChildDialectPolishSheet';
 
 export type ChildTabKey = 'send' | 'album' | 'print';
@@ -55,13 +57,7 @@ export interface ChildHomeProps {
 }
 
 /**
- * 자녀 6단 경량 홈 & 멀티-가족 릴레이 (FAMILY-ARCHIVE-BIBLE.md §2.2 · §3.4).
- * ① 헤더(가화만사성 · 가족 4/8명 · 초대 + · 설정)
- * ② 엄마 목소리 답장 + 정직 안부 사실(48h 무신호 안심 폴백 데이터 분기) + 10초 방언 오타 다듬기 + 8명 릴레이
- * ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종
- * ④ 선택 사진 + 통합 1줄 메모·음성 바
- * ⑤ 단일 채움 CTA(엄마 액자에 올리기)
- * ⑥ 하단 3탭(보내기 · 가족 앨범 · 종이 소식지)
+ * 자녀 6단 경량 홈 & 멀티-가족 릴레이 — Gate 0 Option B 킨포크 코튼 한지 전면 통일.
  */
 export function ChildHome({
   presenceState = 'active',
@@ -84,7 +80,7 @@ export function ChildHome({
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   const [pickedPhotoSource, setPickedPhotoSource] = useState<ImageSourcePropType | null>(null);
   const [selectedMissionId, setSelectedMissionId] = useState<string>('one_year_ago');
-  const [memo, setMemo] = useState('은행나무 공원에서 서준이가 낙엽을 주웠어요');
+  const [memo, setMemo] = useState('서촌 돌담길 걸으며 찍은 사진 올려요');
   const [voiceAttached, setVoiceAttached] = useState(true);
   const [recordingMemo, setRecordingMemo] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
@@ -104,7 +100,7 @@ export function ChildHome({
     };
   }, [adapter]);
 
-  const recentPhotos = STAGE_A_LIVING_FRAME_ENTRIES;
+  const recentPhotos = STAGE_A_LIVING_FRAME_ENTRIES.slice(0, 3);
   const chosenEntry = recentPhotos[selectedPhotoIdx] ?? recentPhotos[0];
   const activePhotoSource = pickedPhotoSource ?? chosenEntry.photo;
 
@@ -173,7 +169,7 @@ export function ChildHome({
       familyId: 'family-gahwa-1',
       senderName: '수진',
       senderRoleLabel: '큰딸',
-      caption: memo.trim() || chosenEntry.caption,
+      caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
       hasVoice: voiceAttached,
       voiceDurationSec: voiceAttached ? 15 : undefined,
       localPhotoUri,
@@ -196,28 +192,26 @@ export function ChildHome({
 
   const header = (
     <View style={styles.tierHeader} testID="child-home-header">
-      <StageAText role="childBrand" tone="walnut" accessibilityRole="header">
-        가화만사성
-      </StageAText>
+      <View>
+        <HybridText variant="sectionHeading" accessibilityRole="header">
+          가화만사성
+        </HybridText>
+        <HybridText variant="b1BrandSub">오늘의 가족 안부 보내기</HybridText>
+      </View>
       <View style={styles.headerActions}>
-        <StageAButton
+        <HybridCapsule
           testID="child-home-invite-btn"
+          variant="pill"
           label={inviteCopied ? '초대 링크 복사됨' : '가족 4/8명 · 초대 +'}
-          variant="sage"
-          minHeight={44}
-          elder={false}
           onPress={handleInvite}
-          style={styles.headerBtn}
         />
         {onOpenSettings ? (
-          <StageAButton
+          <HybridCapsule
             testID="child-home-settings-btn"
-            label="설정"
-            variant="paper"
-            minHeight={44}
-            elder={false}
+            variant="ghost"
+            icon="settings"
+            accessibilityLabel="설정"
             onPress={onOpenSettings}
-            style={styles.settingsBtn}
           />
         ) : null}
       </View>
@@ -239,105 +233,90 @@ export function ChildHome({
         testID="child-home-screen"
         header={header}
         footer={footer}
-        contentPadding={18}
-        gap={14}>
+        contentPadding={20}
+        gap={16}>
         {/* ② 엄마 목소리 답장 + 정직 안부 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
-        <StageACard tone="white" padding={18} gap={14} testID="child-home-presence-card">
+        <HybridToneSurface testID="child-home-presence-card" padding={18} gap={13}>
           <View style={styles.presenceTop}>
             <View style={styles.rowBetween}>
-              <StageAText role="childTitle" tone="pine">
-                엄마 액자 안부
-              </StageAText>
-              <StageAText role="childMeta" tone="muted" testID="child-home-outbox-status">
+              <HybridText variant="eyebrow">엄마 액자 안부</HybridText>
+              <HybridText testID="child-home-outbox-status" variant="cardMeta">
                 {outboxQueuedCount > 0 ? `전송 대기 ${outboxQueuedCount}건` : '가족 액자 동기화 완료'}
-              </StageAText>
+              </HybridText>
             </View>
-            <StageAText role="childBody" tone="primary" testID="child-home-presence-fact">
+            <HybridText testID="child-home-presence-fact" variant="cardTitle">
               {presenceState === 'quiet_48h'
                 ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
-                : '오늘 오전 9:12 · 엄마가 은행나무 공원 사진을 2번 보셨어요'}
-            </StageAText>
+                : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요'}
+            </HybridText>
           </View>
 
-          <View style={styles.voiceReplyRow}>
+          <HybridToneSurface tone="hanji" padding={12} gap={10} radius={14} style={styles.voiceReplyRow}>
             <View style={styles.voiceReplyText}>
-              <StageAText role="childMeta" tone="pine">
-                엄마 목소리 답장 · 0:11
-              </StageAText>
-              <StageAText role="childBody" tone="muted">
+              <HybridText variant="eyebrow">엄마 목소리 답장 · 0:11</HybridText>
+              <HybridText variant="cardBody" colorOverride={hybridColors.espresso}>
                 서준이 많이 컸구나. 잘 봤다, 고맙다
-              </StageAText>
+              </HybridText>
             </View>
-            <StageAButton
+            <HybridCapsule
               testID="child-home-play-reply"
+              variant="waxMini"
+              icon={playingReply ? 'pause' : 'wave'}
+              iconSize={19}
               label={playingReply ? '멈춤' : '듣기'}
-              icon={playingReply ? 'pause' : 'volume'}
-              variant="pine"
-              minHeight={44}
-              elder={false}
               onPress={() => {
                 handleTogglePlayReply().catch(() => {});
               }}
-              style={styles.compactBtn}
             />
-          </View>
+          </HybridToneSurface>
 
           {playingReply ? <StageAWaveform active tone="pine" /> : null}
 
-          <StageADivider />
-
-          <View style={styles.dialectBox} testID="child-home-dialect-section">
-            <View style={styles.rowBetween}>
-              <StageAText role="childMeta" tone="walnut">
-                {transcriptSaved
-                  ? '일요일 이야기 1주 · 원고 다듬기 완료'
-                  : '일요일 이야기 1주 · 10초 원고 확인'}
-              </StageAText>
-              <StageAButton
-                testID="child-home-dialect-toggle"
-                label="엄마 목소리 들으며 오타 다듬기"
-                icon="edit"
-                variant="sage"
-                minHeight={44}
-                elder={false}
-                onPress={() => setPolishSheetOpen(true)}
-                style={styles.smallInlineBtn}
-              />
-            </View>
+          <View style={styles.dialectRow} testID="child-home-dialect-section">
+            <HybridText variant="cardMeta">
+              {transcriptSaved
+                ? '일요일 이야기 1주 · 원고 다듬기 완료'
+                : '일요일 이야기 1주 · 10초 원고 확인'}
+            </HybridText>
+            <HybridCapsule
+              testID="child-home-dialect-toggle"
+              variant="ghostWax"
+              icon="edit"
+              iconSize={19}
+              label="엄마 목소리 들으며 오타 다듬기"
+              onPress={() => setPolishSheetOpen(true)}
+              style={styles.alignStart}
+            />
           </View>
-
-          <StageADivider />
 
           <View style={styles.relayRow} testID="child-home-family-relay">
             {STAGE_A_FAMILY_RELAY.map(member => (
               <View
                 key={member.id}
                 style={[styles.relayPill, member.isNextTurn ? styles.relayPillActive : null]}>
-                <StageAText role="childMeta" tone={member.isNextTurn ? 'pine' : 'primary'}>
+                <HybridText
+                  variant="cardMeta"
+                  colorOverride={member.isNextTurn ? hybridColors.cottonHanji : hybridColors.espressoMetaSoft}>
                   {`${member.name} · ${member.statusText}`}
-                </StageAText>
+                </HybridText>
               </View>
             ))}
           </View>
-        </StageACard>
+        </HybridToneSurface>
 
         {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종 */}
-        <StageACard tone="white" padding={16} gap={12} testID="child-home-picker-card">
+        <View style={styles.openSection} testID="child-home-picker-card">
           <View style={styles.rowBetween}>
-            <StageAText role="childTitle" tone="primary">
-              최근 사진 1탭 고르기
-            </StageAText>
-            <StageAButton
+            <HybridText variant="sectionHeading">최근 사진 1탭 고르기</HybridText>
+            <HybridCapsule
               testID="child-home-pick-photo-btn"
-              label="사진첩에서 고르기"
+              variant="ghost"
               icon="camera"
-              variant="paper"
-              minHeight={44}
-              elder={false}
+              iconSize={19}
+              label="사진첩"
               onPress={() => {
                 handlePickCustomPhoto().catch(() => {});
               }}
-              style={styles.smallInlineBtn}
             />
           </View>
           <View style={styles.thumbGrid}>
@@ -354,7 +333,7 @@ export function ChildHome({
                   onPress={() => {
                     setSelectedPhotoIdx(idx);
                     setPickedPhotoSource(null);
-                    setMemo(item.caption);
+                    setMemo(item.caption.replace(/\n/g, ' '));
                     setSentNotice(null);
                   }}
                 />
@@ -362,9 +341,7 @@ export function ChildHome({
             })}
           </View>
 
-          <StageAText role="childMeta" tone="walnut">
-            바로 보내는 안부
-          </StageAText>
+          <HybridText variant="eyebrow">바로 보내는 안부</HybridText>
           <View style={styles.missionGrid}>
             {STAGE_A_QUICK_MISSIONS.map(m => (
               <StageATouchChip
@@ -372,36 +349,34 @@ export function ChildHome({
                 testID={`child-home-mission-${m.id}`}
                 label={m.title}
                 selected={selectedMissionId === m.id}
-                minHeight={44}
+                minHeight={48}
                 onPress={() => handleSelectMission(m.id)}
                 style={styles.missionCell}
               />
             ))}
           </View>
-        </StageACard>
+        </View>
 
         {/* ④ 선택 사진 + 통합 1줄 메모·음성 바 */}
-        <StageACard tone="paper" padding={16} gap={12} testID="child-home-compose-card">
+        <HybridToneSurface testID="child-home-compose-card" padding={18} gap={12}>
           <View style={styles.selectedPreviewRow}>
             <View style={styles.selectedThumbWrap}>
               <StageAPhoto
                 source={activePhotoSource}
                 aspectRatio={1}
-                radius={10}
+                radius={12}
                 accessibilityLabel={chosenEntry.photoAlt}
               />
             </View>
             <View style={styles.composeMeta}>
-              <StageAText role="childTitle" tone="primary">
-                엄마 액자에 올릴 한 줄
-              </StageAText>
-              <StageAText role="childMeta" tone="muted">
+              <HybridText variant="cardTitle">엄마 액자에 올릴 한 줄</HybridText>
+              <HybridText variant="cardMeta">
                 {recordingMemo
                   ? '15초 목소리를 녹음하고 있어요'
                   : voiceAttached
                     ? '15초 목소리 함께 담김 (큰글씨 자막 자동 변환)'
                     : '글 메모만 보내기'}
-              </StageAText>
+              </HybridText>
             </View>
           </View>
 
@@ -412,38 +387,32 @@ export function ChildHome({
             accessibilityLabel="엄마 액자 한 줄 메모"
           />
 
-          <View style={styles.voiceAttachRow}>
-            <StageAButton
-              testID="child-home-voice-toggle"
-              label={
-                recordingMemo
-                  ? '목소리 녹음 마침'
-                  : voiceAttached
-                    ? '15초 목소리 함께 보내기 켜짐'
-                    : '15초 목소리 함께 담기'
-              }
-              icon={recordingMemo ? 'check' : 'mic'}
-              variant={recordingMemo ? 'record' : 'sage'}
-              selected={voiceAttached}
-              minHeight={46}
-              elder={false}
-              onPress={() => {
-                handleToggleVoiceMemo().catch(() => {});
-              }}
-              style={styles.flexOne}
-            />
-          </View>
-        </StageACard>
+          <HybridCapsule
+            testID="child-home-voice-toggle"
+            variant="hanjiPill"
+            icon="mic"
+            iconSize={20}
+            selected={voiceAttached}
+            label={
+              recordingMemo
+                ? '목소리 녹음 마침'
+                : voiceAttached
+                  ? '15초 목소리 함께 보내기 켜짐'
+                  : '15초 목소리 함께 담기'
+            }
+            onPress={() => {
+              handleToggleVoiceMemo().catch(() => {});
+            }}
+          />
+        </HybridToneSurface>
 
-        {/* ⑤ 단일 채움 CTA */}
+        {/* ⑤ 단일 채움 조각형 CTA (58px) */}
         <View style={styles.ctaWrap}>
-          <StageAButton
+          <HybridCapsule
             testID="child-home-submit-btn"
-            label="엄마 액자에 올리기"
+            variant="espresso"
             icon="send"
-            variant="pine"
-            minHeight={56}
-            elder={false}
+            label="엄마 액자에 올리기"
             onPress={() => {
               handleUploadToFrame().catch(() => {});
             }}
@@ -470,22 +439,21 @@ export function ChildHome({
 }
 
 const styles = StyleSheet.create({
+  flexOne: {flex: 1, backgroundColor: hybridColors.cottonHanji},
   tierHeader: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    columnGap: 8,
-    rowGap: 8,
+    gap: 8,
+    minHeight: 48,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
-  headerBtn: {paddingHorizontal: 12},
-  settingsBtn: {paddingHorizontal: 12},
-  presenceTop: {gap: 4},
+  openSection: {gap: 12},
+  presenceTop: {gap: 5},
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -497,40 +465,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: stageAColors.sage,
-    borderRadius: stageARadii.pill,
-    padding: 12,
   },
   voiceReplyText: {flex: 1, gap: 2},
-  compactBtn: {paddingHorizontal: 14},
-  smallInlineBtn: {paddingHorizontal: 12},
-  dialectBox: {gap: 8},
-  editorCol: {gap: 8},
+  dialectRow: {gap: 2},
+  alignStart: {alignSelf: 'flex-start'},
   relayRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
   },
   relayPill: {
-    backgroundColor: stageAColors.paperSoft,
-    borderRadius: 10,
-    paddingHorizontal: 10,
+    backgroundColor: hybridColors.cottonHanji,
+    borderRadius: hybridRadii.capsule,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
   relayPillActive: {
-    backgroundColor: stageAColors.sage,
-    borderWidth: 1,
-    borderColor: stageAColors.pine,
+    backgroundColor: hybridColors.espresso,
   },
-  thumbGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
+  thumbGrid: {flexDirection: 'row', gap: 8},
   missionGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   missionCell: {
     width: '47.5%',
@@ -543,7 +500,5 @@ const styles = StyleSheet.create({
   },
   selectedThumbWrap: {width: 56, minHeight: 56},
   composeMeta: {flex: 1, gap: 2},
-  voiceAttachRow: {flexDirection: 'row'},
-  flexOne: {flex: 1},
   ctaWrap: {gap: 8, paddingTop: 2},
 });

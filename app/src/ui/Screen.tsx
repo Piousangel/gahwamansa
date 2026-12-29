@@ -60,6 +60,8 @@ type Props = {
    * 넘치면 배치를 바꾸고 싶은 화면용(D-48 P1c: 다른 번호 쓰기를 본문 끝으로)
    */
   onDockOverflow?: (over: boolean) => void;
+  /** 배경색 오버라이드 (하이브리드 Gate 0 코튼 한지 #F5EFE6 등) */
+  backgroundColor?: string;
 };
 
 export type ScreenScroll = {
@@ -96,7 +98,7 @@ export function dockHidesContent(box: {view: number; content: number; y: number}
 
 // 표준 화면 틀(design-system/components/README.md §15): TopSafe → Top(고정) → Body(스크롤, flex 1) → Dock(고정).
 // 글자를 크게 하면 Body 만 스크롤되고 Dock 은 그대로 화면 안에 남는다. top·bottom 없이 쓰면 예전처럼 한 겹 스크롤.
-export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRatio, fill, dense, fillScrollable, initialFocusRef, scrollRef, onViewport, onBodyArea, moreBand, moreBandInset, dockMoreBand = true, onDockOverflow}: Props) {
+export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRatio, fill, dense, fillScrollable, initialFocusRef, scrollRef, onViewport, onBodyArea, moreBand, moreBandInset, dockMoreBand = true, onDockOverflow, backgroundColor}: Props) {
   const insets = useSafeAreaInsets();
   const {height} = useWindowDimensions();
   // TopSafe 52 이상(§15). 상태바 바로 아래에 붙지 않게 상태바 높이 + 12(QA B6)
@@ -239,8 +241,8 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   // (창이 실제로 줄면 KAV 가 겹친 높이를 0으로 계산해 두 번 밀리지 않는다.)
   return (
     <ScreenTitleContext.Provider value={registerBody}>
-      <KeyboardAvoidingView style={styles.bg} behavior="padding">
-        <View testID="screen-top" style={[styles.top, {paddingTop: topPad}]}>
+      <KeyboardAvoidingView style={[styles.bg, backgroundColor ? {backgroundColor} : null]} behavior="padding">
+        <View testID="screen-top" style={[styles.top, {paddingTop: topPad}, backgroundColor ? {backgroundColor} : null]}>
           <ScreenTitleContext.Provider value={registerTop}>{top}</ScreenTitleContext.Provider>
         </View>
         <View testID="screen-body-area" style={styles.body} onLayout={onBodyArea ? e => onBodyArea(Math.round(e.nativeEvent.layout.height)) : undefined}>
@@ -283,7 +285,7 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
           <View
             testID="screen-dock"
             onLayout={e => setDockH(Math.round(e.nativeEvent.layout.height))}
-            style={[styles.dock, {maxHeight: Math.floor(height * (dockMaxRatio ?? layout.dock.maxHeightRatio))}]}>
+            style={[styles.dock, backgroundColor ? {backgroundColor, boxShadow: 'none'} : null, {maxHeight: Math.floor(height * (dockMaxRatio ?? layout.dock.maxHeightRatio))}]}>
             <ScrollView
               bounces={false}
               testID="screen-dock-scroll"

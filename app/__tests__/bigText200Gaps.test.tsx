@@ -50,20 +50,19 @@ describe('M1 FS: 글자 1.6배 이상이면 질문 → 두 버튼 → 워드마�
     expect(screen.queryByTestId('screen-dock')).toBeNull();
   }
 
-  test.each([1.6, 2])('글자 %s배: 질문과 두 버튼이 워드마크보다 먼저', async scale => {
+  test.each([1.6, 2])('글자 %s배: 역할 선택 두 버튼이 워드마크보다 먼저', async scale => {
     await fs(scale);
-    const [q, parent, child, word] = orderOf('쓰실 분을 골라 주세요', '부모님 휴대폰이에요', '자녀 휴대폰이에요', '가화만사성');
-    expect(q).toBeGreaterThanOrEqual(0);
-    expect(q).toBeLessThan(parent);
+    const [parent, child, word] = orderOf('어르신으로 시작', '자녀로 시작', '가화만사성');
+    expect(parent).toBeGreaterThanOrEqual(0);
     expect(parent).toBeLessThan(child);
     expect(child).toBeLessThan(word);
     expect(screen.getByTestId('first-brand-after')).toBeTruthy();
   });
 
-  test.each([1.5, 1.59])('글자 %s배: 예전 그대로 워드마크 → 소개 → 질문', async scale => {
+  test.each([1.5, 1.59])('글자 %s배: 예전 그대로 워드마크 → 소개 → 역할 선택', async scale => {
     await fs(scale);
-    const [word, q] = orderOf('가화만사성', '쓰실 분을 골라 주세요');
-    expect(word).toBeLessThan(q);
+    const [word, parent] = orderOf('가화만사성', '어르신으로 시작');
+    expect(word).toBeLessThan(parent);
     expect(screen.queryByTestId('first-brand-after')).toBeNull();
   });
 });

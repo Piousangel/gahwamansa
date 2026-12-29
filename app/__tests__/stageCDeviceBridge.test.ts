@@ -166,7 +166,8 @@ describe('Stage C Android 네이티브 3대 모듈 · XML · Manifest · MainApp
     expect(audioKt).toContain('CONSONANT_MAX_MHZ = 4_000_000');
     expect(audioKt).toContain('audioManager.isSpeakerphoneOn = enabled');
     expect(audioKt).toContain('android.resource://');
-    expect(audioKt).toContain('setDataSource(reactContext, Uri.parse(uri))');
+    expect(audioKt).toContain('reactContext.packageName');
+    expect(audioKt).toContain('setDataSource(reactContext, Uri.parse(resolvedUri))');
     expect(audioPkg).toContain('GahwaAudioClarityModule');
   });
 
@@ -301,8 +302,8 @@ describe('Stage C Round 2 화면 단위 통합 배선 검증 (Red-Team H-4 & M-5
 
     await waitFor(() => {
       expect(updateWidgetSnapshot).toHaveBeenCalledWith(
-        expect.stringContaining('수진'),
-        STAGE_A_LIVING_FRAME_ENTRIES[0].caption,
+        expect.stringContaining('지은'),
+        STAGE_A_LIVING_FRAME_ENTRIES[0].caption.replace(/\n/g, ' '),
         STAGE_A_LIVING_FRAME_ENTRIES[0].dateLabel,
         true,
         'file:///android_asset/ginkgo-park.jpg',

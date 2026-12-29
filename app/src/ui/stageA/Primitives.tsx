@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,8 +13,10 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
-import {stageAColors, stageAFonts, stageARadii, stageASpace} from './stageATokens';
+import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEditorialIcons';
+import {hybridColors, hybridRadii, hybridShadows} from '../../theme/hybridTokens';
+import {hybridFontStyle} from '../../theme/typography';
+import {stageAColors, stageARadii, stageASpace} from './stageATokens';
 
 export type StageATextRole =
   | 'elderBrand'
@@ -33,25 +36,36 @@ export type StageATextRole =
   | 'childTab'
   | 'childPrice';
 
-export type StageATextTone = 'primary' | 'walnut' | 'muted' | 'pine' | 'onDark' | 'onDarkMuted' | 'record';
+export type StageATextTone =
+  | 'primary'
+  | 'walnut'
+  | 'muted'
+  | 'pine'
+  | 'onDark'
+  | 'onDarkMuted'
+  | 'oledAmber'
+  | 'oledCream'
+  | 'oledMeta'
+  | 'oledPill'
+  | 'record';
 
 const ROLE_STYLES: Record<StageATextRole, TextStyle> = {
-  elderBrand: {fontSize: 22, lineHeight: 32, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
-  elderQuestion: {fontSize: 26, lineHeight: 39, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.52},
-  elderCaption: {fontSize: 22, lineHeight: 33, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
-  elderSubtitle: {fontSize: 23, lineHeight: 35, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.46},
-  elderBody: {fontSize: 20, lineHeight: 30, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
-  elderLabel: {fontSize: 20, lineHeight: 29, fontWeight: '600', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
-  elderButton: {fontSize: 21, lineHeight: 29, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.3},
-  elderCounter: {fontSize: 20, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums']},
-  childBrand: {fontSize: 22, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
-  childHeading: {fontSize: 20, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.4},
-  childTitle: {fontSize: 17, lineHeight: 25, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.34},
-  childBody: {fontSize: 15, lineHeight: 23, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: -0.15},
-  childMeta: {fontSize: 14, lineHeight: 21, fontWeight: '500', fontFamily: stageAFonts.sans, letterSpacing: -0.14},
-  childButton: {fontSize: 16, lineHeight: 22, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.24},
-  childTab: {fontSize: 14, lineHeight: 20, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.14},
-  childPrice: {fontSize: 22, lineHeight: 29, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums'], letterSpacing: -0.4},
+  elderBrand: {fontSize: 20, lineHeight: 28, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.3},
+  elderQuestion: {fontSize: 25, lineHeight: 36, ...hybridFontStyle('serifBold'), letterSpacing: -0.5},
+  elderCaption: {fontSize: 21.5, lineHeight: 28, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.44},
+  elderSubtitle: {fontSize: 20, lineHeight: 29, ...hybridFontStyle('serifBold'), letterSpacing: -0.4},
+  elderBody: {fontSize: 18, lineHeight: 27, ...hybridFontStyle('sansRegular'), letterSpacing: -0.2},
+  elderLabel: {fontSize: 18, lineHeight: 26, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.2},
+  elderButton: {fontSize: 17.5, lineHeight: 24, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.3, fontVariant: ['tabular-nums']},
+  elderCounter: {fontSize: 16, lineHeight: 22, ...hybridFontStyle('sansMedium'), fontVariant: ['tabular-nums']},
+  childBrand: {fontSize: 22, lineHeight: 30, ...hybridFontStyle('serifBold'), letterSpacing: -0.44},
+  childHeading: {fontSize: 22, lineHeight: 30, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.44},
+  childTitle: {fontSize: 16.5, lineHeight: 24, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.3},
+  childBody: {fontSize: 14.5, lineHeight: 22, ...hybridFontStyle('sansRegular'), letterSpacing: -0.15},
+  childMeta: {fontSize: 13.5, lineHeight: 20, ...hybridFontStyle('sansMedium'), letterSpacing: -0.14},
+  childButton: {fontSize: 16.5, lineHeight: 22, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.24},
+  childTab: {fontSize: 13, lineHeight: 18, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.14},
+  childPrice: {fontSize: 20, lineHeight: 27, ...hybridFontStyle('sansBold'), fontVariant: ['tabular-nums'], letterSpacing: -0.4},
 };
 
 const TONE_COLOR: Record<StageATextTone, string> = {
@@ -61,6 +75,10 @@ const TONE_COLOR: Record<StageATextTone, string> = {
   pine: stageAColors.pineInkOnLight,
   onDark: stageAColors.onDark,
   onDarkMuted: stageAColors.onDarkMuted,
+  oledAmber: hybridColors.oledAmber,
+  oledCream: hybridColors.oledAmberCream,
+  oledMeta: hybridColors.oledAmberMeta,
+  oledPill: hybridColors.oledAmberPillText,
   record: stageAColors.record,
 };
 
@@ -90,7 +108,7 @@ export function StageAText({
       style={[
         ROLE_STYLES[role],
         {color: TONE_COLOR[tone]},
-        serif ? {fontFamily: stageAFonts.serif} : null,
+        serif ? hybridFontStyle('serifSemiBold') : null,
         align ? {textAlign: align} : null,
         style,
       ]}>
@@ -117,142 +135,96 @@ export type StageAIconName =
   | 'rotateCcw'
   | 'edit'
   | 'send'
-  | 'users';
+  | 'users'
+  | 'heart'
+  | 'ear'
+  | 'moon'
+  | 'settings';
+
+function mapToHybridIcon(name: StageAIconName): HybridIconName {
+  switch (name) {
+    case 'volume':
+      return 'wave';
+    case 'pause':
+      return 'pause';
+    case 'mic':
+      return 'mic';
+    case 'check':
+    case 'shield':
+      return 'check';
+    case 'chevronLeft':
+    case 'rotateCcw':
+      return 'back';
+    case 'chevronRight':
+      return 'next';
+    case 'book':
+    case 'home':
+      return 'book';
+    case 'frame':
+    case 'clock':
+    case 'moon':
+      return 'moon';
+    case 'camera':
+      return 'camera';
+    case 'newspaper':
+      return 'magazine';
+    case 'edit':
+      return 'edit';
+    case 'send':
+    case 'plus':
+      return 'send';
+    case 'users':
+      return 'family';
+    case 'heart':
+      return 'heart';
+    case 'ear':
+      return 'ear';
+    case 'settings':
+      return 'settings';
+  }
+}
 
 export function StageAIcon({
   name,
   size = 22,
-  color = stageAColors.inkPrimary,
+  color = hybridColors.espresso,
+  accentColor,
 }: {
   name: StageAIconName;
   size?: number;
   color?: string;
+  accentColor?: string;
 }) {
-  const sw = 2;
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      {name === 'volume' ? (
-        <>
-          <Path d="M11 5L6 9H2v6h4l5 4V5z" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M15.5 8.5a5 5 0 0 1 0 7" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Path d="M18.8 5.8a9 9 0 0 1 0 12.4" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-        </>
-      ) : null}
-      {name === 'pause' ? (
-        <>
-          <Rect x="6" y="4" width="4" height="16" rx="1" stroke={color} strokeWidth={sw} />
-          <Rect x="14" y="4" width="4" height="16" rx="1" stroke={color} strokeWidth={sw} />
-        </>
-      ) : null}
-      {name === 'mic' ? (
-        <>
-          <Rect x="9" y="2" width="6" height="11" rx="3" stroke={color} strokeWidth={sw} />
-          <Path d="M5 10v1a7 7 0 0 0 14 0v-1" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Line x1="12" y1="18" x2="12" y2="22" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Line x1="8" y1="22" x2="16" y2="22" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-        </>
-      ) : null}
-      {name === 'check' ? (
-        <Polyline points="20 6 9 17 4 12" stroke={color} strokeWidth={sw + 0.3} strokeLinecap="round" strokeLinejoin="round" />
-      ) : null}
-      {name === 'chevronLeft' ? (
-        <Polyline points="15 18 9 12 15 6" stroke={color} strokeWidth={sw + 0.2} strokeLinecap="round" strokeLinejoin="round" />
-      ) : null}
-      {name === 'chevronRight' ? (
-        <Polyline points="9 18 15 12 9 6" stroke={color} strokeWidth={sw + 0.2} strokeLinecap="round" strokeLinejoin="round" />
-      ) : null}
-      {name === 'book' ? (
-        <>
-          <Path d="M2 5h7a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2.5H2V5z" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M22 5h-7a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2.5H22V5z" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : null}
-      {name === 'frame' ? (
-        <>
-          <Rect x="3" y="4" width="18" height="15" rx="2" stroke={color} strokeWidth={sw} />
-          <Path d="M7 15l3-3 3 3 4-4 2 2" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : null}
-      {name === 'clock' ? (
-        <>
-          <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={sw} />
-          <Polyline points="12 7 12 12 15 14" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : null}
-      {name === 'home' ? (
-        <>
-          <Path d="M3 10.5L12 3l9 7.5" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M5 9.5V20h14V9.5" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : null}
-      {name === 'camera' ? (
-        <>
-          <Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" stroke={color} strokeWidth={sw} strokeLinejoin="round" />
-          <Circle cx="12" cy="13" r="4" stroke={color} strokeWidth={sw} />
-        </>
-      ) : null}
-      {name === 'plus' ? (
-        <>
-          <Line x1="12" y1="5" x2="12" y2="19" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Line x1="5" y1="12" x2="19" y2="12" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-        </>
-      ) : null}
-      {name === 'newspaper' ? (
-        <>
-          <Rect x="3" y="4" width="18" height="16" rx="2" stroke={color} strokeWidth={sw} />
-          <Line x1="7" y1="9" x2="17" y2="9" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Line x1="7" y1="13" x2="13" y2="13" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Line x1="7" y1="17" x2="11" y2="17" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-        </>
-      ) : null}
-      {name === 'shield' ? (
-        <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke={color} strokeWidth={sw} strokeLinejoin="round" />
-      ) : null}
-      {name === 'rotateCcw' ? (
-        <>
-          <Polyline points="1 4 1 10 7 10" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : null}
-      {name === 'edit' ? (
-        <>
-          <Path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" stroke={color} strokeWidth={sw} strokeLinejoin="round" />
-        </>
-      ) : null}
-      {name === 'send' ? (
-        <>
-          <Line x1="22" y1="2" x2="11" y2="13" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Path d="M22 2l-7 20-4-9-9-4 20-7z" stroke={color} strokeWidth={sw} strokeLinejoin="round" />
-        </>
-      ) : null}
-      {name === 'users' ? (
-        <>
-          <Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Circle cx="9" cy="7" r="4" stroke={color} strokeWidth={sw} />
-          <Path d="M23 21v-2a4 4 0 0 0-3-3.87" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-          <Path d="M16 3.13a4 4 0 0 1 0 7.75" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-        </>
-      ) : null}
-    </Svg>
-  );
+  const resolvedAccent =
+    accentColor ??
+    (color === hybridColors.warmCream || color === hybridColors.cottonHanji
+      ? '#E8A58C'
+      : color === hybridColors.oledAmberPillText || color === hybridColors.oledAmber
+        ? hybridColors.oledAmber
+        : hybridColors.waxAccent);
+  return <HybridIcon name={mapToHybridIcon(name)} size={size} color={color} accentColor={resolvedAccent} />;
 }
 
 export type StageAButtonVariant =
   | 'pine'
+  | 'wax'
+  | 'espresso'
   | 'outline'
   | 'sage'
   | 'walnut'
   | 'record'
   | 'paper'
+  | 'ghost'
   | 'darkPine'
-  | 'darkOutline';
+  | 'darkOutline'
+  | 'oledCapsule'
+  | 'oledGhost';
 
 export function StageAButton({
   label,
   onPress,
-  variant = 'pine',
-  minHeight = 60,
+  variant = 'espresso',
+  minHeight = 58,
   elder = true,
   icon,
   trailingIcon,
@@ -275,27 +247,77 @@ export function StageAButton({
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const isDarkFill = variant === 'pine' || variant === 'walnut' || variant === 'record' || variant === 'darkPine';
-  const isDarkOutline = variant === 'darkOutline';
-  const textTone: StageATextTone = isDarkFill || isDarkOutline ? 'onDark' : variant === 'sage' || variant === 'outline' ? 'pine' : 'primary';
-  const iconColor = TONE_COLOR[textTone];
+  const isWaxFill = variant === 'wax' || variant === 'record';
+  const isEspressoFill = variant === 'espresso' || variant === 'walnut' || variant === 'pine';
+  const isOledCapsule = variant === 'oledCapsule' || variant === 'darkPine';
+  const isOledGhost = variant === 'oledGhost' || variant === 'darkOutline';
+  const isGhost = variant === 'ghost';
 
-  const bgStyle: ViewStyle =
-    variant === 'pine'
-      ? {backgroundColor: stageAColors.pine, borderColor: stageAColors.pine, borderWidth: 1.5}
-      : variant === 'walnut'
-        ? {backgroundColor: stageAColors.walnut, borderColor: stageAColors.walnut, borderWidth: 1.5}
-        : variant === 'record'
-          ? {backgroundColor: stageAColors.record, borderColor: stageAColors.record, borderWidth: 1.5}
-          : variant === 'sage'
-            ? {backgroundColor: stageAColors.sage, borderColor: selected ? stageAColors.pine : stageAColors.sageBorder, borderWidth: selected ? 2 : 1.5}
-            : variant === 'outline'
-              ? {backgroundColor: stageAColors.card, borderColor: stageAColors.pine, borderWidth: 2}
-              : variant === 'darkPine'
-                ? {backgroundColor: stageAColors.standbyActive, borderColor: stageAColors.standbyActive, borderWidth: 1.5}
-                : variant === 'darkOutline'
-                  ? {backgroundColor: stageAColors.standbySurface, borderColor: selected ? stageAColors.onDark : stageAColors.standbyBorder, borderWidth: selected ? 2 : 1.5}
-                  : {backgroundColor: stageAColors.card, borderColor: selected ? stageAColors.pine : stageAColors.borderStrong, borderWidth: selected ? 2 : 1.5};
+  const textTone: StageATextTone = isWaxFill || isEspressoFill
+    ? 'onDark'
+    : isOledCapsule
+      ? 'oledPill'
+      : isOledGhost
+        ? 'oledAmber'
+        : variant === 'outline'
+          ? 'pine'
+          : 'primary';
+
+  const iconColor = TONE_COLOR[textTone];
+  const iconAccent =
+    isWaxFill
+      ? hybridColors.cottonHanji
+      : isEspressoFill
+        ? '#E8A58C'
+        : isOledCapsule || isOledGhost
+          ? hybridColors.oledAmber
+          : hybridColors.waxAccent;
+
+  const bgStyle: ViewStyle = isWaxFill
+    ? {
+        backgroundColor: hybridColors.waxCta,
+        borderWidth: 0,
+        borderRadius: hybridRadii.capsule,
+        ...(Platform.OS === 'web'
+          ? ({boxShadow: hybridShadows.waxCapsule} as ViewStyle)
+          : {elevation: 4}),
+      }
+    : isEspressoFill
+      ? {
+          backgroundColor: hybridColors.espresso,
+          borderWidth: 0,
+          borderRadius: hybridRadii.capsule,
+          ...(Platform.OS === 'web'
+            ? ({boxShadow: hybridShadows.espressoCapsule} as ViewStyle)
+            : {elevation: 4}),
+        }
+      : isOledCapsule
+        ? {
+            backgroundColor: hybridColors.oledAmberPill,
+            borderWidth: 0,
+            borderRadius: hybridRadii.capsule,
+            ...(Platform.OS === 'web'
+              ? ({boxShadow: hybridShadows.oledCapsule} as ViewStyle)
+              : {elevation: 2}),
+          }
+        : isOledGhost
+          ? {
+              backgroundColor: selected ? hybridColors.oledAmberPill : 'transparent',
+              borderWidth: 0,
+              borderRadius: hybridRadii.capsule,
+            }
+          : isGhost
+            ? {
+                backgroundColor: 'transparent',
+                borderWidth: 0,
+                borderRadius: hybridRadii.tile,
+              }
+            : {
+                // 눌린 종이 톤 리프트 (1px 폼 보더 0건!)
+                backgroundColor: selected ? '#E2D6C5' : hybridColors.pressedPaper,
+                borderWidth: 0,
+                borderRadius: hybridRadii.capsule,
+              };
 
   return (
     <Pressable
@@ -313,17 +335,20 @@ export function StageAButton({
         disabled ? styles.buttonDisabled : null,
         style,
       ]}>
-      {icon ? <StageAIcon name={icon} size={elder ? 22 : 18} color={iconColor} /> : null}
+      {icon ? <StageAIcon name={icon} size={elder ? 23 : 20} color={iconColor} accentColor={iconAccent} /> : null}
       <StageAText role={elder ? 'elderButton' : 'childButton'} tone={textTone} align="center">
         {label}
       </StageAText>
-      {trailingIcon ? <StageAIcon name={trailingIcon} size={elder ? 22 : 18} color={iconColor} /> : null}
+      {trailingIcon ? (
+        <StageAIcon name={trailingIcon} size={elder ? 22 : 19} color={iconColor} accentColor={iconAccent} />
+      ) : null}
     </Pressable>
   );
 }
 
+/** 무테두리 톤 리프트 서피스 (1px solid 폼 박스 0건) */
 export function StageACard({
-  tone = 'white',
+  tone = 'paper',
   padding = 16,
   gap = 12,
   style,
@@ -338,17 +363,13 @@ export function StageACard({
   children: React.ReactNode;
 }) {
   const surfaceStyle: ViewStyle =
-    tone === 'paper'
-      ? {backgroundColor: stageAColors.paperSoft, borderColor: stageAColors.border}
-      : tone === 'sage'
-        ? {backgroundColor: stageAColors.sage, borderColor: stageAColors.sageBorder}
-        : tone === 'walnutSoft'
-          ? {backgroundColor: stageAColors.walnutSoft, borderColor: stageAColors.border}
-          : tone === 'recordSoft'
-            ? {backgroundColor: stageAColors.recordSoft, borderColor: '#E3C2BC'}
-            : tone === 'dark'
-              ? {backgroundColor: stageAColors.standbySurface, borderColor: stageAColors.standbyBorder}
-              : {backgroundColor: stageAColors.card, borderColor: stageAColors.border};
+    tone === 'recordSoft'
+      ? {backgroundColor: hybridColors.recordSoft}
+      : tone === 'dark'
+        ? {backgroundColor: hybridColors.oledSurface}
+        : tone === 'white'
+          ? {backgroundColor: hybridColors.pressedPaper}
+          : {backgroundColor: hybridColors.pressedPaper};
 
   return (
     <View testID={testID} style={[styles.cardBase, surfaceStyle, {padding, gap}, style]}>
@@ -357,24 +378,32 @@ export function StageACard({
   );
 }
 
-/** 사진 위 텍스트·배지 오버레이 0건 강제 프레임 */
+/** 사진 위 텍스트·배지 오버레이 0건 · 0px 보더 갤러리 매트 프레임 */
 export function StageAPhoto({
   source,
-  aspectRatio = 4 / 3,
-  radius = stageARadii.photo,
+  aspectRatio,
+  height,
+  radius = hybridRadii.photo,
   accessibilityLabel,
   dark = false,
+  objectPosition,
   testID,
   style,
 }: {
   source: ImageSourcePropType;
   aspectRatio?: number;
+  height?: number;
   radius?: number;
   accessibilityLabel: string;
   dark?: boolean;
+  objectPosition?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const imageExtraStyle =
+    Platform.OS === 'web' && objectPosition
+      ? ({objectPosition} as unknown as Record<string, string>)
+      : undefined;
   return (
     <View
       testID={testID}
@@ -384,14 +413,18 @@ export function StageAPhoto({
       style={[
         styles.photoFrame,
         {
-          aspectRatio,
+          ...(height !== undefined ? {height} : {aspectRatio: aspectRatio ?? 4 / 3}),
           borderRadius: radius,
-          borderColor: dark ? stageAColors.standbyBorder : stageAColors.border,
-          backgroundColor: dark ? stageAColors.standbySurface : stageAColors.paperSoft,
+          borderWidth: 0,
+          backgroundColor: dark ? hybridColors.oledSurface : hybridColors.pressedPaper,
         },
         style,
       ]}>
-      <Image source={source} resizeMode="cover" style={styles.photoImage} />
+      <Image
+        source={source}
+        resizeMode="cover"
+        style={[styles.photoImage, imageExtraStyle as never]}
+      />
     </View>
   );
 }
@@ -411,16 +444,16 @@ export function StageAWaveform({
 }) {
   const fillColor =
     tone === 'record'
-      ? stageAColors.record
+      ? hybridColors.waxCta
       : tone === 'dark'
-        ? stageAColors.onDark
-        : stageAColors.pine;
+        ? hybridColors.oledAmber
+        : hybridColors.waxInk;
   const mutedColor =
     tone === 'record'
-      ? '#DFB3AA'
+      ? '#D9B6A9'
       : tone === 'dark'
-        ? '#6D6257'
-        : '#B9CEBF';
+        ? '#5C3B28'
+        : hybridColors.inkTrack;
 
   return (
     <View testID={testID} style={styles.waveRow} accessible={false}>
@@ -469,8 +502,9 @@ export function StageAScreen({
   dark = false,
   header,
   footer,
-  contentPadding = 18,
+  contentPadding = 22,
   gap = 14,
+  scrollEnabled = true,
   testID,
   children,
 }: {
@@ -479,6 +513,7 @@ export function StageAScreen({
   footer?: React.ReactNode;
   contentPadding?: number;
   gap?: number;
+  scrollEnabled?: boolean;
   testID?: string;
   children: React.ReactNode;
 }) {
@@ -487,22 +522,28 @@ export function StageAScreen({
       testID={testID}
       style={[
         styles.screenRoot,
-        {backgroundColor: dark ? stageAColors.standbyBg : stageAColors.paper},
+        {backgroundColor: dark ? hybridColors.oledBlack : hybridColors.cottonHanji},
       ]}>
       {header ? <View style={[styles.screenHeader, {paddingHorizontal: contentPadding}]}>{header}</View> : null}
-      <ScrollView
-        style={styles.screenScroll}
-        contentContainerStyle={[styles.screenContent, {paddingHorizontal: contentPadding, gap}]}
-        showsVerticalScrollIndicator={false}>
-        {children}
-      </ScrollView>
+      {scrollEnabled ? (
+        <ScrollView
+          style={styles.screenScroll}
+          contentContainerStyle={[styles.screenContent, {paddingHorizontal: contentPadding, gap}]}
+          showsVerticalScrollIndicator={false}>
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[styles.screenStaticBody, {paddingHorizontal: contentPadding, gap}]}>
+          {children}
+        </View>
+      )}
       {footer ? <View style={styles.screenFooter}>{footer}</View> : null}
     </View>
   );
 }
 
 export function StageADivider({dark = false}: {dark?: boolean}) {
-  return <View style={[styles.divider, {backgroundColor: dark ? stageAColors.standbyBorder : stageAColors.border}]} />;
+  return <View style={[styles.divider, {backgroundColor: dark ? 'transparent' : 'transparent'}]} />;
 }
 
 export function StageAChipRow({
@@ -521,7 +562,7 @@ export function StageATouchChip({
   label,
   selected = false,
   onPress,
-  minHeight = 44,
+  minHeight = 48,
   elder = false,
   dark = false,
   testID,
@@ -538,19 +579,12 @@ export function StageATouchChip({
 }) {
   const bg = dark
     ? selected
-      ? stageAColors.standbyActive
-      : stageAColors.standbySurface
+      ? hybridColors.oledAmberPill
+      : hybridColors.oledSurface
     : selected
-      ? stageAColors.pine
-      : stageAColors.card;
-  const border = dark
-    ? selected
-      ? stageAColors.onDark
-      : stageAColors.standbyBorder
-    : selected
-      ? stageAColors.pine
-      : stageAColors.borderStrong;
-  const tone: StageATextTone = dark || selected ? 'onDark' : 'primary';
+      ? hybridColors.espresso
+      : hybridColors.pressedPaper;
+  const tone: StageATextTone = dark ? (selected ? 'oledPill' : 'oledAmber') : selected ? 'onDark' : 'primary';
 
   return (
     <Pressable
@@ -561,7 +595,7 @@ export function StageATouchChip({
       onPress={onPress}
       style={({pressed}) => [
         styles.chipBase,
-        {minHeight, backgroundColor: bg, borderColor: border},
+        {minHeight, backgroundColor: bg, borderWidth: 0},
         pressed ? styles.buttonPressed : null,
         style,
       ]}>
@@ -595,9 +629,14 @@ export function StageATabBar({
             accessibilityState={{selected: active}}
             accessibilityLabel={t.label}
             onPress={() => onSelect(t.key)}
-            style={({pressed}) => [styles.tabItem, active ? styles.tabItemActive : null, pressed ? styles.buttonPressed : null]}>
-            <StageAIcon name={t.icon} size={20} color={active ? stageAColors.pine : stageAColors.inkMuted} />
-            <StageAText role="childTab" tone={active ? 'pine' : 'muted'}>
+            style={({pressed}) => [styles.tabItem, pressed ? styles.buttonPressed : null]}>
+            <StageAIcon
+              name={t.icon}
+              size={22}
+              color={active ? hybridColors.espresso : hybridColors.espressoMetaSoft}
+              accentColor={active ? hybridColors.waxAccent : hybridColors.oliveSage}
+            />
+            <StageAText role="childTab" tone={active ? 'primary' : 'muted'}>
               {t.label}
             </StageAText>
           </Pressable>
@@ -641,6 +680,7 @@ export function StageAPhotoTile({
   );
 }
 
+/** 2px 만년필 잉크 진행선 + 밀랍 방점 (Gate 0 B3 1:1) */
 export function StageAProgressBar({
   current,
   total,
@@ -653,36 +693,40 @@ export function StageAProgressBar({
   const ratio = Math.max(0, Math.min(1, total > 0 ? current / total : 0));
   return (
     <View testID={testID} style={styles.progressTrack}>
-      <View style={[styles.progressFill, {width: `${Math.round(ratio * 100)}%`}]} />
+      <View style={[styles.progressFill, {width: `${Math.round(ratio * 1000) / 10}%`}]}>
+        <View style={styles.progressWaxDot} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screenRoot: {flex: 1},
-  screenHeader: {paddingTop: 18, paddingBottom: 10},
-  screenScroll: {flex: 1},
-  screenContent: {paddingTop: 8, paddingBottom: 32},
-  screenFooter: {borderTopWidth: 1, borderTopColor: stageAColors.border, backgroundColor: stageAColors.card},
+  screenHeader: {paddingTop: 14, paddingBottom: 6},
+  screenScroll: {flex: 1, minHeight: 0},
+  screenStaticBody: {flex: 1, justifyContent: 'space-between'},
+  screenContent: {paddingTop: 6, paddingBottom: 28},
+  screenFooter: {backgroundColor: hybridColors.cottonHanji},
   buttonBase: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    borderRadius: stageARadii.button,
+    gap: 10,
+    borderRadius: hybridRadii.capsule,
+    borderWidth: 0,
     paddingHorizontal: 18,
-    paddingVertical: 11,
+    paddingVertical: 10,
   },
-  buttonPressed: {opacity: 0.85},
-  buttonDisabled: {opacity: 0.5},
+  buttonPressed: {opacity: 0.88},
+  buttonDisabled: {opacity: 0.45},
   cardBase: {
     borderRadius: stageARadii.card,
-    borderWidth: 1,
+    borderWidth: 0,
   },
   photoFrame: {
     width: '100%',
     overflow: 'hidden',
-    borderWidth: 1,
+    borderWidth: 0,
   },
   photoImage: {
     width: '100%',
@@ -693,7 +737,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 48,
+    minHeight: 44,
     paddingHorizontal: 6,
     gap: 4,
   },
@@ -705,74 +749,77 @@ const styles = StyleSheet.create({
   },
   inputBase: {
     minHeight: 48,
-    borderWidth: 1.2,
-    borderColor: stageAColors.borderStrong,
-    borderRadius: stageARadii.pill,
-    backgroundColor: stageAColors.card,
+    borderWidth: 0,
+    borderRadius: hybridRadii.surface,
+    backgroundColor: hybridColors.cottonHanji,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
     lineHeight: 22,
-    color: stageAColors.inkPrimary,
-    fontFamily: stageAFonts.sans,
+    color: hybridColors.espresso,
+    ...hybridFontStyle('sansRegular'),
   },
   inputMulti: {
-    minHeight: 124,
+    minHeight: 112,
     textAlignVertical: 'top',
   },
-  divider: {height: 1, width: '100%'},
+  divider: {height: 2, width: '100%'},
   chipRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center'},
   chipBase: {
-    borderRadius: stageARadii.pill,
-    borderWidth: 1.2,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderRadius: hybridRadii.capsule,
+    borderWidth: 0,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: stageAColors.card,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
+    backgroundColor: hybridColors.pressedPaper,
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 10,
   },
   tabItem: {
     flex: 1,
-    minHeight: 54,
+    minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    borderTopWidth: 3,
-    borderTopColor: 'transparent',
+    gap: 4,
     paddingVertical: 4,
   },
-  tabItemActive: {
-    borderTopColor: stageAColors.pine,
-  },
   progressTrack: {
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: stageAColors.paperSoft,
-    overflow: 'hidden',
+    height: 2,
+    borderRadius: 2,
+    backgroundColor: hybridColors.inkTrack,
     width: '100%',
+    position: 'relative',
   },
   progressFill: {
-    height: '100%',
-    borderRadius: 5,
-    backgroundColor: stageAColors.pine,
+    height: 2,
+    borderRadius: 2,
+    backgroundColor: hybridColors.espresso,
+    position: 'relative',
+  },
+  progressWaxDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: hybridColors.waxAccent,
+    position: 'absolute',
+    right: -3,
+    top: -2.5,
   },
   photoTile: {
     flex: 1,
     gap: 6,
-    padding: 4,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: stageAColors.border,
-    backgroundColor: stageAColors.card,
+    padding: 5,
+    borderRadius: hybridRadii.tile,
+    borderWidth: 0,
+    backgroundColor: hybridColors.cottonHanji,
   },
   photoTileActive: {
-    borderColor: stageAColors.pine,
-    backgroundColor: stageAColors.sage,
+    backgroundColor: hybridColors.pressedPaper,
   },
 });
 

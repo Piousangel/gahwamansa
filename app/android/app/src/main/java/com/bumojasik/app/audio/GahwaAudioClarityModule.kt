@@ -14,10 +14,11 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 
 /**
- * 가화만사성 시니어 청력 명료도 오디오 브리지 (Stage B).
+ * 가화만사성 시니어 청력 명료도 오디오 브리지 (Stage B + .staging 동적 패키지 URI 보정).
  * - MediaPlayer PlaybackParams: 피치 1.0f 보존 + 0.85f 또렷 듣기 속도 제어
  * - Android Equalizer: 2kHz~4kHz 자음 명료도 대역 +400 mB (+4dB) 부스트
  * - AudioManager: 스피커폰 강제 출력 토글(수화기 오출력 방지)
+ * - android.resource:// URI의 패키지명을 reactContext.packageName으로 동적 해석(.staging 빌드 정합)
  */
 class GahwaAudioClarityModule(
   private val reactContext: ReactApplicationContext,
@@ -28,6 +29,15 @@ class GahwaAudioClarityModule(
   private var consonantBoostMb: Short = DEFAULT_BOOST_MB
 
   override fun getName(): String = "GahwaAudioClarity"
+
+  private fun resolvePackageResourceUri(rawUri: String): String {
+    if (!rawUri.startsWith("android.resource://")) {
+      return rawUri
+    }
+    val parsed = Uri.parse(rawUri)
+    val path = parsed.encodedPath ?: return rawUri
+    return "android.resource://${reactContext.packageName}$path"
+  }
 
   @ReactMethod
   fun playWithClarity(
@@ -41,6 +51,8 @@ class GahwaAudioClarityModule(
       stopInternal()
       applySpeakerphone(speakerphone)
 
+      val resolvedUri = resolvePackageResourceUri(uri)
+
       val player = MediaPlayer().apply {
         setAudioAttributes(
           AudioAttributes.Builder()
@@ -48,10 +60,10 @@ class GahwaAudioClarityModule(
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build(),
         )
-        if (uri.startsWith("android.resource://") || uri.startsWith("content://")) {
-          setDataSource(reactContext, Uri.parse(uri))
+        if (resolvedUri.startsWith("android.resource://") || resolvedUri.startsWith("content://")) {
+          setDataSource(reactContext, Uri.parse(resolvedUri))
         } else {
-          setDataSource(uri)
+          setDataSource(resolvedUri)
         }
         prepare()
       }

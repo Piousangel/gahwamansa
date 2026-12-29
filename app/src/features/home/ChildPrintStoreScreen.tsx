@@ -1,17 +1,26 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
-import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import {createDefaultMonthlyMagazine} from '../../shared/magazineLayoutCore';
+import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {
+  HybridCapsule,
+  HybridPhotoMat,
+  HybridText,
+  HybridToneSurface,
+} from '../../ui/hybrid/HybridPrimitives';
 import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
 import {
   StageAButton,
-  StageACard,
-  StageADivider,
   StageAPhoto,
   StageAProgressBar,
-  StageAScreen,
   StageATabBar,
   StageAText,
 } from '../../ui/stageA/Primitives';
@@ -19,14 +28,18 @@ import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
 
 export interface ChildPrintStoreProps {
   readonly recordedStoryCount?: number;
+  readonly collectedPhotoCount?: number;
   readonly showStandaloneTabs?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
+  readonly onBackToAlbum?: () => void;
+  readonly onOpenSettings?: () => void;
 }
 
 const BOOK_UNIT_SINGLE = 45000;
 const BOOK_PAIR_SET = 84000;
 const BOOK_EXTRA_COPY = 40000;
+const TARGET_ISSUE_PHOTOS = 18;
 
 export function calculateAutobiographyPrice(copies: number): number {
   const safe = Math.max(1, Math.trunc(copies));
@@ -44,17 +57,18 @@ function formatWon(amount: number): string {
 }
 
 /**
- * 100% 실물 우편 출판 전용 화면 (Apple 3.1.3(e) 정합 · FAMILY-ARCHIVE-BIBLE.md §5.1).
- * - 실물 우편 배송 상품 전용이며, 디지털 화면과 100% 물리 분리.
- * - 트랙 1: 월간 종이 소식지(첫 권 ₩2,900 · 매월 1일 우편 배송 ₩11,900 · 추가 1부 +₩7,900).
- * - 트랙 2: 연간 오트밀 린넨 양장 가족 연감(1권 ₩45,000 · 2권 선물 세트 ₩84,000 · +1권당 ₩40,000).
+ * 100% 실물 우편 출판 전용 화면 — Gate 0 Option B3 킨포크 종이 소식지 1:1 실코드 이식.
  */
 export function ChildPrintStoreScreen({
   recordedStoryCount = 12,
+  collectedPhotoCount = 12,
   showStandaloneTabs = false,
   syncAdapter,
   onSelectTab,
+  onBackToAlbum,
+  onOpenSettings,
 }: ChildPrintStoreProps) {
+  const {height: winH} = useWindowDimensions();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
@@ -79,209 +93,260 @@ export function ChildPrintStoreScreen({
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
   const totalBookPrice = calculateAutobiographyPrice(bookCopies);
   const monthlyRegularTotal = 11900 + (extraRecipient ? 7900 : 0);
-
-  const header = (
-    <View style={styles.headerRow}>
-      <StageAText role="childHeading" tone="walnut" accessibilityRole="header">
-        종이 소식지와 가족 연감
-      </StageAText>
-      <StageAText role="childMeta" tone="pine">
-        실물 우편 배송 전용
-      </StageAText>
-    </View>
-  );
-
-  const footer = showStandaloneTabs ? (
-    <StageATabBar
-      testID="child-print-tab-bar"
-      tabs={CHILD_STAGE_A_TABS}
-      activeKey="print"
-      onSelect={key => onSelectTab?.(key as ChildTabKey)}
-    />
-  ) : undefined;
+  const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, collectedPhotoCount));
+  const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
+  const viewportH = winH > 0 ? winH : 844;
+  const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
 
   return (
-    <View style={styles.rootFlex}>
-      <StageAScreen testID="child-print-store" header={header} footer={footer} contentPadding={18} gap={16}>
-        <StageADivider />
-        {/* 트랙 1 · 월간 종이 소식지 */}
-        <StageACard tone="white" padding={18} gap={14} testID="print-monthly-magazine-card">
-          <View style={styles.titleRow}>
-            <StageAText role="childHeading" tone="primary" serif>
-              월간 종이 소식지
-            </StageAText>
-            <StageAText role="childPrice" tone="pine">
-              첫 권 ₩2,900
-            </StageAText>
-          </View>
-
-          <StageAPhoto
-            testID="print-magazine-photo"
-            source={STAGE_A_PHOTOS.monthlyPaperMagazineSpread}
-            aspectRatio={16 / 10}
-            accessibilityLabel="큰 글씨 무광 코튼지로 인쇄된 월간 종이 소식지 펼침 사진"
-          />
-
-          <StageAText role="childBody" tone="primary">
-            매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
-          </StageAText>
-
-          <StageAButton
-            testID="print-open-spread-preview"
-            label="16쪽 펼침면 미리보기"
-            icon="book"
-            variant="sage"
-            minHeight={48}
-            elder={false}
-            onPress={() => setSpreadPreviewOpen(true)}
-          />
-
-          <StageACard tone="sage" padding={12} gap={4}>
-            <StageAText role="childMeta" tone="pine">
-              {extraRecipient
-                ? '· 첫 권 체험 ₩2,900 (친정·시댁 추가 1부는 다음 달부터 +₩7,900 적용) · 첫 권 종이 탁상 거치대 동봉'
-                : '· 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉'}
-            </StageAText>
-            <StageAText role="childMeta" tone="pine">
-              {`· 첫 권 체험 후 매월 ${formatWon(monthlyRegularTotal)} 안전결제 · 배송지 입력 후 언제든 1탭 중단`}
-            </StageAText>
-          </StageACard>
-
-          <StageAButton
-            testID="print-extra-recipient-toggle"
-            label={extraRecipient ? '친정·시댁 추가 1부 포함 (+₩7,900)' : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'}
-            variant="paper"
-            selected={extraRecipient}
-            minHeight={46}
-            elder={false}
-            onPress={() => setExtraRecipient(v => !v)}
-          />
-
-          <StageAButton
-            testID="print-magazine-cta"
-            label="첫 권 ₩2,900 체험 신청하기"
-            icon="newspaper"
-            variant="pine"
-            minHeight={54}
-            elder={false}
-            onPress={() => setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')}
-          />
-        </StageACard>
-
-        <StageADivider />
-
-        {/* 트랙 2 · 연간 오트밀 린넨 양장 가족 연감 */}
-        <StageACard tone="white" padding={18} gap={14} testID="print-annual-autobiography-card">
-          <View style={styles.titleRow}>
-            <StageAText role="childHeading" tone="primary" serif>
-              연간 오트밀 린넨 양장 가족 연감
-            </StageAText>
-          </View>
-
-          <StageAPhoto
-            testID="print-autobiography-photo"
-            source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
-            aspectRatio={16 / 10}
-            accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 사진"
-          />
-
-          <View style={styles.progressBlock} testID="print-story-progress">
-            <StageAText role="childMeta" tone="pine">
-              {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 양장본 제작 가능)`}
-            </StageAText>
-            <StageAProgressBar current={recordedStoryCount} total={52} />
-          </View>
-
-          <StageAText role="childBody" tone="primary">
-            부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 양장본으로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
-          </StageAText>
-
-          <View style={styles.tierChoiceRow}>
-            <StageAButton
-              testID="print-book-1copy"
-              label="1권 ₩45,000"
-              variant={bookCopies === 1 ? 'pine' : 'paper'}
-              selected={bookCopies === 1}
-              minHeight={48}
-              elder={false}
-              onPress={() => setBookCopies(1)}
-              style={styles.flexOne}
-            />
-            <StageAButton
-              testID="print-book-2copies"
-              label="2권 선물 세트 ₩84,000"
-              variant={bookCopies === 2 ? 'pine' : 'paper'}
-              selected={bookCopies === 2}
-              minHeight={48}
-              elder={false}
-              onPress={() => setBookCopies(2)}
-              style={styles.flexOne}
-            />
-          </View>
-
-          <View style={styles.stepperRow} testID="print-book-stepper">
-            <View style={styles.stepperLabelCol}>
-              <StageAText role="childBody" tone="walnut">
-                {`제작 수량 ${bookCopies}권`}
-              </StageAText>
-              <StageAText role="childMeta" tone="muted">
-                추가 +1권당 ₩40,000
-              </StageAText>
-            </View>
-            <View style={styles.stepperBtns}>
-              <StageAButton
-                testID="print-book-minus"
-                label="−"
-                variant="paper"
-                minHeight={44}
-                elder={false}
-                disabled={bookCopies <= 1}
-                onPress={() => setBookCopies(c => Math.max(1, c - 1))}
-                style={styles.stepBtn}
+    <View style={styles.rootFlex} testID="child-print-store">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}>
+        {/* 첫 화면(390x844): Gate 0 Option B3 킨포크 월간 종이 소식지 1:1 */}
+        <View style={[styles.firstFold, {minHeight: firstFoldMinH}]}>
+          <View>
+            <View style={styles.topRow}>
+              <HybridCapsule
+                testID="print-back-album"
+                variant="ghost"
+                icon="back"
+                iconSize={22}
+                label="사진첩으로"
+                onPress={() => (onBackToAlbum ? onBackToAlbum() : onSelectTab?.('album'))}
               />
-              <StageAText role="childTitle" tone="primary" testID="print-book-count">
-                {`${bookCopies}권`}
-              </StageAText>
-              <StageAButton
-                testID="print-book-plus"
-                label="+"
-                variant="paper"
-                minHeight={44}
-                elder={false}
-                onPress={() => setBookCopies(c => Math.min(10, c + 1))}
-                style={styles.stepBtn}
+              <HybridCapsule
+                testID="print-settings-btn"
+                variant="ghost"
+                icon="settings"
+                iconSize={22}
+                label="제작 설정"
+                onPress={onOpenSettings}
               />
             </View>
+
+            <View style={styles.masthead}>
+              <HybridText variant="b3Eyebrow">2026년 12월호 · 제1권</HybridText>
+              <HybridText variant="b3Title" accessibilityRole="header" style={styles.titleGap}>
+                우리 집 겨울 사진책
+              </HybridText>
+            </View>
+
+            <HybridPhotoMat
+              testID="print-magazine-photo"
+              source={HYBRID_ASSETS.photoPhotobookStill}
+              height={274}
+              radius={hybridRadii.photo}
+              objectPosition="center 52%"
+              accessibilityLabel="자연광 아래 펼쳐진 린넨 양장 가족 사진책 정물"
+              style={styles.heroGap}
+            />
+
+            <View style={styles.progressBlock}>
+              <View style={styles.progressHead}>
+                <HybridText variant="b3ProgressLabel">이번 호에 모인 가족의 순간</HybridText>
+                <HybridText variant="b3ProgressCount">
+                  {`${clampedPhotos} / ${TARGET_ISSUE_PHOTOS}장 모임`}
+                </HybridText>
+              </View>
+              <View style={styles.progressTrackWrap}>
+                <StageAProgressBar current={clampedPhotos} total={TARGET_ISSUE_PHOTOS} />
+              </View>
+              <HybridText variant="b3Note" style={styles.progressNoteGap}>
+                {remainingPhotos > 0
+                  ? `사진 ${remainingPhotos}장만 더 모이면 16쪽 코튼 한지 양장본으로 엮어 드립니다`
+                  : '16쪽 코튼 한지 양장본으로 바로 엮을 수 있는 사진이 모두 모였습니다'}
+              </HybridText>
+            </View>
+
+            <HybridToneSurface
+              padding={14}
+              gap={8}
+              accessibilityLabel="실물 책자 제작 사양"
+              style={styles.specStrip}>
+              <View style={styles.specCell}>
+                <HybridText variant="b3SpecKey">판형 · 용지</HybridText>
+                <HybridText variant="b3SpecVal" style={styles.specValGap}>A5 16쪽 한지</HybridText>
+              </View>
+              <View style={styles.specCell}>
+                <HybridText variant="b3SpecKey">목소리 기록</HybridText>
+                <HybridText variant="b3SpecVal" style={styles.specValGap}>QR 영구 인쇄</HybridText>
+              </View>
+              <View style={styles.specCell}>
+                <HybridText variant="b3SpecKey">실물 1권 제작</HybridText>
+                <HybridText variant="b3SpecVal" style={styles.specValGap}>₩11,900</HybridText>
+              </View>
+            </HybridToneSurface>
           </View>
 
-          <StageACard tone="walnutSoft" padding={12} gap={4} testID="print-promises-box">
-            <StageAText role="childMeta" tone="walnut">
-              {`· ${lifetimePromise.shortBadge} · 멤버십 없이도 영구 보관`}
-            </StageAText>
-            <StageAText role="childMeta" tone="walnut">
-              {`· ${privacyPromise.shortBadge}`}
-            </StageAText>
-          </StageACard>
+          <View style={styles.bottomCta}>
+            <HybridCapsule
+              testID="print-open-spread-preview"
+              variant="espresso"
+              icon="book"
+              label="16쪽 펼침면 미리보기"
+              onPress={() => setSpreadPreviewOpen(true)}
+            />
+            <HybridText variant="b3Notice" style={styles.noticePad}>
+              원하실 때 한 권씩 인쇄해 우편으로 보내드리는 순수 실물 책자입니다
+            </HybridText>
+          </View>
+        </View>
 
-          <StageAButton
-            testID="print-book-cta"
-            label={`${bookCopies}권 ${formatWon(totalBookPrice)} 안전결제로 신청하기`}
-            icon="book"
-            variant="walnut"
-            minHeight={54}
-            elder={false}
-            onPress={() =>
-              setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')
-            }
-          />
+        {/* 아래 스크롤 영역: 첫 권 체험·추가 배송 + 연간 가족 연감 */}
+        <View style={styles.belowFold}>
+          <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
+            <View style={styles.panelTitleRow}>
+              <HybridText variant="sectionHeading">월간 종이 소식지</HybridText>
+              <HybridText variant="price">첫 권 ₩2,900</HybridText>
+            </View>
+            <HybridText variant="cardBody">
+              매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
+            </HybridText>
+            <HybridToneSurface tone="hanji" padding={12} gap={4} radius={12}>
+              <HybridText variant="cardMeta">
+                {extraRecipient
+                  ? '· 첫 권 체험 ₩2,900 (친정·시댁 추가 1부는 다음 달부터 +₩7,900 적용) · 첫 권 종이 탁상 거치대 동봉'
+                  : '· 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉'}
+              </HybridText>
+              <HybridText variant="cardMeta">
+                {`· 첫 권 체험 후 매월 ${formatWon(monthlyRegularTotal)} 안전결제 · 배송지 입력 후 언제든 1탭 중단`}
+              </HybridText>
+            </HybridToneSurface>
+            <StageAButton
+              testID="print-extra-recipient-toggle"
+              label={
+                extraRecipient
+                  ? '친정·시댁 추가 1부 포함 (+₩7,900)'
+                  : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'
+              }
+              variant="paper"
+              selected={extraRecipient}
+              minHeight={48}
+              elder={false}
+              onPress={() => setExtraRecipient(v => !v)}
+            />
+            <HybridCapsule
+              testID="print-magazine-cta"
+              variant="wax"
+              icon="magazine"
+              label="첫 권 ₩2,900 체험 신청하기"
+              onPress={() => setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')}
+            />
+          </HybridToneSurface>
 
-          {requestNotice ? (
-            <StageAText role="childMeta" tone="pine" align="center" testID="print-request-notice">
-              {requestNotice}
-            </StageAText>
-          ) : null}
-        </StageACard>
-      </StageAScreen>
+          <HybridToneSurface testID="print-annual-autobiography-card" padding={18} gap={12}>
+            <HybridText variant="sectionHeading">연간 오트밀 린넨 양장 가족 연감</HybridText>
+
+            <StageAPhoto
+              testID="print-autobiography-photo"
+              source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
+              aspectRatio={16 / 10}
+              accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 사진"
+            />
+
+            <View style={styles.storyProgress} testID="print-story-progress">
+              <HybridText variant="eyebrow">
+                {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 양장본 제작 가능)`}
+              </HybridText>
+              <StageAProgressBar current={recordedStoryCount} total={52} />
+            </View>
+
+            <HybridText variant="cardBody">
+              부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 양장본으로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
+            </HybridText>
+
+            <View style={styles.tierChoiceRow}>
+              <StageAButton
+                testID="print-book-1copy"
+                label="1권 ₩45,000"
+                variant={bookCopies === 1 ? 'espresso' : 'paper'}
+                selected={bookCopies === 1}
+                minHeight={48}
+                elder={false}
+                onPress={() => setBookCopies(1)}
+                style={styles.flexOne}
+              />
+              <StageAButton
+                testID="print-book-2copies"
+                label="2권 선물 세트 ₩84,000"
+                variant={bookCopies === 2 ? 'espresso' : 'paper'}
+                selected={bookCopies === 2}
+                minHeight={48}
+                elder={false}
+                onPress={() => setBookCopies(2)}
+                style={styles.flexOne}
+              />
+            </View>
+
+            <View style={styles.stepperRow} testID="print-book-stepper">
+              <View style={styles.stepperLabelCol}>
+                <HybridText variant="b3ProgressLabel">{`제작 수량 ${bookCopies}권`}</HybridText>
+                <HybridText variant="cardMeta">추가 +1권당 ₩40,000</HybridText>
+              </View>
+              <View style={styles.stepperBtns}>
+                <StageAButton
+                  testID="print-book-minus"
+                  label="−"
+                  variant="paper"
+                  minHeight={48}
+                  elder={false}
+                  disabled={bookCopies <= 1}
+                  onPress={() => setBookCopies(c => Math.max(1, c - 1))}
+                  style={styles.stepBtn}
+                />
+                <StageAText role="childTitle" tone="primary" testID="print-book-count">
+                  {`${bookCopies}권`}
+                </StageAText>
+                <StageAButton
+                  testID="print-book-plus"
+                  label="+"
+                  variant="paper"
+                  minHeight={48}
+                  elder={false}
+                  onPress={() => setBookCopies(c => Math.min(10, c + 1))}
+                  style={styles.stepBtn}
+                />
+              </View>
+            </View>
+
+            <HybridToneSurface tone="hanji" padding={12} gap={4} radius={12} testID="print-promises-box">
+              <HybridText variant="cardMeta">
+                {`· ${lifetimePromise.shortBadge} · 멤버십 없이도 영구 보관`}
+              </HybridText>
+              <HybridText variant="cardMeta">{`· ${privacyPromise.shortBadge}`}</HybridText>
+            </HybridToneSurface>
+
+            <StageAButton
+              testID="print-book-cta"
+              label={`${bookCopies}권 ${formatWon(totalBookPrice)} 안전결제로 신청하기`}
+              icon="book"
+              variant="espresso"
+              minHeight={56}
+              elder={false}
+              onPress={() =>
+                setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')
+              }
+            />
+
+            {requestNotice ? (
+              <HybridText testID="print-request-notice" variant="eyebrow" align="center">
+                {requestNotice}
+              </HybridText>
+            ) : null}
+          </HybridToneSurface>
+        </View>
+      </ScrollView>
+
+      {showStandaloneTabs ? (
+        <StageATabBar
+          testID="child-print-tab-bar"
+          tabs={CHILD_STAGE_A_TABS}
+          activeKey="print"
+          onSelect={key => onSelectTab?.(key as ChildTabKey)}
+        />
+      ) : null}
 
       <MagazineSpreadModal
         visible={spreadPreviewOpen}
@@ -294,21 +359,55 @@ export function ChildPrintStoreScreen({
 }
 
 const styles = StyleSheet.create({
-  rootFlex: {flex: 1},
-  headerRow: {
+  rootFlex: {flex: 1, backgroundColor: hybridColors.cottonHanji},
+  scroll: {flex: 1, backgroundColor: hybridColors.cottonHanji},
+  scrollContent: {flexGrow: 1},
+  firstFold: {
+    paddingTop: 14,
+    paddingBottom: 16,
+    paddingHorizontal: 22,
+    justifyContent: 'space-between',
+    backgroundColor: hybridColors.cottonHanji,
+  },
+  topRow: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
   },
-  titleRow: {
+  masthead: {marginTop: 2},
+  titleGap: {marginTop: 4},
+  heroGap: {marginTop: 14},
+  progressBlock: {marginTop: 14},
+  progressHead: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  progressTrackWrap: {marginTop: 10},
+  progressNoteGap: {marginTop: 9},
+  specStrip: {
+    marginTop: 14,
+    flexDirection: 'row',
+  },
+  specCell: {flex: 1, alignItems: 'center'},
+  specValGap: {marginTop: 3},
+  bottomCta: {marginTop: 14, gap: 10},
+  noticePad: {paddingHorizontal: 6},
+  belowFold: {
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 32,
+    gap: 16,
+  },
+  panelTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
   },
-  progressBlock: {gap: 6},
+  storyProgress: {gap: 8},
   tierChoiceRow: {flexDirection: 'row', gap: 8},
   flexOne: {flex: 1, paddingHorizontal: 10},
   stepperRow: {
@@ -317,14 +416,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  stepperLabelCol: {
-    flex: 1,
-    gap: 2,
-  },
+  stepperLabelCol: {flex: 1, gap: 2},
   stepperBtns: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  stepBtn: {minWidth: 44, paddingHorizontal: 12},
+  stepBtn: {minWidth: 48, paddingHorizontal: 12},
 });

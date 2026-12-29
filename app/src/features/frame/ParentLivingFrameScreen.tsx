@@ -1,5 +1,11 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Image, StyleSheet, View} from 'react-native';
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {SUNDAY_LIFE_QUESTIONS_52} from '../../data/sundayLifeQuestions52';
@@ -16,15 +22,14 @@ import {
   releaseStageAVoice,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
-  StageAButton,
-  StageACard,
-  StageADivider,
-  StageAPhoto,
-  StageAScreen,
-  StageAText,
-  StageAWaveform,
-} from '../../ui/stageA/Primitives';
+  HybridCapsule,
+  HybridPhotoMat,
+  HybridText,
+  HybridToneSurface,
+} from '../../ui/hybrid/HybridPrimitives';
+import {StageAWaveform} from '../../ui/stageA/Primitives';
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -58,9 +63,7 @@ function extractPhotoUri(source: LivingFrameEntry['photo']): string | null {
 }
 
 /**
- * 부모님 통합 가족 액자 (FAMILY-ARCHIVE-BIBLE.md §1.3 약속 2 · §2.2).
- * - 앨범 전환 탭 0건, 댓글창 0건, 광고·결제 0건, 사진 위 텍스트 오버레이 0건.
- * - 전 텍스트 >= 20px, 터치 타깃 52~64px, WCAG AAA >= 8.77:1.
+ * 부모님 통합 가족 액자 — Gate 0 Option B2 킨포크 모노그래프 1:1 실코드 이식.
  */
 export function ParentLivingFrameScreen({
   entries = STAGE_A_LIVING_FRAME_ENTRIES,
@@ -70,9 +73,11 @@ export function ParentLivingFrameScreen({
   onOpenSundayInterview,
   onOpenSettings,
 }: ParentLivingFrameProps) {
+  const {height: winH} = useWindowDimensions();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
+  const [heartSent, setHeartSent] = useState(false);
   const playerRef = useRef<VoicePlayer | null>(null);
   const clarityRef = useRef<AudioClarityController | null>(null);
 
@@ -96,7 +101,7 @@ export function ParentLivingFrameScreen({
   useEffect(() => {
     syncFamilyWidgetSnapshot({
       senderLabel: `${entry.senderRoleLabel} ${senderSubject} 보낸 사진`,
-      caption: entry.caption,
+      caption: entry.caption.replace(/\n/g, ' '),
       dateLabel: entry.dateLabel,
       hasVoice: entry.voiceDurationSec > 0,
       photoUri: entryPhotoUri,
@@ -107,6 +112,7 @@ export function ParentLivingFrameScreen({
     stopStageAVoice(playerRef.current).catch(() => {});
     clarityRef.current?.stop().catch(() => {});
     setPlaying(false);
+    setHeartSent(false);
     setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
   };
 
@@ -114,6 +120,7 @@ export function ParentLivingFrameScreen({
     stopStageAVoice(playerRef.current).catch(() => {});
     clarityRef.current?.stop().catch(() => {});
     setPlaying(false);
+    setHeartSent(false);
     setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
   };
 
@@ -135,173 +142,200 @@ export function ParentLivingFrameScreen({
     }
   };
 
-  const header = (
-    <View style={styles.topBar}>
-      <View style={styles.brandCol}>
-        <StageAText role="elderBrand" tone="walnut" accessibilityRole="header">
-          가화만사성
-        </StageAText>
-      </View>
-      <View style={styles.topActions}>
-        <StageAButton
-          testID="living-frame-standby-btn"
-          label="탁상 액자"
-          icon="frame"
-          variant="sage"
-          minHeight={52}
-          elder
-          onPress={() => onOpenStandBy?.(entry, index)}
-          style={styles.topBtn}
-        />
-        {onOpenSettings ? (
-          <StageAButton
-            testID="living-frame-settings-btn"
-            label="설정"
-            variant="paper"
-            minHeight={52}
-            elder
-            onPress={onOpenSettings}
-            style={styles.topBtn}
-          />
-        ) : null}
-      </View>
-    </View>
-  );
+  const viewportH = winH > 0 ? winH : 844;
+  const heroHeight = Math.max(512, Math.round(viewportH * 0.607));
 
   return (
-    <StageAScreen testID="parent-living-frame" header={header} contentPadding={20} gap={16}>
-      <StageADivider />
-      <View style={styles.senderBlock}>
-        <StageAText role="elderLabel" tone="pine" testID="living-frame-sender">
-          {`${entry.senderRoleLabel} ${senderSubject} 보낸 사진`}
-        </StageAText>
-        <StageAText role="elderBody" tone="muted">
-          {entry.dateLabel}
-        </StageAText>
-      </View>
-
-      <StageAPhoto
-        testID="living-frame-photo"
-        source={entry.photo}
-        aspectRatio={4 / 3}
-        accessibilityLabel={entry.photoAlt}
-      />
-
-      <View style={styles.navRow} testID="living-frame-photo-nav">
-        <StageAButton
-          testID="living-frame-prev"
-          label="이전 사진"
-          icon="chevronLeft"
-          variant="paper"
-          minHeight={52}
-          elder
-          onPress={handlePrev}
-          style={styles.navBtn}
-        />
-        <View style={styles.counterWrap}>
-          <StageAText role="elderCounter" tone="walnut" align="center" testID="living-frame-counter">
-            {`${index + 1} / ${safeList.length}`}
-          </StageAText>
-        </View>
-        <StageAButton
-          testID="living-frame-next"
-          label="다음 사진"
-          trailingIcon="chevronRight"
-          variant="paper"
-          minHeight={52}
-          elder
-          onPress={handleNext}
-          style={styles.navBtn}
-        />
-      </View>
-
-      <StageACard tone="white" padding={18} gap={12}>
-        <StageAText role="elderCaption" tone="primary" testID="living-frame-caption">
-          {entry.caption}
-        </StageAText>
-        {playing ? (
-          <View style={styles.playingBox} testID="living-frame-playing">
-            <StageAWaveform active tone="pine" />
-            <StageAText role="elderBody" tone="pine">
-              {entry.voiceTranscript}
-            </StageAText>
+    <ScrollView
+      testID="parent-living-frame"
+      style={styles.root}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}>
+      <View style={[styles.firstFold, {minHeight: viewportH}]}>
+        {/* 상단 무테두리 폴리오 */}
+        <View style={styles.folioBar}>
+          <HybridText variant="b2Folio" accessibilityRole="header">
+            가화만사성
+          </HybridText>
+          <View style={styles.folioRight}>
+            <HybridCapsule
+              testID="living-frame-standby-btn"
+              variant="ghost"
+              label="탁상 액자"
+              onPress={() => onOpenStandBy?.(entry, index)}
+            />
+            {onOpenSettings ? (
+              <HybridCapsule
+                testID="living-frame-settings-btn"
+                variant="ghost"
+                label="설정"
+                onPress={onOpenSettings}
+              />
+            ) : null}
           </View>
-        ) : null}
-      </StageACard>
+        </View>
 
-      <View style={styles.ctaStack}>
-        <StageAButton
-          testID="living-frame-listen-btn"
-          label={playing ? '잠시 멈추기' : `목소리 듣기 (${formatSec(entry.voiceDurationSec)})`}
-          icon={playing ? 'pause' : 'volume'}
-          variant="pine"
-          minHeight={64}
-          elder
-          onPress={() => {
-            handleTogglePlay().catch(() => {});
-          }}
-        />
-        <StageAButton
-          testID="living-frame-reply-btn"
-          label="목소리로 답장하기"
-          icon="mic"
-          variant="outline"
-          minHeight={60}
-          elder
-          onPress={() => onOpenVoiceReply?.(entry)}
-        />
+        {/* 35mm 필름 다큐 히어로 (>=60% · 0px 오버레이 · 0px 보더) */}
+        <View style={styles.photoMat}>
+          <HybridPhotoMat
+            testID="living-frame-photo"
+            source={entry.photo}
+            height={heroHeight}
+            radius={hybridRadii.photo}
+            objectPosition="center 22%"
+            accessibilityLabel={entry.photoAlt}
+          />
+        </View>
+
+        {/* 킨포크 모노그래프 북플레이트 도크 */}
+        <View style={styles.editorialDock}>
+          <View style={styles.bookplateHead}>
+            <HybridText testID="living-frame-caption" variant="b2Caption">
+              {entry.caption}
+            </HybridText>
+            <HybridText testID="living-frame-counter" variant="b2Meta" style={styles.metaGap}>
+              {`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel} · ${index + 1} / ${safeList.length}`}
+            </HybridText>
+          </View>
+
+          {playing ? (
+            <HybridToneSurface testID="living-frame-playing" padding={12} gap={6}>
+              <StageAWaveform active tone="pine" />
+              <HybridText variant="cardMeta" colorOverride={hybridColors.waxInk} align="center">
+                {entry.voiceTranscript}
+              </HybridText>
+            </HybridToneSurface>
+          ) : null}
+
+          <View style={styles.actionsBlock}>
+            <HybridCapsule
+              testID="living-frame-listen-btn"
+              variant="wax"
+              icon={playing ? 'pause' : 'wave'}
+              label={
+                playing
+                  ? `잠시 멈추기 · ${formatSec(entry.voiceDurationSec)}`
+                  : `목소리 듣기 · ${formatSec(entry.voiceDurationSec)}`
+              }
+              onPress={() => {
+                handleTogglePlay().catch(() => {});
+              }}
+            />
+
+            <View style={styles.gestureBar}>
+              <HybridCapsule
+                testID="living-frame-heart-btn"
+                variant={heartSent ? 'ghostWax' : 'ghost'}
+                icon="heart"
+                iconSize={23}
+                selected={heartSent}
+                label={heartSent ? '마음 전함' : '마음 전하기'}
+                onPress={() => setHeartSent(v => !v)}
+                style={styles.gestureFlex}
+              />
+              <HybridCapsule
+                testID="living-frame-reply-btn"
+                variant="ghost"
+                icon="mic"
+                iconSize={23}
+                label="목소리 답장"
+                onPress={() => onOpenVoiceReply?.(entry)}
+                style={styles.gestureFlex}
+              />
+              <HybridCapsule
+                testID="living-frame-next"
+                variant="ghost"
+                label="다음 장"
+                trailingIcon="next"
+                iconSize={22}
+                onPress={handleNext}
+                style={styles.gestureFlex}
+              />
+            </View>
+          </View>
+        </View>
       </View>
 
-      <StageACard tone="sage" padding={18} gap={12} testID="living-frame-sunday-card">
-        <StageAText role="elderLabel" tone="pine">
-          이번 주 일요일 이야기
-        </StageAText>
-        <StageAText role="elderCaption" tone="primary">
-          {thisWeekQuestion.parentQuestion}
-        </StageAText>
-        <StageAText role="elderBody" tone="muted">
-          편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요
-        </StageAText>
-        <StageAButton
-          testID="living-frame-sunday-btn"
-          label="일요일 이야기 남기기"
-          icon="book"
-          variant="pine"
-          minHeight={56}
-          elder
-          onPress={() => onOpenSundayInterview?.()}
+      {/* 첫 화면 아래 무테두리 톤 리프트 확장 영역 */}
+      <View style={styles.belowFold}>
+        <HybridCapsule
+          testID="living-frame-prev"
+          variant="pressed"
+          icon="back"
+          label="이전 장 다시 보기"
+          onPress={handlePrev}
         />
-      </StageACard>
-    </StageAScreen>
+
+        <HybridToneSurface testID="living-frame-sunday-card" padding={20} gap={10}>
+          <HybridText variant="eyebrow">이번 주 일요일 이야기</HybridText>
+          <HybridText variant="sectionHeading">{thisWeekQuestion.parentQuestion}</HybridText>
+          <HybridText variant="cardBody">편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요</HybridText>
+          <HybridCapsule
+            testID="living-frame-sunday-btn"
+            variant="espresso"
+            icon="book"
+            label="일요일 이야기 남기기"
+            onPress={() => onOpenSundayInterview?.()}
+            style={styles.sundayBtnGap}
+          />
+        </HybridToneSurface>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+  root: {
+    flex: 1,
+    backgroundColor: hybridColors.cottonHanji,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  firstFold: {
+    paddingTop: 14,
+    paddingBottom: 18,
     justifyContent: 'space-between',
-    columnGap: 10,
-    rowGap: 8,
+    backgroundColor: hybridColors.cottonHanji,
   },
-  brandCol: {flexShrink: 1},
-  topActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-  },
-  topBtn: {paddingHorizontal: 14},
-  senderBlock: {gap: 2},
-  navRow: {
+  folioBar: {
+    minHeight: 48,
+    paddingHorizontal: 22,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  folioRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  navBtn: {flex: 1, paddingHorizontal: 10},
-  counterWrap: {minWidth: 56, alignItems: 'center', justifyContent: 'center'},
-  playingBox: {gap: 10, paddingTop: 4},
-  ctaStack: {gap: 12},
+  photoMat: {
+    paddingHorizontal: 14,
+    paddingTop: 2,
+  },
+  editorialDock: {
+    flex: 1,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  bookplateHead: {alignItems: 'center'},
+  metaGap: {marginTop: 4},
+  actionsBlock: {gap: 6},
+  gestureBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  gestureFlex: {flex: 1},
+  belowFold: {
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  sundayBtnGap: {marginTop: 4},
 });
