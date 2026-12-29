@@ -7,6 +7,7 @@ import {
   STAGE_A_QUICK_MISSIONS,
   STAGE_A_SUNDAY_ARCHIVE,
 } from '../../data/stageADemoData';
+import {SUNDAY_LIFE_QUESTIONS_52} from '../../data/sundayLifeQuestions52';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   cancelStageARecording,
@@ -22,6 +23,7 @@ import {
   StageAButton,
   StageACard,
   StageADivider,
+  StageAIcon,
   StageAInput,
   StageAPhoto,
   StageAPhotoTile,
@@ -55,10 +57,10 @@ export interface ChildHomeProps {
 }
 
 /**
- * 자녀 6단 경량 홈 & 멀티-가족 릴레이 (FAMILY-ARCHIVE-BIBLE.md §2.2 · §3.4).
+ * 자녀 보내기 탭 (v2 에디토리얼 밀도 · 3초 퀵 미션 · 이번 주 일요일 인생 질문 1탭 프롬프트 연계).
  * ① 헤더(가화만사성 · 가족 4/8명 · 초대 + · 설정)
- * ② 엄마 목소리 답장 + 정직 안부 사실(48h 무신호 안심 폴백 데이터 분기) + 10초 방언 오타 다듬기 + 8명 릴레이
- * ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종
+ * ② 도착 확인 안심 배지 + 엄마 목소리 답장 + 10초 오타 다듬기 + 8명 가족 릴레이
+ * ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종 + 이번 주 일요일 인생 질문 1탭 연계
  * ④ 선택 사진 + 통합 1줄 메모·음성 바
  * ⑤ 단일 채움 CTA(엄마 액자에 올리기)
  * ⑥ 하단 3탭(보내기 · 가족 앨범 · 종이 소식지)
@@ -76,6 +78,7 @@ export function ChildHome({
   const [playingReply, setPlayingReply] = useState(false);
   const [polishSheetOpen, setPolishSheetOpen] = useState(initialEditorOpen);
   const [transcriptSaved, setTranscriptSaved] = useState(false);
+  const [sundayPromptApplied, setSundayPromptApplied] = useState(false);
   const [outboxQueuedCount, setOutboxQueuedCount] = useState(
     () => adapter.getOutboxEntries().filter(e => e.state === 'queued').length,
   );
@@ -104,9 +107,11 @@ export function ChildHome({
     };
   }, [adapter]);
 
-  const recentPhotos = STAGE_A_LIVING_FRAME_ENTRIES;
+  const recentPhotos = STAGE_A_LIVING_FRAME_ENTRIES.slice(0, 3);
   const chosenEntry = recentPhotos[selectedPhotoIdx] ?? recentPhotos[0];
   const activePhotoSource = pickedPhotoSource ?? chosenEntry.photo;
+  const activeMission = STAGE_A_QUICK_MISSIONS.find(m => m.id === selectedMissionId) ?? STAGE_A_QUICK_MISSIONS[0];
+  const thisWeekSunday = SUNDAY_LIFE_QUESTIONS_52[0];
 
   const handleSelectMission = (missionId: string) => {
     const found = STAGE_A_QUICK_MISSIONS.find(m => m.id === missionId);
@@ -117,6 +122,13 @@ export function ChildHome({
     setSelectedPhotoIdx(found.photoIndex);
     setPickedPhotoSource(null);
     setMemo(found.defaultMemo);
+    setSundayPromptApplied(false);
+    setSentNotice(null);
+  };
+
+  const handleApplySundayPrompt = () => {
+    setMemo(`엄마, "${thisWeekSunday.parentQuestion}" 이번 일요일에 꼭 들려주세요`);
+    setSundayPromptApplied(true);
     setSentNotice(null);
   };
 
@@ -241,13 +253,16 @@ export function ChildHome({
         footer={footer}
         contentPadding={18}
         gap={14}>
-        {/* ② 엄마 목소리 답장 + 정직 안부 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
+        {/* ② 도착 확인 상태 + 엄마 목소리 답장 + 10초 오타 다듬기 + 가족 릴레이 */}
         <StageACard tone="white" padding={18} gap={14} testID="child-home-presence-card">
           <View style={styles.presenceTop}>
             <View style={styles.rowBetween}>
-              <StageAText role="childTitle" tone="pine">
-                엄마 액자 안부
-              </StageAText>
+              <View style={styles.arrivalBadge} testID="child-home-arrival-badge">
+                <StageAIcon name="check" size={16} color={stageAColors.pine} />
+                <StageAText role="childMeta" tone="pine">
+                  {presenceState === 'quiet_48h' ? '최근 확인 2일 전' : '도착 확인 · 엄마 액자'}
+                </StageAText>
+              </View>
               <StageAText role="childMeta" tone="muted" testID="child-home-outbox-status">
                 {outboxQueuedCount > 0 ? `전송 대기 ${outboxQueuedCount}건` : '가족 액자 동기화 완료'}
               </StageAText>
@@ -264,7 +279,7 @@ export function ChildHome({
               <StageAText role="childMeta" tone="pine">
                 엄마 목소리 답장 · 0:11
               </StageAText>
-              <StageAText role="childBody" tone="muted">
+              <StageAText role="childBody" tone="primary">
                 서준이 많이 컸구나. 잘 봤다, 고맙다
               </StageAText>
             </View>
@@ -321,7 +336,35 @@ export function ChildHome({
           </View>
         </StageACard>
 
-        {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종 */}
+        {/* 이번 주 일요일 인생 질문 1탭 프롬프트 연계 */}
+        <StageACard tone="walnutSoft" padding={16} gap={10} testID="child-home-sunday-prompt">
+          <View style={styles.rowBetween}>
+            <StageAText role="childMeta" tone="walnut">
+              {`이번 주 일요일 인생 질문 · ${thisWeekSunday.week}주차`}
+            </StageAText>
+            <StageAText role="childMeta" tone="walnut">
+              1탭 안부 연계
+            </StageAText>
+          </View>
+          <StageAText role="childHeading" tone="primary" serif>
+            {thisWeekSunday.parentQuestion}
+          </StageAText>
+          <StageAText role="childMeta" tone="muted">
+            {`이야기 실마리: ${thisWeekSunday.hint}`}
+          </StageAText>
+          <StageAButton
+            testID="child-home-sunday-prompt-btn"
+            label={sundayPromptApplied ? '이번 주 질문 메모에 담김' : '이 질문으로 안부 메모 채우기'}
+            icon={sundayPromptApplied ? 'check' : 'book'}
+            variant={sundayPromptApplied ? 'pine' : 'paper'}
+            selected={sundayPromptApplied}
+            minHeight={46}
+            elder={false}
+            onPress={handleApplySundayPrompt}
+          />
+        </StageACard>
+
+        {/* ③ 최근 사진 3장 1탭 피커 + 3초 퀵 미션 4종 */}
         <StageACard tone="white" padding={16} gap={12} testID="child-home-picker-card">
           <View style={styles.rowBetween}>
             <StageAText role="childTitle" tone="primary">
@@ -355,6 +398,7 @@ export function ChildHome({
                     setSelectedPhotoIdx(idx);
                     setPickedPhotoSource(null);
                     setMemo(item.caption);
+                    setSundayPromptApplied(false);
                     setSentNotice(null);
                   }}
                 />
@@ -362,9 +406,14 @@ export function ChildHome({
             })}
           </View>
 
-          <StageAText role="childMeta" tone="walnut">
-            바로 보내는 안부
-          </StageAText>
+          <View style={styles.missionHeader}>
+            <StageAText role="childMeta" tone="walnut">
+              바로 보내는 안부
+            </StageAText>
+            <StageAText role="childMeta" tone="muted">
+              {activeMission.subtitle}
+            </StageAText>
+          </View>
           <View style={styles.missionGrid}>
             {STAGE_A_QUICK_MISSIONS.map(m => (
               <StageATouchChip
@@ -485,7 +534,18 @@ const styles = StyleSheet.create({
   },
   headerBtn: {paddingHorizontal: 12},
   settingsBtn: {paddingHorizontal: 12},
-  presenceTop: {gap: 4},
+  presenceTop: {gap: 8},
+  arrivalBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: stageAColors.sage,
+    borderWidth: 1,
+    borderColor: stageAColors.sageBorder,
+  },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -506,7 +566,6 @@ const styles = StyleSheet.create({
   compactBtn: {paddingHorizontal: 14},
   smallInlineBtn: {paddingHorizontal: 12},
   dialectBox: {gap: 8},
-  editorCol: {gap: 8},
   relayRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -527,6 +586,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  missionHeader: {gap: 2},
   missionGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

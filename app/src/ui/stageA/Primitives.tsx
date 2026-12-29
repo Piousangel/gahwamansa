@@ -24,6 +24,7 @@ export type StageATextRole =
   | 'elderLabel'
   | 'elderButton'
   | 'elderCounter'
+  | 'standbyClock'
   | 'childBrand'
   | 'childHeading'
   | 'childTitle'
@@ -33,25 +34,37 @@ export type StageATextRole =
   | 'childTab'
   | 'childPrice';
 
-export type StageATextTone = 'primary' | 'walnut' | 'muted' | 'pine' | 'onDark' | 'onDarkMuted' | 'record';
+export type StageATextTone =
+  | 'primary'
+  | 'walnut'
+  | 'muted'
+  | 'pine'
+  | 'heart'
+  | 'onDark'
+  | 'onDarkMuted'
+  | 'nightAmber'
+  | 'nightAmberMuted'
+  | 'record';
 
+// 노안·난시 친화 한글 자간 개방(+0.3~0.35px) · 넉넉한 행간(1.55~1.61x) 에디토리얼 타이포그래피
 const ROLE_STYLES: Record<StageATextRole, TextStyle> = {
-  elderBrand: {fontSize: 22, lineHeight: 32, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
-  elderQuestion: {fontSize: 26, lineHeight: 39, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.52},
-  elderCaption: {fontSize: 22, lineHeight: 33, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
-  elderSubtitle: {fontSize: 23, lineHeight: 35, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: -0.46},
-  elderBody: {fontSize: 20, lineHeight: 30, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
-  elderLabel: {fontSize: 20, lineHeight: 29, fontWeight: '600', fontFamily: stageAFonts.sans, letterSpacing: -0.2},
-  elderButton: {fontSize: 21, lineHeight: 29, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.3},
-  elderCounter: {fontSize: 20, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums']},
-  childBrand: {fontSize: 22, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.44},
-  childHeading: {fontSize: 20, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.4},
-  childTitle: {fontSize: 17, lineHeight: 25, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.34},
-  childBody: {fontSize: 15, lineHeight: 23, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: -0.15},
-  childMeta: {fontSize: 14, lineHeight: 21, fontWeight: '500', fontFamily: stageAFonts.sans, letterSpacing: -0.14},
-  childButton: {fontSize: 16, lineHeight: 22, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.24},
-  childTab: {fontSize: 14, lineHeight: 20, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.14},
-  childPrice: {fontSize: 22, lineHeight: 29, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums'], letterSpacing: -0.4},
+  elderBrand: {fontSize: 22, lineHeight: 33, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: 0.2},
+  elderQuestion: {fontSize: 26, lineHeight: 41, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: 0.3},
+  elderCaption: {fontSize: 22, lineHeight: 35, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: 0.35},
+  elderSubtitle: {fontSize: 23, lineHeight: 37, fontWeight: '600', fontFamily: stageAFonts.serif, letterSpacing: 0.35},
+  elderBody: {fontSize: 20, lineHeight: 32, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: 0.3},
+  elderLabel: {fontSize: 20, lineHeight: 31, fontWeight: '600', fontFamily: stageAFonts.sans, letterSpacing: 0.3},
+  elderButton: {fontSize: 21, lineHeight: 31, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: 0.25},
+  elderCounter: {fontSize: 20, lineHeight: 28, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums'], letterSpacing: 0.2},
+  standbyClock: {fontSize: 58, lineHeight: 66, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums'], letterSpacing: -0.4},
+  childBrand: {fontSize: 22, lineHeight: 31, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.2},
+  childHeading: {fontSize: 20, lineHeight: 30, fontWeight: '700', fontFamily: stageAFonts.serif, letterSpacing: -0.2},
+  childTitle: {fontSize: 17, lineHeight: 26, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: -0.1},
+  childBody: {fontSize: 15, lineHeight: 24, fontWeight: '400', fontFamily: stageAFonts.sans, letterSpacing: 0.1},
+  childMeta: {fontSize: 14, lineHeight: 21, fontWeight: '500', fontFamily: stageAFonts.sans, letterSpacing: 0.05},
+  childButton: {fontSize: 16, lineHeight: 23, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: 0},
+  childTab: {fontSize: 14, lineHeight: 20, fontWeight: '700', fontFamily: stageAFonts.sans, letterSpacing: 0},
+  childPrice: {fontSize: 22, lineHeight: 29, fontWeight: '700', fontFamily: stageAFonts.sans, fontVariant: ['tabular-nums'], letterSpacing: -0.3},
 };
 
 const TONE_COLOR: Record<StageATextTone, string> = {
@@ -59,8 +72,11 @@ const TONE_COLOR: Record<StageATextTone, string> = {
   walnut: stageAColors.inkWalnut,
   muted: stageAColors.inkMuted,
   pine: stageAColors.pineInkOnLight,
+  heart: stageAColors.heart,
   onDark: stageAColors.onDark,
   onDarkMuted: stageAColors.onDarkMuted,
+  nightAmber: stageAColors.standbyNightInk,
+  nightAmberMuted: stageAColors.standbyNightMuted,
   record: stageAColors.record,
 };
 
@@ -117,7 +133,11 @@ export type StageAIconName =
   | 'rotateCcw'
   | 'edit'
   | 'send'
-  | 'users';
+  | 'users'
+  | 'heart'
+  | 'heartFilled'
+  | 'moon'
+  | 'sun';
 
 export function StageAIcon({
   name,
@@ -234,6 +254,45 @@ export function StageAIcon({
           <Path d="M16 3.13a4 4 0 0 1 0 7.75" stroke={color} strokeWidth={sw} strokeLinecap="round" />
         </>
       ) : null}
+      {name === 'heart' ? (
+        <Path
+          d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+          stroke={color}
+          strokeWidth={sw}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+      {name === 'heartFilled' ? (
+        <Path
+          d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+          fill={color}
+          stroke={color}
+          strokeWidth={sw}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+      {name === 'moon' ? (
+        <Path
+          d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+          stroke={color}
+          strokeWidth={sw}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
+      {name === 'sun' ? (
+        <>
+          <Circle cx="12" cy="12" r="4" stroke={color} strokeWidth={sw} />
+          <Line x1="12" y1="2" x2="12" y2="5" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+          <Line x1="12" y1="19" x2="12" y2="22" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+          <Line x1="4.93" y1="4.93" x2="7.05" y2="7.05" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+          <Line x1="16.95" y1="16.95" x2="19.07" y2="19.07" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+          <Line x1="2" y1="12" x2="5" y2="12" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+          <Line x1="19" y1="12" x2="22" y2="12" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+        </>
+      ) : null}
     </Svg>
   );
 }
@@ -243,10 +302,14 @@ export type StageAButtonVariant =
   | 'outline'
   | 'sage'
   | 'walnut'
+  | 'heart'
+  | 'heartActive'
   | 'record'
   | 'paper'
   | 'darkPine'
-  | 'darkOutline';
+  | 'darkOutline'
+  | 'nightOutline'
+  | 'nightSolid';
 
 export function StageAButton({
   label,
@@ -275,9 +338,23 @@ export function StageAButton({
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const isDarkFill = variant === 'pine' || variant === 'walnut' || variant === 'record' || variant === 'darkPine';
+  const isDarkFill =
+    variant === 'pine' ||
+    variant === 'walnut' ||
+    variant === 'heartActive' ||
+    variant === 'record' ||
+    variant === 'darkPine';
   const isDarkOutline = variant === 'darkOutline';
-  const textTone: StageATextTone = isDarkFill || isDarkOutline ? 'onDark' : variant === 'sage' || variant === 'outline' ? 'pine' : 'primary';
+  const isNight = variant === 'nightOutline' || variant === 'nightSolid';
+  const textTone: StageATextTone = isNight
+    ? 'nightAmber'
+    : isDarkFill || isDarkOutline
+      ? 'onDark'
+      : variant === 'heart'
+        ? 'heart'
+        : variant === 'sage' || variant === 'outline'
+          ? 'pine'
+          : 'primary';
   const iconColor = TONE_COLOR[textTone];
 
   const bgStyle: ViewStyle =
@@ -285,17 +362,25 @@ export function StageAButton({
       ? {backgroundColor: stageAColors.pine, borderColor: stageAColors.pine, borderWidth: 1.5}
       : variant === 'walnut'
         ? {backgroundColor: stageAColors.walnut, borderColor: stageAColors.walnut, borderWidth: 1.5}
-        : variant === 'record'
-          ? {backgroundColor: stageAColors.record, borderColor: stageAColors.record, borderWidth: 1.5}
-          : variant === 'sage'
-            ? {backgroundColor: stageAColors.sage, borderColor: selected ? stageAColors.pine : stageAColors.sageBorder, borderWidth: selected ? 2 : 1.5}
-            : variant === 'outline'
-              ? {backgroundColor: stageAColors.card, borderColor: stageAColors.pine, borderWidth: 2}
-              : variant === 'darkPine'
-                ? {backgroundColor: stageAColors.standbyActive, borderColor: stageAColors.standbyActive, borderWidth: 1.5}
-                : variant === 'darkOutline'
-                  ? {backgroundColor: stageAColors.standbySurface, borderColor: selected ? stageAColors.onDark : stageAColors.standbyBorder, borderWidth: selected ? 2 : 1.5}
-                  : {backgroundColor: stageAColors.card, borderColor: selected ? stageAColors.pine : stageAColors.borderStrong, borderWidth: selected ? 2 : 1.5};
+        : variant === 'heart'
+          ? {backgroundColor: stageAColors.heartSoft, borderColor: stageAColors.heartBorder, borderWidth: 1.5}
+          : variant === 'heartActive'
+            ? {backgroundColor: stageAColors.heart, borderColor: stageAColors.heart, borderWidth: 2}
+            : variant === 'record'
+              ? {backgroundColor: stageAColors.record, borderColor: stageAColors.record, borderWidth: 1.5}
+              : variant === 'sage'
+                ? {backgroundColor: stageAColors.sage, borderColor: selected ? stageAColors.pine : stageAColors.sageBorder, borderWidth: selected ? 2 : 1.5}
+                : variant === 'outline'
+                  ? {backgroundColor: stageAColors.card, borderColor: stageAColors.pine, borderWidth: 2}
+                  : variant === 'darkPine'
+                    ? {backgroundColor: stageAColors.standbyActive, borderColor: stageAColors.standbyActive, borderWidth: 1.5}
+                    : variant === 'darkOutline'
+                      ? {backgroundColor: stageAColors.standbySurface, borderColor: selected ? stageAColors.onDark : stageAColors.standbyBorder, borderWidth: selected ? 2 : 1.5}
+                      : variant === 'nightSolid'
+                        ? {backgroundColor: stageAColors.standbyNightActiveBg, borderColor: stageAColors.standbyNightInk, borderWidth: 2}
+                        : variant === 'nightOutline'
+                          ? {backgroundColor: stageAColors.standbyNightSurface, borderColor: selected ? stageAColors.standbyNightInk : stageAColors.standbyNightBorder, borderWidth: selected ? 2 : 1.5}
+                          : {backgroundColor: stageAColors.card, borderColor: selected ? stageAColors.pine : stageAColors.borderStrong, borderWidth: selected ? 2 : 1.5};
 
   return (
     <Pressable
@@ -330,7 +415,7 @@ export function StageACard({
   testID,
   children,
 }: {
-  tone?: 'white' | 'paper' | 'sage' | 'walnutSoft' | 'dark' | 'recordSoft';
+  tone?: 'white' | 'paper' | 'sage' | 'walnutSoft' | 'heartSoft' | 'dark' | 'night' | 'recordSoft';
   padding?: number;
   gap?: number;
   style?: StyleProp<ViewStyle>;
@@ -344,11 +429,15 @@ export function StageACard({
         ? {backgroundColor: stageAColors.sage, borderColor: stageAColors.sageBorder}
         : tone === 'walnutSoft'
           ? {backgroundColor: stageAColors.walnutSoft, borderColor: stageAColors.border}
-          : tone === 'recordSoft'
-            ? {backgroundColor: stageAColors.recordSoft, borderColor: '#E3C2BC'}
-            : tone === 'dark'
-              ? {backgroundColor: stageAColors.standbySurface, borderColor: stageAColors.standbyBorder}
-              : {backgroundColor: stageAColors.card, borderColor: stageAColors.border};
+          : tone === 'heartSoft'
+            ? {backgroundColor: stageAColors.heartSoft, borderColor: stageAColors.heartBorder}
+            : tone === 'recordSoft'
+              ? {backgroundColor: stageAColors.recordSoft, borderColor: '#E3C2BC'}
+              : tone === 'night'
+                ? {backgroundColor: stageAColors.standbyNightSurface, borderColor: stageAColors.standbyNightBorder}
+                : tone === 'dark'
+                  ? {backgroundColor: stageAColors.standbySurface, borderColor: stageAColors.standbyBorder}
+                  : {backgroundColor: stageAColors.card, borderColor: stageAColors.border};
 
   return (
     <View testID={testID} style={[styles.cardBase, surfaceStyle, {padding, gap}, style]}>
@@ -364,6 +453,7 @@ export function StageAPhoto({
   radius = stageARadii.photo,
   accessibilityLabel,
   dark = false,
+  night = false,
   testID,
   style,
 }: {
@@ -372,6 +462,7 @@ export function StageAPhoto({
   radius?: number;
   accessibilityLabel: string;
   dark?: boolean;
+  night?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -386,12 +477,24 @@ export function StageAPhoto({
         {
           aspectRatio,
           borderRadius: radius,
-          borderColor: dark ? stageAColors.standbyBorder : stageAColors.border,
-          backgroundColor: dark ? stageAColors.standbySurface : stageAColors.paperSoft,
+          borderColor: night
+            ? stageAColors.standbyNightBorder
+            : dark
+              ? stageAColors.standbyBorder
+              : stageAColors.border,
+          backgroundColor: night
+            ? stageAColors.standbyNightSurface
+            : dark
+              ? stageAColors.standbySurface
+              : stageAColors.paperSoft,
         },
         style,
       ]}>
-      <Image source={source} resizeMode="cover" style={styles.photoImage} />
+      <Image
+        source={source}
+        resizeMode="cover"
+        style={[styles.photoImage, night ? styles.photoNightDim : null]}
+      />
     </View>
   );
 }
@@ -406,21 +509,25 @@ export function StageAWaveform({
 }: {
   active?: boolean;
   bars?: readonly number[];
-  tone?: 'pine' | 'record' | 'dark';
+  tone?: 'pine' | 'record' | 'dark' | 'night';
   testID?: string;
 }) {
   const fillColor =
     tone === 'record'
       ? stageAColors.record
-      : tone === 'dark'
-        ? stageAColors.onDark
-        : stageAColors.pine;
+      : tone === 'night'
+        ? stageAColors.standbyNightInk
+        : tone === 'dark'
+          ? stageAColors.onDark
+          : stageAColors.pine;
   const mutedColor =
     tone === 'record'
       ? '#DFB3AA'
-      : tone === 'dark'
-        ? '#6D6257'
-        : '#B9CEBF';
+      : tone === 'night'
+        ? '#5A2B18'
+        : tone === 'dark'
+          ? '#6D6257'
+          : '#B9CEBF';
 
   return (
     <View testID={testID} style={styles.waveRow} accessible={false}>
@@ -467,6 +574,7 @@ export function StageAInput({
 
 export function StageAScreen({
   dark = false,
+  night = false,
   header,
   footer,
   contentPadding = 18,
@@ -475,6 +583,7 @@ export function StageAScreen({
   children,
 }: {
   dark?: boolean;
+  night?: boolean;
   header?: React.ReactNode;
   footer?: React.ReactNode;
   contentPadding?: number;
@@ -482,13 +591,13 @@ export function StageAScreen({
   testID?: string;
   children: React.ReactNode;
 }) {
+  const bgColor = night
+    ? stageAColors.standbyNightBg
+    : dark
+      ? stageAColors.standbyBg
+      : stageAColors.paper;
   return (
-    <View
-      testID={testID}
-      style={[
-        styles.screenRoot,
-        {backgroundColor: dark ? stageAColors.standbyBg : stageAColors.paper},
-      ]}>
+    <View testID={testID} style={[styles.screenRoot, {backgroundColor: bgColor}]}>
       {header ? <View style={[styles.screenHeader, {paddingHorizontal: contentPadding}]}>{header}</View> : null}
       <ScrollView
         style={styles.screenScroll}
@@ -501,8 +610,21 @@ export function StageAScreen({
   );
 }
 
-export function StageADivider({dark = false}: {dark?: boolean}) {
-  return <View style={[styles.divider, {backgroundColor: dark ? stageAColors.standbyBorder : stageAColors.border}]} />;
+export function StageADivider({dark = false, night = false}: {dark?: boolean; night?: boolean}) {
+  return (
+    <View
+      style={[
+        styles.divider,
+        {
+          backgroundColor: night
+            ? stageAColors.standbyNightBorder
+            : dark
+              ? stageAColors.standbyBorder
+              : stageAColors.border,
+        },
+      ]}
+    />
+  );
 }
 
 export function StageAChipRow({
@@ -687,6 +809,9 @@ const styles = StyleSheet.create({
   photoImage: {
     width: '100%',
     height: '100%',
+  },
+  photoNightDim: {
+    opacity: 0.72,
   },
   waveRow: {
     width: '100%',

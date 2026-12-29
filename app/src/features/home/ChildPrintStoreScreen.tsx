@@ -9,16 +9,20 @@ import {
   StageAButton,
   StageACard,
   StageADivider,
+  StageAIcon,
   StageAPhoto,
   StageAProgressBar,
   StageAScreen,
   StageATabBar,
   StageAText,
 } from '../../ui/stageA/Primitives';
+import {stageAColors} from '../../ui/stageA/stageATokens';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
 
 export interface ChildPrintStoreProps {
   readonly recordedStoryCount?: number;
+  readonly monthlyPhotoCount?: number;
+  readonly monthlyPhotoTarget?: number;
   readonly showStandaloneTabs?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
@@ -44,13 +48,15 @@ function formatWon(amount: number): string {
 }
 
 /**
- * 100% 실물 우편 출판 전용 화면 (Apple 3.1.3(e) 정합 · FAMILY-ARCHIVE-BIBLE.md §5.1).
+ * 100% 실물 우편 출판 전용 화면 (Apple 3.1.3(e) 정합 · 에디토리얼 매거진 커버 + 16쪽 진행률).
  * - 실물 우편 배송 상품 전용이며, 디지털 화면과 100% 물리 분리.
  * - 트랙 1: 월간 종이 소식지(첫 권 ₩2,900 · 매월 1일 우편 배송 ₩11,900 · 추가 1부 +₩7,900).
  * - 트랙 2: 연간 오트밀 린넨 양장 가족 연감(1권 ₩45,000 · 2권 선물 세트 ₩84,000 · +1권당 ₩40,000).
  */
 export function ChildPrintStoreScreen({
   recordedStoryCount = 12,
+  monthlyPhotoCount = 12,
+  monthlyPhotoTarget = 18,
   showStandaloneTabs = false,
   syncAdapter,
   onSelectTab,
@@ -104,8 +110,15 @@ export function ChildPrintStoreScreen({
     <View style={styles.rootFlex}>
       <StageAScreen testID="child-print-store" header={header} footer={footer} contentPadding={18} gap={16}>
         <StageADivider />
-        {/* 트랙 1 · 월간 종이 소식지 */}
+        {/* 트랙 1 · 월간 종이 소식지 (에디토리얼 매거진 커버 감성 + 16쪽 진행률 12/18장) */}
         <StageACard tone="white" padding={18} gap={14} testID="print-monthly-magazine-card">
+          <View style={styles.mastheadBadge} testID="print-issue-masthead">
+            <StageAIcon name="newspaper" size={16} color={stageAColors.walnut} />
+            <StageAText role="childMeta" tone="walnut">
+              {`${magazineDoc.issueLabel} · 16쪽 A5 무광 코튼지`}
+            </StageAText>
+          </View>
+
           <View style={styles.titleRow}>
             <StageAText role="childHeading" tone="primary" serif>
               월간 종이 소식지
@@ -122,19 +135,36 @@ export function ChildPrintStoreScreen({
             accessibilityLabel="큰 글씨 무광 코튼지로 인쇄된 월간 종이 소식지 펼침 사진"
           />
 
+          <View style={styles.progressBlock} testID="print-magazine-progress">
+            <View style={styles.titleRow}>
+              <StageAText role="childMeta" tone="pine">
+                {`이번 호 사진 ${monthlyPhotoCount} / ${monthlyPhotoTarget}장 모임`}
+              </StageAText>
+              <StageAText role="childMeta" tone="walnut">
+                16쪽 편집 준비 완료
+              </StageAText>
+            </View>
+            <StageAProgressBar current={monthlyPhotoCount} total={monthlyPhotoTarget} />
+          </View>
+
           <StageAText role="childBody" tone="primary">
             매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
           </StageAText>
 
-          <StageAButton
-            testID="print-open-spread-preview"
-            label="16쪽 펼침면 미리보기"
-            icon="book"
-            variant="sage"
-            minHeight={48}
-            elder={false}
-            onPress={() => setSpreadPreviewOpen(true)}
-          />
+          <StageACard tone="paper" padding={12} gap={8}>
+            <StageAText role="childMeta" tone="walnut">
+              인쇄 전 16쪽 전체 펼침면과 종이 위 음성 QR을 직접 펼쳐 볼 수 있어요
+            </StageAText>
+            <StageAButton
+              testID="print-open-spread-preview"
+              label="16쪽 펼침면 미리보기"
+              icon="book"
+              variant="outline"
+              minHeight={50}
+              elder={false}
+              onPress={() => setSpreadPreviewOpen(true)}
+            />
+          </StageACard>
 
           <StageACard tone="sage" padding={12} gap={4}>
             <StageAText role="childMeta" tone="pine">
@@ -300,6 +330,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  mastheadBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: stageAColors.walnutSoft,
+    borderWidth: 1,
+    borderColor: stageAColors.border,
   },
   titleRow: {
     flexDirection: 'row',

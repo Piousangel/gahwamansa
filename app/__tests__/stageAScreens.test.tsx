@@ -26,13 +26,13 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
       />,
     );
 
-    expect(getByTestId('living-frame-counter').props.children).toBe('1 / 3');
+    expect(getByTestId('living-frame-counter').props.children).toBe('1 / 5');
     expect(getByText('큰딸 수진이가 보낸 사진')).toBeTruthy();
     expect(getByText('편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요')).toBeTruthy();
     expect(queryByText(/단일 통합 액자|댓글 갈등/)).toBeNull();
 
     fireEvent.press(getByTestId('living-frame-next'));
-    expect(getByTestId('living-frame-counter').props.children).toBe('2 / 3');
+    expect(getByTestId('living-frame-counter').props.children).toBe('2 / 5');
 
     await act(async () => {
       fireEvent.press(getByTestId('living-frame-listen-btn'));
@@ -61,10 +61,10 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(getByTestId('standby-subtitle')).toBeTruthy();
     expect(getByText('밤 11시부터 아침 6시 반까지는 화면이 자동으로 어두워져요')).toBeTruthy();
     expect(queryByText(/39\.0°C|스피커폰/)).toBeNull();
-    expect(getByText('0.85x 또렷 듣기 켜짐')).toBeTruthy();
+    expect(getByText('0.85x 또렷 듣기 켜짐 · 또렷하게')).toBeTruthy();
 
     fireEvent.press(getByTestId('standby-slow-toggle'));
-    expect(getByText('0.85x 또렷 듣기 꺼짐')).toBeTruthy();
+    expect(getByText('0.85x 또렷 듣기 꺼짐 · 보통 속도')).toBeTruthy();
 
     fireEvent.press(getByTestId('standby-hide-controls'));
     expect(queryByTestId('standby-hearing-panel')).toBeNull();

@@ -18,6 +18,7 @@ import java.io.File
 /**
  * 가화만사성 4x2 홈 화면 가족 액자 위젯.
  * 부모님 폰 홈 화면에서 앱을 찾지 않고 최신 가족 사진 썸네일·캡션·목소리 듣기로 바로 진입한다.
+ * v2: file://, content://, 릴리스 번들 드로어블(src_assets_stagea_*) 안전 디코딩으로 빈 위젯 0건 보증.
  */
 class GahwaFamilyWidgetProvider : AppWidgetProvider() {
 
@@ -38,6 +39,7 @@ class GahwaFamilyWidgetProvider : AppWidgetProvider() {
     const val KEY_DATE = "date_label"
     const val KEY_HAS_VOICE = "has_voice"
     const val KEY_PHOTO_URI = "photo_uri"
+    private const val DEFAULT_BUNDLED_PHOTO_DRAWABLE = "src_assets_stagea_ginkgopark"
 
     fun saveSnapshotAndRefresh(
       context: Context,
@@ -65,35 +67,112 @@ class GahwaFamilyWidgetProvider : AppWidgetProvider() {
       }
     }
 
-    private fun decodeSafeThumbnail(photoUri: String?): Bitmap? {
+    internal fun extractDrawableName(photoUri: String?): String? {
       if (photoUri.isNullOrBlank()) {
         return null
       }
-      val path =
-        if (photoUri.startsWith("file://")) {
-          Uri.parse(photoUri).path
-        } else {
-          photoUri
+      val trimmed = photoUri.trim().substringBefore('?')
+      val rawName =
+        when {
+          trimmed.startsWith("android.resource://") -> {
+            val segments = Uri.parse(trimmed).pathSegments
+            if (segments.size >= 2 && segments[0] == "drawable") segments[1] else null
+          }
+          trimmed.startsWith("src_assets_stagea_") -> trimmed
+          !trimmed.contains("://") && !trimmed.contains("/") -> trimmed
+          else -> null
         } ?: return null
-      val file = File(path)
-      if (!file.exists() || !file.isFile) {
+      val withoutExt = rawName.substringBeforeLast('.')
+      val normalized = withoutExt.lowercase().replace(Regex("[^a-z0-9_]"), "")
+      return normalized.ifBlank { null }
+    }
+
+    private fun decodeDrawableResource(context: Context, drawableName: String, maxDim: Int): Bitmap? {
+      val resId = context.resources.getIdentifier(drawableName, "drawable", context.packageName)
+      if (resId == 0) {
         return null
       }
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-      BitmapFactory.decodeFile(file.absolutePath, bounds)
+      BitmapFactory.decodeResource(context.resources, resId, bounds)
       if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
         return null
       }
       var sampleSize = 1
-      while (bounds.outWidth / sampleSize > 256 || bounds.outHeight / sampleSize > 256) {
+      while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
         sampleSize *= 2
       }
-      val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
       return try {
-        BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+        BitmapFactory.decodeResource(
+          context.resources,
+          resId,
+          BitmapFactory.Options().apply { inSampleSize = sampleSize },
+        )
       } catch (_: Exception) {
         null
       }
+    }
+
+    private fun decodeSafeThumbnail(context: Context, photoUri: String?): Bitmap? {
+      if (!photoUri.isNullOrBlank()) {
+        // 1) 릴리스 번들 드로어블 리소스명(src_assets_stagea_*) 우선 해석
+        val drawableName = extractDrawableName(photoUri)
+        if (drawableName != null) {
+          decodeDrawableResource(context, drawableName, 256)?.let { return it }
+        }
+
+        // 2) content:// URI 안전 스트림 디코딩
+        if (photoUri.startsWith("content://")) {
+          try {
+            val parsed = Uri.parse(photoUri)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(parsed)?.use {
+              BitmapFactory.decodeStream(it, null, bounds)
+            }
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+              var sample = 1
+              while (bounds.outWidth / sample > 256 || bounds.outHeight / sample > 256) {
+                sample *= 2
+              }
+              val bmp = context.contentResolver.openInputStream(parsed)?.use {
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+              }
+              if (bmp != null) return bmp
+            }
+          } catch (_: Exception) {
+            // 아래 파일·기본 드로어블 폴백으로 진행
+          }
+        }
+
+        // 3) file:// 또는 절대 경로 파일 안전 디코딩
+        val path =
+          if (photoUri.startsWith("file://")) {
+            Uri.parse(photoUri).path
+          } else {
+            photoUri
+          }
+        if (!path.isNullOrBlank()) {
+          val file = File(path)
+          if (file.exists() && file.isFile) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+              var sampleSize = 1
+              while (bounds.outWidth / sampleSize > 256 || bounds.outHeight / sampleSize > 256) {
+                sampleSize *= 2
+              }
+              val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+              try {
+                BitmapFactory.decodeFile(file.absolutePath, decodeOpts)?.let { return it }
+              } catch (_: Exception) {
+                // 아래 폴백으로 진행
+              }
+            }
+          }
+        }
+      }
+
+      // 4) 기본 내장 가족 사진 드로어블 폴백 (빈 위젯 0건 보증)
+      return decodeDrawableResource(context, DEFAULT_BUNDLED_PHOTO_DRAWABLE, 256)
     }
 
     internal fun updateAppWidget(
@@ -119,7 +198,7 @@ class GahwaFamilyWidgetProvider : AppWidgetProvider() {
         if (hasVoice) "목소리 듣기" else "가족 액자 열기",
       )
 
-      val bitmap = decodeSafeThumbnail(photoUri)
+      val bitmap = decodeSafeThumbnail(context, photoUri)
       views.setViewVisibility(R.id.widget_photo, View.VISIBLE)
       if (bitmap != null) {
         views.setImageViewBitmap(R.id.widget_photo, bitmap)

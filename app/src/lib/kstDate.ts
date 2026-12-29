@@ -39,3 +39,11 @@ export function kstClockLabel(now: Date = new Date()): string {
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
   return `${period} ${hour12}:${String(minute).padStart(2, '0')}`;
 }
+
+/** Apple StandBy 야간 숙면 보호 시간대 (KST 23:00 ~ 06:30) */
+export function isKstNightQuietHour(now: Date = new Date()): boolean {
+  const d = kst(now);
+  const hour = d.getUTCHours();
+  const minute = d.getUTCMinutes();
+  return hour >= 23 || hour < 6 || (hour === 6 && minute < 30);
+}

@@ -3,6 +3,8 @@ import {Animated, Easing, Image, LayoutChangeEvent, StyleSheet, useWindowDimensi
 import {Screen} from '../../ui/Screen';
 import {Text20} from '../../ui/Text20';
 import {color, space} from '../../ui/tokens';
+import {StageAButton} from '../../ui/stageA/Primitives';
+import {stageAColors, stageAFonts} from '../../ui/stageA/stageATokens';
 import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {Icon} from '../../ui/assets/icons';
 import {copy} from '../../copy/copy';
@@ -21,17 +23,24 @@ const f = copy.first;
 const INTRO_TITLE = keepTail(f.intro_title, 3);
 const STD = Easing.bezier(0.4, 0, 0.2, 1);
 
-// 첫 화면(v3 Kinfolk 가족 앨범): 위 심볼+워드마크, 소개 제목, 16:9 라운드 웰컴 히어로 아트(사진 위 오버레이 0건),
-// 간결한 한 줄 소개, 아래 고정 영역에 질문과 단일 팔레트 역할 카드 2개.
-// 글자 130%면 히어로 사진을 숨겨 질문·버튼 공간을 확보하고, 150%면 보조 줄을 숨기며,
-// 160%+ 큰 글씨에서 하단이 넘치면 질문·두 버튼을 먼저 보여 주는 전체 스크롤로 전환한다.
+// 첫 화면(v2 Aura Zero-Touch 에디토리얼 가족 사진첩 표지):
+// 위 심볼+워드마크+표지 라벨, 세리프 소개 제목, 16:9 따뜻한 가족 사진 프리뷰(사진 위 오버레이 0건),
+// 하단 고정 영역에 대형 부모님/자녀 카드 + 1탭 오프라인 가족 액자 먼저 둘러보기 동선.
 let firstScreenPlayed = false;
 export const resetFirstScreenMotion = () => {
   firstScreenPlayed = false;
 };
 
 // codeFound: 링크·설치 경로로 번호가 들어왔을 때만 질문 위 띠(시안 FS_link, ease-and-joy A③). 질문은 건너뛰지 않는다(자녀 폰일 수 있음)
-export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | 'child') => void; codeFound?: boolean}) {
+export function RoleSelect({
+  onChoose,
+  onPreviewDemo,
+  codeFound,
+}: {
+  onChoose: (role: 'parent' | 'child') => void;
+  onPreviewDemo?: () => void;
+  codeFound?: boolean;
+}) {
   const {height: winH, fontScale: rawScale} = useWindowDimensions();
   const fontScale = roundScale(rawScale); // N54: Android 130% = 1.2999999523… → 1.3 문턱과 비교하려면 맞춘 값으로
   const insets = useSafeAreaInsets();
@@ -149,6 +158,19 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
         <RoleChoiceButton tone="parent" title={f.parent} sub={f.parent_sub} onPress={() => onChoose('parent')} />
         <RoleChoiceButton tone="child" title={f.child} sub={f.child_sub} onPress={() => onChoose('child')} />
       </View>
+      {onPreviewDemo ? (
+        <StageAButton
+          testID="first-preview-demo-btn"
+          label={f.preview_demo}
+          icon="frame"
+          trailingIcon="chevronRight"
+          variant="sage"
+          minHeight={54}
+          elder
+          onPress={onPreviewDemo}
+          style={styles.previewBtn}
+        />
+      ) : null}
     </>
   );
   const brand = (
@@ -156,12 +178,19 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
       <View testID="brand-symbol-seat" ref={seatRef} collapsable={false} onLayout={onSeatLayout} style={fromSplash && !landed ? styles.seatHidden : null}>
         <BrandSymbol size={40} />
       </View>
-      <Text20 size={28} weight="bold" style={styles.wordmark}>{f.wordmark}</Text20>
+      <View style={styles.brandTextCol}>
+        <Text20 size={28} weight="bold" style={styles.wordmark}>{f.wordmark}</Text20>
+        {showSub ? (
+          <Text20 testID="cover-eyebrow" weight="bold" oneLine style={styles.eyebrow}>
+            {f.cover_eyebrow}
+          </Text20>
+        ) : null}
+      </View>
     </Animated.View>
   );
 
   if (fullScroll) {
-    const intro = <Text20 testID="intro-title" size={24} weight="bold">{INTRO_TITLE}</Text20>;
+    const intro = <Text20 testID="intro-title" size={24} weight="bold" style={styles.introTitle}>{INTRO_TITLE}</Text20>;
     return (
       <Screen scrollEnabled onViewport={askFirst ? fold.onViewport : undefined}>
         {askFirst ? (
@@ -208,19 +237,21 @@ export function RoleSelect({onChoose, codeFound}: {onChoose: (role: 'parent' | '
       </View>
       <View testID="polaroid-area" style={styles.area} onLayout={onArea}>
         {showHero ? (
-          <Animated.View
-            testID="welcome-hero-frame"
-            style={[styles.heroFrame, {opacity: hero, transform: [{translateY: rise(hero, 10)}]}]}>
-            <Image
-              testID="welcome-hero-photo"
-              source={WELCOME_HERO}
-              resizeMode="cover"
-              accessible
-              accessibilityRole="image"
-              accessibilityLabel={f.polaroid_a11y}
-              style={styles.heroImage}
-            />
-          </Animated.View>
+          <View style={styles.heroWrap}>
+            <Animated.View
+              testID="welcome-hero-frame"
+              style={[styles.heroFrame, {opacity: hero, transform: [{translateY: rise(hero, 10)}]}]}>
+              <Image
+                testID="welcome-hero-photo"
+                source={WELCOME_HERO}
+                resizeMode="cover"
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel={f.polaroid_a11y}
+                style={styles.heroImage}
+              />
+            </Animated.View>
+          </View>
         ) : null}
       </View>
     </Screen>
@@ -237,29 +268,36 @@ const styles = StyleSheet.create({
   seatHidden: {opacity: 0},
   after: {gap: 10},
   askBlock: {gap: ASK_GAP},
-  head: {gap: 4},
-  question: {color: color.inkTitle, marginBottom: 8},
+  head: {gap: 8},
+  question: {color: stageAColors.inkPrimary, marginBottom: 8, fontFamily: stageAFonts.serif, letterSpacing: 0.2},
   band: {
     flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, paddingVertical: 10, paddingHorizontal: 14,
     borderRadius: 16, backgroundColor: color.card, borderWidth: 1.5, borderColor: color.action,
   },
-  bandText: {flex: 1, color: color.inkTitle},
+  bandText: {flex: 1, color: stageAColors.inkPrimary},
   choices: {gap: 10},
+  previewBtn: {
+    marginTop: 10,
+    paddingHorizontal: 14,
+  },
   brand: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 0},
-  wordmark: {color: color.inkTitle},
-  intro: {gap: 2},
-  introTitle: {color: color.inkTitle},
-  introSub: {color: color.inkBody},
+  brandTextCol: {gap: 1},
+  wordmark: {color: stageAColors.inkPrimary, fontFamily: stageAFonts.serif},
+  eyebrow: {color: stageAColors.pine, letterSpacing: 0.2},
+  intro: {gap: 4},
+  introTitle: {color: stageAColors.inkPrimary, fontFamily: stageAFonts.serif, letterSpacing: 0.2},
+  introSub: {color: stageAColors.inkMuted, letterSpacing: 0.25},
   area: {flex: 1, minHeight: 0, paddingVertical: 6, justifyContent: 'center', alignItems: 'center'},
+  heroWrap: {width: '100%', alignItems: 'center'},
   heroFrame: {
     width: '100%',
     aspectRatio: 16 / 9,
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: color.paperSoft,
+    backgroundColor: stageAColors.paperSoft,
     borderWidth: 1,
-    borderColor: color.paperEdge,
-    boxShadow: '0px 8px 24px rgba(38, 28, 20, 0.10)',
+    borderColor: stageAColors.border,
+    boxShadow: '0px 8px 24px rgba(31, 28, 24, 0.10)',
   },
   heroImage: {width: '100%', height: '100%'},
 });

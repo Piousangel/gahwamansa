@@ -166,7 +166,8 @@ describe('Stage C Android 네이티브 3대 모듈 · XML · Manifest · MainApp
     expect(audioKt).toContain('CONSONANT_MAX_MHZ = 4_000_000');
     expect(audioKt).toContain('audioManager.isSpeakerphoneOn = enabled');
     expect(audioKt).toContain('android.resource://');
-    expect(audioKt).toContain('setDataSource(reactContext, Uri.parse(uri))');
+    expect(audioKt).toContain('resolveResourceUri(uri, reactContext.packageName)');
+    expect(audioKt).toContain('setDataSource(reactContext, Uri.parse(resolvedUri))');
     expect(audioPkg).toContain('GahwaAudioClarityModule');
   });
 

@@ -14,10 +14,11 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 
 /**
- * 가화만사성 시니어 청력 명료도 오디오 브리지 (Stage B).
+ * 가화만사성 시니어 청력 명료도 오디오 브리지 (Stage B + v2 .staging 패키지 동적 해석).
  * - MediaPlayer PlaybackParams: 피치 1.0f 보존 + 0.85f 또렷 듣기 속도 제어
  * - Android Equalizer: 2kHz~4kHz 자음 명료도 대역 +400 mB (+4dB) 부스트
  * - AudioManager: 스피커폰 강제 출력 토글(수화기 오출력 방지)
+ * - android.resource://com.bumojasik.app/... URI를 reactContext.packageName으로 동적 해석(.staging 호환)
  */
 class GahwaAudioClarityModule(
   private val reactContext: ReactApplicationContext,
@@ -41,6 +42,7 @@ class GahwaAudioClarityModule(
       stopInternal()
       applySpeakerphone(speakerphone)
 
+      val resolvedUri = resolveResourceUri(uri, reactContext.packageName)
       val player = MediaPlayer().apply {
         setAudioAttributes(
           AudioAttributes.Builder()
@@ -48,10 +50,10 @@ class GahwaAudioClarityModule(
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build(),
         )
-        if (uri.startsWith("android.resource://") || uri.startsWith("content://")) {
-          setDataSource(reactContext, Uri.parse(uri))
+        if (resolvedUri.startsWith("android.resource://") || resolvedUri.startsWith("content://")) {
+          setDataSource(reactContext, Uri.parse(resolvedUri))
         } else {
-          setDataSource(uri)
+          setDataSource(resolvedUri)
         }
         prepare()
       }
@@ -181,5 +183,28 @@ class GahwaAudioClarityModule(
     private const val DEFAULT_BOOST_MB: Short = 400 // +4.0 dB
     private const val CONSONANT_MIN_MHZ = 2_000_000 // 2 kHz
     private const val CONSONANT_MAX_MHZ = 4_000_000 // 4 kHz
+    private const val BASE_APP_PACKAGE = "com.bumojasik.app"
+
+    /**
+     * 고정 패키지 URI(android.resource://com.bumojasik.app/raw/...)를
+     * 현재 실행 중인 패키지명(com.bumojasik.app 또는 com.bumojasik.app.staging)으로 안전 해석한다.
+     */
+    internal fun resolveResourceUri(uri: String, currentPackageName: String): String {
+      if (!uri.startsWith("android.resource://") || currentPackageName.isBlank()) {
+        return uri
+      }
+      val rest = uri.removePrefix("android.resource://")
+      val slashIdx = rest.indexOf('/')
+      if (slashIdx <= 0) {
+        return uri
+      }
+      val authority = rest.substring(0, slashIdx)
+      val tail = rest.substring(slashIdx)
+      return if (authority == BASE_APP_PACKAGE || authority.startsWith("$BASE_APP_PACKAGE.")) {
+        "android.resource://$currentPackageName$tail"
+      } else {
+        uri
+      }
+    }
   }
 }

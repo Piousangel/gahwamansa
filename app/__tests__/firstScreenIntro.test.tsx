@@ -12,7 +12,11 @@ afterEach(() => {
   mockFontScale = 1;
 });
 
-const INTRO = ['옛날 사진 보며 추억을 떠올려요', '고르신 답으로 가족과 이야기해요', '사진 속 낱말을 자판으로 써요'];
+const INTRO = [
+  '가족이 보낸 사진과 목소리를 큰 글씨로 펼쳐 봐요',
+  '부모님 목소리로 남긴 이야기를 가족이 함께 간직해요',
+  '매달 큰 글씨 종이 소식지로 한 권씩 엮어 보내요',
+];
 const measure = async (w = 328, h = 300) =>
   act(async () => {
     fireEvent(screen.getByTestId('polaroid-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: w, height: h}}});

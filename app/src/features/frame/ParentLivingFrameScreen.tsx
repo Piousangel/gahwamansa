@@ -20,11 +20,13 @@ import {
   StageAButton,
   StageACard,
   StageADivider,
+  StageAIcon,
   StageAPhoto,
   StageAScreen,
   StageAText,
   StageAWaveform,
 } from '../../ui/stageA/Primitives';
+import {stageAColors, stageARadii} from '../../ui/stageA/stageATokens';
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -33,6 +35,7 @@ export interface ParentLivingFrameProps {
   readonly onOpenVoiceReply?: (entry: LivingFrameEntry) => void;
   readonly onOpenSundayInterview?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onSendWarmHeart?: (entry: LivingFrameEntry, active: boolean) => void;
 }
 
 function formatSec(sec: number): string {
@@ -58,9 +61,9 @@ function extractPhotoUri(source: LivingFrameEntry['photo']): string | null {
 }
 
 /**
- * 부모님 통합 가족 액자 (FAMILY-ARCHIVE-BIBLE.md §1.3 약속 2 · §2.2).
+ * 부모님 통합 가족 액자 (v2 에디토리얼 매거진 + Skylight 1탭 따뜻한 마음 반응).
  * - 앨범 전환 탭 0건, 댓글창 0건, 광고·결제 0건, 사진 위 텍스트 오버레이 0건.
- * - 전 텍스트 >= 20px, 터치 타깃 52~64px, WCAG AAA >= 8.77:1.
+ * - 전 텍스트 >= 20px, 노안 자간(+0.3~0.35px)·행간(1.55~1.6x), 버튼 52~64px, WCAG AAA >= 8.8:1.
  */
 export function ParentLivingFrameScreen({
   entries = STAGE_A_LIVING_FRAME_ENTRIES,
@@ -69,10 +72,12 @@ export function ParentLivingFrameScreen({
   onOpenVoiceReply,
   onOpenSundayInterview,
   onOpenSettings,
+  onSendWarmHeart,
 }: ParentLivingFrameProps) {
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
+  const [heartedIds, setHeartedIds] = useState<Record<string, boolean>>({});
   const playerRef = useRef<VoicePlayer | null>(null);
   const clarityRef = useRef<AudioClarityController | null>(null);
 
@@ -88,10 +93,14 @@ export function ParentLivingFrameScreen({
   }, []);
 
   const entry = safeList[index];
+  const isHearted = Boolean(heartedIds[entry.id]);
   const relationSpec = getRelationQuickReplies(entry.relation);
   const senderSubject = withSubjectParticle(entry.senderName, relationSpec.useFriendlyNameSuffix);
   const thisWeekQuestion = SUNDAY_LIFE_QUESTIONS_52[0];
   const entryPhotoUri = extractPhotoUri(entry.photo);
+  const dateDisplay = entry.relativeTimeLabel
+    ? `${entry.relativeTimeLabel} · ${entry.dateLabel}`
+    : entry.dateLabel;
 
   useEffect(() => {
     syncFamilyWidgetSnapshot({
@@ -115,6 +124,12 @@ export function ParentLivingFrameScreen({
     clarityRef.current?.stop().catch(() => {});
     setPlaying(false);
     setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
+  };
+
+  const handleToggleHeart = () => {
+    const next = !isHearted;
+    setHeartedIds(prev => ({...prev, [entry.id]: next}));
+    onSendWarmHeart?.(entry, next);
   };
 
   const handleTogglePlay = async () => {
@@ -171,15 +186,19 @@ export function ParentLivingFrameScreen({
   return (
     <StageAScreen testID="parent-living-frame" header={header} contentPadding={20} gap={16}>
       <StageADivider />
-      <View style={styles.senderBlock}>
-        <StageAText role="elderLabel" tone="pine" testID="living-frame-sender">
-          {`${entry.senderRoleLabel} ${senderSubject} 보낸 사진`}
-        </StageAText>
-        <StageAText role="elderBody" tone="muted">
-          {entry.dateLabel}
-        </StageAText>
+
+      <View style={styles.senderHeaderRow}>
+        <View style={styles.senderBlock}>
+          <StageAText role="elderLabel" tone="pine" testID="living-frame-sender">
+            {`${entry.senderRoleLabel} ${senderSubject} 보낸 사진`}
+          </StageAText>
+          <StageAText role="elderBody" tone="muted" testID="living-frame-date">
+            {dateDisplay}
+          </StageAText>
+        </View>
       </View>
 
+      {/* 사진 위 텍스트·배지 오버레이 0건 엄수 */}
       <StageAPhoto
         testID="living-frame-photo"
         source={entry.photo}
@@ -193,12 +212,12 @@ export function ParentLivingFrameScreen({
           label="이전 사진"
           icon="chevronLeft"
           variant="paper"
-          minHeight={52}
+          minHeight={54}
           elder
           onPress={handlePrev}
           style={styles.navBtn}
         />
-        <View style={styles.counterWrap}>
+        <View style={styles.counterPill}>
           <StageAText role="elderCounter" tone="walnut" align="center" testID="living-frame-counter">
             {`${index + 1} / ${safeList.length}`}
           </StageAText>
@@ -208,31 +227,62 @@ export function ParentLivingFrameScreen({
           label="다음 사진"
           trailingIcon="chevronRight"
           variant="paper"
-          minHeight={52}
+          minHeight={54}
           elder
           onPress={handleNext}
           style={styles.navBtn}
         />
       </View>
 
-      <StageACard tone="white" padding={18} gap={12}>
+      {/* 에디토리얼 캡션 + 1탭 따뜻한 마음 보내기 (비오버레이 · 색상+아이콘+문구 3중 표기) */}
+      <StageACard tone="white" padding={20} gap={14}>
         <StageAText role="elderCaption" tone="primary" testID="living-frame-caption">
           {entry.caption}
         </StageAText>
+
         {playing ? (
           <View style={styles.playingBox} testID="living-frame-playing">
+            <View style={styles.playingStatusRow}>
+              <StageAIcon name="volume" size={20} color={stageAColors.pine} />
+              <StageAText role="elderLabel" tone="pine">
+                목소리 재생 중 · 아래 버튼으로 멈출 수 있어요
+              </StageAText>
+            </View>
             <StageAWaveform active tone="pine" />
-            <StageAText role="elderBody" tone="pine">
+            <StageAText role="elderBody" tone="primary">
               {entry.voiceTranscript}
             </StageAText>
           </View>
         ) : null}
+
+        <StageADivider />
+
+        <View style={styles.heartBlock}>
+          <StageAButton
+            testID="living-frame-heart-btn"
+            label={isHearted ? '따뜻해요 보냄 · 취소' : '따뜻해요 · 마음 보내기'}
+            icon={isHearted ? 'heartFilled' : 'heart'}
+            variant={isHearted ? 'heartActive' : 'heart'}
+            selected={isHearted}
+            minHeight={58}
+            elder
+            onPress={handleToggleHeart}
+          />
+          {isHearted ? (
+            <View style={styles.heartFeedbackBox} testID="living-frame-heart-feedback">
+              <StageAIcon name="heartFilled" size={20} color={stageAColors.heart} />
+              <StageAText role="elderBody" tone="heart" style={styles.flexOne}>
+                {`${entry.senderName}님께 따뜻한 마음을 전했어요`}
+              </StageAText>
+            </View>
+          ) : null}
+        </View>
       </StageACard>
 
       <View style={styles.ctaStack}>
         <StageAButton
           testID="living-frame-listen-btn"
-          label={playing ? '잠시 멈추기' : `목소리 듣기 (${formatSec(entry.voiceDurationSec)})`}
+          label={playing ? '재생 중 · 잠시 멈추기' : `목소리 듣기 (${formatSec(entry.voiceDurationSec)})`}
           icon={playing ? 'pause' : 'volume'}
           variant="pine"
           minHeight={64}
@@ -252,7 +302,7 @@ export function ParentLivingFrameScreen({
         />
       </View>
 
-      <StageACard tone="sage" padding={18} gap={12} testID="living-frame-sunday-card">
+      <StageACard tone="sage" padding={20} gap={14} testID="living-frame-sunday-card">
         <StageAText role="elderLabel" tone="pine">
           이번 주 일요일 이야기
         </StageAText>
@@ -267,7 +317,7 @@ export function ParentLivingFrameScreen({
           label="일요일 이야기 남기기"
           icon="book"
           variant="pine"
-          minHeight={56}
+          minHeight={58}
           elder
           onPress={() => onOpenSundayInterview?.()}
         />
@@ -293,7 +343,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   topBtn: {paddingHorizontal: 14},
-  senderBlock: {gap: 2},
+  senderHeaderRow: {gap: 4},
+  senderBlock: {gap: 4},
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -301,7 +352,42 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   navBtn: {flex: 1, paddingHorizontal: 10},
-  counterWrap: {minWidth: 56, alignItems: 'center', justifyContent: 'center'},
-  playingBox: {gap: 10, paddingTop: 4},
+  counterPill: {
+    minWidth: 70,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderRadius: stageARadii.pill,
+    borderWidth: 1.5,
+    borderColor: stageAColors.borderStrong,
+    backgroundColor: stageAColors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playingBox: {
+    gap: 10,
+    padding: 14,
+    borderRadius: stageARadii.pill,
+    borderWidth: 1.5,
+    borderColor: stageAColors.sageBorder,
+    backgroundColor: stageAColors.sage,
+  },
+  playingStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  heartBlock: {gap: 10},
+  heartFeedbackBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: stageARadii.pill,
+    borderWidth: 1.5,
+    borderColor: stageAColors.heartBorder,
+    backgroundColor: stageAColors.heartSoft,
+  },
+  flexOne: {flex: 1},
   ctaStack: {gap: 12},
 });
