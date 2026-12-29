@@ -154,12 +154,12 @@ test('변이 1: copy.ko.json 사본 드리프트를 즉시 FAIL로 탐지한다'
 
 test('변이 2: remote-checks.sql 마이그레이션 번호 드리프트를 즉시 FAIL로 탐지한다', () => {
   withTempFixture((dir) => {
-    fs.writeFileSync(path.join(dir, 'supabase/migrations/20261116000099_future_drift.sql'), '-- drift\n');
+    fs.writeFileSync(path.join(dir, 'supabase/migrations/99991231000099_future_drift.sql'), '-- drift\n');
     const report = runPreflight({ rootDir: dir, target: 'check' });
     assert.equal(report.exitCode, 1);
     const c = report.checks.find((x) => x.id === 'remote_checks_sync');
     assert.equal(c.status, 'fail');
-    assert.match(c.summary, /20261116000099/);
+    assert.match(c.summary, /99991231000099/);
   });
 });
 

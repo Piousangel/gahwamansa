@@ -1,7 +1,9 @@
-import React from 'react';
-import {Platform} from 'react-native';
+import React, {useEffect} from 'react';
+import {AppState, Platform} from 'react-native';
 import {createNativeStackNavigator, type NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {LivingFrameEntry} from '../data/stageADemoData';
+import {consumeWidgetOpenTarget} from '../native/familyWidget';
+import {navRef} from '../navigation/navRef';
 import {ConnectScreen} from '../features/link/ConnectScreen';
 import {ConsentScreen} from '../features/link/ConsentScreen';
 import {ParentLivingFrameScreen} from '../features/frame/ParentLivingFrameScreen';
@@ -93,10 +95,43 @@ function SundayArchiveRoute({navigation}: NativeStackScreenProps<ParentParams, '
 export function ParentStack({
   initialRouteName = 'Connect',
   prefill,
+  onWidgetOpenLivingFrame,
 }: {
   initialRouteName?: keyof ParentParams;
   prefill?: Prefill;
+  onWidgetOpenLivingFrame?: () => void;
 }) {
+  useEffect(() => {
+    let active = true;
+    const consumeTarget = () => {
+      consumeWidgetOpenTarget()
+        .then(target => {
+          if (!active || target !== 'living_frame') {
+            return;
+          }
+          if (onWidgetOpenLivingFrame) {
+            onWidgetOpenLivingFrame();
+            return;
+          }
+          if (navRef.isReady()) {
+            navRef.navigate('LivingFrame' as never);
+          }
+        })
+        .catch(() => {});
+    };
+
+    consumeTarget();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        consumeTarget();
+      }
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [onWidgetOpenLivingFrame]);
+
   return (
     <Stack.Navigator initialRouteName={initialRouteName} screenOptions={stackScreenOptions(Platform.OS)}>
       <Stack.Screen name="Connect" component={ConnectScreen} initialParams={prefill ? {prefill} : undefined} />

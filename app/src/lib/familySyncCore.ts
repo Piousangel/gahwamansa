@@ -150,8 +150,26 @@ export interface SupabaseTableQuery<T = Record<string, unknown>> {
 
 export interface SupabaseClientLike {
   from<T = Record<string, unknown>>(
-    table: 'family_letters' | 'sunday_interviews' | 'family_members' | 'presence_events',
+    table: 'family_archive_letters' | 'sunday_interviews' | 'family_members' | 'presence_events',
   ): SupabaseTableQuery<T>;
+}
+
+/**
+ * SQL snake_case(family_members) -> 앱 camelCase(FamilyMemberRecord) 명시 매퍼 (Red-Team M-3).
+ */
+export function mapFamilyMemberRow(
+  row: Record<string, unknown>,
+  fallbackFamilyId: string,
+): FamilyMemberRecord {
+  return {
+    id: String(row.id ?? ''),
+    familyId: String(row.family_id ?? row.familyId ?? fallbackFamilyId),
+    name: String(row.display_name ?? row.name ?? ''),
+    roleLabel: String(row.role_label ?? row.roleLabel ?? ''),
+    statusText: String(row.status_text ?? row.statusText ?? '함께 마음을 모으고 있어요'),
+    sentCountThisWeek: Number(row.sent_count_this_week ?? row.sentCountThisWeek ?? 0),
+    isNextTurn: Boolean(row.is_next_turn ?? row.isNextTurn ?? false),
+  };
 }
 
 export interface SendFamilyLetterSyncInput {
@@ -480,17 +498,18 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
 
     if (entry.kind === 'family_letter') {
       const input = entry.payload as unknown as SendFamilyLetterSyncInput;
-      const res = await client.from<FamilyLetterRecord>('family_letters').upsert(
+      const res = await client.from<FamilyLetterRecord>('family_archive_letters').upsert(
         {
           idempotency_key: input.idempotencyKey,
           family_id: input.familyId,
           sender_name: input.senderName,
-          sender_role: input.senderRoleLabel,
+          sender_relation: input.senderRoleLabel,
           caption: input.caption,
           has_voice: input.hasVoice,
           voice_duration_sec: input.voiceDurationSec ?? null,
+          photo_path: input.localPhotoUri ?? null,
         },
-        {onConflict: 'idempotency_key'},
+        {onConflict: 'family_id,idempotency_key'},
       );
       if (res.error) {
         throw res.error;
@@ -513,7 +532,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
           edited_transcript: input.rawTranscript,
           reviewed_by_child: false,
         },
-        {onConflict: 'idempotency_key'},
+        {onConflict: 'family_id,idempotency_key'},
       );
       if (res.error) {
         throw res.error;
@@ -669,11 +688,11 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         if (!options.client) {
           throw new Error('Supabase mode requires an injected SupabaseClientLike instance');
         }
-        const res = await options.client.from<FamilyMemberRecord>('family_members').select('*');
+        const res = await options.client.from<Record<string, unknown>>('family_members').select('*');
         if (res.error) {
           throw res.error;
         }
-        return res.data ?? [];
+        return (res.data ?? []).map(row => mapFamilyMemberRow(row, familyId));
       }
       return [...members];
     },

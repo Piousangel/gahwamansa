@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.media.audiofx.Equalizer
+import android.net.Uri
 import android.os.Build
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -47,7 +48,11 @@ class GahwaAudioClarityModule(
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build(),
         )
-        setDataSource(uri)
+        if (uri.startsWith("android.resource://") || uri.startsWith("content://")) {
+          setDataSource(reactContext, Uri.parse(uri))
+        } else {
+          setDataSource(uri)
+        }
         prepare()
       }
 

@@ -1,7 +1,8 @@
 import {SWITCH_COLORS} from '../../ui/ds/switchColors';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Switch, useWindowDimensions, View, type LayoutChangeEvent} from 'react-native';
+import {Platform, Pressable, StyleSheet, Switch, useWindowDimensions, View, type LayoutChangeEvent} from 'react-native';
 import {prefs} from '../../lib/prefs';
+import {openAndroidDreamFrameSettings, requestPinFamilyWidget} from '../../native/familyWidget';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {ParentParams} from '../../app/ParentStack';
@@ -198,6 +199,36 @@ export function ParentSettings() {
     // 알림 행(AU-04 뒤 법률 규칙 ③): 연결된 어르신만. 켬/끔 = set_push_enabled. 읽기 전에는 그리지 않아 단위에서 뺀다(빈 칸·간격 없음)
     ...(linked ? [{key: 'notify', node: <NotifyRows onShown={setNotifyShown} />, hidden: !notifyShown}] : []),
     {key: 'sfx', node: <SfxRow />},
+    ...(Platform.OS === 'android'
+      ? [
+          {
+            key: 'widget-pin',
+            node: (
+              <SettingsRow
+                testID="settings-row-pin-widget"
+                title="홈 화면 4×2 가족 액자 추가"
+                sub="홈 화면에서 최신 가족 사진과 목소리를 바로 엽니다"
+                onPress={() => {
+                  requestPinFamilyWidget().catch(() => {});
+                }}
+              />
+            ),
+          },
+          {
+            key: 'dream-frame',
+            node: (
+              <SettingsRow
+                testID="settings-row-dream-frame"
+                title="충전 중 탁상 액자 켜기"
+                sub="충전기에 올려두면 가족 사진 액자가 켜집니다"
+                onPress={() => {
+                  openAndroidDreamFrameSettings().catch(() => {});
+                }}
+              />
+            ),
+          },
+        ]
+      : []),
     {key: 'group-app', node: <SettingsGroup title={t.group_app} />, glue: true},
     // 앱 정보 한 목록(법률 in-app-notices §3, AP-06): 약관·방침(앱 안 웹)·오픈소스·AI·병원 아님·사업자·문의하기. 화면 아래쪽이라 한 단위
     {

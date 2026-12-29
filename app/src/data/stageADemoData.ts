@@ -55,6 +55,8 @@ export const STAGE_A_PHOTOS = {
   monthlyPaperMagazineSpread: require('../assets/stage-a/monthly-paper-magazine-spread.jpg') as ImageSourcePropType,
 } as const;
 
+export const STAGE_A_DEMO_VOICE_URI = 'android.resource://com.bumojasik.app/raw/gahwa_demo_voice';
+
 export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
   {
     id: 'frame-1',
@@ -65,6 +67,7 @@ export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
     caption: '은행나무 공원에서 할아버지와 서준이가 낙엽을 주웠어요',
     voiceTranscript: '엄마, 주말에 공원 다녀왔어요. 서준이가 노란 은행잎을 주워서 할머니 드린다고 주머니에 넣었어요.',
     voiceDurationSec: 18,
+    voiceUri: STAGE_A_DEMO_VOICE_URI,
     thumbLabel: '오늘 · 공원',
     photo: STAGE_A_PHOTOS.ginkgoPark,
     photoAlt: '가을 은행나무 공원에서 조부모와 손자가 함께 걷는 가족 사진',
@@ -78,6 +81,7 @@ export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
     caption: '어머니께서 담아 주신 김치로 된장찌개 끓여 점심 먹었습니다',
     voiceTranscript: '어머니, 보내 주신 배추김치가 딱 알맞게 익어서 오늘 점심에 맛있게 먹었습니다. 환절기 감기 조심하세요.',
     voiceDurationSec: 16,
+    voiceUri: STAGE_A_DEMO_VOICE_URI,
     thumbLabel: '어제 · 점심',
     photo: STAGE_A_PHOTOS.homemadeLunch,
     photoAlt: '된장찌개와 반찬이 정갈하게 차려진 집밥 점심 식탁 사진',
@@ -91,6 +95,7 @@ export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
     caption: '엄마랑 귤 까먹으면서 할머니 생각했어요',
     voiceTranscript: '할머니, 저 서준이에요. 귤이 아주 달아요. 다음 주에 놀러 가서 같이 까먹어요.',
     voiceDurationSec: 12,
+    voiceUri: STAGE_A_DEMO_VOICE_URI,
     thumbLabel: '금요일 · 귤',
     photo: STAGE_A_PHOTOS.motherDaughterTangerines,
     photoAlt: '따뜻한 실내에서 가족이 귤을 나누며 미소 짓는 사진',
