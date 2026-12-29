@@ -3,8 +3,8 @@
     android:id="@+id/dream_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#191613"
-    android:padding="24dp">
+    android:background="#000000"
+    android:padding="22dp">
 
     <LinearLayout
         android:id="@+id/dream_shift_content"
@@ -13,74 +13,95 @@
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/dream_sender"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="14dp">
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="야간 액자 · 가화만사성"
+            android:textColor="#DE9A78"
+            android:textSize="20sp"
+            android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/dream_sender"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="가화만사성 가족 액자"
-                android:textColor="#FAF7F2"
-                android:textSize="22sp"
-                android:textStyle="bold" />
+        <TextView
+            android:id="@+id/dream_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:text="오후 11:20"
+            android:textColor="#E89872"
+            android:textSize="64sp"
+            android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/dream_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="오전 9:12"
-                android:textColor="#E5DDD0"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-        </LinearLayout>
+        <TextView
+            android:id="@+id/dream_date"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="14dp"
+            android:gravity="center"
+            android:text="12월 29일 화요일 · 큰딸 수진"
+            android:textColor="#DE9A78"
+            android:textSize="20sp" />
 
         <ImageView
             android:id="@+id/dream_photo"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="#24201B"
+            android:background="#120B07"
             android:contentDescription="가족 사진"
             android:scaleType="centerCrop"
             android:src="@drawable/widget_photo_placeholder" />
 
         <TextView
-            android:id="@+id/dream_date"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="오늘 가족 액자"
-            android:textColor="#E5DDD0"
-            android:textSize="20sp" />
-
-        <TextView
             android:id="@+id/dream_caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:maxLines="3"
-            android:text="가족 사진을 기다리고 있어요"
-            android:textColor="#FAF7F2"
-            android:textSize="23sp"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="엄마, 민준이랑 귤 까먹던 오후가 참 따뜻했어요"
+            android:textColor="#F0D5C2"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/dream_voice_hint"
-            android:layout_width="match_parent"
+        <LinearLayout
+            android:id="@+id/dream_voice_capsule"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="화면을 누르면 가족 액자가 열려요"
-            android:textColor="#E5DDD0"
-            android:textSize="20sp" />
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_dream_clarity_capsule"
+            android:gravity="center"
+            android:minHeight="58dp"
+            android:orientation="horizontal"
+            android:paddingLeft="24dp"
+            android:paddingTop="12dp"
+            android:paddingRight="24dp"
+            android:paddingBottom="12dp">
+
+            <ImageView
+                android:id="@+id/dream_voice_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginEnd="10dp"
+                android:contentDescription="또렷 듣기 상태"
+                android:src="@drawable/ic_dream_clarity_ear" />
+
+            <TextView
+                android:id="@+id/dream_voice_hint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="0.85x 또렷 듣기 · 켜짐"
+                android:textColor="#F5B896"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+        </LinearLayout>
 
     </LinearLayout>
 

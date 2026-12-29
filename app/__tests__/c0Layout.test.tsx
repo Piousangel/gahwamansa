@@ -23,7 +23,7 @@ const EXIT = '부모님은 로그인하지 않아요\u00A0· 처음으로';
 async function openC0(w: number, h: number, fontScale = 1) {
   jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({width: w, height: h, scale: 2.625, fontScale});
   render(<AppRoot api={createFakeApi()} />);
-  await press(/자녀 휴대폰이에요/);
+  await press(/자녀로 시작/);
   await waitFor(() => screen.getByTestId('legal-child'));
 }
 
@@ -70,7 +70,7 @@ test('P-13: 부모님 출구는 제목 바로 다음(안내·약관보다 앞), 
   expect(StyleSheet.flatten(exit.props.style).minHeight).toBeGreaterThanOrEqual(64);
   expect(StyleSheet.flatten(within(exit).getByText(EXIT).props.style).fontSize).toBeGreaterThanOrEqual(20);
   await act(async () => fireEvent.press(exit));
-  await waitFor(() => screen.getByText(/쓰실 분을 골라 주세요/));
+  await waitFor(() => screen.getByText(/어르신으로 시작/));
 });
 
 test('\'이런 앱이에요\' 카드는 키 760 이상에서만, 심볼·카드는 글자 150% 이상이면 숨김', async () => {

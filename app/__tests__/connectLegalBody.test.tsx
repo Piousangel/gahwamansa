@@ -17,7 +17,7 @@ jest.mock('../src/shared/legalLinks', () => {
 test('0단계(411×914 100%): 오프라인 Banner·확인 중 한 줄은 본문(하단 고정 아님)', async () => {
   jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({width: 411, height: 914, scale: 2.6, fontScale: 1});
   render(<AppRoot api={createFakeApi()} />);
-  await press(/부모님 휴대폰이에요/);
+  await press(/어르신으로 시작/);
   await waitFor(() => screen.getByTestId('legal-offline'));
   const dock = screen.getByTestId('screen-dock');
   expect(within(dock).queryByTestId('legal-offline')).toBeNull();

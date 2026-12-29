@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Handler
@@ -29,10 +30,11 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * 가화만사성 Android DreamService 충전 탁상 액자 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 1).
- * - SharedPreferences(gahwa_family_widget_prefs)에서 최신 가족 사진 스냅샷을 읽어 표시한다.
+ * 가화만사성 Android DreamService 야간 True Black OLED 탁상 액자 (Gate 0 Option A3 정합).
+ * - #000000 True Black OLED + #E89872 64sp 초대형 시계 + #F0D5C2 큰글씨 자막.
+ * - 릴리스 번들 드로어블(src_assets_hybrid_* / src_assets_stagea_*) + inScaled = false OOM 방지 + 기본 사진 폴백.
  * - 60초 주기 OLED 번인 방지 미세 픽셀 시프트(±6dp).
- * - 배터리 온도 >= 39.0°C (EXTRA_TEMPERATURE >= 390) 과열 보호 및 야간 23:00~06:30 자동 저휘도/소등 가드.
+ * - 배터리 온도 >= 39.0°C (EXTRA_TEMPERATURE >= 390) 과열 보호 및 야간 23:00~06:30 자동 저휘도 가드.
  * - 화면 1탭 시 가화만사성 가족 액자 화면으로 즉시 이동한다.
  */
 class GahwaDreamService : DreamService() {
@@ -100,6 +102,11 @@ class GahwaDreamService : DreamService() {
     voiceHintView = findViewById(R.id.dream_voice_hint)
     photoView = findViewById(R.id.dream_photo)
 
+    // Gate 0 Option A3 True Black OLED 정합 강제
+    rootContainer?.setBackgroundColor(Color.parseColor(OLED_TRUE_BLACK))
+    clockView?.setTextColor(Color.parseColor(OLED_AMBER_CLOCK))
+    clockView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, OLED_CLOCK_SP)
+
     bindLatestSnapshot()
     updateClockAndNightGuard()
 
@@ -143,19 +150,22 @@ class GahwaDreamService : DreamService() {
 
   private fun bindLatestSnapshot() {
     val prefs = getSharedPreferences(GahwaFamilyWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-    val sender = prefs.getString(GahwaFamilyWidgetProvider.KEY_SENDER, "가화만사성 가족 액자") ?: "가화만사성 가족 액자"
-    val caption = prefs.getString(GahwaFamilyWidgetProvider.KEY_CAPTION, "가족 사진을 기다리고 있어요") ?: "가족 사진을 기다리고 있어요"
+    val sender = prefs.getString(GahwaFamilyWidgetProvider.KEY_SENDER, "야간 액자 · 가화만사성") ?: "야간 액자 · 가화만사성"
+    val caption =
+      prefs.getString(GahwaFamilyWidgetProvider.KEY_CAPTION, "엄마, 민준이랑 귤 까먹던 오후가 참 따뜻했어요")
+        ?: "엄마, 민준이랑 귤 까먹던 오후가 참 따뜻했어요"
     val date = prefs.getString(GahwaFamilyWidgetProvider.KEY_DATE, "오늘 가족 액자") ?: "오늘 가족 액자"
-    val hasVoice = prefs.getBoolean(GahwaFamilyWidgetProvider.KEY_HAS_VOICE, false)
+    val hasVoice = prefs.getBoolean(GahwaFamilyWidgetProvider.KEY_HAS_VOICE, true)
     val photoUri = prefs.getString(GahwaFamilyWidgetProvider.KEY_PHOTO_URI, null)
 
     senderView?.text = sender
     captionView?.text = caption
     dateView?.text = date
-    voiceHintView?.text = if (hasVoice) "화면을 누르면 큰 목소리로 들을 수 있어요" else "화면을 누르면 가족 액자가 열려요"
+    voiceHintView?.text =
+      if (hasVoice) "0.85x 또렷 듣기 · 켜짐" else "0.85x 또렷 듣기 · 꺼짐"
     photoView?.setImageResource(R.drawable.widget_photo_placeholder)
 
-    if (!photoUri.isNullOrBlank() && !decodeExecutor.isShutdown) {
+    if (!decodeExecutor.isShutdown) {
       decodeExecutor.execute {
         val bitmap = decodeSafeBitmap(photoUri)
         if (bitmap != null) {
@@ -194,7 +204,7 @@ class GahwaDreamService : DreamService() {
       lp.screenBrightness = if (dim) NIGHT_DIM_BRIGHTNESS else DAY_FRAME_BRIGHTNESS
       window?.attributes = lp
     }
-    shiftContent?.alpha = if (dim) 0.28f else 1.0f
+    shiftContent?.alpha = if (dim) 0.45f else 1.0f
   }
 
   private fun openLivingFrame() {
@@ -211,24 +221,80 @@ class GahwaDreamService : DreamService() {
     return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics)
   }
 
-  private fun decodeSafeBitmap(photoUri: String?): Bitmap? {
-    if (photoUri.isNullOrBlank()) return null
-    val path = if (photoUri.startsWith("file://")) Uri.parse(photoUri).path else photoUri
-    if (path.isNullOrBlank()) return null
-    val file = File(path)
-    if (!file.exists() || !file.isFile) return null
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.absolutePath, bounds)
+  private fun extractDrawableName(photoUri: String): String? {
+    val trimmed = photoUri.trim()
+    if (trimmed.startsWith("src_assets_hybrid_") || trimmed.startsWith("src_assets_stagea_")) {
+      return trimmed.substringBefore(".")
+    }
+    val normalized = trimmed.substringAfterLast('/').substringBefore('?').substringBefore('.')
+    if (normalized.startsWith("src_assets_hybrid_") || normalized.startsWith("src_assets_stagea_")) {
+      return normalized
+    }
+    return null
+  }
+
+  private fun decodeBundledDrawable(drawableName: String): Bitmap? {
+    val resId = resources.getIdentifier(drawableName, "drawable", packageName)
+    if (resId == 0) return null
+    val bounds = BitmapFactory.Options().apply {
+      inJustDecodeBounds = true
+      inScaled = false
+    }
+    BitmapFactory.decodeResource(resources, resId, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
     while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) {
       sample *= 2
     }
+    val decodeOpts = BitmapFactory.Options().apply {
+      inSampleSize = sample
+      inScaled = false
+    }
     return try {
-      BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+      BitmapFactory.decodeResource(resources, resId, decodeOpts)
     } catch (_: Exception) {
       null
     }
+  }
+
+  private fun decodeSafeBitmap(photoUri: String?): Bitmap? {
+    if (!photoUri.isNullOrBlank()) {
+      val drawableName = extractDrawableName(photoUri)
+      if (drawableName != null) {
+        decodeBundledDrawable(drawableName)?.let { return it }
+      }
+      val path = if (photoUri.startsWith("file://")) Uri.parse(photoUri).path else photoUri
+      if (!path.isNullOrBlank()) {
+        val file = File(path)
+        if (file.exists() && file.isFile) {
+          val bounds = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+            inScaled = false
+          }
+          BitmapFactory.decodeFile(file.absolutePath, bounds)
+          if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+            var sample = 1
+            while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) {
+              sample *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply {
+              inSampleSize = sample
+              inScaled = false
+            }
+            try {
+              BitmapFactory.decodeFile(file.absolutePath, decodeOpts)?.let { return it }
+            } catch (_: Exception) {
+              // 기본 사진 폴백 진행
+            }
+          }
+        }
+      }
+    }
+
+    for (fallbackDrawable in DEFAULT_BUNDLED_DRAWABLES) {
+      decodeBundledDrawable(fallbackDrawable)?.let { return it }
+    }
+    return null
   }
 
   companion object {
@@ -236,5 +302,13 @@ class GahwaDreamService : DreamService() {
     private const val OVERHEAT_THRESHOLD_TENTHS = 390 // 39.0°C
     private const val NIGHT_DIM_BRIGHTNESS = 0.04f
     private const val DAY_FRAME_BRIGHTNESS = 0.55f
+    private const val OLED_TRUE_BLACK = "#000000"
+    private const val OLED_AMBER_CLOCK = "#E89872"
+    private const val OLED_CLOCK_SP = 64f
+    private val DEFAULT_BUNDLED_DRAWABLES = arrayOf(
+      "src_assets_hybrid_phototangerinefilm",
+      "src_assets_hybrid_photoseochonfilm",
+      "src_assets_stagea_ginkgopark",
+    )
   }
 }

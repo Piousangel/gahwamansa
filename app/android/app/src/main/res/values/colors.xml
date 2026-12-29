@@ -1,4 +1,6 @@
 <resources>
-    <!-- 디자인 토큰 color.paper 와 같은 값(app/src/ui/tokens.ts) -->
-    <color name="paper">#F6F3EE</color>
+    <!-- 디자인 토큰 코튼 한지(cottonHanji) 와 같은 값 -->
+    <color name="paper">#F5EFE6</color>
+    <!-- 하이브리드 Gate 0 에스프레소 린넨 매화 적응형 앱 아이콘 배경 -->
+    <color name="ic_launcher_background">#231D19</color>
 </resources>

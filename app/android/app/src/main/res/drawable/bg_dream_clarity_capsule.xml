@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 가화만사성 야간 OLED 0.85x 또렷 듣기 3중 표기 캡슐 배경 (Gate 0 Option A3 정합) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#26170F" />
+    <corners android:radius="999dp" />
+</shape>

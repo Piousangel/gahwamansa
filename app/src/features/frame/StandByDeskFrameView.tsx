@@ -1,6 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
+import {NightMoon} from '../../components/icons/HybridEditorialIcons';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {kstClockLabel} from '../../lib/kstDate';
 import {
@@ -13,14 +19,12 @@ import {
   releaseStageAVoice,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
-  StageAButton,
-  StageACard,
-  StageAPhoto,
-  StageAScreen,
-  StageAText,
-  StageAWaveform,
-} from '../../ui/stageA/Primitives';
+  HybridCapsule,
+  HybridPhotoMat,
+  HybridText,
+} from '../../ui/hybrid/HybridPrimitives';
 
 export interface StandByDeskFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -31,21 +35,30 @@ export interface StandByDeskFrameProps {
   readonly onExitStandBy?: () => void;
 }
 
+function splitMeridiem(clockText: string): {meridiem: string; digits: string} {
+  const trimmed = clockText.trim();
+  const match = trimmed.match(/^(오전|오후)\s+(.+)$/);
+  if (match) {
+    return {meridiem: match[1], digits: match[2]};
+  }
+  return {meridiem: '', digits: trimmed};
+}
+
 /**
- * 충전 중 탁상 액자 + 시니어 청력 모드 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 1).
- * - 대기 시 하단 컨트롤 숨김(OLED 번인 방지), 1탭 시 60~64px 청력 컨트롤 표시.
- * - 0.85x 또렷 듣기 · 23px 명조 자막(>= 15:1) · 밤 11시~아침 6시 반 자동 어두워짐.
+ * 야간 탁상 액자 — Gate 0 Option A3 True Black OLED 1:1 실코드 이식.
  */
 export function StandByDeskFrameView({
   entries = STAGE_A_LIVING_FRAME_ENTRIES,
-  initialIndex = 0,
+  initialIndex = 1,
   initialControlsOpen = true,
   initialSlowClear = true,
   clockLabel,
   onExitStandBy,
 }: StandByDeskFrameProps) {
+  const {height: winH} = useWindowDimensions();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
-  const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
+  const clampedInit = Math.max(0, Math.min(safeList.length - 1, initialIndex));
+  const [index, setIndex] = useState(clampedInit);
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
   const [slowClear, setSlowClear] = useState(initialSlowClear);
   const [playing, setPlaying] = useState(true);
@@ -80,6 +93,8 @@ export function StandByDeskFrameView({
   }, [clockLabel]);
 
   const entry = safeList[index];
+  const {meridiem, digits} = splitMeridiem(liveClock);
+  const viewportH = winH > 0 ? winH : 844;
 
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
@@ -125,160 +140,193 @@ export function StandByDeskFrameView({
     }
   };
 
-  const header = (
-    <View style={styles.topBar}>
-      <StageAButton
-        testID="standby-exit-btn"
-        label="일반 화면"
-        icon="chevronLeft"
-        variant="darkOutline"
-        minHeight={52}
-        elder
-        onPress={onExitStandBy}
-        style={styles.exitBtn}
-      />
-      <View style={styles.clockWrap}>
-        <StageAText role="elderCounter" tone="onDark" testID="standby-clock">
-          {liveClock}
-        </StageAText>
-      </View>
-    </View>
-  );
-
   return (
-    <StageAScreen testID="parent-standby-frame" dark header={header} contentPadding={20} gap={16}>
-      <View style={styles.metaRow}>
-        <StageAText role="elderBody" tone="onDarkMuted">
-          {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName}`}
-        </StageAText>
-      </View>
-
-      <StageAPhoto
-        testID="standby-photo"
-        source={entry.photo}
-        aspectRatio={4 / 3}
-        dark
-        accessibilityLabel={entry.photoAlt}
-      />
-
-      <View style={styles.navRow}>
-        <StageAButton
-          testID="standby-prev"
-          label="이전"
-          icon="chevronLeft"
-          variant="darkOutline"
-          minHeight={52}
-          elder
-          onPress={handlePrev}
-          style={styles.navBtn}
-        />
-        <View style={styles.counterWrap}>
-          <StageAText role="elderCounter" tone="onDark" align="center">
-            {`${index + 1} / ${safeList.length}`}
-          </StageAText>
-        </View>
-        <StageAButton
-          testID="standby-next"
-          label="다음"
-          trailingIcon="chevronRight"
-          variant="darkOutline"
-          minHeight={52}
-          elder
-          onPress={handleNext}
-          style={styles.navBtn}
-        />
-      </View>
-
-      {controlsOpen ? (
-        <StageACard tone="dark" padding={18} gap={14} testID="standby-hearing-panel">
-          <View style={styles.hearingMetaRow}>
-            <StageAText role="elderLabel" tone="onDark">
-              큰글씨 자막과 함께 듣기
-            </StageAText>
+    <ScrollView
+      testID="parent-standby-frame"
+      style={styles.root}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}>
+      <View style={[styles.firstFold, {minHeight: viewportH}]}>
+        <View style={styles.topSection}>
+          <View style={styles.topBar}>
+            <HybridCapsule
+              testID="standby-exit-btn"
+              variant="oledGhost"
+              icon="back"
+              iconSize={22}
+              label="일반 화면"
+              onPress={onExitStandBy}
+            />
+            <View style={styles.modeTag}>
+              <NightMoon size={21} color={hybridColors.oledAmber} accentColor={hybridColors.oledAmberMeta} />
+              <HybridText variant="a3ModeTag">야간 액자</HybridText>
+            </View>
           </View>
 
-          <StageAText role="elderSubtitle" tone="onDark" testID="standby-subtitle">
-            {entry.voiceTranscript}
-          </StageAText>
+          <View style={styles.clockWrap}>
+            <View style={styles.clockLine} accessible accessibilityLabel={liveClock}>
+              {meridiem ? <HybridText variant="a3Meridiem">{meridiem}</HybridText> : null}
+              <HybridText testID="standby-clock" variant="a3Clock">
+                {meridiem ? digits : liveClock}
+              </HybridText>
+            </View>
+            <HybridText variant="a3Date" style={styles.dateGap}>
+              {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName}`}
+            </HybridText>
+          </View>
 
-          <StageAWaveform active={playing} tone="dark" />
+          <HybridPhotoMat
+            testID="standby-photo"
+            source={entry.photo}
+            height={318}
+            radius={hybridRadii.oledPhoto}
+            objectPosition="center 54%"
+            nightDim
+            accessibilityLabel={entry.photoAlt}
+            style={styles.photoGap}
+          />
 
-          <View style={styles.controlsStack}>
-            <StageAButton
+          {controlsOpen ? (
+            <View testID="standby-hearing-panel" style={styles.subtitleWrap}>
+              <HybridText testID="standby-subtitle" variant="a3Subtitle">
+                {entry.voiceTranscript}
+              </HybridText>
+            </View>
+          ) : (
+            <View testID="standby-idle-card" style={styles.idleWrap}>
+              <HybridText variant="a3Subtitle">충전 중 탁상 액자 대기 상태예요</HybridText>
+              <HybridCapsule
+                testID="standby-reveal-btn"
+                variant="oled"
+                icon="ear"
+                label="눌러서 소리·자막 열기"
+                onPress={() => setControlsOpen(true)}
+              />
+            </View>
+          )}
+        </View>
+
+        <View style={styles.bottomSection}>
+          {controlsOpen ? (
+            <HybridCapsule
               testID="standby-slow-toggle"
-              label={slowClear ? '0.85x 또렷 듣기 켜짐' : '0.85x 또렷 듣기 꺼짐'}
-              icon="volume"
-              variant="darkOutline"
+              variant={slowClear ? 'oled' : 'oledMuted'}
+              icon="ear"
               selected={slowClear}
-              minHeight={60}
-              elder
+              label={slowClear ? '0.85x 또렷 듣기 · 켜짐' : '1.0x 보통 속도 · 꺼짐'}
               onPress={handleToggleSlow}
             />
-            <StageAButton
-              testID="standby-play-btn"
-              label={playing ? '목소리 잠시 멈추기' : '목소리 다시 듣기'}
-              icon={playing ? 'pause' : 'volume'}
-              variant="darkPine"
-              minHeight={64}
-              elder
-              onPress={() => {
-                handleTogglePlay().catch(() => {});
-              }}
-            />
-            <StageAButton
-              testID="standby-hide-controls"
-              label="대기 화면으로 숨기기"
-              variant="darkOutline"
-              minHeight={52}
-              elder
-              onPress={() => setControlsOpen(false)}
-            />
-          </View>
-        </StageACard>
-      ) : (
-        <StageACard tone="dark" padding={18} gap={12} testID="standby-idle-card">
-          <StageAText role="elderCaption" tone="onDark">
-            충전 중 탁상 액자 대기 상태예요
-          </StageAText>
-          <StageAButton
-            testID="standby-reveal-btn"
-            label="눌러서 소리·자막 열기"
-            variant="darkOutline"
-            minHeight={60}
-            elder
-            onPress={() => setControlsOpen(true)}
-          />
-        </StageACard>
-      )}
-
-      <View style={styles.safetyFooter} testID="standby-thermal-status">
-        <StageAText role="elderBody" tone="onDarkMuted" align="center">
-          밤 11시부터 아침 6시 반까지는 화면이 자동으로 어두워져요
-        </StageAText>
+          ) : null}
+          <HybridText testID="standby-thermal-status" variant="a3Bedside">
+            밤 11시부터 아침 6시 반까지 눈부심을 부드럽게 낮춥니다
+          </HybridText>
+        </View>
       </View>
-    </StageAScreen>
+
+      <View style={styles.belowFold}>
+        <HybridCapsule
+          testID="standby-play-btn"
+          variant="oled"
+          icon={playing ? 'pause' : 'wave'}
+          label={playing ? '목소리 잠시 멈추기' : '목소리 다시 듣기'}
+          onPress={() => {
+            handleTogglePlay().catch(() => {});
+          }}
+        />
+        <View style={styles.belowRow}>
+          <HybridCapsule
+            testID="standby-prev"
+            variant="oledGhost"
+            icon="back"
+            label="이전 사진"
+            onPress={handlePrev}
+            style={styles.flexOne}
+          />
+          <HybridCapsule
+            testID="standby-hide-controls"
+            variant="oledGhost"
+            label="대기 숨기기"
+            onPress={() => setControlsOpen(false)}
+            style={styles.flexOne}
+          />
+          <HybridCapsule
+            testID="standby-next"
+            variant="oledGhost"
+            label="다음 사진"
+            trailingIcon="next"
+            onPress={handleNext}
+            style={styles.flexOne}
+          />
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: hybridColors.oledBlack,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    backgroundColor: hybridColors.oledBlack,
+  },
+  firstFold: {
+    paddingTop: 28,
+    paddingBottom: 24,
+    paddingHorizontal: 22,
+    justifyContent: 'space-between',
+    backgroundColor: hybridColors.oledBlack,
+  },
+  topSection: {gap: 0},
   topBar: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  modeTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  clockWrap: {
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  clockLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
     gap: 10,
   },
-  exitBtn: {paddingHorizontal: 14},
-  clockWrap: {alignItems: 'flex-end', justifyContent: 'center'},
-  metaRow: {gap: 4},
-  navRow: {
+  dateGap: {marginTop: 6},
+  photoGap: {marginTop: 14},
+  subtitleWrap: {
+    marginTop: 18,
+    paddingHorizontal: 6,
+  },
+  idleWrap: {
+    marginTop: 18,
+    gap: 14,
+  },
+  bottomSection: {
+    gap: 10,
+    marginTop: 14,
+  },
+  belowFold: {
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 34,
+    gap: 12,
+    backgroundColor: hybridColors.oledBlack,
+  },
+  belowRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
-  navBtn: {flex: 1, paddingHorizontal: 12},
-  counterWrap: {minWidth: 64, alignItems: 'center', justifyContent: 'center'},
-  hearingMetaRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-  controlsStack: {gap: 12},
-  safetyFooter: {paddingTop: 4, paddingBottom: 8},
+  flexOne: {flex: 1},
 });

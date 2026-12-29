@@ -19,7 +19,7 @@ const Google = require('@react-native-google-signin/google-signin');
 
 async function openChildLogin(api: ReturnType<typeof createFakeApi>) {
   render(<AppRoot api={api} />);
-  await press(/자녀 휴대폰이에요/);
+  await press(/자녀로 시작/);
   await waitFor(() => screen.getByRole('button', {name: '카카오 로그인'}));
 }
 
@@ -93,7 +93,7 @@ test('어르신 폰에서는 소셜 로그인 화면에 들어가지 않는다',
   const api = createFakeApi({linked: true});
   const social = jest.spyOn(api, 'signInWithSocial');
   render(<AppRoot api={api} />);
-  await press(/자녀 휴대폰이에요/);
+  await press(/자녀로 시작/);
   await waitFor(() => screen.getByText('이 폰은 부모님 휴대폰으로 쓰고 있어요'));
   expect(screen.queryByRole('button', {name: '카카오 로그인'})).toBeNull();
   expect(social).not.toHaveBeenCalled();

@@ -36,18 +36,18 @@ const path: {join(...p: string[]): string; relative(a: string, b: string): strin
 // 글자 상자가 아니라 이미지 틀이라 R-09(글자 상자는 고정 높이 금지, minHeight 로)의 예외에 해당
 const BASELINE: Record<string, number> = {
   fontSize: 4,
-  fontWeight: 4,
+  fontWeight: 3,
   lineHeight: 2,
   color: 0,
   height: 0,
-  fixedBox: 2,
+  fixedBox: 1,
   numberOfLines: 0,
-  fontScale: 7,
+  fontScale: 6,
   placeholder: 0,
-  text20Size: 32,
-  rnImport: 15,
+  text20Size: 28,
+  rnImport: 14,
   ellipsis: 0,
-  v3Color: 11,
+  v3Color: 10,
   sign: 0,
 };
 
@@ -80,12 +80,12 @@ test('DS 위반 수가 기준선과 같다(늘면 ui/ds 로, 줄면 숫자를 �
 // src/ 전체(ui/ 포함)에서 v3 토큰(ui/tokens)과 옛 컴포넌트 5종을 import·re-export 하는 문장 수를 센다. **완료 = 모두 0.**
 // 늘면 실패(새 코드는 ui/ds·tokensV4), 줄면 실패(숫자를 내린다). ui/ds/Screen 이 ui/Screen 을 감싸는 것도 센다(완료 전에 풀어야 할 의존).
 const LEGACY_BASELINE: Record<string, number> = {
-  v3Tokens: 38,
+  v3Tokens: 37,
   Screen: 8,
   BigButton: 7,
   ChoiceGrid: 0,
   BottomSheet: 1,
-  Text20: 22,
+  Text20: 20,
 };
 const LEGACY_MODULE: Record<string, string> = {v3Tokens: 'ui/tokens', Screen: 'ui/Screen', BigButton: 'ui/BigButton', ChoiceGrid: 'ui/ChoiceGrid', BottomSheet: 'ui/BottomSheet', Text20: 'ui/Text20'};
 

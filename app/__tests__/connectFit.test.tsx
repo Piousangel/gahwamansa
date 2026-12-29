@@ -30,7 +30,7 @@ const dims = (width: number, height: number, fontScale = 1) =>
 
 async function openConnect() {
   render(<AppRoot api={createFakeApi()} />);
-  await press(/부모님 휴대폰이에요/);
+  await press(/어르신으로 시작/);
   await waitFor(() => screen.getByText('가족에게 받은 번호를 써 주세요'));
 }
 // 레이아웃 모의(D-42): 창은 늘 본문 영역(screen-body-area)에서 잰다. '더 있음' 띠는 스크롤 창 밖이라 나오고 사라질 때 스크롤 창만 줄고 늘어난다.

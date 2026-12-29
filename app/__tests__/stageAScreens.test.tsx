@@ -26,13 +26,13 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
       />,
     );
 
-    expect(getByTestId('living-frame-counter').props.children).toBe('1 / 3');
-    expect(getByText('큰딸 수진이가 보낸 사진')).toBeTruthy();
+    expect(getByTestId('living-frame-counter').props.children).toContain('1 / 5');
+    expect(getByText(/막내 지은 · 12월 26일 · 1 \/ 5/)).toBeTruthy();
     expect(getByText('편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요')).toBeTruthy();
     expect(queryByText(/단일 통합 액자|댓글 갈등/)).toBeNull();
 
     fireEvent.press(getByTestId('living-frame-next'));
-    expect(getByTestId('living-frame-counter').props.children).toBe('2 / 3');
+    expect(getByTestId('living-frame-counter').props.children).toContain('2 / 5');
 
     await act(async () => {
       fireEvent.press(getByTestId('living-frame-listen-btn'));
@@ -57,14 +57,14 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
       <StandByDeskFrameView initialControlsOpen clockLabel="오전 9:12" />,
     );
 
-    expect(getByTestId('standby-clock').props.children).toBe('오전 9:12');
+    expect(getByTestId('standby-clock').props.children).toBe('9:12');
     expect(getByTestId('standby-subtitle')).toBeTruthy();
-    expect(getByText('밤 11시부터 아침 6시 반까지는 화면이 자동으로 어두워져요')).toBeTruthy();
+    expect(getByText('밤 11시부터 아침 6시 반까지 눈부심을 부드럽게 낮춥니다')).toBeTruthy();
     expect(queryByText(/39\.0°C|스피커폰/)).toBeNull();
-    expect(getByText('0.85x 또렷 듣기 켜짐')).toBeTruthy();
+    expect(getByText('0.85x 또렷 듣기 · 켜짐')).toBeTruthy();
 
     fireEvent.press(getByTestId('standby-slow-toggle'));
-    expect(getByText('0.85x 또렷 듣기 꺼짐')).toBeTruthy();
+    expect(getByText('1.0x 보통 속도 · 꺼짐')).toBeTruthy();
 
     fireEvent.press(getByTestId('standby-hide-controls'));
     expect(queryByTestId('standby-hearing-panel')).toBeNull();
@@ -100,7 +100,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
         onSent={onSent}
       />,
     );
-    expect(previewView.getByText('큰딸 수진이에게')).toBeTruthy();
+    expect(previewView.getByText('막내 지은이에게')).toBeTruthy();
     expect(previewView.getByText('잘 봤다, 고맙다')).toBeTruthy();
     expect(previewView.getByTestId('voice-reply-timer').props.children).toBe('0:06 / 0:30');
 
@@ -108,7 +108,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(onSent).toHaveBeenCalledWith({kind: 'voice', durationSec: 6, uri: undefined});
 
     const sonInLawView = render(
-      <SafeVoiceReplyScreen entry={STAGE_A_LIVING_FRAME_ENTRIES[1]} initialStep="preview" initialRecordedSec={6} />,
+      <SafeVoiceReplyScreen entry={STAGE_A_LIVING_FRAME_ENTRIES[2]} initialStep="preview" initialRecordedSec={6} />,
     );
     expect(sonInLawView.getByText('사위 현우에게')).toBeTruthy();
     expect(sonInLawView.getByText('잘 봤어요, 고마워요')).toBeTruthy();
@@ -155,9 +155,9 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     const onOpenSettings = jest.fn();
     const activeView = render(<ChildHome showStandaloneTabs onOpenSettings={onOpenSettings} />);
 
-    expect(activeView.getByText('오늘 오전 9:12 · 엄마가 은행나무 공원 사진을 2번 보셨어요')).toBeTruthy();
+    expect(activeView.getByText('오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요')).toBeTruthy();
     expect(activeView.queryByTestId('child-home-fallback-toggle')).toBeNull();
-    expect(activeView.getByText('오늘 · 공원')).toBeTruthy();
+    expect(activeView.getByText('서촌 · 오후')).toBeTruthy();
     expect(activeView.getByText('바로 보내는 안부')).toBeTruthy();
 
     fireEvent.press(activeView.getByTestId('child-home-settings-btn'));

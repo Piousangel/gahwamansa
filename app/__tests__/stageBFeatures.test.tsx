@@ -333,8 +333,8 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
       // ParentLivingFrameScreen: 네이티브 재생 시 VoicePlayer.play 0회 + 실제 photoUri 전달
       const livingView = render(<ParentLivingFrameScreen entries={[entryWithNativeMedia]} />);
       expect(updateWidgetSnapshot).toHaveBeenCalledWith(
-        expect.stringContaining('수진'),
-        entryWithNativeMedia.caption,
+        expect.stringContaining('지은'),
+        entryWithNativeMedia.caption.replace(/\n/g, ' '),
         entryWithNativeMedia.dateLabel,
         true,
         'file:///cache/living-frame-real.jpg',
