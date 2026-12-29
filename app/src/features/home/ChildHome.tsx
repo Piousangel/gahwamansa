@@ -18,9 +18,10 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {hybridColors} from '../../theme/hybridTokens';
 import {
   HybridCapsule,
+  HybridHairline,
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
@@ -251,7 +252,9 @@ export function ChildHome({
             </HybridText>
           </View>
 
-          <HybridToneSurface tone="hanji" padding={12} gap={10} radius={14} style={styles.voiceReplyRow}>
+          <HybridHairline />
+
+          <View style={styles.voiceReplyRow}>
             <View style={styles.voiceReplyText}>
               <HybridText variant="eyebrow">엄마 목소리 답장 · 0:11</HybridText>
               <HybridText variant="cardBody" colorOverride={hybridColors.espresso}>
@@ -268,9 +271,11 @@ export function ChildHome({
                 handleTogglePlayReply().catch(() => {});
               }}
             />
-          </HybridToneSurface>
+          </View>
 
           {playingReply ? <StageAWaveform active tone="pine" /> : null}
+
+          <HybridHairline />
 
           <View style={styles.dialectRow} testID="child-home-dialect-section">
             <HybridText variant="cardMeta">
@@ -289,17 +294,16 @@ export function ChildHome({
             />
           </View>
 
+          <HybridHairline />
+
           <View style={styles.relayRow} testID="child-home-family-relay">
-            {STAGE_A_FAMILY_RELAY.map(member => (
-              <View
+            {STAGE_A_FAMILY_RELAY.map((member, idx) => (
+              <HybridText
                 key={member.id}
-                style={[styles.relayPill, member.isNextTurn ? styles.relayPillActive : null]}>
-                <HybridText
-                  variant="cardMeta"
-                  colorOverride={member.isNextTurn ? hybridColors.cottonHanji : hybridColors.espressoMetaSoft}>
-                  {`${member.name} · ${member.statusText}`}
-                </HybridText>
-              </View>
+                variant={member.isNextTurn ? 'eyebrow' : 'cardMeta'}
+                colorOverride={member.isNextTurn ? hybridColors.waxInk : hybridColors.espressoMeta}>
+                {`${idx > 0 ? '·  ' : ''}${member.name} ${member.statusText}`}
+              </HybridText>
             ))}
           </View>
         </HybridToneSurface>
@@ -384,12 +388,13 @@ export function ChildHome({
             testID="child-home-memo-input"
             value={memo}
             onChangeText={setMemo}
+            flat
             accessibilityLabel="엄마 액자 한 줄 메모"
           />
 
           <HybridCapsule
             testID="child-home-voice-toggle"
-            variant="hanjiPill"
+            variant={voiceAttached ? 'ghostWax' : 'ghost'}
             icon="mic"
             iconSize={20}
             selected={voiceAttached}
@@ -403,6 +408,7 @@ export function ChildHome({
             onPress={() => {
               handleToggleVoiceMemo().catch(() => {});
             }}
+            style={styles.alignStart}
           />
         </HybridToneSurface>
 
@@ -465,6 +471,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   voiceReplyText: {flex: 1, gap: 2},
   dialectRow: {gap: 2},
@@ -472,16 +479,9 @@ const styles = StyleSheet.create({
   relayRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-  },
-  relayPill: {
-    backgroundColor: hybridColors.cottonHanji,
-    borderRadius: hybridRadii.capsule,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  relayPillActive: {
-    backgroundColor: hybridColors.espresso,
+    alignItems: 'center',
+    columnGap: 8,
+    rowGap: 4,
   },
   thumbGrid: {flexDirection: 'row', gap: 8},
   missionGrid: {

@@ -162,7 +162,7 @@ class GahwaDreamService : DreamService() {
     captionView?.text = caption
     dateView?.text = date
     voiceHintView?.text =
-      if (hasVoice) "0.85x 또렷 듣기 · 화면을 누르면 목소리가 열려요" else "화면을 누르면 가족 액자가 열려요"
+      if (hasVoice) "0.85x 또렷 듣기 · 켜짐" else "0.85x 또렷 듣기 · 꺼짐"
     photoView?.setImageResource(R.drawable.widget_photo_placeholder)
 
     if (!decodeExecutor.isShutdown) {

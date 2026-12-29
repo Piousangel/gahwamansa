@@ -19,6 +19,7 @@ declare const __dirname: string;
 const fs: {
   existsSync(p: string): boolean;
   readFileSync(p: string, e: 'utf8'): string;
+  readFileSync(p: string): Uint8Array;
   statSync(p: string): {size: number};
 } = require('fs');
 const path: {
@@ -27,9 +28,12 @@ const path: {
 } = require('path');
 
 const APP_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(APP_ROOT, '..');
 const SRC_ROOT = path.join(APP_ROOT, 'src');
 const ANDROID_MAIN = path.join(APP_ROOT, 'android/app/src/main');
 const ANDROID_STAGING = path.join(APP_ROOT, 'android/app/src/staging');
+const BRAND_STAGING_RES = path.join(REPO_ROOT, 'design-system/assets/brand/android/staging/res');
+const BRAND_PROD_RES = path.join(REPO_ROOT, 'design-system/assets/brand/android/res');
 
 describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야간 OLED) 회귀 검증', () => {
   beforeEach(() => {
@@ -55,6 +59,17 @@ describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야�
     expect(infoPlist).toContain('UIAppFonts');
     for (const file of HYBRID_FONT_FILES) {
       expect(infoPlist).toContain(`<string>${file}</string>`);
+    }
+
+    // [C-2] iOS Xcode project.pbxproj Copy Bundle Resources 7종 정식 등록 단언
+    const pbxproj = fs.readFileSync(
+      path.join(APP_ROOT, 'ios/BumoJasik.xcodeproj/project.pbxproj'),
+      'utf8',
+    );
+    for (const file of HYBRID_FONT_FILES) {
+      expect(pbxproj).toContain(`/* ${file} */`);
+      expect(pbxproj).toContain(`/* ${file} in Resources */`);
+      expect(pbxproj).toContain(`../assets/fonts/${file}`);
     }
 
     // Android: 커스텀 폰트 + fontWeight 충돌 방지(fontWeight 미지정, 정확한 파일명 매핑)
@@ -115,17 +130,72 @@ describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야�
 
     const colorsXml = fs.readFileSync(path.join(ANDROID_MAIN, 'res/values/colors.xml'), 'utf8');
     expect(colorsXml).toContain('#231D19');
+    expect(colorsXml).toContain('<color name="paper">#F5EFE6</color>');
     const adaptiveXml = fs.readFileSync(
       path.join(ANDROID_MAIN, 'res/mipmap-anydpi-v26/ic_launcher.xml'),
       'utf8',
     );
     expect(adaptiveXml).toContain('@color/ic_launcher_background');
 
-    for (const d of ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']) {
-      for (const f of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
-        expect(fs.existsSync(path.join(ANDROID_MAIN, 'res', d, f))).toBe(true);
+    const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    const assertValidPng = (filePath: string) => {
+      expect(fs.existsSync(filePath)).toBe(true);
+      const buf = fs.readFileSync(filePath);
+      expect(buf.length).toBeGreaterThan(100);
+      expect(Array.from(buf.slice(0, 8))).toEqual(PNG_MAGIC);
+      return buf;
+    };
+
+    // [C-1] main / brand prod / brand staging 런처 + 스플래시 100% 에스프레소 린넨 매화 통일 단언
+    for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+      const mainSplash = assertValidPng(path.join(ANDROID_MAIN, 'res', `drawable-${d}`, 'splash_icon.png'));
+      const stagingSplash = assertValidPng(path.join(BRAND_STAGING_RES, `drawable-${d}`, 'splash_icon.png'));
+      const prodSplash = assertValidPng(path.join(BRAND_PROD_RES, `drawable-${d}`, 'splash_icon.png'));
+      expect(stagingSplash.length).toBe(mainSplash.length);
+      expect(prodSplash.length).toBe(mainSplash.length);
+
+      for (const f of [
+        'ic_launcher.png',
+        'ic_launcher_round.png',
+        'ic_launcher_foreground.png',
+        'ic_launcher_background.png',
+        'ic_launcher_monochrome.png',
+      ]) {
+        const mainIcon = assertValidPng(path.join(ANDROID_MAIN, 'res', `mipmap-${d}`, f));
+        const stagingIcon = assertValidPng(path.join(BRAND_STAGING_RES, `mipmap-${d}`, f));
+        const prodIcon = assertValidPng(path.join(BRAND_PROD_RES, `mipmap-${d}`, f));
+        expect(stagingIcon.length).toBe(mainIcon.length);
+        expect(prodIcon.length).toBe(mainIcon.length);
       }
     }
+
+    const stagingAdaptiveXml = fs.readFileSync(
+      path.join(BRAND_STAGING_RES, 'mipmap-anydpi-v26/ic_launcher.xml'),
+      'utf8',
+    );
+    expect(stagingAdaptiveXml).toContain('@color/ic_launcher_background');
+    expect(stagingAdaptiveXml).not.toContain('살구 인장');
+
+    // [H-2] iOS AppIcon-1024.png (1024x1024 RGB 무알파) 등록 단언
+    const iosAppIconPath = path.join(
+      APP_ROOT,
+      'ios/BumoJasik/Images.xcassets/AppIcon.appiconset/AppIcon-1024.png',
+    );
+    const iosIconBuf = assertValidPng(iosAppIconPath);
+    expect(iosIconBuf.length).toBeGreaterThan(20_000);
+    // PNG IHDR: width=1024 (bytes 16..19), height=1024 (bytes 20..23), colorType=2 (RGB, byte 25)
+    const ihdrW =
+      (iosIconBuf[16] << 24) | (iosIconBuf[17] << 16) | (iosIconBuf[18] << 8) | iosIconBuf[19];
+    const ihdrH =
+      (iosIconBuf[20] << 24) | (iosIconBuf[21] << 16) | (iosIconBuf[22] << 8) | iosIconBuf[23];
+    expect(ihdrW).toBe(1024);
+    expect(ihdrH).toBe(1024);
+    expect(iosIconBuf[25]).toBe(2); // RGB no-alpha
+    const iosContents = fs.readFileSync(
+      path.join(APP_ROOT, 'ios/BumoJasik/Images.xcassets/AppIcon.appiconset/Contents.json'),
+      'utf8',
+    );
+    expect(iosContents).toContain('"filename" : "AppIcon-1024.png"');
   });
 
   test('4. 온보딩 B1 먼저 펼쳐보기 1탭 시 LivingFrame 오프라인 체험 즉시 진입', async () => {
@@ -163,11 +233,36 @@ describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야�
     expect(dreamKt).toContain('#000000');
     expect(dreamKt).toContain('#E89872');
     expect(dreamKt).toContain('64f');
+    expect(dreamKt).toContain('0.85x 또렷 듣기 · 켜짐');
 
     const dreamXml = fs.readFileSync(path.join(ANDROID_MAIN, 'res/layout/dream_gahwa_frame.xml'), 'utf8');
     expect(dreamXml).toContain('android:background="#000000"');
     expect(dreamXml).toContain('android:textColor="#E89872"');
     expect(dreamXml).toContain('android:textSize="64sp"');
+    expect(dreamXml).toContain('@drawable/bg_dream_clarity_capsule');
+    expect(dreamXml).toContain('0.85x 또렷 듣기 · 켜짐');
+
+    const capsuleDrawable = fs.readFileSync(
+      path.join(ANDROID_MAIN, 'res/drawable/bg_dream_clarity_capsule.xml'),
+      'utf8',
+    );
+    expect(capsuleDrawable).toContain('#26170F');
+
+    // [H-1] 네이티브 HybridPhotoMat nightDim 적용 + [C-3] Box-in-Box / 1px solid 제거 회귀 가드
+    const hybridPrimSrc = fs.readFileSync(path.join(SRC_ROOT, 'ui/hybrid/HybridPrimitives.tsx'), 'utf8');
+    expect(hybridPrimSrc).toContain('opacity: 0.84');
+
+    const modalSrc = fs.readFileSync(path.join(SRC_ROOT, 'ui/stageA/MagazineSpreadModal.tsx'), 'utf8');
+    expect(modalSrc).not.toMatch(/borderWidth:\s*1\b/);
+
+    const childHomeSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/home/ChildHome.tsx'), 'utf8');
+    expect(childHomeSrc).not.toMatch(/HybridToneSurface[^>]*tone="hanji"/);
+
+    const printStoreSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'features/home/ChildPrintStoreScreen.tsx'),
+      'utf8',
+    );
+    expect(printStoreSrc).not.toMatch(/HybridToneSurface[^>]*tone="hanji"/);
 
     const stagingDreamInfo = path.join(ANDROID_STAGING, 'res/xml/gahwa_dream_info.xml');
     expect(fs.existsSync(stagingDreamInfo)).toBe(true);

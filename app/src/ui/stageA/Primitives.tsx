@@ -478,14 +478,31 @@ export function StageAInput({
   onChangeText,
   accessibilityLabel,
   multiline = false,
+  flat = false,
   testID,
 }: {
   value: string;
   onChangeText: (text: string) => void;
   accessibilityLabel: string;
   multiline?: boolean;
+  flat?: boolean;
   testID?: string;
 }) {
+  if (flat) {
+    return (
+      <View style={styles.inputFlatWrap}>
+        <RNTextInput
+          testID={testID}
+          value={value}
+          onChangeText={onChangeText}
+          accessibilityLabel={accessibilityLabel}
+          multiline={multiline}
+          style={[styles.inputFlat, multiline ? styles.inputMulti : null]}
+        />
+        <View style={styles.inputInkLine} />
+      </View>
+    );
+  }
   return (
     <RNTextInput
       testID={testID}
@@ -758,6 +775,27 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: hybridColors.espresso,
     ...hybridFontStyle('sansRegular'),
+  },
+  inputFlatWrap: {
+    width: '100%',
+    gap: 2,
+  },
+  inputFlat: {
+    minHeight: 48,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 2,
+    paddingVertical: 10,
+    fontSize: 15,
+    lineHeight: 22,
+    color: hybridColors.espresso,
+    ...hybridFontStyle('sansRegular'),
+  },
+  inputInkLine: {
+    height: 1,
+    width: '100%',
+    backgroundColor: hybridColors.inkTrack,
   },
   inputMulti: {
     minHeight: 112,

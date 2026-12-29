@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 가화만사성 하이브리드 Gate 0 원형 적응형 아이콘: 에스프레소 린넨(#231D19) 바탕 + 크림 매화·책갈피·음파 -->
+<!-- 가화만사성 하이브리드 Gate 0 적응형 아이콘: 에스프레소 린넨(#231D19) 바탕 + 크림 매화·책갈피·음파 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />

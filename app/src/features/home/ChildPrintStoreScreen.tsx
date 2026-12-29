@@ -12,6 +12,7 @@ import {createDefaultMonthlyMagazine} from '../../shared/magazineLayoutCore';
 import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
   HybridCapsule,
+  HybridHairline,
   HybridPhotoMat,
   HybridText,
   HybridToneSurface,
@@ -136,7 +137,7 @@ export function ChildPrintStoreScreen({
             <HybridPhotoMat
               testID="print-magazine-photo"
               source={HYBRID_ASSETS.photoPhotobookStill}
-              height={274}
+              height={showStandaloneTabs ? 266 : 274}
               radius={hybridRadii.photo}
               objectPosition="center 52%"
               accessibilityLabel="자연광 아래 펼쳐진 린넨 양장 가족 사진책 정물"
@@ -204,7 +205,8 @@ export function ChildPrintStoreScreen({
             <HybridText variant="cardBody">
               매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
             </HybridText>
-            <HybridToneSurface tone="hanji" padding={12} gap={4} radius={12}>
+            <HybridHairline />
+            <View style={styles.editorialNotes}>
               <HybridText variant="cardMeta">
                 {extraRecipient
                   ? '· 첫 권 체험 ₩2,900 (친정·시댁 추가 1부는 다음 달부터 +₩7,900 적용) · 첫 권 종이 탁상 거치대 동봉'
@@ -213,19 +215,20 @@ export function ChildPrintStoreScreen({
               <HybridText variant="cardMeta">
                 {`· 첫 권 체험 후 매월 ${formatWon(monthlyRegularTotal)} 안전결제 · 배송지 입력 후 언제든 1탭 중단`}
               </HybridText>
-            </HybridToneSurface>
-            <StageAButton
+            </View>
+            <HybridCapsule
               testID="print-extra-recipient-toggle"
+              variant={extraRecipient ? 'ghostWax' : 'ghost'}
+              icon={extraRecipient ? 'check' : 'send'}
+              iconSize={19}
+              selected={extraRecipient}
               label={
                 extraRecipient
                   ? '친정·시댁 추가 1부 포함 (+₩7,900)'
                   : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'
               }
-              variant="paper"
-              selected={extraRecipient}
-              minHeight={48}
-              elder={false}
               onPress={() => setExtraRecipient(v => !v)}
+              style={styles.alignStart}
             />
             <HybridCapsule
               testID="print-magazine-cta"
@@ -311,12 +314,13 @@ export function ChildPrintStoreScreen({
               </View>
             </View>
 
-            <HybridToneSurface tone="hanji" padding={12} gap={4} radius={12} testID="print-promises-box">
+            <HybridHairline />
+            <View style={styles.editorialNotes} testID="print-promises-box">
               <HybridText variant="cardMeta">
                 {`· ${lifetimePromise.shortBadge} · 멤버십 없이도 영구 보관`}
               </HybridText>
               <HybridText variant="cardMeta">{`· ${privacyPromise.shortBadge}`}</HybridText>
-            </HybridToneSurface>
+            </View>
 
             <StageAButton
               testID="print-book-cta"
@@ -407,6 +411,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
+  editorialNotes: {gap: 4, paddingVertical: 2},
+  alignStart: {alignSelf: 'flex-start'},
   storyProgress: {gap: 8},
   tierChoiceRow: {flexDirection: 'row', gap: 8},
   flexOne: {flex: 1, paddingHorizontal: 10},

@@ -96,6 +96,9 @@ function toCss(style, defaults = {}) {
       out[k] = v;
     }
   }
+  if (out.flex !== undefined && out.minHeight === undefined) {
+    out.minHeight = '0px';
+  }
   if (
     (out.borderWidth && out.borderWidth !== '0px') ||
     (out.borderTopWidth && out.borderTopWidth !== '0px') ||
@@ -392,7 +395,7 @@ function App() {
       return React.createElement(ChildPrintStoreScreen, {
         recordedStoryCount: 12,
         collectedPhotoCount: 12,
-        showStandaloneTabs: false,
+        showStandaloneTabs: true,
         onBackToAlbum: noop,
         onOpenSettings: noop,
       });
@@ -406,12 +409,13 @@ createRoot(rootEl).render(React.createElement(App));
 `;
 
 const SCREENS = [
-  {id: '01', file: '01-onboarding-hybrid.png', urlPath: '/harness.html?screen=01', isLivingFrame: false, isPrint: false, fullPage: false},
-  {id: '02', file: '02-parent-living-frame-hybrid.png', urlPath: '/harness.html?screen=02', isLivingFrame: true, isPrint: false, fullPage: false},
-  {id: '03', file: '03-standby-oled-hybrid.png', urlPath: '/harness.html?screen=03', isLivingFrame: false, isPrint: false, fullPage: false, isOled: true},
-  {id: '04', file: '04-child-send-hybrid.png', urlPath: '/harness.html?screen=04', isLivingFrame: false, isPrint: false, fullPage: false},
-  {id: '05', file: '05-child-album-hybrid.png', urlPath: '/harness.html?screen=05', isLivingFrame: false, isPrint: false, fullPage: false},
-  {id: '06', file: '06-child-magazine-hybrid.png', urlPath: '/harness.html?screen=06', isLivingFrame: false, isPrint: true, fullPage: false},
+  {id: '01', file: '01-onboarding-hybrid.png', urlPath: '/harness.html?screen=01', isLivingFrame: false, isPrint: false, fullPage: false, expectTabBar: false},
+  {id: '02', file: '02-parent-living-frame-hybrid.png', urlPath: '/harness.html?screen=02', isLivingFrame: true, isPrint: false, fullPage: false, expectTabBar: false},
+  {id: '03', file: '03-standby-oled-hybrid.png', urlPath: '/harness.html?screen=03', isLivingFrame: false, isPrint: false, fullPage: false, isOled: true, expectTabBar: false},
+  {id: '04', file: '04-child-send-hybrid.png', urlPath: '/harness.html?screen=04', isLivingFrame: false, isPrint: false, fullPage: false, expectTabBar: true},
+  {id: '04b', file: '04b-child-send-compose-hybrid.png', urlPath: '/harness.html?screen=04', isLivingFrame: false, isPrint: false, fullPage: false, scrollToBottom: true, expectTabBar: true},
+  {id: '05', file: '05-child-album-hybrid.png', urlPath: '/harness.html?screen=05', isLivingFrame: false, isPrint: false, fullPage: false, expectTabBar: true},
+  {id: '06', file: '06-child-magazine-hybrid.png', urlPath: '/harness.html?screen=06', isLivingFrame: false, isPrint: true, fullPage: false, expectTabBar: true},
 ];
 
 async function buildBundle(harnessDir, workDir) {
@@ -506,7 +510,7 @@ function startStaticServer(workDir) {
 }
 
 async function runDomAudit(page, spec) {
-  return page.evaluate(async ({isLivingFrame, isPrint, isOled}) => {
+  return page.evaluate(async ({isLivingFrame, isPrint, isOled, expectTabBar}) => {
     // Trigger loading of all 7 declared @font-face weights so document.fonts reflects full availability
     await Promise.all(
       [...document.fonts].map(f => f.load().catch(() => null)),
@@ -556,9 +560,39 @@ async function runDomAudit(page, spec) {
     if (/[가-힣][^\n]*!/.test(bodyText)) forbiddenHits.push('korean-exclamation');
     if (isPrint && /구독/.test(bodyText)) forbiddenHits.push('print-gudok');
 
+    function visibleRect(el) {
+      const r = el.getBoundingClientRect();
+      let left = r.left;
+      let top = r.top;
+      let right = r.right;
+      let bottom = r.bottom;
+      let cur = el.parentElement;
+      while (cur && cur.nodeType === 1) {
+        const cs = getComputedStyle(cur);
+        if (
+          cs.overflow === 'hidden' ||
+          cs.overflow === 'auto' ||
+          cs.overflow === 'scroll' ||
+          cs.overflowY === 'hidden' ||
+          cs.overflowY === 'auto' ||
+          cs.overflowY === 'scroll'
+        ) {
+          const cr = cur.getBoundingClientRect();
+          left = Math.max(left, cr.left);
+          top = Math.max(top, cr.top);
+          right = Math.min(right, cr.right);
+          bottom = Math.min(bottom, cr.bottom);
+        }
+        cur = cur.parentElement;
+      }
+      const width = Math.max(0, right - left);
+      const height = Math.max(0, bottom - top);
+      return {left, top, right, bottom, width, height};
+    }
+
     const imgs = [...document.querySelectorAll('img')];
     const brokenImages = imgs.filter(img => !img.complete || img.naturalWidth === 0).length;
-    const imgRects = imgs.map(img => img.getBoundingClientRect());
+    const imgRects = imgs.map(img => visibleRect(img)).filter(r => r.width > 0 && r.height > 0);
 
     let heroPhotoHeightPx = 0;
     let heroPhotoViewportPct = 0;
@@ -587,6 +621,56 @@ async function runDomAudit(page, spec) {
       }
     }
 
+    // Box-in-Box detector: catches rounded surface containers (or nested pill divs) with a distinct opaque background nested inside another rounded tone card.
+    const rootBgKey = isOled ? '0,0,0' : '245,239,230';
+    const isRoundedToneBox = el => {
+      const tag = el.tagName;
+      if (tag !== 'DIV' && tag !== 'SECTION') return false;
+      if (el.getAttribute('role') === 'img' || el.getAttribute('role') === 'tablist') return false;
+      const cs = getComputedStyle(el);
+      const bg = parseRgb(cs.backgroundColor);
+      if (!bg || bg.a < 0.9) return false;
+      const r = parseFloat(cs.borderTopLeftRadius) || 0;
+      const rect = el.getBoundingClientRect();
+      if (r < 8 || rect.width < 60 || rect.height < 24) return false;
+      return true;
+    };
+    const rgbKey = el => {
+      const bg = parseRgb(getComputedStyle(el).backgroundColor);
+      return bg ? `${bg.r},${bg.g},${bg.b}` : '';
+    };
+    let boxInBoxCount = 0;
+    const boxInBoxSamples = [];
+    for (const el of document.querySelectorAll('div,section')) {
+      if (!isRoundedToneBox(el)) continue;
+      const elKey = rgbKey(el);
+      let anc = el.parentElement;
+      while (anc && anc !== document.body && anc.id !== 'root') {
+        if (isRoundedToneBox(anc)) {
+          const ancKey = rgbKey(anc);
+          if (ancKey !== rootBgKey && ancKey !== elKey) {
+            boxInBoxCount += 1;
+            boxInBoxSamples.push(
+              `${el.getAttribute('data-testid') || el.tagName}(${elKey}) inside ${anc.getAttribute('data-testid') || anc.tagName}(${ancKey})`,
+            );
+            break;
+          }
+        }
+        anc = anc.parentElement;
+      }
+    }
+
+    let tabBarVisible = !expectTabBar;
+    if (expectTabBar) {
+      const tabBar = document.querySelector('[role="tablist"]');
+      if (tabBar) {
+        const tr = tabBar.getBoundingClientRect();
+        tabBarVisible = tr.height >= 48 && tr.top >= 740 && tr.bottom <= 846;
+      } else {
+        tabBarVisible = false;
+      }
+    }
+
     let systemFallbackCount = 0;
     let minContrast = 999;
     let minContrastSample = '';
@@ -598,7 +682,7 @@ async function runDomAudit(page, spec) {
         .map(n => n.textContent.trim())
         .join(' ');
       if (!directText) continue;
-      const rect = el.getBoundingClientRect();
+      const rect = visibleRect(el);
       if (rect.width === 0 || rect.height === 0) continue;
       const cs = getComputedStyle(el);
       const fam = (cs.fontFamily || '').split(',')[0].replace(/['"]/g, '').trim();
@@ -643,6 +727,9 @@ async function runDomAudit(page, spec) {
       loadedFamilies,
       systemFallbackCount,
       borderedFormBoxCount,
+      boxInBoxCount,
+      boxInBoxSamples,
+      tabBarVisible,
       heroPhotoHeightPx,
       heroPhotoViewportPct,
       textOverlayOnPhoto,
@@ -659,6 +746,7 @@ async function runDomAudit(page, spec) {
     isLivingFrame: Boolean(spec.isLivingFrame),
     isPrint: Boolean(spec.isPrint),
     isOled: Boolean(spec.isOled),
+    expectTabBar: Boolean(spec.expectTabBar),
   });
 }
 
@@ -705,8 +793,8 @@ async function main() {
       -webkit-font-smoothing: antialiased;
       overflow: hidden;
     }
-    #root { display: flex; flex-direction: column; }
-    #root > div { min-height: 0; height: 100%; }
+    #root { display: flex; flex-direction: column; overflow: hidden; }
+    #root > div { min-height: 0; height: 100%; overflow: hidden; }
     * { box-sizing: border-box; }
   </style>
 </head>
@@ -762,6 +850,17 @@ async function main() {
         await document.fonts.ready;
       });
       await page.waitForTimeout(260);
+      if (spec.scrollToBottom) {
+        await page.evaluate(() => {
+          for (const el of document.querySelectorAll('div')) {
+            const cs = getComputedStyle(el);
+            if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 20) {
+              el.scrollTop = el.scrollHeight;
+            }
+          }
+        });
+        await page.waitForTimeout(120);
+      }
 
       const outPath = path.join(opts.outDir, spec.file);
       await page.screenshot({path: outPath, fullPage: spec.fullPage});
@@ -790,6 +889,8 @@ async function main() {
         r.fontsLoadedCount !== 7 ||
         r.systemFallbackCount > 0 ||
         r.borderedFormBoxCount > 0 ||
+        r.boxInBoxCount > 0 ||
+        !r.tabBarVisible ||
         r.textOverlayOnPhoto > 0 ||
         r.brokenImages > 0 ||
         r.overflowX > 0 ||
@@ -804,7 +905,7 @@ async function main() {
       console.error('[HYBRID CAPTURE AUDIT FAIL]', JSON.stringify(failed, null, 2));
       process.exitCode = 1;
     } else {
-      console.log('[HYBRID CAPTURE AUDIT PASS] 6 / 6 screens passed all Gate 0 checks!');
+      console.log(`[HYBRID CAPTURE AUDIT PASS] ${report.length} / ${report.length} screens passed all Gate 0 checks!`);
     }
   } finally {
     if (context) {

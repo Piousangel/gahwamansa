@@ -348,13 +348,15 @@ export function HybridPhotoMat({
   readonly testID?: string;
   readonly style?: StyleProp<ViewStyle>;
 }) {
-  const webImgStyle =
+  const photoExtraStyle =
     Platform.OS === 'web'
       ? ({
           ...(objectPosition ? {objectPosition} : {}),
           ...(nightDim ? {filter: 'brightness(0.84) contrast(1.03) saturate(0.92)'} : {}),
         } as unknown as Record<string, string>)
-      : undefined;
+      : nightDim
+        ? {opacity: 0.84}
+        : undefined;
 
   return (
     <View
@@ -367,13 +369,17 @@ export function HybridPhotoMat({
         {
           ...(height !== undefined ? {height} : {aspectRatio: aspectRatio ?? 4 / 3}),
           borderRadius: radius,
-          backgroundColor: nightDim ? hybridColors.oledSurface : hybridColors.pressedPaper,
+          backgroundColor: nightDim ? hybridColors.oledBlack : hybridColors.pressedPaper,
         },
         style,
       ]}>
-      <Image source={source} resizeMode="cover" style={[styles.photoImg, webImgStyle as never]} />
+      <Image source={source} resizeMode="cover" style={[styles.photoImg, photoExtraStyle as never]} />
     </View>
   );
+}
+
+export function HybridHairline({style}: {readonly style?: StyleProp<ViewStyle>}) {
+  return <View style={[styles.hairlineRule, style]} />;
 }
 
 export function HybridToneSurface({
@@ -490,6 +496,11 @@ const styles = StyleSheet.create({
   },
   pressed: {opacity: 0.86},
   disabled: {opacity: 0.45},
+  hairlineRule: {
+    height: 1,
+    width: '100%',
+    backgroundColor: hybridColors.inkTrack,
+  },
   photoFrame: {
     width: '100%',
     overflow: 'hidden',
