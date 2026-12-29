@@ -3,7 +3,7 @@ import {CommonActions, useNavigation} from '@react-navigation/native';
 import {useSession} from '../../app/session';
 import {DsScreen, Heading, StateView, Text} from '../../ui/ds';
 import {appCopy, copy, Message} from '../../copy/copy';
-import {errorMessage} from '../course/useFinishStep';
+import {errorMessage} from '../../lib/errorMessage';
 import {useBootLoading} from '../../app/splash';
 import {retryChildTerms} from '../../shared/childTerms';
 import {useBusyLatch} from '../../ui/useBusyLatch';

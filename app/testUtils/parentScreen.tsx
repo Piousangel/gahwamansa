@@ -1,10 +1,9 @@
 import React, {useMemo, useState} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import {initialWindowMetrics, SafeAreaProvider} from 'react-native-safe-area-context';
-import {render, screen, waitFor} from '@testing-library/react-native';
+import {act, render, screen, waitFor} from '@testing-library/react-native';
 import {ParentStack, type ParentParams} from '../src/app/ParentStack';
 import {SessionContext, type Session} from '../src/app/session';
-import {EMPTY_PICKS} from '../src/features/course/fiveSteps';
 import {createFakeApi} from '../src/features/fakeApi';
 import type {Api, TodayContent} from '../src/features/types';
 import {getAppEnv} from '../src/lib/env';
@@ -48,10 +47,6 @@ function Harness({api, initial, route}: {api: Api; initial: TodayContent | null;
       applyStep: () => {},
       applyAnswer: choice => setContent(c => (c ? {...c, answered_choice: choice} : c)),
       setConsented: v => setContent(c => (c ? {...c, consented: v, answered_choice: v ? c.answered_choice : null} : c)),
-      five: false,
-      picks: EMPTY_PICKS,
-      setPicks: () => {},
-      applySaved: () => {},
       clear: () => setContent(undefined),
       resetRole: () => {},
     };
@@ -76,6 +71,7 @@ export async function renderParentScreen({
   const initial = await api.getTodayContent();
   const r = render(<Harness api={api} initial={initial} route={route} />);
   await waitFor(() => screen.getByTestId(ready));
+  await act(async () => {});
   return r;
 }
 

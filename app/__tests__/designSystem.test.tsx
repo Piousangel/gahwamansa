@@ -7,7 +7,6 @@ import {color, fontSize, labelLineHeight, layout, lineHeight, lineHeightFor, rad
 import {keepAll, keepAllChildren, WORD_JOINER} from '../src/ui/koreanText';
 import {BigButton} from '../src/ui/BigButton';
 import {SelectCard} from '../src/ui/SelectCard';
-import {StepRow} from '../src/ui/StepRow';
 import {CodeInput} from '../src/ui/CodeInput';
 import {Text20} from '../src/ui/Text20';
 import {Screen} from '../src/ui/Screen';
@@ -167,13 +166,6 @@ describe('공용 컴포넌트 명세 수치', () => {
     expect(flat(card.props.style).minHeight).toBeGreaterThanOrEqual(132);
     expect(flat(screen.getByText('봄').props.style).fontSize).toBe(32);
     expect(card).toBeDisabled();
-  });
-  test('StepRow: 상태를 글자로도 알리고 글자 20 이상', () => {
-    render(<StepRow title="둘 중 고르기" status="now" statusLabel="지금 할 차례" />);
-    expect(screen.getByLabelText('둘 중 고르기, 지금 할 차례')).toBeTruthy();
-    for (const t of screen.UNSAFE_getAllByType(Text)) {
-      expect(flat(t.props.style).fontSize).toBeGreaterThanOrEqual(20);
-    }
   });
   test('CodeInput: 번호 칸 68, 키 64 이상', () => {
     render(<CodeInput value="12" onDigit={() => {}} onDelete={() => {}} onClear={() => {}} />);

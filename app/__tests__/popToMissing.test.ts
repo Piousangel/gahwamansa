@@ -4,8 +4,8 @@
 // 라이브러리를 올리다 바뀌면 여기서 알 수 있게 라우터 수준에서 고정한다.
 import {StackActions, StackRouter} from '@react-navigation/native';
 
-const routeNames = ['Connect', 'CourseHome', 'PhotoStep', 'ParentSettings'];
-const routeParamList = {Connect: undefined, CourseHome: undefined, PhotoStep: undefined, ParentSettings: undefined};
+const routeNames = ['Connect', 'CourseHome', 'SundayInterview', 'ParentSettings'];
+const routeParamList = {Connect: undefined, CourseHome: undefined, SundayInterview: undefined, ParentSettings: undefined};
 const router = StackRouter({});
 const options = {routeNames, routeParamList, routeGetIdList: {}};
 
@@ -17,7 +17,7 @@ function stackOf(...names: string[]) {
   return s;
 }
 
-test('코스 홈이 스택에 있으면 그 위 화면을 모두 걷어 내고 같은 코스 홈으로 돌아간다(다시 마운트하지 않음)', () => {
+test('가족 액자(CourseHome)가 스택에 있으면 그 위 화면을 모두 걷어 내고 같은 화면으로 돌아간다(다시 마운트하지 않음)', () => {
   const s = stackOf('CourseHome', 'ParentSettings', 'Connect');
   const home = s.routes[0].key;
   const next = router.getStateForAction(s, StackActions.popTo('CourseHome'), options);
@@ -26,16 +26,16 @@ test('코스 홈이 스택에 있으면 그 위 화면을 모두 걷어 내고 �
   expect(next?.index).toBe(0);
 });
 
-test('코스 홈이 스택에 없으면 지금 화면이 코스 홈으로 바뀐다(빈 화면·처리 안 됨 없음)', () => {
-  const s = stackOf('PhotoStep');
+test('가족 액자(CourseHome)가 스택에 없으면 지금 화면이 가족 액자로 바뀐다(빈 화면·처리 안 됨 없음)', () => {
+  const s = stackOf('SundayInterview');
   const next = router.getStateForAction(s, StackActions.popTo('CourseHome'), options);
   expect(next).not.toBeNull();
   expect(next?.routes.map(r => r.name)).toEqual(['CourseHome']);
   expect(next?.index).toBe(0);
 });
 
-test('아래에 다른 화면이 있고 코스 홈만 없으면 그 화면은 남기고 맨 위만 코스 홈으로 바꾼다', () => {
-  const s = stackOf('Connect', 'PhotoStep');
+test('아래에 다른 화면이 있고 가족 액자만 없으면 그 화면은 남기고 맨 위만 가족 액자로 바꾼다', () => {
+  const s = stackOf('Connect', 'SundayInterview');
   const next = router.getStateForAction(s, StackActions.popTo('CourseHome'), options);
   expect(next?.routes.map(r => r.name)).toEqual(['Connect', 'CourseHome']);
   expect(next?.index).toBe(1);

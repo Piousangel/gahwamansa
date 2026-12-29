@@ -13,9 +13,9 @@ const names = (file: string) =>
 
 test('모든 화면 이름이 BACK_TO 에 있다(Tabs 는 안쪽 탭으로 대신)', () => {
   const all = [...names('ParentStack.tsx'), ...names('ChildStack.tsx')];
-  expect(all.length).toBeGreaterThan(25);
+  expect(all.length).toBeGreaterThan(20);
   expect(all.filter(n => n !== 'Tabs' && !(n in BACK_TO))).toEqual([]);
-  expect(all).toEqual(expect.arrayContaining(['Album', 'Past'])); // 탭 이름도 읽혔는지
+  expect(all).toEqual(expect.arrayContaining(['Send', 'Album', 'Print', 'LivingFrame', 'SundayInterview', 'SundayArchive']));
 });
 
 test('뒤로 목적지 문구는 이름 사전(docs/design/NAMES.md)의 쓰지 않는 말을 쓰지 않는다', () => {

@@ -3,7 +3,8 @@ import {BackHandler, Pressable, StyleSheet, Text} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {color, FONT_SCALE_MAX, size} from '../ui/tokens';
 import {copy} from '../copy/copy';
-import {backDestination} from './backDestination';
+import {resolveBackDestination} from './backRegistry';
+import './parentBackDestination';
 
 // 하드웨어 뒤로가기를 화면이 정한 동작으로 바꾼다(화면이 보일 때만). onBack 이 없으면 기본 동작(스택 뒤로).
 export function useBackAction(onBack?: () => void) {
@@ -23,7 +24,7 @@ export function useBackAction(onBack?: () => void) {
 
 /** 스택에서 뒤로 가면 닿는 화면의 목적지 문구('설정으로' 등). 없으면 null — 화면 안 '돌아가기' 버튼도 같은 말을 쓴다(W-09, #152 리뷰 L) */
 export function useBackDestination(): string | null {
-  return backDestination(useNavigation().getState() as never);
+  return resolveBackDestination(useNavigation().getState() as never);
 }
 
 // 상단 뒤로 바(터치 64 이상). 보이는 글 = 목적지('‹ 설정으로'), 화면 읽기는 화살표 없이 같은 말(전문가 리뷰 W-09·R-14, '‹ 이전' 없앰).
@@ -33,7 +34,7 @@ export function BackBar({onBack, course, to}: {onBack?: () => void; course?: boo
   const navigation = useNavigation();
   useBackAction(onBack);
   const action = onBack ?? (navigation.canGoBack() ? () => navigation.goBack() : undefined);
-  const dest = to ?? (course ? copy.nav.to.CourseHome : backDestination(navigation.getState() as never));
+  const dest = to ?? (course ? copy.nav.to.CourseHome : resolveBackDestination(navigation.getState() as never));
   if (!action || !dest) {
     return null;
   }

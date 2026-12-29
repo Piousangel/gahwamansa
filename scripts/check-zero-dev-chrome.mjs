@@ -17,6 +17,7 @@ const ZERO_DEV_CHROME_RULES = [
   {id: 'ELDER_NO_PAY', re: /광고[·・,\s]*결제창\s*0%/, msg: '어르신 홈 광고·결제창 문구 노출 금지'},
   {id: 'DEV_BADGE', re: /(?:^|[\s>"'`\[({])DEV(?:[\s<"'`\])}:]|$)/, msg: 'DEV 플로팅 배지 노출 금지'},
   {id: 'ENV_MISSING', re: /\[설정\s*필요\]/, msg: '미설정 환경 경고 배지([설정 필요]) 직접 노출 금지'},
+  {id: 'STAGE_A_SPEC_COPY', re: /파일럿|프리뷰|무신호\s*예시|단일\s*통합\s*액자|댓글\s*갈등/, msg: '내부 기획·파일럿·예시 토글 문구 사용자 화면 노출 금지'},
 ];
 
 const DEV_ONLY_FILE_RE = /\.test\.|\.spec\.|Dev(?:Bar|Menu|Panel)|StrokeDev/i;

@@ -23,13 +23,8 @@ import {
   type SendFamilyLetterResult,
 } from '../api/contract/familyLetters';
 import {uuidV4} from '../lib/uuid';
-import type {HistoryDay} from '../api/contract/history';
 import {CONSENT_VERSIONS, type FailReason} from '../copy/copy';
 import {pairShort} from '../lib/childFormat';
-import {isFeatureOn} from '../lib/features';
-import type {PassOnKey, SavePassOnResult, SaveRecallResult} from '../api/contract/fiveSteps';
-import {fakeRecallFor} from './fakeRecallOptions';
-import {GAHWA_CONTENT_PACK, getBundledTopicUriForQuestion, getChildOpenerForChoice} from '../shared/gahwaContentPack';
 
 const FAIL_CODES: Record<string, FailReason> = {
   '000000': 'used', '111111': 'expired', '222222': 'rate_limited', '333333': 'busy',
@@ -93,22 +88,11 @@ export type FakeOptions = {
   failCheers?: boolean; // getMyCheers 실패
   failMarkRead?: boolean; // markCheersRead 실패
   eventResult?: 'rate_limited' | 'no_user' | 'invalid_props' | 'offline'; // logEvent 결과(기본 ok)
-  parentDays?: HistoryDay[]; // 어르신 지난 날(parent_history, 최신순). 기본 없음
-  failParentHistory?: number; // parentHistory 가 처음 N번 실패(오프라인)
-  accountTag?: string | null; // 기기 기억값 계정 가명값(기본 'fake-account')
-  pushEnabled?: boolean; // 서버 알림 받기 상태(켬 + 받기 시각, 0036). 기본 true, false 면 어르신 N1 이 뜬다
-  // ── 5단계(기능 스위치 fiveSteps 가 켜졌을 때만 콘텐츠에 칸이 생긴다 — 서버 계약 api/contract/fiveSteps.ts 제안) ──
-  // 서버 0061·0067 흉내(api/contract/fiveSteps.ts). 칸은 늘 준다(새 서버) — fiveStepsSupported:false 면 옛 서버처럼 칸이 없다
-  fiveStepsSupported?: boolean; // 기본 true
-  fourStepsSupported?: boolean; // 기본 true. false 면 0067 전 서버(four_steps_supported 없음 → 앱은 3단계)
-  recallSlot?: number | null; // 오늘 이미 저장된 ② slot
-  passOnKey?: PassOnKey | null; // 오늘 이미 저장된 ⑤ 키
-  passOnEnabled?: boolean; // ⑤ 서버 스위치(기본 true — 개발 화면 확인용. false 면 save_pass_on 이 disabled)
-  noRecall?: boolean; // 그날 ② 보기가 없음(recall.options = [])
-  skippedSteps?: StepName[]; // 오늘 이미 넘긴 단계
-  failFiveSave?: number; // saveRecall·savePassOn 이 처음 N번 실패(오프라인)
-  // ── B안 Phase B3-1(0073 가족 편지·어르신 음성 답장) ──
-  letterDailyLimit?: number; // 기본 3
+  accountTag?: string | null;
+  pushEnabled?: boolean;
+  failParentHistory?: number;
+  skippedSteps?: StepName[];
+  letterDailyLimit?: number;
   voiceReplyDailyLimit?: number; // 기본 3
   familyLetters?: FamilyLetter[]; // 초기 수신 가족 편지 목록
   voiceReplies?: ParentVoiceReply[]; // 초기 어르신 음성 답장 목록
@@ -134,84 +118,26 @@ export type FakeParent = {
 const FAKE_CARE: Record<string, string> = {봄: '봄꽃 길 같이 걷기', 가을: '가을 산 같이 걷기', '시장 구경': '가까운 시장 같이 구경 가기'};
 const consentNum = (v: string | null) => (v && /^v\d+$/.test(v) ? Number(v.slice(1)) : 0);
 const todayKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-const kstOffsetYmd = (daysAgo: number) => new Date(Date.now() + 9 * 3600e3 - daysAgo * 86400e3).toISOString().slice(0, 10);
-
 function buildRichDemoOptions(given: FakeOptions): FakeOptions {
   if (!given.demoSeed) {
     return given;
   }
-  const q1 = GAHWA_CONTENT_PACK.dailyMemoryQuestions[0];
-  const q1Choice = q1.choices[1] ?? q1.choices[0];
-  const q1Opener = getChildOpenerForChoice(q1.id, q1Choice.choiceId);
   const nowIso = new Date().toISOString();
-  const demoHistory: HistoryItem[] = GAHWA_CONTENT_PACK.dailyMemoryQuestions.slice(0, 7).map((q, idx) => {
-    const chA = q.choices[0];
-    const chB = q.choices[1] ?? q.choices[0];
-    const picked = idx % 2 === 0 ? chB : chA;
-    return {
-      answeredDate: kstOffsetYmd(idx),
-      promptShort: pairShort(chA.label, chB.label),
-      optionA: chA.label,
-      optionB: chB.label,
-      choiceLabel: picked.label,
-    };
-  });
-  const demoMonth: MonthItem[] = demoHistory.map((it, idx) => {
-    const q = GAHWA_CONTENT_PACK.dailyMemoryQuestions[idx];
-    const ch = q.choices.find(c => c.label === it.choiceLabel) ?? q.choices[0];
-    const opener = getChildOpenerForChoice(q.id, ch.choiceId);
-    return {
-      ...it,
-      care: opener?.followUpHint ?? null,
-      photoUrl: getBundledTopicUriForQuestion(q.id),
-      questionId: q.id,
-    };
-  });
-  const demoParentDays: HistoryDay[] = demoHistory.map((it, idx) => {
-    const q = GAHWA_CONTENT_PACK.dailyMemoryQuestions[idx];
-    return {
-      session_date: it.answeredDate,
-      day_index: idx + 1,
-      completed: true,
-      choice_label: it.choiceLabel,
-      photo: {
-        caption: q.themeTag,
-        image_url: getBundledTopicUriForQuestion(q.id),
-        keyword: it.choiceLabel,
-      },
-      question: {
-        option_a: it.optionA ?? q.choices[0].label,
-        option_b: it.optionB ?? (q.choices[1] ?? q.choices[0]).label,
-        prompt: q.question,
-      },
-    };
-  });
   return {
     linked: true,
     consented: true,
-    consentVersion: 'v6',
-    who: 'none',
-    parentTitle: '어머니',
+    consentVersion: "v6",
+    who: "none",
+    parentTitle: "어머니",
     childFamily: true,
     childLinked: true,
-    latest: {
-      prompt: q1.question,
-      choiceLabel: q1Choice.label,
-      answeredDate: todayKst(),
-      photoUrl: getBundledTopicUriForQuestion(q1.id),
-      questionId: q1.id,
-    },
-    starter: q1Opener?.callOpenerChip ?? null,
-    history: demoHistory,
-    month: demoMonth,
-    parentDays: demoParentDays,
     weekDone: [0, 1, 2, 3, 4],
     familyLetters: [
       {
-        id: 'demo-letter-1',
-        messageKey: 'warm_day',
-        photoPath: 'bundled://topic-season-tree',
-        voicePath: 'bundled://demo-voice',
+        id: "demo-letter-1",
+        messageKey: "warm_day",
+        photoPath: null,
+        voicePath: null,
         voiceDurationMs: 12000,
         sentAt: nowIso,
         readAt: null,
@@ -219,11 +145,11 @@ function buildRichDemoOptions(given: FakeOptions): FakeOptions {
     ],
     voiceReplies: [
       {
-        id: 'demo-voice-reply-1',
-        parentId: 'parent-1',
-        parentTitle: '어머니',
+        id: "demo-voice-reply-1",
+        parentId: "parent-1",
+        parentTitle: "어머니",
         sessionDate: todayKst(),
-        voicePath: 'bundled://demo-reply',
+        voicePath: "family-media/demo-reply.m4a",
         durationMs: 14000,
         sentAt: nowIso,
       },
@@ -244,19 +170,8 @@ export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevH
   const opts = buildRichDemoOptions(rawOpts);
   let answered: 'A' | 'B' | null = opts.answeredChoice ?? null;
   const steps = new Set<StepName>(opts.completedSteps ?? []);
-  // 서버 완료 판정(0061·0067): 옛 3단계가 모두 있고, 4단계(course_len 4)면 ②까지, 5단계(course_len 5)면 ②·⑤까지 있어야 완료.
-  // 저장 길이는 줄지 않고(가장 긴 값), 4로 부른 호출은 4로 판정한다(0067 머리말)
-  const supported = opts.fiveStepsSupported ?? true;
-  const fiveCalls = () => supported && opts.fourStepsSupported !== false && isFeatureOn('fiveSteps'); // realApi 가 p_course_len 4 를 붙이는 조건과 같다
-  let courseLen: 3 | 4 | 5 = 3;
-  const legacyDone = (judge: 3 | 4 | 5 = courseLen) =>
-    steps.has('photo') && steps.has('question') && steps.has('hangul') && (judge === 3 || steps.has('recall')) && (judge !== 5 || steps.has('pass_on'));
+  const legacyDone = () => steps.has('photo') && steps.has('question') && steps.has('hangul');
   const skipped = new Set<StepName>(opts.skippedSteps ?? []);
-  let recallSaved: number | null = opts.recallSlot ?? null;
-  let passOnSaved: PassOnKey | null = opts.passOnKey ?? null;
-  let failFiveSave = opts.failFiveSave ?? 0;
-  const todayRecall = () => (opts.noRecall ? [] : (fakeRecallFor(FAKE_CONTENT[(contentDay - 1) % FAKE_CONTENT.length].caption) ?? []).map((label, i) => ({slot: i + 1, label})));
-  const dayIdx = () => ((contentDay - 1) % FAKE_CONTENT.length) + 1;
   let consented = opts.consented ?? false;
   let consentVersion: string | null = opts.consentVersion ?? (opts.consented ? 'v5' : null);
   let parentTitle = opts.parentTitle ?? '부모님';
@@ -275,7 +190,6 @@ export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevH
   let childCode: 'live' | 'expired' | null = childFamily && !opts.childCodeNever ? (opts.childCodeExpired ? 'expired' : 'live') : null;
   let emailVerified = opts.who === 'child';
   let failParentHistory = opts.failParentHistory ?? 0;
-  // 기본 true(이미 받는 중) — N1 이 다른 화면 테스트를 가리지 않게. N1 을 보려면 pushEnabled:false
   let pushEnabled = opts.pushEnabled ?? true;
   const agreedTerms = new Set<string>(); // 약관 동의 쌍(0046)
   let who = opts.who;
@@ -342,25 +256,18 @@ export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevH
   };
   let unread: MyCheers['cheers'] = (opts.cheers ?? []).map((message_key, i) => ({id: `cheer-${i + 1}`, message_key, sent_at: '2026-11-20T00:00:00Z'}));
   let contentDay = opts.day ?? 1; // 개발자 메뉴 "하루 넘기기"가 바꾼다
-  // 개발자 메뉴(fake 모드 전용): 오늘 코스 초기화·하루 넘기기. Api 인터페이스 밖이라 realApi 에는 없다
   const devHooks: FakeDevHooks = {
     resetToday() {
       steps.clear();
       answered = null;
       savedLabel = null;
-      recallSaved = null;
-      passOnSaved = null;
       skipped.clear();
-      courseLen = 3;
     },
     nextDay() {
       contentDay += 1;
       steps.clear();
       answered = null;
-      recallSaved = null;
-      passOnSaved = null;
       skipped.clear();
-      courseLen = 3;
     },
     switchParentAccount(id: string) {
       me = id;
@@ -593,18 +500,8 @@ export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevH
       }
       return {weekStart: day(0), doneDates: [...set].sort()};
     },
-    async parentHistory(days = 30) {
-      if (failParentHistory > 0) {
-        failParentHistory -= 1;
-        throw new OfflineError('offline');
-      }
-      if (!linked) {
-        throw new ServerError('parent_history', 'parent_required', 'P0001'); // 서버처럼 연결된 어르신만
-      }
-      return {days: (opts.parentDays ?? []).slice(0, Math.max(1, Math.min(30, days)))};
-    },
     async startToday() {
-      return this.getTodayContent(); // 가짜는 커서가 없다(day 옵션 고정)
+      return this.getTodayContent();
     },
     async logEvent() {
       const r = opts.eventResult;
@@ -619,130 +516,53 @@ export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevH
       }
       const idx = (contentDay - 1) % FAKE_CONTENT.length;
       const c = FAKE_CONTENT[idx];
-      const packQ = opts.demoSeed ? GAHWA_CONTENT_PACK.dailyMemoryQuestions[(contentDay - 1) % GAHWA_CONTENT_PACK.dailyMemoryQuestions.length] : null;
-      const photoUrl = opts.realImage
-        ? `https://example.test/day-${idx + 1}.jpg`
-        : opts.demoSeed && packQ
-          ? getBundledTopicUriForQuestion(packQ.id)
-          : `pending://day-${idx + 1}`;
-      // 5단계 칸(0061): 새 서버는 스위치와 상관없이 늘 준다. 보기는 라이터 CSV(fakeRecallOptions)
-      const five = supported
-        ? {
-            five_steps_supported: true,
-            ...(opts.fourStepsSupported === false ? {} : {four_steps_supported: true}), // 0067 표지(false = 0061만 있는 서버)
-            skipped_steps: linked ? [...skipped] : [],
-            recall: {options: todayRecall(), picked_slot: linked && consented ? recallSaved : null},
-            pass_on: {enabled: opts.passOnEnabled ?? true, picked_key: linked && consented && (opts.passOnEnabled ?? true) ? passOnSaved : null},
-          }
-        : {};
+      const photoUrl = opts.realImage ? `https://example.test/day-${idx + 1}.jpg` : `pending://day-${idx + 1}`;
       return {
         day_index: idx + 1,
         photo: {
-          caption: packQ ? packQ.themeTag : c.caption,
+          caption: c.caption,
           image_url: photoUrl,
-          keyword: packQ ? packQ.choices[0].label : c.keyword,
-          recall_questions: packQ ? [packQ.subPrompt] : c.recall,
+          keyword: c.keyword,
+          recall_questions: c.recall,
         },
         question: opts.questionNull
           ? null
           : {
-              id: packQ ? packQ.id : `q-${idx + 1}`,
-              option_a: packQ ? packQ.choices[0].label : c.a,
-              option_b: packQ ? (packQ.choices[1] ?? packQ.choices[0]).label : c.b,
-              prompt: opts.promptNull ? null : packQ ? packQ.question : c.prompt,
+              id: `q-${idx + 1}`,
+              option_a: c.a,
+              option_b: c.b,
+              prompt: opts.promptNull ? null : c.prompt,
             },
         answered_choice: linked ? answered : null,
         consented: linked && consented,
         completed_steps: linked ? [...steps] : [],
+        skipped_steps: linked ? [...skipped] : [],
         streak: !linked ? 0 : legacyDone() ? Math.max(1, baseStreak) : baseStreak,
         linked,
-        ...five,
       };
     },
     async saveAnswer({choice}) {
       if (!consented) {
-        throw new ServerError('save_answer', 'consent_required', 'P0001'); // 서버와 같게
+        throw new ServerError('save_answer', 'consent_required', 'P0001');
       }
       if (skipped.has('question')) {
-        throw new ServerError('save_answer', 'skipped', 'P0001'); // 0061: 넘긴 ③에는 답을 저장하지 않는다
+        throw new ServerError('save_answer', 'skipped', 'P0001');
       }
       answered = choice;
       const c = FAKE_CONTENT[(contentDay - 1) % FAKE_CONTENT.length];
       savedLabel = choice === 'A' ? c.a : c.b;
     },
-    // record_session_step(0061·0067 흉내): 3단계 호출이면 옛 판정 그대로. 스위치 경로(fiveCalls)면 넘어감·여기까지·course_len 4
-    async recordSessionStep(step, _sec, o) {
+    async recordSessionStep(step) {
       if (failRecord > 0) {
         failRecord -= 1;
         throw new OfflineError('offline');
       }
-      const five = fiveCalls();
-      const skip = five && !!o?.skipped;
-      if (!five && step !== 'photo' && step !== 'question' && step !== 'hangul') {
-        throw new ServerError('record_session_step', 'invalid_step', 'P0001'); // 옛 서버에 새 단계(방어 시험용)
-      }
-      if (skip && (step === 'photo' || step === 'stop_here')) {
+      if (step !== 'photo' && step !== 'question' && step !== 'hangul') {
         throw new ServerError('record_session_step', 'invalid_step', 'P0001');
       }
-      // 4는 앱이 명시(fiveCalls), 기본값 3인데 새 단계면 5(0061 규칙)
-      const callLen = five ? 4 : step === 'recall' || step === 'pass_on' || step === 'stop_here' ? 5 : 3;
-      courseLen = Math.max(courseLen, callLen) as 3 | 4 | 5;
-      if (step === 'stop_here') {
-        if (!steps.has('question')) {
-          throw new ServerError('record_session_step', 'stop_before_question', 'P0001');
-        }
-        // 4로 부르면 화면에 없는 ⑤는 기록하지 않는다(0067)
-        for (const s of five ? (['recall', 'hangul'] as const) : (['recall', 'hangul', 'pass_on'] as const)) {
-          if (!steps.has(s)) {
-            steps.add(s);
-            skipped.add(s);
-          }
-        }
-      } else {
-        steps.add(step);
-        if (skip) {
-          skipped.add(step);
-          // 넘긴 단계의 값은 지운다(넘긴 날 자녀에게 무표시)
-          if (step === 'recall') recallSaved = null;
-          if (step === 'pass_on') passOnSaved = null;
-          if (step === 'question') {
-            answered = null;
-            savedLabel = null;
-            if (passOnSaved === 'choice_like') passOnSaved = null;
-          }
-        } else {
-          skipped.delete(step);
-        }
-      }
-      const completed = legacyDone(five ? 4 : courseLen);
+      steps.add(step);
+      const completed = legacyDone();
       return {completed, streak: completed ? Math.max(1, baseStreak) : baseStreak, steps: [...steps]};
-    },
-    // 5단계 ② save_recall·⑤ save_pass_on(0061 흉내): 거절은 값
-    async saveRecall(dayIndex, slot): Promise<SaveRecallResult> {
-      if (failFiveSave > 0) {
-        failFiveSave -= 1;
-        throw new OfflineError('offline');
-      }
-      if (!consented) return {ok: false, reason: 'consent_required'};
-      if (todayRecall().length === 0) return {ok: false, reason: 'no_content'};
-      if (dayIndex !== dayIdx()) return {ok: false, reason: 'stale_day'};
-      if (skipped.has('recall')) return {ok: false, reason: 'skipped'};
-      if (!todayRecall().some(x => x.slot === slot)) return {ok: false, reason: 'invalid_option'};
-      recallSaved = slot;
-      return {ok: true};
-    },
-    async savePassOn(dayIndex, key): Promise<SavePassOnResult> {
-      if (failFiveSave > 0) {
-        failFiveSave -= 1;
-        throw new OfflineError('offline');
-      }
-      if (!(opts.passOnEnabled ?? true)) return {ok: false, reason: 'disabled'};
-      if (!consented) return {ok: false, reason: 'consent_required'};
-      if (dayIndex !== dayIdx()) return {ok: false, reason: 'stale_day'};
-      if (skipped.has('pass_on')) return {ok: false, reason: 'skipped'};
-      if ((key === 'recall_story' && recallSaved == null) || (key === 'choice_like' && answered == null)) return {ok: false, reason: 'missing_value'};
-      passOnSaved = key;
-      return {ok: true};
     },
     async fetchChildSummary(): Promise<ChildSummary> {
       if (failChildHome > 0) {
@@ -781,8 +601,6 @@ export function createFakeApi(rawOpts: FakeOptions = {}): Api & {__dev: FakeDevH
       consented = false;
       answered = null;
       savedLabel = null;
-      recallSaved = null;
-      passOnSaved = null;
       storedVoiceReplies = [];
     },
     async getMyCheers() {

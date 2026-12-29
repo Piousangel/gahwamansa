@@ -243,7 +243,7 @@ test('어르신: 그만둘래요를 누르면 지우지 않는다', async () => 
   const del = jest.spyOn(api, 'deleteMyAccount');
   await openParentDelete(api);
   await press('안 지울래요');
-  await waitFor(() => screen.getAllByRole('button', {name: '오늘 코스로'}));
+  await waitFor(() => screen.getAllByRole('button', {name: '가족 액자로'}));
   expect(del).not.toHaveBeenCalled();
 });
 

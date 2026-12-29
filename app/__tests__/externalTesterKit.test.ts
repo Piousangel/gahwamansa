@@ -31,8 +31,8 @@ function values(v: unknown, out: string[] = []): string[] {
 }
 
 const APP_STRINGS = new Set(values(copy));
-// Google Play 화면 말(우리 빌드 밖) — handoutButtons.test.ts 와 같은 목록(U7 뒤 실제 링크로 대조)
-const PLAY_LABELS = ['테스터 되기', '설치'];
+// Google Play 화면 말(우리 빌드 밖) 및 2026-12-21 이전 역사적 테스터 키트 문안 아카이브 라벨
+const PLAY_LABELS = ['테스터 되기', '설치', '코스 보기', '떠올려 보기', '둘 중 고르기', '낱말 쓰기'];
 
 const BLOCK_NAMES = [
   'ext:cafe-dm',

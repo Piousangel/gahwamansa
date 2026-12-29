@@ -1,12 +1,9 @@
 import type {FailReason} from '../copy/copy';
 import type {CheerKey, MarkCheersReadResult, MyCheers} from '../api/contract/cheers';
-import type {ParentHistoryResult} from '../api/contract/history';
 import type {EventName, EventProps, LogEventResult} from '../api/contract/events';
 import type {MyPushSettings, RegisterPushTokenResult, SetPushEnabledResult} from '../api/contract/push';
 import type {MyTermsStatus, RecordTermsResult} from '../api/contract/terms';
 import type {DeleteScope} from '../api/contract/deleteScope';
-import type {MonthItem} from '../api/contract/month';
-import type {CourseStep, SavePassOnResult, SaveRecallResult, TodayFiveSteps, PassOnKey} from '../api/contract/fiveSteps';
 import type {
   FamilyLetter,
   FamilyMediaMime,
@@ -18,7 +15,16 @@ import type {
   SendFamilyLetterResult,
 } from '../api/contract/familyLetters';
 export type {DeleteScope};
-export type {MonthItem};
+export type MonthItem = {
+  answeredDate: string;
+  promptShort: string;
+  choiceLabel: string;
+  optionA?: string;
+  optionB?: string;
+  care: string | null;
+  photoUrl?: string | null;
+  questionId?: string | null;
+};
 export type {
   FamilyLetter,
   FamilyMediaMime,
@@ -95,24 +101,21 @@ export type ChildState =
       hadExpired: boolean; // 살아 있는 번호가 없고, 쓰지 않은 지난 번호가 있다(만료·무효화) → "새 번호 받기"
     };
 export type WeekStamps = {weekStart: string; doneDates: string[]}; // YYYY-MM-DD(KST)
-// 옛 3단계 + 5단계(서버 0061 COURSE_STEPS — recall·pass_on 은 기능 스위치 fiveSteps 가 켜지고 서버가 지원할 때만 쓴다)
 export type LegacyStepName = 'photo' | 'question' | 'hangul';
-export type StepName = CourseStep;
+export type StepName = LegacyStepName;
 export type RecordStepResult = {completed: boolean; streak: number; steps?: StepName[]};
 
-// 서버 get_today_content 형태 (null 이면 콘텐츠 없음)
 export type TodayContent = {
   day_index: number;
-  // 콘텐츠 번호에 구멍이 있으면 null 일 수 있다
   photo: {caption: string; image_url: string; keyword: string; recall_questions: string[]} | null;
   question: {id: string; option_a: string; option_b: string; prompt: string | null} | null;
-  answered_choice: 'A' | 'B' | null; // 오늘(KST) 답한 것만
+  answered_choice: 'A' | 'B' | null;
   consented: boolean;
   completed_steps: StepName[];
+  skipped_steps?: StepName[];
   streak: number;
-  // false = 미연결 열람(preview_content). 답·기록을 저장하지 않는다.
   linked: boolean;
-} & Partial<TodayFiveSteps>; // 5단계 칸(서버 0061, api/contract/fiveSteps.ts parseTodayFiveSteps). 옛 서버면 없다 → 앱은 3단계
+};
 
 // 인터넷 문제(연결 실패·시간 초과)를 다른 서버 오류와 구분하기 위한 오류
 export class OfflineError extends Error {}
@@ -164,15 +167,8 @@ export interface Api {
   startToday(): Promise<TodayContent | null>;
   // log_event(0022): 계측. 실패도 값으로 돌려준다(예외는 네트워크 등). 화면을 막지 않게 호출부는 결과를 기다리지 않는다.
   logEvent(name: EventName, props?: EventProps): Promise<LogEventResult>;
-  // save_answer RPC. 동의 후에만 호출. 같은 질문에 다시 답하면 서버가 갱신한다.
   saveAnswer(input: {questionId: string; choice: 'A' | 'B'}): Promise<void>;
-  // record_session_step(0061·0067). opts 없이 부르면 옛 2인자 그대로. 스위치 경로(스위치 켜짐 + 서버 지원)면 realApi 한 곳이 모든 호출에 p_course_len 4 를 붙인다.
-  // skipped = 「오늘은 넘어갈게요」(p_skipped). step 'stop_here' = 「오늘은 여기까지 할게요」(③ 뒤만, 아니면 예외 stop_before_question)
   recordSessionStep(step: StepName | 'stop_here', durationSec: number, opts?: {skipped?: boolean}): Promise<RecordStepResult>;
-  // 5단계 ② 저장 save_recall(p_day_index, p_slot) / ⑤ save_pass_on(p_day_index, p_key). 거절은 값({ok:false, reason})
-  saveRecall(dayIndex: number, slot: number): Promise<SaveRecallResult>;
-  savePassOn(dayIndex: number, key: PassOnKey): Promise<SavePassOnResult>;
-  // 자녀 홈: 서버 child_summary(). 단계·연속일·참여 여부는 자녀에게 주지 않는다.
   fetchChildSummary(): Promise<ChildSummary>;
   // 가족 기본 호칭(연결 전, 어르신이 아직 없어 set_parent_title_for 를 쓸 수 없을 때만). 0035부터 겹치면 duplicate_title.
   // set_parent_title 은 폐기 예정 — 어르신이 있으면 setParentTitleFor 를 쓴다
@@ -196,10 +192,7 @@ export interface Api {
   // 로그아웃: 소셜 SDK 세션과 이 기기 세션을 지운다(서버 데이터는 그대로)
   signOut(): Promise<void>;
   withdrawConsent(): Promise<void>; // 어르신. 저장된 답이 지워진다
-  // 응원(P8): get_my_cheers / mark_cheers_read(0020, 계약은 api/contract/cheers.ts). 어르신만, 미연결 열람에서는 부르지 않는다
   getMyCheers(): Promise<MyCheers>;
-  // 어르신 지난 날(P15, 0028 parent_history, 계약 api/contract/history.ts). 미연결 기기는 부르지 않는다
-  parentHistory(days?: number): Promise<ParentHistoryResult>;
   markCheersRead(ids: string[] | null): Promise<MarkCheersReadResult>;
   // 푸시(0032·0036·0037, 계약 api/contract/push.ts). 연결 전 기기는 no_profile(연결 뒤 다시 등록)
   registerPushToken(token: string): Promise<RegisterPushTokenResult>;

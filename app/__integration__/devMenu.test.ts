@@ -3,7 +3,7 @@
 import {loadLocalConfig} from '../src/lib/config';
 import {createSupabase} from '../src/lib/supabase';
 import {createRealApi} from '../src/features/realApi';
-import {memoryStore} from '../src/lib/localStamps';
+import {memoryStore} from '../src/lib/kvStore';
 import {cleanupTestFamily, createTestFamily, supabaseDevAuth} from '../src/dev/testFamily';
 import {createSessionSlots} from '../src/dev/sessionSlots';
 import {devResetToday} from '../src/dev/devResetToday';

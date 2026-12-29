@@ -84,7 +84,7 @@ export async function toHome(api: Api, accept = true) {
   await press(accept ? '보여 줄게요' : '안 보여 줄게요');
   if (!accept) {
     await waitFor(() => screen.getByText('고른 답은 저장되지 않아요'));
-    await press('오늘 코스로');
+    await press('가족 액자로');
   }
   await waitFor(courseHomeShown);
 }
@@ -96,10 +96,9 @@ export async function toHomeConsented(api: Api) {
   await waitFor(courseHomeShown);
 }
 
-// 코스 홈이 보이는지: 코스가 있으면 날짜 줄(시안 P3 v4, 제목 없음), 빈·오류 상태면 '오늘 코스' 제목
 export function courseHomeShown() {
-  if (!screen.queryByTestId('date-line')) {
-    screen.getByText('오늘 코스');
+  if (!screen.queryByTestId('parent-living-frame') && !screen.queryByTestId('date-line')) {
+    screen.getByText('가화만사성');
   }
 }
 

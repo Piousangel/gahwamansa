@@ -133,17 +133,17 @@ describe('audioCore + 미리 생성 음성', () => {
     expect(await a.speak('늘 고마워요', {screenReader: false})).toBe('spoken');
   });
 
-  test('[M-1] 다중 문장 클립(오너 25문장 대본 17·20·24·25번)이 전체 문장 키로 우선 매칭돼 기기 TTS 없이 재생된다', async () => {
+  test('[M-1] 다중 문장 클립이 전체 문장 키로 우선 매칭돼 기기 TTS 없이 재생된다', async () => {
     const b = readTextBuilders(copy.tts.read);
-    const recallText = b.recall(copy.recall.question, copy.recall.hint);
-    const doneText = b.done(copy.done.title, `${copy.done.stamped}.\n${copy.done.next_photo}`);
+    const recallText = b.recall('사진을 보고 떠오른 말을 골라 주세요', '정답은 없어요');
+    const doneText = b.done('오늘 이야기를 마쳤어요', '잘 들었어요.\n내일 또 만나요');
     const offlineText = `${copy.errors.offline.title}.\n${copy.errors.offline.body}.`;
     const connectText = `${copy.connect.success}. 이제 매일 편지를 주고받아요.`;
 
     const humanTable: Record<string, string> = {
       '사진을 보고 떠오른 말을 골라 주세요. 정답은 없어요.': '17.mp3',
-      '오늘 코스를 마쳤어요. 도장을 찍었어요. 내일 새 사진이 와요.': '20.mp3',
-      [`${copy.done.family_card}.`]: '21.mp3',
+      '오늘 이야기를 마쳤어요. 잘 들었어요. 내일 또 만나요.': '20.mp3',
+      '가족 앨범에 담겼어요.': '21.mp3',
       '인터넷이 잠깐 끊겼어요. 연결되면 이어서 해요.': '24.mp3',
       '연결됐어요. 이제 매일 편지를 주고받아요.': '25.mp3',
     };
@@ -165,11 +165,7 @@ describe('audioCore + 미리 생성 음성', () => {
       expect(a.isSpeaking()).toBe(false);
     }
 
-    // [M-1] CourseDone 연결+동의(sharing) 읽기: 20번(완료 3문장) → 21번(가족 앨범 1문장) 순차 클립 매칭
-    const doneSharingText = b.done(
-      copy.done.title,
-      `${copy.done.stamped}.\n${copy.done.next_photo}\n${copy.done.family_card}`,
-    );
+    const doneSharingText = b.done('오늘 이야기를 마쳤어요', '잘 들었어요.\n내일 또 만나요\n가족 앨범에 담겼어요');
     expect(await a.speak(doneSharingText, {screenReader: false})).toBe('spoken');
     await flush();
     expect(clips.pending.map(p => p.asset)).toEqual(['20.mp3']);

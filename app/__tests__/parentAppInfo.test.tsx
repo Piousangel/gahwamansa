@@ -2,7 +2,6 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import {color} from '../src/ui/tokens';
-import {setBgmPreview} from '../src/lib/bgmAsset';
 import {setVoiceClipsForTest} from '../src/audio/voiceClips';
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
@@ -29,7 +28,7 @@ afterEach(() => {
 // 앱 전체(AppRoot)를 처음부터 그려 홈 → '설정'으로 가는 길. 이동 자체를 확인하는 첫 테스트 하나만 쓴다
 async function settingsFromHome() {
   render(<AppRoot api={createFakeApi({linked: true, consented: true})} role="parent" restore />);
-  await waitFor(() => screen.getByTestId('date-line'));
+  await waitFor(() => screen.getByTestId('living-frame-settings-btn'));
   await press('설정');
   await waitFor(() => screen.getByTestId('settings-row-oss'));
 }
@@ -94,19 +93,6 @@ test('리뷰 L1: 값이 빈 행의 [설정 필요]는 위험 색(dangerInk)', as
   // 문의 행은 '[설정 필요]'만 위험 색, 준비 문구는 보조 글
   const contact = screen.getByTestId('settings-row-contact');
   expect(StyleSheet.flatten(within(contact).getByText('[설정 필요] ').props.style).color).toBe(color.dangerInk);
-});
-
-test('리뷰 L9 ②: 배경 음악이 공개(미리 듣기)되면 AI 음악 고지 줄이 함께 보인다', async () => {
-  await settings();
-  expect(screen.queryByText('배경 음악은 AI(Google Lyria)가 만든 연주곡이에요')).toBeNull();
-  screen.unmount();
-  setBgmPreview(true);
-  try {
-    await settings();
-    expect(within(screen.getByTestId('settings-ai-notice')).getByText('배경 음악은 AI(Google Lyria)가 만든 연주곡이에요')).toBeTruthy();
-  } finally {
-    setBgmPreview(false);
-  }
 });
 
 test('AI 음성 고지: 미리 생성 음성이 있을 때만 보인다(DECISIONS 11-19)', async () => {

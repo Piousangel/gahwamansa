@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- B안 Phase B3-2: 1탭 15초 음성 답장·목소리 응원 녹음 전용 런타임 권한. 녹음 버튼 첫 탭 시에만 요청(사전 요청 0). 저장소 권한은 일절 추가하지 않는다(System Photo Picker) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Stage B: 시니어 청력 명료도 오디오 브리지(AudioManager 스피커폰 강제 출력 · 수화기 오출력 방지). 일반 권한(런타임 팝업 없음) -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
       android:name=".MainApplication"
@@ -58,5 +60,29 @@
             <data android:host="oauth" android:scheme="@string/kakao_scheme" />
         </intent-filter>
       </activity>
+      <receiver
+        android:name=".widget.GahwaFamilyWidgetProvider"
+        android:exported="false"
+        android:label="@string/app_name">
+        <intent-filter>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+            android:name="android.appwidget.provider"
+            android:resource="@xml/gahwa_family_widget_info" />
+      </receiver>
+      <service
+        android:name=".dream.GahwaDreamService"
+        android:exported="true"
+        android:label="@string/app_name"
+        android:permission="android.permission.BIND_DREAM_SERVICE">
+        <intent-filter>
+            <action android:name="android.service.dreams.DreamService" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
+        <meta-data
+            android:name="android.service.dreams"
+            android:resource="@xml/gahwa_dream_info" />
+      </service>
     </application>
 </manifest>

@@ -1,5 +1,4 @@
-// 디자인 시스템 v4 공통 컴포넌트(SUMMARY 3절). 기존 ui/ 컴포넌트(Text20·BigButton·Screen·Banner 등)는 그대로 두고 병행한다.
-// 화면 적용은 시안 v4 뒤 각 레인 몫. 새 화면 코드는 여기서만 가져온다: import {Text, Button, DsScreen} from '../../ui/ds'.
+// 디자인 시스템 v4 공통 컴포넌트(SUMMARY 3절).
 export {AudienceProvider, useAudience, type LayoutOnlyStyle} from './audience';
 export {Text, Heading, type TextProps} from './Text';
 export {Button, type ButtonProps, type ButtonKind, type ButtonHandle} from './Button';
@@ -26,9 +25,6 @@ export {SignOther} from './SignOther';
 export {SignPair, SIGN_PAIR_STACK_SCALE, type SignPairProps} from './SignPair';
 export {ToastProvider, useToast, TOAST_MS, type ToastOptions} from './Toast';
 export {SettingsLink} from './SettingsLink';
-export {Tag, TAG_LOOK, type TagProps} from './Tag'; // 면제 표지는 내보내지 않는다(R-04, #204)
+export {Tag, TAG_LOOK, type TagProps} from './Tag';
 export {PolaroidPhotoCard, type PolaroidPhotoCardProps} from './PolaroidPhotoCard';
 export {VoiceWavePlayerCard, type VoiceWavePlayerCardProps} from './VoiceWavePlayerCard';
-export {GreetingStampCard, type GreetingStampCardProps, type GreetingStampOption} from './GreetingStampCard';
-export {ConversationPromptChip, type ConversationPromptChipProps} from './ConversationPromptChip';
-export {WeekFamilyStrip, type WeekFamilyStripProps, type WeekFamilyDay} from './WeekFamilyStrip';

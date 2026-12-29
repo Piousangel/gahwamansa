@@ -11,7 +11,7 @@ import {isServerError, TimeoutError, type DeleteScope} from '../types';
 import {clearAccountKeys} from '../../lib/accountStore';
 import {clearMediaOutbox} from '../../lib/mediaOutbox';
 import {defaultStore} from '../../lib/kvStore';
-import {errorMessage} from '../course/useFinishStep';
+import {errorMessage} from '../../lib/errorMessage';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 import {prefs} from '../../lib/prefs';
 import {contactMail, openContactMail} from './contactMail';

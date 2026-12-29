@@ -4,7 +4,6 @@ import {initialWindowMetrics, SafeAreaProvider} from 'react-native-safe-area-con
 import {render, screen, waitFor} from '@testing-library/react-native';
 import {ChildStack, type ChildParams} from '../src/app/ChildStack';
 import {SessionContext, type Session} from '../src/app/session';
-import {EMPTY_PICKS} from '../src/features/course/fiveSteps';
 import {createFakeApi} from '../src/features/fakeApi';
 import type {Api} from '../src/features/types';
 import {useScreenPush} from './parentScreen';
@@ -33,10 +32,6 @@ function Harness({api, route}: {api: Api; route: keyof ChildParams}) {
       applyStep: () => {},
       applyAnswer: () => {},
       setConsented: () => {},
-      five: false,
-      picks: EMPTY_PICKS,
-      setPicks: () => {},
-      applySaved: () => {},
       clear: () => {},
       resetRole: () => {},
     };

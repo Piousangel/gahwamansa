@@ -7,11 +7,13 @@ import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.common.assets.ReactFontManager
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import com.bumojasik.app.audio.GahwaAudioClarityPackage
 import com.bumojasik.app.haptic.HapticPackage
 import com.bumojasik.app.invite.InvitePackage
 import com.bumojasik.app.media.FamilyMediaPackage
 import com.bumojasik.app.push.PushPackage
 import com.bumojasik.app.splash.SplashPackage
+import com.bumojasik.app.widget.GahwaFamilyWidgetPackage
 
 class MainApplication : Application(), ReactApplication {
 
@@ -30,6 +32,10 @@ class MainApplication : Application(), ReactApplication {
           add(PushPackage())
           // B안 Phase B3-2: 1탭 15초 음성 녹음·저장소 권한 0 System Photo Picker 경량 모듈
           add(FamilyMediaPackage())
+          // Stage A: 4x2 홈 화면 가족 액자 위젯 및 탁상 액자 네이티브 모듈
+          add(GahwaFamilyWidgetPackage())
+          // Stage B: 0.85x 피치 보존 + 2~4kHz +4dB 자음 명료도 EQ + 스피커폰 오디오 브리지
+          add(GahwaAudioClarityPackage())
         },
     )
   }

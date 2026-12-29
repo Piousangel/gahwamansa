@@ -6,8 +6,7 @@ import {getAppEnv} from '../lib/env';
 import {navRef, useCurrentRouteName} from '../navigation/navRef';
 import {pushChannelSpecs} from '../push/channels';
 import {ensureChannels, readNotifyPermission} from '../push/notifyNative';
-import {isParentKind, parentStepAfterOpen} from '../push/openRoute';
-import {FIVE_STEP_ORDER, fiveStepsActive, fiveStepsOn} from '../features/course/fiveSteps';
+import {isParentKind} from '../push/openRoute';
 import {parentPromptState, registerIfConsented, retryPending} from '../push/pushClient';
 import {configurePush} from '../push/runtime';
 import {N1Prompt} from '../push/N1Prompt';
@@ -16,7 +15,7 @@ import {handleChildPushOpen} from '../features/home/pushOpen';
 import {useSession} from './session';
 
 type Role = 'parent' | 'child' | null | 'loading';
-const TAB_ROUTES = ['Album', 'Past']; // 자녀 탭 안 화면(getCurrentRoute 는 가장 안쪽 이름을 준다)
+const TAB_ROUTES = ['Send', 'Album', 'Print'];
 // 어르신 알림 탭이 끊지 않는 진행 중 화면(리뷰 L6)
 const PARENT_BUSY_ROUTES = ['Connect', 'Consent', 'DeleteAccount', 'DeleteDone'];
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -208,10 +207,8 @@ export function PushHost({role, source: given, contentLoadSeq = 0}: {role: Role;
               }
             })
             .catch(() => {});
-          // [P3] 하나로 맞춘다. daily 는 새로 마운트된 코스 홈의 startToday 완료(contentLoadSeq 증가)를 기다려 구 content 오판정을 막는다.
-          const afterSeq = contentLoadSeqRef.current;
-          navRef.reset({index: 0, routes: [{name: 'CourseHome'}]});
-          setPending(cur => (cur?.id === mine ? (kind === 'daily' ? {...cur, stage: 'step', waitAfter: afterSeq} : null) : cur));
+          navRef.reset({index: 0, routes: [{name: 'LivingFrame'}]});
+          setPending(cur => (cur?.id === mine ? null : cur));
         })
         .finally(() => {
           if (handlingPendingId.current === mine) {
@@ -220,15 +217,7 @@ export function PushHost({role, source: given, contentLoadSeq = 0}: {role: Role;
         });
       return;
     }
-    // daily 단계 결정: reset 뒤 새로 마운트된 코스 홈의 startToday 가 완료(성공·실패 포함)된 뒤에만 판정한다.
-    // 오프라인 실패(syncError)이거나 사용자가 이미 다른 화면으로 이동했으면 오진입하지 않고 대기만 비운다.
     if (contentLoadSeq > (waitAfter ?? -1)) {
-      if (route === 'CourseHome' && !n1Open && !syncError && content !== undefined) {
-        const step = parentStepAfterOpen(kind, content, fiveStepsActive(fiveStepsOn(), content) ? FIVE_STEP_ORDER : undefined);
-        if (step) {
-          navRef.navigate(step);
-        }
-      }
       setPending(null);
     }
   }, [pending, role, route, content, syncError, contentLoadSeq, api, n1Open]);
@@ -246,15 +235,15 @@ export function PushHost({role, source: given, contentLoadSeq = 0}: {role: Role;
   const fromLink = useRef(false); // 이번 묻기가 ①(연결 직후)인가
   useEffect(() => {
     const prev = prevRoute.current;
-    if ((prev === 'CourseDone' || prev === 'Connect' || prev === 'Consent') && route === 'CourseHome') {
-      fromLink.current = prev !== 'CourseDone';
+    if ((prev === 'Connect' || prev === 'Consent') && (route === 'LivingFrame' || route === 'CourseHome')) {
+      fromLink.current = true;
       setFromP7(n => n + 1);
     }
     prevRoute.current = route;
   }, [route]);
   const handledP7 = useRef(0);
   useEffect(() => {
-    if (role !== 'parent' || !linked || fromP7 === handledP7.current || route !== 'CourseHome' || pending) {
+    if (role !== 'parent' || !linked || fromP7 === handledP7.current || (route !== 'LivingFrame' && route !== 'CourseHome') || pending) {
       return;
     }
     handledP7.current = fromP7;
@@ -269,7 +258,7 @@ export function PushHost({role, source: given, contentLoadSeq = 0}: {role: Role;
     cheersFirst
       .then(busy => (busy ? 'skip' : parentPromptState(deps)))
       .then(state => {
-        if (state === 'ask' && navRef.isReady() && navRef.getCurrentRoute()?.name === 'CourseHome') {
+        if (state === 'ask' && navRef.isReady() && (navRef.getCurrentRoute()?.name === 'LivingFrame' || navRef.getCurrentRoute()?.name === 'CourseHome')) {
           setAsk(n => n + 1);
         }
       })

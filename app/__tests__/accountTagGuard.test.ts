@@ -9,16 +9,14 @@ import {createRealApi} from '../src/features/realApi';
 const SRC = path.join(__dirname, '../src');
 const ALLOWED = [
   'features/types.ts', 'features/realApi.ts', 'features/fakeApi.ts',
-  'features/home/NewConnectionBanner.tsx', 'features/home/PaidSheet.tsx',
+  'features/home/NewConnectionBanner.tsx',
   'features/account/DeleteAccountScreen.tsx', 'features/child/ChildSettings.tsx',
-  'lib/accountStore.ts', // 주석만
-  'push/pushClient.ts', // AU-04 N1 답 기억 키(accountStore)
-  'app/PushHost.tsx', // AU-04 리뷰 L5: 알림 탭을 받은 계정과 처리하는 계정 비교(기기 안에서만)
-  'shared/childTerms.ts', // PR1 리뷰 M1: 약관 동의 기록 재시도 표시 키(accountStore)
-  'features/track.ts', // PR #61 리뷰 L2: child_first_answer_viewed 1회 표시 키(prefs)만, 이벤트 속성에는 넣지 않음
-  'features/course/monthPreview.ts', // 기획 v2.1 Q13: P7 그달 첫 한 줄 기록 키(accountStore MONTH_PREVIEW_KEY)만
-  'features/course/lastCheer.ts', // B안 Phase B1: 어르신 홈 최근 응원 로컬 캐시(accountStore LAST_CHEER_KEY)만
-  'shared/familyMediaOutbox.ts', // B안 Phase B3-2: 오프라인 가족 미디어 아웃박스 키(accountStore MEDIA_OUTBOX_KEY)만
+  'lib/accountStore.ts',
+  'push/pushClient.ts',
+  'app/PushHost.tsx',
+  'shared/childTerms.ts',
+  'features/track.ts',
+  'shared/familyMediaOutbox.ts',
 ].sort();
 
 function walk(dir: string): string[] {

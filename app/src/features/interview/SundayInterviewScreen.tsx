@@ -1,0 +1,410 @@
+import React, {useEffect, useRef, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import type {VoicePlayer} from '../../audio/voicePlayer';
+import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {
+  getQuestionByWeek,
+  LIFE_STORY_CHAPTERS,
+  SUNDAY_LIFE_QUESTIONS_52,
+  type LifeStoryChapterId,
+} from '../../data/sundayLifeQuestions52';
+import {kstDateLine} from '../../lib/kstDate';
+import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
+import {
+  cancelStageARecording,
+  createSafeStageAPlayer,
+  playStageAVoice,
+  releaseStageAVoice,
+  startStageARecording,
+  stopStageARecording,
+  stopStageAVoice,
+} from '../../shared/stageAMedia';
+import {
+  StageAButton,
+  StageACard,
+  StageAPhoto,
+  StageAScreen,
+  StageAText,
+  StageATouchChip,
+  StageAWaveform,
+} from '../../ui/stageA/Primitives';
+
+export type InterviewRecordState = 'idle' | 'recording' | 'recorded' | 'saved';
+
+export interface SundayInterviewProps {
+  readonly initialWeek?: number;
+  readonly initialRecordState?: InterviewRecordState;
+  readonly initialDurationSec?: number;
+  readonly onBack?: () => void;
+  readonly onOpenArchive?: () => void;
+}
+
+const MAX_INTERVIEW_SEC = 180;
+
+function formatDuration(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * 매주 일요일 1분 구술 인생 인터뷰 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 2 · 제4장 52선 직연동).
+ * - 기본 진입은 'idle'(0:00 / 3:00), 전 가족 무료, 실제 녹음 상한 3:00 개방.
+ * - 부모 화면 타자 부담 0%: "자녀가 오타를 다듬어 드려요 · 영구 보관".
+ */
+export function SundayInterviewScreen({
+  initialWeek = 1,
+  initialRecordState = 'idle',
+  initialDurationSec = 0,
+  onBack,
+  onOpenArchive,
+}: SundayInterviewProps) {
+  const [week, setWeek] = useState(Math.max(1, Math.min(SUNDAY_LIFE_QUESTIONS_52.length, initialWeek)));
+  const [recordState, setRecordState] = useState<InterviewRecordState>(initialRecordState);
+  const [durationSec, setDurationSec] = useState(initialDurationSec);
+  const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
+  const [playing, setPlaying] = useState(false);
+  const playerRef = useRef<VoicePlayer | null>(null);
+  const recordSeqRef = useRef(0);
+  const recordedAtMsRef = useRef(Date.now());
+
+  useEffect(() => {
+    playerRef.current = createSafeStageAPlayer();
+    return () => {
+      cancelStageARecording().catch(() => {});
+      releaseStageAVoice(playerRef.current).catch(() => {});
+      playerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (recordState !== 'recording') {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setDurationSec(prev => {
+        if (prev + 1 >= MAX_INTERVIEW_SEC) {
+          stopStageARecording().catch(() => {});
+          setRecordState('recorded');
+          return MAX_INTERVIEW_SEC;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [recordState]);
+
+  const currentQuestion = getQuestionByWeek(week);
+
+  const handleSelectChapter = (chapterId: LifeStoryChapterId) => {
+    const chapter = LIFE_STORY_CHAPTERS.find(ch => ch.id === chapterId);
+    if (chapter) {
+      stopStageAVoice(playerRef.current).catch(() => {});
+      setWeek(chapter.weekRange[0]);
+      setPlaying(false);
+    }
+  };
+
+  const handlePrevWeek = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
+    setPlaying(false);
+    setWeek(w => (w <= 1 ? SUNDAY_LIFE_QUESTIONS_52.length : w - 1));
+  };
+
+  const handleNextWeek = () => {
+    stopStageAVoice(playerRef.current).catch(() => {});
+    setPlaying(false);
+    setWeek(w => (w >= SUNDAY_LIFE_QUESTIONS_52.length ? 1 : w + 1));
+  };
+
+  const handleStartRecord = async () => {
+    await stopStageAVoice(playerRef.current);
+    setPlaying(false);
+    setRecordedUri(undefined);
+    setDurationSec(0);
+    recordSeqRef.current += 1;
+    recordedAtMsRef.current = Date.now();
+    setRecordState('recording');
+    await startStageARecording(MAX_INTERVIEW_SEC * 1000);
+  };
+
+  const handleStopRecord = async () => {
+    const result = await stopStageARecording();
+    if (result.mode === 'native') {
+      setRecordedUri(result.uri);
+      if (result.durationSec) {
+        setDurationSec(result.durationSec);
+      }
+    } else {
+      setDurationSec(prev => (prev > 0 ? prev : 1));
+    }
+    setRecordState('recorded');
+  };
+
+  const handleTogglePlay = async () => {
+    if (playing) {
+      await stopStageAVoice(playerRef.current);
+      setPlaying(false);
+      return;
+    }
+    setPlaying(true);
+    await playStageAVoice(playerRef.current, recordedUri, durationSec, 1.0);
+  };
+
+  const header = (
+    <View style={styles.topBar}>
+      <StageAButton
+        testID="sunday-back-btn"
+        label="액자로"
+        icon="chevronLeft"
+        variant="paper"
+        minHeight={52}
+        elder
+        onPress={onBack}
+        style={styles.topBtn}
+      />
+      <StageAButton
+        testID="sunday-archive-btn"
+        label="지난 기록"
+        trailingIcon="chevronRight"
+        variant="sage"
+        minHeight={52}
+        elder
+        onPress={onOpenArchive}
+        style={styles.topBtn}
+      />
+    </View>
+  );
+
+  return (
+    <StageAScreen testID="parent-sunday-interview" header={header} contentPadding={20} gap={16}>
+      <View style={styles.chapterBlock}>
+        <StageAText role="elderLabel" tone="pine" testID="sunday-chapter-heading">
+          {`일요일 인생 이야기 · ${week} / ${SUNDAY_LIFE_QUESTIONS_52.length}주`}
+        </StageAText>
+        <View style={styles.chapterGrid}>
+          {LIFE_STORY_CHAPTERS.map(ch => (
+            <StageATouchChip
+              key={ch.id}
+              testID={`sunday-chapter-${ch.id}`}
+              label={ch.seasonLabel}
+              selected={currentQuestion.chapterId === ch.id}
+              minHeight={52}
+              elder
+              onPress={() => handleSelectChapter(ch.id)}
+              style={styles.chapterCell}
+            />
+          ))}
+        </View>
+      </View>
+
+      <StageAPhoto
+        testID="sunday-editorial-photo"
+        source={STAGE_A_PHOTOS.sundayMorningTeacup}
+        aspectRatio={16 / 9}
+        accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
+      />
+
+      <StageACard tone="white" padding={18} gap={12} testID="sunday-question-card">
+        <StageAText role="elderBody" tone="pine">
+          {currentQuestion.chapter}
+        </StageAText>
+        <StageAText role="elderQuestion" tone="primary" testID="sunday-question-text">
+          {currentQuestion.parentQuestion}
+        </StageAText>
+        <StageAText role="elderBody" tone="muted" testID="sunday-question-hint">
+          {`떠올려 보기 · ${currentQuestion.hint}`}
+        </StageAText>
+        <View style={styles.weekNavRow}>
+          <StageAButton
+            testID="sunday-prev-week"
+            label="이전 질문"
+            icon="chevronLeft"
+            variant="paper"
+            minHeight={52}
+            elder
+            onPress={handlePrevWeek}
+            style={styles.weekNavBtn}
+          />
+          <StageAButton
+            testID="sunday-next-week"
+            label="다른 질문"
+            trailingIcon="chevronRight"
+            variant="paper"
+            minHeight={52}
+            elder
+            onPress={handleNextWeek}
+            style={styles.weekNavBtn}
+          />
+        </View>
+      </StageACard>
+
+      <StageACard
+        tone={recordState === 'recording' ? 'recordSoft' : 'sage'}
+        padding={18}
+        gap={12}
+        testID="sunday-recorder-card">
+        <View style={styles.recorderTopRow}>
+          <StageAText role="elderLabel" tone={recordState === 'recording' ? 'record' : 'pine'}>
+            {recordState === 'recording'
+              ? '이야기를 듣고 있어요'
+              : recordState === 'saved'
+                ? '가족 책자에 영구 보관됐어요'
+                : '편하게 말씀해 주세요'}
+          </StageAText>
+          <StageAText role="elderCounter" tone="walnut" testID="sunday-timer">
+            {`${formatDuration(durationSec)} / 3:00`}
+          </StageAText>
+        </View>
+
+        <StageAWaveform
+          active={recordState === 'recording' || playing}
+          tone={recordState === 'recording' ? 'record' : 'pine'}
+        />
+
+        <StageAText role="elderBody" tone="muted" testID="sunday-reassure">
+          자녀가 오타를 다듬어 드려요 · 영구 보관
+        </StageAText>
+
+        {recordState === 'idle' ? (
+          <StageAButton
+            testID="sunday-start-record"
+            label="이야기 녹음 시작"
+            icon="mic"
+            variant="pine"
+            minHeight={64}
+            elder
+            onPress={() => {
+              handleStartRecord().catch(() => {});
+            }}
+          />
+        ) : null}
+
+        {recordState === 'recording' ? (
+          <StageAButton
+            testID="sunday-stop-record"
+            label="이야기 마침"
+            icon="check"
+            variant="record"
+            minHeight={64}
+            elder
+            onPress={() => {
+              handleStopRecord().catch(() => {});
+            }}
+          />
+        ) : null}
+
+        {recordState === 'recorded' ? (
+          <View style={styles.actionStack}>
+            <View style={styles.twoColRow}>
+              <StageAButton
+                testID="sunday-listen-btn"
+                label={playing ? '멈추기' : '목소리 듣기'}
+                icon={playing ? 'pause' : 'volume'}
+                variant="paper"
+                minHeight={58}
+                elder
+                onPress={() => {
+                  handleTogglePlay().catch(() => {});
+                }}
+                style={styles.weekNavBtn}
+              />
+              <StageAButton
+                testID="sunday-retry-btn"
+                label="다시 말하기"
+                icon="rotateCcw"
+                variant="paper"
+                minHeight={58}
+                elder
+                onPress={() => {
+                  handleStartRecord().catch(() => {});
+                }}
+                style={styles.weekNavBtn}
+              />
+            </View>
+            <StageAButton
+              testID="sunday-save-btn"
+              label="영구 보관하기"
+              icon="check"
+              variant="pine"
+              minHeight={64}
+              elder
+              onPress={() => {
+                stopStageAVoice(playerRef.current).catch(() => {});
+                setPlaying(false);
+                setRecordState('saved');
+                recordSeqRef.current += 1;
+                const seq = recordSeqRef.current;
+                const recordedAtMs = recordedAtMsRef.current || Date.now();
+                getSharedFamilySyncAdapter()
+                  .saveSundayInterview({
+                    idempotencyKey: `sunday-w${currentQuestion.week}-${seq}-${recordedAtMs}`,
+                    familyId: 'family-gahwa-1',
+                    week: currentQuestion.week,
+                    chapterTitle: currentQuestion.chapter,
+                    question: currentQuestion.parentQuestion,
+                    recordedDate: kstDateLine(),
+                    durationSec: Math.max(1, durationSec),
+                    rawTranscript: `${currentQuestion.parentQuestion} (${currentQuestion.hint})`,
+                  })
+                  .catch(() => {});
+              }}
+            />
+          </View>
+        ) : null}
+
+        {recordState === 'saved' ? (
+          <StageAButton
+            testID="sunday-record-another"
+            label="이야기 더 보태기"
+            icon="mic"
+            variant="outline"
+            minHeight={58}
+            elder
+            onPress={() => {
+              handleStartRecord().catch(() => {});
+            }}
+          />
+        ) : null}
+
+        <StageAText role="elderBody" tone="pine">
+          남기신 목소리는 가족 모두가 언제든 다시 들을 수 있어요
+        </StageAText>
+      </StageACard>
+    </StageAScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  topBtn: {paddingHorizontal: 14},
+  chapterBlock: {gap: 10},
+  chapterGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  chapterCell: {
+    width: '47.5%',
+    flexGrow: 1,
+  },
+  weekNavRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 4,
+  },
+  weekNavBtn: {flex: 1, paddingHorizontal: 10},
+  recorderTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  actionStack: {gap: 10},
+  twoColRow: {flexDirection: 'row', gap: 10},
+});
