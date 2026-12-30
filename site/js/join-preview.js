@@ -647,14 +647,27 @@
         var reqId = shareReqId;
         var href = win && win.location ? win.location.href : '';
         var nav = win && win.navigator ? win.navigator : null;
+        var notifyStaging = function (isSuccess) {
+          if (win && win.GahwaJoinStaging && typeof win.GahwaJoinStaging.onShareResult === 'function') {
+            win.GahwaJoinStaging.onShareResult(shareStatus, isSuccess);
+          }
+        };
         shareOrCopyFamilyLink({ nav: nav, doc: doc, win: win, currentHref: href })
           .then(function (result) {
             if (reqId !== shareReqId) {
               return;
             }
+            var isSuccess = Boolean(result && result.ok && !result.cancelled);
             if (shareStatus) {
               shareStatus.textContent = result.message;
+              if (typeof shareStatus.setAttribute === 'function') {
+                shareStatus.setAttribute(
+                  'data-share-outcome',
+                  isSuccess ? 'success' : result && result.cancelled ? 'cancelled' : 'manual',
+                );
+              }
             }
+            notifyStaging(isSuccess);
           })
           .catch(function () {
             if (reqId !== shareReqId) {
@@ -663,7 +676,11 @@
             if (shareStatus) {
               shareStatus.textContent =
                 '아래 주소를 길게 눌러 복사해 가족에게 보내 보세요: ' + buildShareUrl(href);
+              if (typeof shareStatus.setAttribute === 'function') {
+                shareStatus.setAttribute('data-share-outcome', 'manual');
+              }
             }
+            notifyStaging(false);
           });
       });
     }

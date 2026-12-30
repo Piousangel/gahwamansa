@@ -31,6 +31,7 @@ import {
 } from '../../ui/hybrid/HybridPrimitives';
 import {StageAWaveform} from '../../ui/stageA/Primitives';
 import {AmberBreathRing} from '../../ui/tactile/AmberBreathRing';
+import {ElderCalmArrivalCue, ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -81,6 +82,7 @@ export function ParentLivingFrameScreen({
   const {height: winH} = useWindowDimensions();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
+  const [arrivalDismissed, setArrivalDismissed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [slowClarity, setSlowClarity] = useState(false);
   const [heartSent, setHeartSent] = useState(false);
@@ -148,6 +150,7 @@ export function ParentLivingFrameScreen({
       return;
     }
     const rate: 0.85 | 1.0 = slowClarity ? 0.85 : 1.0;
+    setArrivalDismissed(true);
     setPlaying(true);
     const clarityStatus = await clarityRef.current?.play(entry.voiceUri, {
       playbackRate: rate,
@@ -193,16 +196,18 @@ export function ParentLivingFrameScreen({
         </View>
 
         {/* 35mm 필름 다큐 히어로 (>=60% · 0px 오버레이 · 0px 보더) */}
-        <View style={styles.photoMat}>
-          <HybridPhotoMat
-            testID="living-frame-photo"
-            source={entry.photo}
-            height={heroHeight}
-            radius={hybridRadii.photo}
-            objectPosition="center 22%"
-            accessibilityLabel={entry.photoAlt}
-          />
-        </View>
+        <ElderCalmArrivalFrame testID="living-frame-hanji-spread" transitionKey={index}>
+          <View style={styles.photoMat}>
+            <HybridPhotoMat
+              testID="living-frame-photo"
+              source={entry.photo}
+              height={heroHeight}
+              radius={hybridRadii.photo}
+              objectPosition="center 22%"
+              accessibilityLabel={entry.photoAlt}
+            />
+          </View>
+        </ElderCalmArrivalFrame>
 
         {/* 킨포크 모노그래프 북플레이트 도크 */}
         <View style={styles.editorialDock}>
@@ -311,6 +316,15 @@ export function ParentLivingFrameScreen({
 
       {/* 첫 화면 아래 무테두리 톤 리프트 확장 영역 */}
       <View style={styles.belowFold}>
+        {!playing && !arrivalDismissed ? (
+          <ElderCalmArrivalCue
+            testID="living-frame-calm-arrival"
+            stage="arrived"
+            compact
+            onAcknowledge={() => setArrivalDismissed(true)}
+          />
+        ) : null}
+
         <HybridCapsule
           testID="living-frame-prev"
           variant="pressed"

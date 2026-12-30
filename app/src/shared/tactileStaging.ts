@@ -531,3 +531,133 @@ export function computeFamilySealCelebration(
     petals,
   };
 }
+
+export type ElderCalmArrivalStage = 'entry' | 'confirming' | 'connecting' | 'arrived';
+
+export interface ElderCalmArrivalSpec {
+  readonly stage: ElderCalmArrivalStage;
+  readonly reduceMotion: boolean;
+  readonly preservesLayoutGeometry: true;
+  readonly firstTenSecDurationMs: number;
+  readonly breathMode: AmberBreathMode;
+  readonly breathIntensity: number;
+  readonly breathPeriodMs: number;
+  readonly maxFrequencyHz: number;
+  readonly headline: string;
+  readonly guidance: string;
+  readonly acknowledgeLabel: string;
+  readonly accessibilityLabel: string;
+  readonly settleArc: {
+    readonly anticipationMs: number;
+    readonly glideMs: number;
+    readonly settleMs: number;
+    readonly totalDurationMs: number;
+  };
+  readonly typography: {
+    readonly minFontSizePt: number;
+    readonly maxFontSizeMultiplier: number;
+    readonly minButtonHeightDp: number;
+    readonly minGapDp: number;
+  };
+  readonly colors: {
+    readonly surface: string;
+    readonly title: string;
+    readonly body: string;
+  };
+}
+
+function resolveArrivalStage(stage: unknown): ElderCalmArrivalStage {
+  if (
+    stage === 'entry' ||
+    stage === 'confirming' ||
+    stage === 'connecting' ||
+    stage === 'arrived'
+  ) {
+    return stage;
+  }
+  return 'entry';
+}
+
+const ELDER_ARRIVAL_COPY: Record<
+  ElderCalmArrivalStage,
+  {
+    readonly headline: string;
+    readonly guidance: string;
+    readonly intensity: number;
+  }
+> = {
+  entry: {
+    headline: '천천히 눌러도 괜찮아요',
+    guidance: '가족이 알려 준 여섯 자리 번호를 천천히 써 주세요',
+    intensity: 0.52,
+  },
+  confirming: {
+    headline: '천천히 눌러도 괜찮아요',
+    guidance: '가족이 보낸 번호를 확인하고 아래 버튼을 눌러 주세요',
+    intensity: 0.58,
+  },
+  connecting: {
+    headline: '가족과 연결하는 중이에요',
+    guidance: '잠시만 편하게 기다려 주세요',
+    intensity: 0.72,
+  },
+  arrived: {
+    headline: '가족 액자가 편안하게 열렸어요',
+    guidance: '큰 글씨와 목소리를 천천히 둘러보세요',
+    intensity: 0.6,
+  },
+};
+
+/**
+ * 4) 첫 10초 시니어 연결·도착 호박빛 호흡 및 단계 안착 스펙 계산.
+ */
+export function computeElderCalmArrivalSpec(
+  stage: ElderCalmArrivalStage,
+  reduceMotion: boolean,
+): ElderCalmArrivalSpec {
+  const safeStage = resolveArrivalStage(stage);
+  const safeReduce = Boolean(reduceMotion);
+  const copyEntry = ELDER_ARRIVAL_COPY[safeStage];
+  const breathMode: AmberBreathMode = safeStage === 'entry' ? 'idle' : 'playing';
+  const breathSpec = computeAmberBreathRings(breathMode, copyEntry.intensity, safeReduce);
+  const settleArc = safeReduce
+    ? {
+        anticipationMs: 0,
+        glideMs: SENIOR_MOTION_SAFETY.reduceMotionFadeMs,
+        settleMs: 0,
+        totalDurationMs: SENIOR_MOTION_SAFETY.reduceMotionFadeMs,
+      }
+    : {
+        anticipationMs: 60,
+        glideMs: 220,
+        settleMs: 100,
+        totalDurationMs: 380,
+      };
+
+  return {
+    stage: safeStage,
+    reduceMotion: safeReduce,
+    preservesLayoutGeometry: true,
+    firstTenSecDurationMs: 10000,
+    breathMode,
+    breathIntensity: copyEntry.intensity,
+    breathPeriodMs: breathSpec.periodMs,
+    maxFrequencyHz: breathSpec.maxFrequencyHz,
+    headline: copyEntry.headline,
+    guidance: copyEntry.guidance,
+    acknowledgeLabel: '편안히 둘러보기',
+    accessibilityLabel: `${copyEntry.headline}. ${copyEntry.guidance}`,
+    settleArc,
+    typography: {
+      minFontSizePt: 20,
+      maxFontSizeMultiplier: 2.0,
+      minButtonHeightDp: 52,
+      minGapDp: 12,
+    },
+    colors: {
+      surface: TACTILE_PALETTE.pressedPaper,
+      title: TACTILE_PALETTE.waxInk,
+      body: TACTILE_PALETTE.espresso,
+    },
+  };
+}

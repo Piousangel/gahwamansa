@@ -44,6 +44,7 @@ import {
   type InviteRecoveryAction,
   type InviteRecoveryActionType,
 } from './inviteCodeFlow';
+import {CheckingAmberDot, ElderCalmArrivalCue, ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
 
@@ -463,7 +464,11 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   // 항상 마운트된 live region 하나에 글만 바꾼다(새로 붙은 노드는 기기에 따라 안 읽힘, 리뷰 M2·R11)
   const below = (
     <View testID="connect-below" accessibilityLiveRegion="polite" style={styles.belowRow}>
-      {invalid ? <Icon name="icon-warning" size={24} color={color.dangerInk} /> : null}
+      {invalid ? (
+        <Icon name="icon-warning" size={24} color={color.dangerInk} />
+      ) : checking ? (
+        <CheckingAmberDot testID="connect-checking-amber-dot" />
+      ) : null}
       <Text20
         testID={checking ? 'connect-checking' : invalid ? 'connect-invalid' : 'connect-hint'}
         weight={checking || invalid ? 'bold' : undefined}
@@ -697,14 +702,28 @@ function ConfirmView({
     {
       key: 'card',
       node: (
-        <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
-          {code}
-        </View>
+        <ElderCalmArrivalFrame testID="confirm-hanji-spread" transitionKey={state.code}>
+          <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
+            {code}
+          </View>
+        </ElderCalmArrivalFrame>
       ),
     },
     ...(greetingCard ? [{key: 'greeting', node: greetingCard}] : []),
     ...(from ? [{key: 'from', node: from}] : []),
-    {key: 'safe', node: safe},
+    {
+      key: 'safe',
+      node: (
+        <View style={styles.safeStack}>
+          {safe}
+          <ElderCalmArrivalCue
+            testID="connect-confirm-calm-arrival"
+            stage={busy ? 'connecting' : 'confirming'}
+            compact
+          />
+        </View>
+      ),
+    },
     {
       key: 'rest',
       node: (
@@ -753,11 +772,18 @@ function ConfirmView({
         <>
           {title}
           {greetingCard}
-          <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
-            {from}
-            {code}
-          </View>
+          <ElderCalmArrivalFrame testID="confirm-hanji-spread" transitionKey={state.code}>
+            <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
+              {from}
+              {code}
+            </View>
+          </ElderCalmArrivalFrame>
           {safe}
+          <ElderCalmArrivalCue
+            testID="connect-confirm-calm-arrival"
+            stage={busy ? 'connecting' : 'confirming'}
+            compact
+          />
         </>
       )}
     </Screen>
@@ -785,10 +811,11 @@ const styles = StyleSheet.create({
   sub: {color: color.inkSub},
   invalid: {color: color.dangerInk},
   legal: {textAlign: 'center', color: color.inkBody, marginBottom: 4},
-  belowRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  belowRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
   flex: {flex: 1},
   failed: {gap: 8},
   restBody: {gap: 8},
+  safeStack: {gap: 12},
   bigBlock: {gap: layout.bodyPadding.gap},
   card: {backgroundColor: color.card, borderWidth: 3, borderColor: color.action, borderRadius: radius.card, padding: 20, gap: 10},
   center: {textAlign: 'center', color: color.inkTitle},
