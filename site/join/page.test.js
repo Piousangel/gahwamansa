@@ -170,9 +170,24 @@ a.ok(
 a.ok(/@media\s*\(min-width\s*:\s*1024px\)/.test(css), '데스크톱 2열 히어로 미디어 쿼리(@media (min-width:1024px)) 필요');
 a.ok(/\.hero-stage\{[^}]*display\s*:\s*grid[^}]*grid-template-columns\s*:/.test(css), '데스크톱 .hero-stage 2열 grid 선언 필요');
 a.ok(/<div class="hero-stage">[\s\S]*?<div class="hero-copy">[\s\S]*?<div class="hero-promise">[\s\S]*?<section id="parent-demo"/.test(html), '좌측 hero-copy·hero-promise + 우측 #parent-demo 2열 구조 필요');
-a.ok(contrastRatio('#1C4B24', '#EDF4EC') >= 7.5, '데스크톱 hero-promise 라이트 제목 AAA(>=7.50)');
-a.ok(contrastRatio('#1C1917', '#EDF4EC') >= 7.5, '데스크톱 hero-promise 라이트 본문 AAA(>=7.50)');
-a.ok(contrastRatio('#DCF5DE', '#1D2E20') >= 7.5, '데스크톱 hero-promise 다크 제목 AAA(>=7.50)');
-a.ok(contrastRatio('#F1ECE0', '#1D2E20') >= 7.5, '데스크톱 hero-promise 다크 본문 AAA(>=7.50)');
+
+// 8) Wave 4B-2 킨포크·코튼 한지 비주얼 통일 · "구독"/감탄부호 0건 · 56px+ CTA · 야간 OLED/16쪽 책자 탭 · site/v/ 연결
+const lightTokens = extractTokens(rootLightMatch[1]);
+a.strictEqual(lightTokens.bg.toUpperCase(), '#F5EFE6', '라이트 배경은 코튼 한지 #F5EFE6 이어야 함');
+a.strictEqual(lightTokens.ink.toUpperCase(), '#231D19', '라이트 주 텍스트는 에스프레소 잉크 #231D19 이어야 함');
+a.strictEqual(lightTokens.sub.toUpperCase(), '#433931', '라이트 보조 텍스트는 메타 잉크 #433931 이어야 함');
+a.strictEqual(lightTokens.btn.toUpperCase(), '#762A18', '라이트 주 CTA는 딥 밀랍 #762A18 이어야 함');
+a.strictEqual(lightTokens['on-btn'].toUpperCase(), '#FAF6F0', '라이트 CTA 텍스트는 웜 크림 #FAF6F0 이어야 함');
+a.ok(contrastRatio(lightTokens['on-btn'], lightTokens.btn) >= 9.2, '주 CTA 대비 >= 9.2:1 (9.22:1)');
+a.ok(/\.btn\{[^}]*min-height\s*:\s*(?:3\.625rem|3\.5rem|56px|58px)/.test(css), '주 CTA 최소 높이 56px(3.5rem) 이상');
+a.ok(!copySurface.includes('구독'), '/join 본문·메타에 "구독" 문구 0건');
+a.ok(!/[가-힣][^'"`\n<>]*!/.test(copySurface), '/join 본문·메타에 한글 감탄부호(!) 0건');
+a.ok(/거실 탁자 위 큰 글씨 액자와 16쪽 한지 책자/.test(visible), '1st-fold 킨포크 헤드라인 포함');
+a.ok(/야간/.test(visible) && /OLED|탁상 시계/.test(visible), '야간 탁상 시계 탭 포함');
+a.ok(/16쪽/.test(visible) && /href="\.\.\/v\//.test(html), 'site/v/ 음성 엽서 바로 체험 링크 연결');
+a.ok(/숨은 참조/.test(visible), '2주 비공개 테스트 숨은 참조 안내 포함');
+
+const styleCss = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
+a.ok(styleCss.toUpperCase().includes('#F5EFE6') && styleCss.toUpperCase().includes('#762A18'), 'site/style.css 도 킨포크·코튼 한지 토큰으로 통일');
 
 console.log('join page OK');

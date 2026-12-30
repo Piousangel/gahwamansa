@@ -204,14 +204,18 @@ test('--out 이 저장소·홈·원본 폴더면 거부하고, 모르는 비어 
   assert.throws(() => assertSafeOutDir(d));
 });
 
-test('[H-05] site/v/(음성 QR 엽서·이미지) 복사, 테스트 파일 제외, /privacy/index.html 및 privacy.html 생성', () => {
+test('[H-05] site/v/(음성 QR 엽서·이미지·오디오·코어) 복사, 테스트 파일 제외, /privacy/index.html 및 404.html 생성', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-h05-'));
   try {
     const res = render({ values: allValues(), outDir: dir });
     assert.equal(res.ok, true);
     assert.ok(fs.existsSync(path.join(dir, 'v/index.html')), 'v/index.html 이 복사되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, 'v/voice-card-core.js')), 'v/voice-card-core.js 가 복사되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, 'v/audio/demo-voice-greeting.m4a')), 'v/audio/demo-voice-greeting.m4a 가 복사되어야 함');
     assert.ok(fs.existsSync(path.join(dir, 'v/img/ginkgo-park.jpg')), 'v/img 에셋이 복사되어야 함');
     assert.ok(!fs.existsSync(path.join(dir, 'v/no-external.test.js')), 'v 테스트 파일은 제외되어야 함');
+    assert.ok(!fs.existsSync(path.join(dir, 'v/voice-card.test.mjs')), 'v .test.mjs 파일은 제외되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, '404.html')), '정적 호스팅 /v/<token> 폴백용 404.html 이 복사되어야 함');
     assert.ok(fs.existsSync(path.join(dir, 'privacy.html')), 'privacy.html 이 생성되어야 함');
     assert.ok(fs.existsSync(path.join(dir, 'privacy/index.html')), 'privacy/index.html 이 생성되어야 함');
     const privDirHtml = fs.readFileSync(path.join(dir, 'privacy/index.html'), 'utf8');

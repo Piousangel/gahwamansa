@@ -194,11 +194,14 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     filter: (p) => !p.endsWith('.test.js'),
   });
   if (fs.existsSync(path.join(SITE, 'v'))) {
-    // [H-05] 인쇄 책자 음성 QR 웹 엽서(site/v/index.html + site/v/img/*) 배포 포함
+    // [H-05] 인쇄 책자 음성 QR 웹 엽서(site/v/index.html + site/v/voice-card-core.js + site/v/audio/* + site/v/img/*) 배포 포함
     fs.cpSync(path.join(SITE, 'v'), path.join(outDir, 'v'), {
       recursive: true,
       filter: (p) => !/\.test\.m?js$/.test(p),
     });
+  }
+  if (fs.existsSync(path.join(SITE, '404.html'))) {
+    fs.copyFileSync(path.join(SITE, '404.html'), path.join(outDir, '404.html'));
   }
   const renderedInvitePath = path.join(outDir, 'c/index.html');
   if (fs.existsSync(renderedInvitePath)) {
