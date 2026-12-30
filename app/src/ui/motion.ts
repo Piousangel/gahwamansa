@@ -22,6 +22,38 @@ export function useReduceMotion(): boolean {
   return reduce;
 }
 
+/**
+ * 시스템 "동작 줄이기" 상태를 비동기 확인 완료 전까지 null 로 보류한다(첫 프레임 모션 플래시 차단).
+ * - null: 확인 중(모션 시작 보류) / true: 동작 줄이기 켜짐 / false: 모션 허용.
+ */
+export function useResolvedReduceMotion(): boolean | null {
+  const [reduce, setReduce] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve(AccessibilityInfo.isReduceMotionEnabled())
+      .then(v => {
+        if (alive) {
+          setReduce(Boolean(v));
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setReduce(false);
+        }
+      });
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', v => {
+      if (alive) {
+        setReduce(Boolean(v));
+      }
+    });
+    return () => {
+      alive = false;
+      sub?.remove();
+    };
+  }, []);
+  return reduce;
+}
+
 /** 완료감 모션 방식(시안 P7_motion): 'full' = 크기·이동, 'reduce' = 200ms 페이드만(동작 줄이기 또는 화면 읽기).
  *  확인 전에는 null — 그동안 모션을 시작하지 않는다(줄이기 설정인데 첫 프레임에 큰 모션이 보이는 것을 막음). */
 export type MotionMode = 'full' | 'reduce';

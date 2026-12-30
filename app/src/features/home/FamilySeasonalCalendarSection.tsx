@@ -10,6 +10,7 @@ import {
   type FamilyCalendarSelection,
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
+import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
   HybridCapsule,
@@ -18,6 +19,7 @@ import {
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
 import {StageAProgressBar} from '../../ui/stageA/Primitives';
+import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
 
 export interface FamilySeasonalCalendarSectionProps {
   readonly mode?: 'album' | 'print';
@@ -75,6 +77,7 @@ export function FamilySeasonalCalendarSection({
   const [selectionYearOverride, setSelectionYearOverride] = useState<number | undefined>(
     initialSelection?.year,
   );
+  const [curationDirection, setCurationDirection] = useState<HanjiTransitionDirection>('open');
 
   useEffect(() => {
     if (!initialSelection) {
@@ -108,6 +111,10 @@ export function FamilySeasonalCalendarSection({
   );
 
   const handleSelectSeason = (seasonId: CalendarSeasonId) => {
+    const order: readonly CalendarSeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
+    const prevIdx = order.indexOf(selectedSeasonId);
+    const nextIdx = order.indexOf(seasonId);
+    setCurationDirection(nextIdx >= prevIdx ? 'next' : 'prev');
     setSelectedSeasonId(seasonId);
     setSelectionYearOverride(undefined);
     const targetSeason = calendar.seasons.find(s => s.id === seasonId);
@@ -119,6 +126,7 @@ export function FamilySeasonalCalendarSection({
   };
 
   const handleSelectMonth = (month: number) => {
+    setCurationDirection(month >= selectedMonth ? 'next' : 'prev');
     setSelectedMonth(month);
     setCurationScope('month');
     setSelectionYearOverride(undefined);
@@ -221,6 +229,7 @@ export function FamilySeasonalCalendarSection({
           selected={curationScope === 'season'}
           label={`${activeSeason.label} 전체`}
           onPress={() => {
+            setCurationDirection('open');
             setCurationScope('season');
             setSelectionYearOverride(undefined);
           }}
@@ -230,8 +239,15 @@ export function FamilySeasonalCalendarSection({
 
       <HybridHairline />
 
-      {/* ④ 선택 월/계절 사진 · 음성 · 일요 구술 통합 현황 및 하이라이트 */}
-      <View style={styles.summaryBlock} testID="seasonal-calendar-month-summary">
+      {/* ④ 선택 월/계절 사진 · 음성 · 일요 구술 통합 현황 및 하이라이트 + 15쪽 큐레이션 보드 한지 전개 */}
+      <HanjiSpreadTransitionView
+        testID="seasonal-calendar-hanji-transition"
+        transitionKey={`${activeSeason.id}-${curationScope}-${activeMonthSummary.month}`}
+        direction={curationDirection}
+        pageIndex={activeMonthSummary.month - 1}
+        totalPages={12}
+        style={styles.hanjiTransitionWrap}>
+        <View style={styles.summaryBlock} testID="seasonal-calendar-month-summary">
         <View style={styles.summaryTitleRow}>
           <HybridText variant="eyebrow">
             {curationScope === 'season'
@@ -350,6 +366,7 @@ export function FamilySeasonalCalendarSection({
           onPress={handlePrimaryAction}
         />
       </View>
+      </HanjiSpreadTransitionView>
     </HybridToneSurface>
   );
 }
@@ -469,5 +486,8 @@ const styles = StyleSheet.create({
   },
   slotExcerpt: {
     flexShrink: 1,
+  },
+  hanjiTransitionWrap: {
+    gap: 14,
   },
 });

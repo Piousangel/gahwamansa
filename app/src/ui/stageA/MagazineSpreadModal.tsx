@@ -7,6 +7,8 @@ import {
   type MagazineSpread,
   type MonthlyMagazineDocument,
 } from '../../shared/magazineLayoutCore';
+import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
+import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
 import {
   StageAButton,
   StageADivider,
@@ -338,9 +340,11 @@ export function MagazineSpreadModal({
   const [spreadIdx, setSpreadIdx] = useState(
     Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)),
   );
+  const [spreadDirection, setSpreadDirection] = useState<HanjiTransitionDirection>('open');
 
   useEffect(() => {
     if (visible) {
+      setSpreadDirection('open');
       setSpreadIdx(Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)));
     }
   }, [visible, initialSpreadIndex, spreads.length]);
@@ -376,7 +380,14 @@ export function MagazineSpreadModal({
           </View>
 
           <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalScrollContent}>
-            <MagazineSpreadCanvas spread={current} document={doc} sideBySide={false} qrSize={78} />
+            <HanjiSpreadTransitionView
+              testID="magazine-hanji-spread-transition"
+              transitionKey={`${doc.issueLabel}-${spreadIdx}`}
+              direction={spreadDirection}
+              pageIndex={spreadIdx}
+              totalPages={spreads.length}>
+              <MagazineSpreadCanvas spread={current} document={doc} sideBySide={false} qrSize={78} />
+            </HanjiSpreadTransitionView>
           </ScrollView>
 
           <View style={styles.pagerRow}>
@@ -388,7 +399,10 @@ export function MagazineSpreadModal({
               minHeight={46}
               elder={false}
               disabled={spreadIdx <= 0}
-              onPress={() => setSpreadIdx(i => Math.max(0, i - 1))}
+              onPress={() => {
+                setSpreadDirection('prev');
+                setSpreadIdx(i => Math.max(0, i - 1));
+              }}
               style={styles.pagerBtn}
             />
             <StageAText role="childMeta" tone="walnut" testID="magazine-spread-indicator">
@@ -402,7 +416,10 @@ export function MagazineSpreadModal({
               minHeight={46}
               elder={false}
               disabled={spreadIdx >= spreads.length - 1}
-              onPress={() => setSpreadIdx(i => Math.min(spreads.length - 1, i + 1))}
+              onPress={() => {
+                setSpreadDirection('next');
+                setSpreadIdx(i => Math.min(spreads.length - 1, i + 1));
+              }}
               style={styles.pagerBtn}
             />
           </View>
