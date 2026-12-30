@@ -39,6 +39,7 @@ import {
   type StageAIconName,
 } from '../../ui/stageA/Primitives';
 import {ChildDialectPolishSheet} from './ChildDialectPolishSheet';
+import {WarmSealCelebrationBanner} from '../../ui/tactile/WarmSealCelebrationBanner';
 
 export type ChildTabKey = 'send' | 'album' | 'print';
 export type ChildPresenceState = 'active' | 'quiet_48h';
@@ -262,6 +263,13 @@ export function ChildHome({
         footer={footer}
         contentPadding={20}
         gap={16}>
+        {inviteCopied ? (
+          <WarmSealCelebrationBanner
+            testID="child-home-invite-seal-banner"
+            kind="invite_ready"
+            visible
+          />
+        ) : null}
         {/* ② 엄마 목소리 답장 + 정직 안부 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
         <HybridToneSurface testID="child-home-presence-card" padding={18} gap={13}>
           <View style={styles.presenceTop}>

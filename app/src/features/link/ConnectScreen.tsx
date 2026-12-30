@@ -44,6 +44,7 @@ import {
   type InviteRecoveryAction,
   type InviteRecoveryActionType,
 } from './inviteCodeFlow';
+import {WarmSealCelebrationBanner} from '../../ui/tactile/WarmSealCelebrationBanner';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
 
@@ -451,7 +452,20 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
     );
   }
 
-  const checking = state.kind === 'peeking' || ok;
+  if (ok) {
+    return (
+      <Screen key="connected">
+        <WarmSealCelebrationBanner
+          testID="connect-seal-celebration"
+          kind="family_connected"
+          visible
+          elder
+        />
+      </Screen>
+    );
+  }
+
+  const checking = state.kind === 'peeking';
   const invalid = state.kind === 'idle' && state.inline === 'invalid';
   // 칸 바로 아래 한 줄: 기본 안내 / 확인 중 / 맞지 않음(숫자는 그대로).
   // 항상 마운트된 live region 하나에 글만 바꾼다(새로 붙은 노드는 기기에 따라 안 읽힘, 리뷰 M2·R11)

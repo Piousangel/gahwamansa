@@ -30,6 +30,7 @@ import {
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
 import {StageAWaveform} from '../../ui/stageA/Primitives';
+import {AmberBreathRing} from '../../ui/tactile/AmberBreathRing';
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -215,7 +216,18 @@ export function ParentLivingFrameScreen({
           </View>
 
           {playing ? (
-            <HybridToneSurface testID="living-frame-playing" padding={12} gap={6}>
+            <HybridToneSurface testID="living-frame-playing" padding={12} gap={10}>
+              <AmberBreathRing
+                testID="living-frame-amber-breath-ring"
+                mode="playing"
+                intensity={slowClarity ? 0.85 : 0.72}
+                statusLabelOverride={
+                  slowClarity
+                    ? '0.85x 또렷 듣기 · 천천히 들려드리고 있어요'
+                    : '가족 목소리를 들려드리고 있어요'
+                }
+                elder
+              />
               <StageAWaveform active tone="pine" />
               <HybridText variant="b2Body" colorOverride={hybridColors.waxInk} align="center">
                 {entry.voiceTranscript}

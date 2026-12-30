@@ -26,6 +26,7 @@ import {
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
 import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
+import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
 import {
   StageAButton,
   StageAPhoto,
@@ -243,26 +244,33 @@ export function ChildPrintStoreScreen({
 
         {/* 아래 스크롤 영역: 15쪽 일요일 구술 챕터 미리보기 + 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
         <View style={styles.belowFold}>
-          <HybridToneSurface testID="print-sunday-chapter-summary" padding={18} gap={10}>
-            <HybridText variant="eyebrow">
-              {`16쪽 한지 책자 15쪽 · ${sundayBookPreview.bookletChapterTitle} · ${sundayBookPreview.holidayTag}`}
-            </HybridText>
-            <HybridText variant="sectionHeading">{sundayBookPreview.question}</HybridText>
-            <HybridText variant="cardBody">{`“${sundayBookPreview.largePrintSummary}”`}</HybridText>
-            <HybridText variant="cardMeta">{sundayBookPreview.voiceQrLabel}</HybridText>
-            <HybridText variant="cardMeta">{sundayBookPreview.singleCopyOrderNotice}</HybridText>
-            <HybridCapsule
-              testID="print-open-sunday-p15-preview"
-              variant="espresso"
-              icon="book"
-              label="15쪽 일요일 구술 미리보기"
-              onPress={() => {
-                setCustomMagazineDoc(null);
-                setSpreadStartIndex(7);
-                setSpreadPreviewOpen(true);
-              }}
-            />
-          </HybridToneSurface>
+          <HanjiSpreadTransitionView
+            testID="print-store-hanji-transition"
+            transitionKey={`${activeIssueMasthead}-${sundayBookPreview.bookletChapterTitle}`}
+            direction="open"
+            pageIndex={14}
+            totalPages={16}>
+            <HybridToneSurface testID="print-sunday-chapter-summary" padding={18} gap={10}>
+              <HybridText variant="eyebrow">
+                {`16쪽 한지 책자 15쪽 · ${sundayBookPreview.bookletChapterTitle} · ${sundayBookPreview.holidayTag}`}
+              </HybridText>
+              <HybridText variant="sectionHeading">{sundayBookPreview.question}</HybridText>
+              <HybridText variant="cardBody">{`“${sundayBookPreview.largePrintSummary}”`}</HybridText>
+              <HybridText variant="cardMeta">{sundayBookPreview.voiceQrLabel}</HybridText>
+              <HybridText variant="cardMeta">{sundayBookPreview.singleCopyOrderNotice}</HybridText>
+              <HybridCapsule
+                testID="print-open-sunday-p15-preview"
+                variant="espresso"
+                icon="book"
+                label="15쪽 일요일 구술 미리보기"
+                onPress={() => {
+                  setCustomMagazineDoc(null);
+                  setSpreadStartIndex(7);
+                  setSpreadPreviewOpen(true);
+                }}
+              />
+            </HybridToneSurface>
+          </HanjiSpreadTransitionView>
 
           <FamilySeasonalCalendarSection
             mode="print"

@@ -32,6 +32,8 @@ import {
   StageATouchChip,
   StageAWaveform,
 } from '../../ui/stageA/Primitives';
+import {AmberBreathRing} from '../../ui/tactile/AmberBreathRing';
+import {WarmSealCelebrationBanner} from '../../ui/tactile/WarmSealCelebrationBanner';
 
 export type InterviewRecordState = 'idle' | 'recording' | 'recorded' | 'saved';
 
@@ -299,6 +301,13 @@ export function SundayInterviewScreen({
           </StageAText>
         </View>
 
+        <AmberBreathRing
+          testID="sunday-amber-breath-ring"
+          mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
+          intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
+          elder
+        />
+
         <StageAWaveform
           active={recordState === 'recording' || playing}
           tone={recordState === 'recording' ? 'record' : 'pine'}
@@ -396,17 +405,25 @@ export function SundayInterviewScreen({
         ) : null}
 
         {recordState === 'saved' ? (
-          <StageAButton
-            testID="sunday-record-another"
-            label="이야기 더 보태기"
-            icon="mic"
-            variant="outline"
-            minHeight={58}
-            elder
-            onPress={() => {
-              handleStartRecord().catch(() => {});
-            }}
-          />
+          <View style={styles.actionStack}>
+            <WarmSealCelebrationBanner
+              testID="sunday-saved-seal-banner"
+              kind="sunday_saved"
+              visible
+              elder
+            />
+            <StageAButton
+              testID="sunday-record-another"
+              label="이야기 더 보태기"
+              icon="mic"
+              variant="outline"
+              minHeight={58}
+              elder
+              onPress={() => {
+                handleStartRecord().catch(() => {});
+              }}
+            />
+          </View>
         ) : null}
 
         <StageAText role="elderBody" tone="pine">
