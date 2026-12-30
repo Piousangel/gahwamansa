@@ -216,7 +216,7 @@ export function ParentLivingFrameScreen({
           </View>
 
           {playing ? (
-            <HybridToneSurface testID="living-frame-playing" padding={12} gap={10}>
+            <HybridToneSurface testID="living-frame-playing" padding={12} gap={12}>
               <AmberBreathRing
                 testID="living-frame-amber-breath-ring"
                 mode="playing"
@@ -227,6 +227,7 @@ export function ParentLivingFrameScreen({
                     : '가족 목소리를 들려드리고 있어요'
                 }
                 elder
+                embedded
               />
               <StageAWaveform active tone="pine" />
               <HybridText variant="b2Body" colorOverride={hybridColors.waxInk} align="center">

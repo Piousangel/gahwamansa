@@ -1,7 +1,10 @@
 import React from 'react';
-import {Animated, StyleSheet} from 'react-native';
+import {AccessibilityInfo, Animated, StyleSheet} from 'react-native';
 import {NavigationContext} from '@react-navigation/native';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import {AppRoot} from '../src/app/AppRoot';
+import {finishFlight} from '../src/app/splash';
+import {resetFirstScreenMotion} from '../src/features/link/RoleSelect';
 import {
   SENIOR_MOTION_SAFETY,
   computeAmberBreathRings,
@@ -99,9 +102,9 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       expect(spec.rings.length).toBeGreaterThanOrEqual(2);
       expect(spec.rings.length).toBeLessThanOrEqual(3);
 
-      // 호박빛·딥 밀랍 팔레트 검증 & 진폭 상한 준수
+      // 호박빛·딥 밀랍 팔레트 검증 (WCAG SC 1.4.11 >= 3.0:1 보정) & 진폭 상한 준수
       const ringColors = spec.rings.map(r => r.color);
-      expect(ringColors.every(c => ['#C77A42', '#E89872', '#762A18'].includes(c))).toBe(true);
+      expect(ringColors.every(c => ['#8C4718', '#7A431D', '#762A18'].includes(c))).toBe(true);
       for (const ring of spec.rings) {
         expect(ring.peakScale - ring.baseScale).toBeLessThanOrEqual(
           SENIOR_MOTION_SAFETY.maxScaleAmplitude + 0.0001,
@@ -148,7 +151,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       expect(Math.abs(spec.arc.glide.fromTranslateX)).toBeLessThanOrEqual(
         SENIOR_MOTION_SAFETY.maxTranslateDp,
       );
-      expect(spec.arc.glide.toTranslateX).toBe(0);
+      expect(Math.abs(spec.arc.glide.toTranslateX)).toBeLessThanOrEqual(1);
+      expect(spec.arc.settle.finalTranslateX).toBe(0);
       expect(spec.arc.settle.finalScale).toBe(1);
       expect(spec.arc.settle.finalOpacity).toBe(1);
       expect(spec.arc.anticipation.durationMs + spec.arc.glide.durationMs + spec.arc.settle.durationMs).toBe(
@@ -201,7 +205,7 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       expect(full.petals.length).toBeGreaterThan(0);
       expect(full.petals.length).toBeLessThanOrEqual(SENIOR_MOTION_SAFETY.maxConfettiPieces);
       expect(
-        full.petals.every(p => ['#56614E', '#EBE2D5', '#C77A42'].includes(p.color)),
+        full.petals.every(p => ['#56614E', '#78634B', '#8C4718'].includes(p.color)),
       ).toBe(true);
       expect(full.arc.autoSettleAfterMs).toBeGreaterThan(0);
       expect(auditSundayStoryCopy(`${full.title} ${full.subtitle} ${full.sealGlyph}`).hits).toEqual([]);
@@ -421,8 +425,15 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     );
     await waitFor(() => expect(connectView.getByRole('button', {name: '이 번호로 연결하기'})).toBeTruthy());
     fireEvent.press(connectView.getByRole('button', {name: '이 번호로 연결하기'}));
-    await waitFor(() => expect(connectView.getByTestId('connect-seal-celebration')).toBeTruthy());
-    expect(dispatch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1));
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'RESET',
+        payload: expect.objectContaining({
+          routes: [{name: 'Consent', params: {justConnected: true}}],
+        }),
+      }),
+    );
     connectView.unmount();
   });
 
@@ -514,6 +525,226 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
         pass: true,
       });
     }
+  });
+
+  test('[W8-08][H-1] 실앱 AppRoot 연결 완료 -> ConsentScreen 상단에 낙관 여운 배너가 실제 마운트·표시되고 3.6초 후 자연 정리된다', async () => {
+    resetFirstScreenMotion();
+    finishFlight();
+    jest.useFakeTimers();
+    try {
+      const api = createFakeApi({parentTitle: '엄마', childFamily: true});
+      const app = render(<AppRoot api={api} role="parent" />);
+
+      for (const d of '123456') {
+        fireEvent.press(app.getByLabelText(`숫자 ${d}`));
+      }
+      await act(async () => {
+        jest.advanceTimersByTime(310);
+      });
+      await waitFor(() => expect(app.getByRole('button', {name: '이 번호로 연결하기'})).toBeTruthy());
+
+      await act(async () => {
+        fireEvent.press(app.getByRole('button', {name: '이 번호로 연결하기'}));
+      });
+
+      // 즉시 ConsentScreen으로 전환되면서도 낙관 여운 배너가 실제 화면에 살아 있다 (0ms 즉사 해소)
+      await waitFor(() => expect(app.getByText('고르신 답을 가족과 나눠요')).toBeTruthy());
+      expect(app.getByTestId('consent-connected-seal-banner')).toBeTruthy();
+
+      // 3600ms 여운 완료 후 자동 정리
+      await act(async () => {
+        jest.advanceTimersByTime(3700);
+      });
+      expect(app.queryByTestId('consent-connected-seal-banner')).toBeNull();
+      app.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('[W8-09][H-2] AmberBreathRing: delay 루프 분리(위상 표류 0) & 외곽 링 피크 직경 <= 84dp orbSlot 수용 + 언마운트 스태거 타이머 정리', () => {
+    // 1) 모든 모드·모든 링 피크 직경 <= orbSlotSizeDp(84dp)
+    for (const mode of ['recording', 'playing', 'idle'] as const) {
+      const spec = computeAmberBreathRings(mode, 1.0, false);
+      expect(spec.orbSlotSizeDp).toBe(84);
+      for (const ring of spec.rings) {
+        expect(ring.baseScale).toBe(1);
+        expect(ring.maxPeakDiameterDp).toBeLessThanOrEqual(spec.orbSlotSizeDp);
+      }
+    }
+
+    // 2) Animated.delay 가 Animated.loop 내부에 들어가면 안 되며, 언마운트 시 스태거 타이머와 루프 모두 정리
+    const delaySpy = jest.spyOn(Animated, 'delay');
+    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
+    const stopSpy = jest.fn();
+    jest.spyOn(Animated, 'loop').mockImplementation(
+      () => ({start: jest.fn(), stop: stopSpy, reset: jest.fn()}) as unknown as Animated.CompositeAnimation,
+    );
+
+    const view = render(
+      <AmberBreathRing
+        testID="sync-ring"
+        mode="recording"
+        intensity={0.9}
+        reduceMotionOverride={false}
+        elder
+      />,
+    );
+    expect(delaySpy).not.toHaveBeenCalled();
+    view.unmount();
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+    expect(stopSpy).toHaveBeenCalled();
+  });
+
+  test('[W8-10][M-1] ChildPrintStoreScreen 15쪽 구술 미리보기: 이전/다음 기록 전환 시 동적 한지 펼침 재트리거', () => {
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
+
+    const initialQ = printStore.getByTestId('print-sunday-chapter-question').props.children;
+    expect(printStore.getByTestId('print-chapter-next')).toBeTruthy();
+    expect(printStore.getByTestId('print-chapter-prev')).toBeTruthy();
+
+    fireEvent.press(printStore.getByTestId('print-chapter-next'));
+    const nextQ = printStore.getByTestId('print-sunday-chapter-question').props.children;
+    expect(nextQ).not.toBe(initialQ);
+
+    fireEvent.press(printStore.getByTestId('print-chapter-prev'));
+    expect(printStore.getByTestId('print-sunday-chapter-question').props.children).toBe(initialQ);
+    printStore.unmount();
+  });
+
+  test('[W8-11][M-2] 비텍스트 UI WCAG 2.1 SC 1.4.11 (>= 3.0:1) 알파 합성 실측 전수 검증 (투명 한지 꽃잎 0건)', () => {
+    const compositeHex = (fgHex: string, bgHex: string, alpha: number): string => {
+      const fg = hexToRgb(fgHex);
+      const bg = hexToRgb(bgHex);
+      const mixed = fg.map((v, i) => Math.round(v * alpha + bg[i] * (1 - alpha)));
+      return `#${mixed.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+    };
+
+    // 1) AmberBreathRing 전 모드(recording/playing/idle) 코어 점 + 전 링(base/peak/static) >= 3.0:1
+    for (const mode of ['recording', 'playing', 'idle'] as const) {
+      const spec = computeAmberBreathRings(mode, 0.85, false);
+      const bg = spec.surfaceColor;
+      const coreCr = contrastRatio(spec.rings[0].color, bg);
+      expect({mode, part: 'core', cr: Number(coreCr.toFixed(2)), pass: coreCr >= 3.0}).toEqual({
+        mode,
+        part: 'core',
+        cr: expect.any(Number),
+        pass: true,
+      });
+      for (const ring of spec.rings) {
+        for (const [phase, alpha] of [
+          ['base', ring.baseOpacity],
+          ['peak', ring.peakOpacity],
+          ['static', ring.staticOpacity],
+        ] as const) {
+          const eff = compositeHex(ring.color, bg, alpha);
+          const cr = contrastRatio(eff, bg);
+          expect({mode, idx: ring.index, phase, cr: Number(cr.toFixed(2)), pass: cr >= 3.0}).toEqual({
+            mode,
+            idx: ring.index,
+            phase,
+            cr: expect.any(Number),
+            pass: true,
+          });
+        }
+      }
+    }
+
+    // 2) WarmSealCelebrationBanner 낙관 + 모든 꽃잎 6조각(배경과 동색 1.00:1 불가시 0건, >= 3.0:1)
+    for (const kind of ['invite_ready', 'family_connected', 'sunday_saved'] as const) {
+      const seal = computeFamilySealCelebration(kind, false);
+      expect(contrastRatio(seal.sealColor, seal.surfaceColor)).toBeGreaterThanOrEqual(3.0);
+      for (const petal of seal.petals) {
+        const eff = compositeHex(petal.color, seal.surfaceColor, petal.maxOpacity);
+        const cr = contrastRatio(eff, seal.surfaceColor);
+        expect({kind, petal: petal.id, cr: Number(cr.toFixed(2)), pass: cr >= 3.0}).toEqual({
+          kind,
+          petal: petal.id,
+          cr: expect.any(Number),
+          pass: true,
+        });
+      }
+    }
+
+    // 3) HanjiSpreadTransitionView 책등 여운 >= 3.0:1
+    const hanji = computeHanjiSpreadTransition('next', 1, 8, false);
+    const spineEff = compositeHex(hanji.spineColor, hybridColors.cottonHanji, hanji.spinePeakOpacity);
+    expect(contrastRatio(spineEff, hybridColors.cottonHanji)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  test('[W8-12][M-3] ChildHome 초대 배너: 3600ms 후 자동 소멸(영구 잔류 해소) + 초대 버튼 재클릭 시 재트리거', async () => {
+    jest.useFakeTimers();
+    try {
+      const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+      const childHome = render(<ChildHome syncAdapter={adapter} />);
+
+      fireEvent.press(childHome.getByTestId('child-home-invite-btn'));
+      expect(childHome.getByTestId('child-home-invite-seal-banner')).toBeTruthy();
+
+      await act(async () => {
+        jest.advanceTimersByTime(3700);
+      });
+      expect(childHome.queryByTestId('child-home-invite-seal-banner')).toBeNull();
+
+      // 재클릭 시 다시 나타나며 재트리거 가능
+      fireEvent.press(childHome.getByTestId('child-home-invite-btn'));
+      expect(childHome.getByTestId('child-home-invite-seal-banner')).toBeTruthy();
+      childHome.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('[W8-13][M-4] 동작 줄이기 비동기 판정 완료 전 첫 프레임 모션 깜빡임 0건 + 리스너 언마운트 해제', async () => {
+    let resolveReduce!: (val: boolean) => void;
+    const pendingPromise = new Promise<boolean>(r => {
+      resolveReduce = r;
+    });
+    const removeSpy = jest.fn();
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(pendingPromise);
+    jest.spyOn(AccessibilityInfo, 'addEventListener').mockReturnValue({remove: removeSpy} as never);
+    const loopSpy = jest.spyOn(Animated, 'loop');
+
+    const view = render(<AmberBreathRing testID="first-frame-ring" mode="recording" intensity={0.9} elder />);
+    // Promise 미해소 첫 프레임에서는 루프 애니메이션이 절대 시작되지 않는다
+    expect(loopSpy).not.toHaveBeenCalled();
+    expect(view.getByTestId('first-frame-ring-static')).toBeTruthy();
+
+    // OS가 reduceMotion=true 로 응답해도 루프 시작 0회 유지
+    await act(async () => {
+      resolveReduce(true);
+      await pendingPromise;
+    });
+    expect(loopSpy).not.toHaveBeenCalled();
+
+    view.unmount();
+    expect(removeSpy).toHaveBeenCalled();
+  });
+
+  test('[W8-14][M-5/L-1/L-3] Hanji 3단계 물리 아크 속도 비례(Glide > Anticipation > Settle) · 1e16/-0 경계 불변식 · 부모 동색 중첩 해소', () => {
+    // M-5: 속도 역전 해소 (Glide가 본편 최고속, Anticipation은 미세 들림, Settle은 완만한 안착)
+    const nextSpec = computeHanjiSpreadTransition('next', 2, 15, false);
+    const prevSpec = computeHanjiSpreadTransition('prev', 2, 15, false);
+    expect(nextSpec.phaseSpeedsDpPerSec.glide).toBeGreaterThan(nextSpec.phaseSpeedsDpPerSec.anticipation);
+    expect(nextSpec.phaseSpeedsDpPerSec.glide).toBeGreaterThan(nextSpec.phaseSpeedsDpPerSec.settle);
+    expect(nextSpec.arc.anticipation.toTranslateX).toBeGreaterThan(nextSpec.arc.startTranslateX);
+    expect(prevSpec.arc.anticipation.toTranslateX).toBeLessThan(prevSpec.arc.startTranslateX);
+
+    // L-1: 1e16 초대형 수에서도 safePageIndex < safeTotalPages & progressRatio > 0 & -0 정규화
+    const huge = computeHanjiSpreadTransition('next', 1e16, 1e16, false);
+    expect(huge.safePageIndex).toBeLessThan(huge.safeTotalPages);
+    const hugeZero = computeHanjiSpreadTransition('next', 0, 1e16, false);
+    expect(hugeZero.progressRatio).toBeGreaterThan(0);
+    const negZero = computeAmberBreathRings('recording', -0, false);
+    expect(Object.is(negZero.clampedIntensity, -0)).toBe(false);
+
+    // L-3: ParentLivingFrameScreen gap >= 12 및 embedded 무중첩 적용 확인
+    const livingSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/frame/ParentLivingFrameScreen.tsx'), 'utf8');
+    expect(livingSrc).not.toContain('testID="living-frame-playing" padding={12} gap={10}');
+    expect(livingSrc).toContain('embedded');
+    const interviewSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayInterviewScreen.tsx'), 'utf8');
+    expect(interviewSrc).toContain('embedded');
   });
 });
 

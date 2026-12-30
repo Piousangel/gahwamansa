@@ -10,6 +10,7 @@ import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {CONSENT_VERSION, copy, Message} from '../../copy/copy';
 import {errorMessage} from '../../lib/errorMessage';
 import {useBusyLatch} from '../../ui/useBusyLatch';
+import {WarmSealCelebrationBanner} from '../../ui/tactile/WarmSealCelebrationBanner';
 import {track} from '../track';
 
 const c = copy.consent;
@@ -20,8 +21,9 @@ const c = copy.consent;
 //   한 번 본문 끝으로 내리면 이 창 크기·배율에서는 그대로 둔다(내린 뒤 창이 넓어져 다시 올라가는 흔들림 방지).
 // - 글자 150% 이상: 점 칸을 빼 본문 줄을 전폭으로(N-12). 그 아래는 ✓ 대신 점 머리표(V4: 체크박스로 오해 방지).
 // - 두 버튼은 같은 높이·글자(even) — 주·보조는 색·모양으로만 나눈다(7:42, #175 리뷰 M1). 안내 두 줄은 기본 글자색(어르신 7:1, 법률 L).
-export function ConsentScreen({navigation}: NativeStackScreenProps<ParentParams, 'Consent'>) {
+export function ConsentScreen({navigation, route}: NativeStackScreenProps<ParentParams, 'Consent'>) {
   const {api, sync, syncError, setConsented} = useSession();
+  const [showConnectedSeal, setShowConnectedSeal] = useState(Boolean(route.params?.justConnected));
   const {width, height, fontScale} = useWindowDimensions();
   const large = fontScale >= 1.5;
   // 본문이 Dock 위 창에 다 들어가는가(실측). 창 크기·배율이 바뀌면 다시 잰다
@@ -138,6 +140,15 @@ export function ConsentScreen({navigation}: NativeStackScreenProps<ParentParams,
           content.current = Math.round(e.nativeEvent.layout.height);
           judge();
         }}>
+        {showConnectedSeal ? (
+          <WarmSealCelebrationBanner
+            testID="consent-connected-seal-banner"
+            kind="family_connected"
+            visible
+            elder
+            onSettled={() => setShowConnectedSeal(false)}
+          />
+        ) : null}
         <Heading level={1}>{c.title}</Heading>
         <View testID="consent-points" style={styles.card}>
           {c.body.map(t =>

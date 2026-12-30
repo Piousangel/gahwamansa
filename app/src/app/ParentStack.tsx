@@ -24,7 +24,7 @@ import {stackScreenOptions} from '../navigation/stackOptions';
 
 export type ParentParams = {
   Connect: {from?: 'course'; prefill?: Prefill} | undefined;
-  Consent: undefined;
+  Consent: {justConnected?: boolean} | undefined;
   LivingFrame: undefined;
   CourseHome: undefined;
   StandByFrame: {initialIndex?: number} | undefined;

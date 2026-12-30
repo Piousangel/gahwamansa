@@ -94,6 +94,8 @@ export function ChildHome({
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const inviteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [inviteBannerVisible, setInviteBannerVisible] = useState(false);
+  const [inviteBannerSeq, setInviteBannerSeq] = useState(0);
   const playerRef = useRef<VoicePlayer | null>(null);
 
   useEffect(() => {
@@ -199,12 +201,14 @@ export function ChildHome({
   };
 
   const handleInvite = () => {
+    let copied = false;
     if (inviteCode) {
       const shareText = buildChildInviteShareMessage({
         code: inviteCode,
         parentTitle,
       });
       if (shareText && copyText(shareText)) {
+        copied = true;
         setInviteCopied(true);
         if (inviteTimerRef.current) {
           clearTimeout(inviteTimerRef.current);
@@ -214,6 +218,10 @@ export function ChildHome({
           inviteTimerRef.current = null;
         }, 2500);
       }
+    }
+    if (!inviteCode || copied) {
+      setInviteBannerSeq(seq => seq + 1);
+      setInviteBannerVisible(true);
     }
     onInviteFamily?.();
   };
@@ -263,11 +271,13 @@ export function ChildHome({
         footer={footer}
         contentPadding={20}
         gap={16}>
-        {inviteCopied ? (
+        {inviteBannerVisible ? (
           <WarmSealCelebrationBanner
             testID="child-home-invite-seal-banner"
             kind="invite_ready"
             visible
+            triggerKey={inviteBannerSeq}
+            onSettled={() => setInviteBannerVisible(false)}
           />
         ) : null}
         {/* ② 엄마 목소리 답장 + 정직 안부 사실 + 10초 오타 다듬기 + 가족 릴레이 */}

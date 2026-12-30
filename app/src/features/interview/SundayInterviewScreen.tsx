@@ -306,6 +306,7 @@ export function SundayInterviewScreen({
           mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
           intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
           elder
+          embedded
         />
 
         <StageAWaveform

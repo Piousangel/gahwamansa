@@ -1,12 +1,13 @@
 import React, {useEffect, useMemo, useRef} from 'react';
 import {Animated, Easing, StyleSheet, Text, View, type ViewStyle} from 'react-native';
 import {
+  SENIOR_MOTION_SAFETY,
   computeAmberBreathRings,
   type AmberBreathMode,
 } from '../../shared/tactileStaging';
 import {hybridRadii} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
-import {useReduceMotion} from '../motion';
+import {useResolvedReduceMotion} from '../motion';
 
 export interface AmberBreathRingProps {
   readonly mode: AmberBreathMode;
@@ -14,16 +15,15 @@ export interface AmberBreathRingProps {
   readonly reduceMotionOverride?: boolean;
   readonly statusLabelOverride?: string;
   readonly elder?: boolean;
+  readonly embedded?: boolean;
   readonly testID?: string;
 }
 
-const RING_BASE_DIAMETERS = [48, 62, 76] as const;
-
 /**
  * 어르신 음성 녹음·재생 호박빛 호흡 파동 링 (순수 비-상업 공용 UI).
- * - 느린 호흡 주기(2200~2800ms)로 흔들림이나 어지러움 없이 따뜻한 청취·발화 신호를 전달한다.
- * - 시스템 동작 줄이기(reduceMotion) 시 즉시 정적 호박빛 테두리와 선명한 큰글씨 상태로 전환한다.
- * - 언마운트 또는 정지 시 모든 Animated 루프를 즉시 stop() 하여 누수를 방지한다.
+ * - 초기 스태거 지연을 Animated.loop 바깥으로 분리해 모든 링이 정확히 동일한 호흡 주기(2200~2800ms)를 유지한다.
+ * - 최대 팽창 직경(<= 79.92dp)을 84dp orbSlot 내부에 완전 수용하여 클리핑·오버플로우를 차단한다.
+ * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류하고, 언마운트 시 스태거 타이머와 루프를 즉시 정리한다.
  */
 export function AmberBreathRing({
   mode,
@@ -31,10 +31,11 @@ export function AmberBreathRing({
   reduceMotionOverride,
   statusLabelOverride,
   elder = true,
+  embedded = false,
   testID = 'amber-breath-ring',
 }: AmberBreathRingProps) {
-  const systemReduce = useReduceMotion();
-  const effectiveReduce = reduceMotionOverride ?? systemReduce;
+  const systemReduce = useResolvedReduceMotion();
+  const effectiveReduce = reduceMotionOverride ?? (systemReduce ?? true);
   const resolvedIntensity =
     intensity ?? (mode === 'recording' ? 0.85 : mode === 'playing' ? 0.72 : 0.25);
 
@@ -49,9 +50,14 @@ export function AmberBreathRing({
     new Animated.Value(0),
   ]);
   const runningLoopsRef = useRef<Animated.CompositeAnimation[]>([]);
+  const staggerTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
     const stopAll = () => {
+      for (const timer of staggerTimersRef.current) {
+        clearTimeout(timer);
+      }
+      staggerTimersRef.current = [];
       for (const loop of runningLoopsRef.current) {
         loop.stop();
       }
@@ -68,10 +74,12 @@ export function AmberBreathRing({
       return stopAll;
     }
 
-    const loops: Animated.CompositeAnimation[] = spec.rings.map((ring, idx) => {
+    const loops: Animated.CompositeAnimation[] = [];
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    spec.rings.forEach((ring, idx) => {
       const progress = animValuesRef.current[idx] ?? new Animated.Value(0);
-      const halfArc = Animated.sequence([
-        Animated.delay(ring.phaseDelayMs),
+      const breathCycle = Animated.sequence([
         Animated.timing(progress, {
           toValue: 0.25,
           duration: spec.arc.anticipationMs,
@@ -91,23 +99,32 @@ export function AmberBreathRing({
           useNativeDriver: true,
         }),
       ]);
-      const loop = Animated.loop(halfArc);
-      loop.start();
-      return loop;
+      const loop = Animated.loop(breathCycle);
+      loops.push(loop);
+
+      if (ring.phaseDelayMs > 0) {
+        const timer = setTimeout(() => {
+          loop.start();
+        }, ring.phaseDelayMs);
+        timers.push(timer);
+      } else {
+        loop.start();
+      }
     });
 
     runningLoopsRef.current = loops;
+    staggerTimersRef.current = timers;
     return stopAll;
   }, [spec]);
 
   const statusText = statusLabelOverride ?? spec.statusLabel;
   const containerSurfaceStyle = useMemo<ViewStyle>(
-    () => ({backgroundColor: spec.surfaceColor}),
-    [spec.surfaceColor],
+    () => (embedded ? styles.embeddedSurface : {backgroundColor: spec.surfaceColor}),
+    [embedded, spec.surfaceColor],
   );
   const statusColorStyle = useMemo(() => ({color: spec.textColor}), [spec.textColor]);
   const coreColorStyle = useMemo(
-    () => ({backgroundColor: spec.rings[0]?.color ?? '#C77A42'}),
+    () => ({backgroundColor: spec.rings[0]?.color ?? '#8C4718'}),
     [spec.rings],
   );
 
@@ -123,7 +140,7 @@ export function AmberBreathRing({
         testID={spec.animated ? `${testID}-animated` : `${testID}-static`}
         accessible={false}>
         {spec.rings.map((ring, idx) => {
-          const diameter = RING_BASE_DIAMETERS[idx] ?? 76;
+          const diameter = ring.diameterDp;
           const radius = diameter / 2;
           const progress = animValuesRef.current[idx] ?? animValuesRef.current[0];
 
@@ -186,9 +203,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
+  embeddedSurface: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingVertical: 4,
+  },
   orbSlot: {
-    width: 84,
-    height: 84,
+    width: SENIOR_MOTION_SAFETY.orbSlotSizeDp,
+    height: SENIOR_MOTION_SAFETY.orbSlotSizeDp,
     alignItems: 'center',
     justifyContent: 'center',
   },

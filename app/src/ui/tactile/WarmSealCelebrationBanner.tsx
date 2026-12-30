@@ -6,11 +6,12 @@ import {
 } from '../../shared/tactileStaging';
 import {hybridRadii} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
-import {useReduceMotion} from '../motion';
+import {useResolvedReduceMotion} from '../motion';
 
 export interface WarmSealCelebrationBannerProps {
   readonly kind: FamilySealCelebrationKind;
   readonly visible: boolean;
+  readonly triggerKey?: string | number;
   readonly elder?: boolean;
   readonly reduceMotionOverride?: boolean;
   readonly onSettled?: () => void;
@@ -19,20 +20,22 @@ export interface WarmSealCelebrationBannerProps {
 
 /**
  * 초대·첫 연결·구술 저장 완료 따뜻한 매화 낙관 인장 여운 배너 (순수 비-상업 공용 UI).
- * - 매화 적갈(#762A18) 낙관 착지 + 솔잎(#56614E)·면지(#EBE2D5) 절제된 종이꽃(최대 6조각).
- * - 자동 정리 타이머와 언마운트 시 애니메이션·타이머 즉시 정리를 보장한다.
- * - 동작 줄이기(reduceMotion) 시 종이꽃 없이 부드러운 인장 페이드인으로 폴백한다.
+ * - 매화 적갈(#762A18) 낙관 착지 + 솔잎(#56614E)·닥나무 한지(#78634B)·호박빛(#8C4718) 절제 종이꽃(최대 6조각).
+ * - 모든 비텍스트 그래픽 요소가 배경(#FAF6F0) 대비 WCAG SC 1.4.11 >= 3.0:1 명암비를 충족한다.
+ * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류하며, 언마운트 시 애니메이션·타이머를 즉시 정리한다.
  */
 export function WarmSealCelebrationBanner({
   kind,
   visible,
+  triggerKey = 0,
   elder = false,
   reduceMotionOverride,
   onSettled,
   testID = 'warm-seal-celebration',
 }: WarmSealCelebrationBannerProps) {
-  const systemReduce = useReduceMotion();
-  const effectiveReduce = reduceMotionOverride ?? systemReduce;
+  const systemReduce = useResolvedReduceMotion();
+  const isMotionResolved = reduceMotionOverride !== undefined || systemReduce !== null;
+  const effectiveReduce = reduceMotionOverride ?? (systemReduce ?? true);
 
   const spec = useMemo(
     () => computeFamilySealCelebration(kind, effectiveReduce),
@@ -68,6 +71,21 @@ export function WarmSealCelebrationBanner({
     }
 
     setSettled(false);
+
+    if (!isMotionResolved) {
+      sealScale.setValue(1);
+      sealOpacity.setValue(1);
+      for (const v of petalProgressRef.current) {
+        v.setValue(0);
+      }
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        setSettled(true);
+        onSettledRef.current?.();
+      }, spec.arc.autoSettleAfterMs);
+      return cleanup;
+    }
+
     sealScale.setValue(spec.sealMotion.fromScale);
     sealOpacity.setValue(spec.sealMotion.fromOpacity);
     for (const v of petalProgressRef.current) {
@@ -125,7 +143,7 @@ export function WarmSealCelebrationBanner({
     }, spec.arc.autoSettleAfterMs);
 
     return cleanup;
-  }, [visible, spec, sealScale, sealOpacity]);
+  }, [visible, triggerKey, isMotionResolved, spec, sealScale, sealOpacity]);
 
   const containerBgStyle = useMemo<ViewStyle>(
     () => ({backgroundColor: spec.surfaceColor}),
@@ -173,7 +191,7 @@ export function WarmSealCelebrationBanner({
               });
               const po = progress.interpolate({
                 inputRange: [0, 0.35, 1],
-                outputRange: [0, petal.maxOpacity, 0.18],
+                outputRange: [0, petal.maxOpacity, 0.25],
               });
               const petalStyle = {
                 width: petal.sizeDp,

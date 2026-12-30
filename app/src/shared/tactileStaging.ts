@@ -4,7 +4,7 @@ import {hybridColors} from '../theme/hybridTokens';
  * 시니어 안전 감성 연출 순수 물리·이징 엔진.
  * - 3단계 연출 아크(Anticipation -> Impact/Breath -> Settle)를 순수 수치로 계산한다.
  * - 느린 호흡 주기(2200~2800ms), 최대 진폭 상한, 0-점멸(< 0.5Hz), 0도 과회전,
- *   동작 줄이기(reduceMotion) 정적 온기·크로스페이드 폴백을 보장한다.
+ *   동작 줄이기(reduceMotion) 정적 온기·크로스페이드 폴백, WCAG 비텍스트 명암비(>= 3.0:1)를 보장한다.
  * - 순수 비-상업 공통 모션 모듈로 부모·자녀 화면 모두에서 안전하게 사용한다.
  */
 export const SENIOR_MOTION_SAFETY = {
@@ -16,14 +16,17 @@ export const SENIOR_MOTION_SAFETY = {
   maxRotationDeg: 0,
   reduceMotionFadeMs: 160,
   maxConfettiPieces: 6,
+  orbSlotSizeDp: 84,
+  maxSafeBookletPages: 10000,
 } as const;
 
 export const TACTILE_PALETTE = {
-  amberCore: '#C77A42',
-  amberGlow: '#E89872',
+  amberCore: '#8C4718',
+  amberGlow: '#7A431D',
   plumSeal: '#762A18',
   pinePetal: '#56614E',
-  hanjiPetal: '#EBE2D5',
+  hanjiPetal: '#78634B',
+  hanjiSpine: '#5D4A36',
   warmCream: hybridColors.warmCream,
   waxInk: hybridColors.waxInk,
   espresso: hybridColors.espresso,
@@ -31,11 +34,15 @@ export const TACTILE_PALETTE = {
   recordSoft: hybridColors.recordSoft,
 } as const;
 
+const CONCENTRIC_DIAMETERS_DP = [42, 58, 74] as const;
+
 export type AmberBreathMode = 'idle' | 'recording' | 'playing';
 
 export interface AmberBreathRingLayer {
   readonly index: number;
   readonly color: string;
+  readonly diameterDp: number;
+  readonly maxPeakDiameterDp: number;
   readonly strokeWidth: number;
   readonly phaseDelayMs: number;
   readonly baseScale: number;
@@ -56,6 +63,7 @@ export interface AmberBreathRingSpec {
   readonly clampedIntensity: number;
   readonly reduceMotion: boolean;
   readonly animated: boolean;
+  readonly orbSlotSizeDp: number;
   readonly periodMs: number;
   readonly maxFrequencyHz: number;
   readonly arc: AmberBreathArc;
@@ -78,11 +86,22 @@ export interface HanjiSpreadTransitionSpec {
   readonly totalDurationMs: number;
   readonly preservesLayoutGeometry: true;
   readonly pageIndicatorLabel: string;
+  readonly spineColor: string;
+  readonly spinePeakOpacity: number;
+  readonly phaseSpeedsDpPerSec: {
+    readonly anticipation: number;
+    readonly glide: number;
+    readonly settle: number;
+  };
   readonly arc: {
+    readonly startTranslateX: number;
+    readonly startScale: number;
+    readonly startOpacity: number;
     readonly anticipation: {
       readonly durationMs: number;
       readonly liftOpacity: number;
       readonly translateX: number;
+      readonly toTranslateX: number;
       readonly scale: number;
     };
     readonly glide: {
@@ -93,6 +112,7 @@ export interface HanjiSpreadTransitionSpec {
       readonly shadowShiftDp: number;
       readonly fromOpacity: number;
       readonly toOpacity: number;
+      readonly scale: number;
     };
     readonly settle: {
       readonly durationMs: number;
@@ -147,17 +167,21 @@ export interface FamilySealCelebrationSpec {
   readonly petals: readonly HanjiPetalSpec[];
 }
 
+function normalizeZero(n: number): number {
+  return n === 0 ? 0 : n;
+}
+
 function clampUnit(value: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return fallback;
+    return normalizeZero(fallback);
   }
-  if (value < 0) {
+  if (value <= 0) {
     return 0;
   }
-  if (value > 1) {
+  if (value >= 1) {
     return 1;
   }
-  return value;
+  return normalizeZero(value);
 }
 
 function resolveBreathMode(mode: unknown): AmberBreathMode {
@@ -216,29 +240,32 @@ export function computeAmberBreathRings(
     safeMode === 'recording'
       ? [TACTILE_PALETTE.plumSeal, TACTILE_PALETTE.amberCore, TACTILE_PALETTE.amberGlow]
       : safeMode === 'playing'
-        ? [TACTILE_PALETTE.amberCore, TACTILE_PALETTE.amberGlow, TACTILE_PALETTE.plumSeal]
+        ? [TACTILE_PALETTE.amberCore, TACTILE_PALETTE.plumSeal, TACTILE_PALETTE.amberGlow]
         : [TACTILE_PALETTE.amberCore, TACTILE_PALETTE.amberGlow];
 
+  const baseOpacities = [0.78, 0.74, 0.72] as const;
+  const peakOpacities = [0.98, 0.94, 0.9] as const;
+  const staticOpacities = [0.92, 0.82, 0.74] as const;
+
   const rings: AmberBreathRingLayer[] = Array.from({length: ringCount}, (_, idx) => {
-    const baseScale = Number((1 + idx * 0.12).toFixed(3));
-    const layerAmp = Number((scaledAmp * (1 - idx * 0.15)).toFixed(4));
+    const diameterDp = CONCENTRIC_DIAMETERS_DP[idx] ?? 74;
+    const baseScale = 1;
+    const layerAmp = Number((scaledAmp * (1 - idx * 0.12)).toFixed(4));
     const peakScale = animated ? Number((baseScale + layerAmp).toFixed(4)) : baseScale;
-    const baseOpacity = Number(Math.max(0.22, 0.56 - idx * 0.14).toFixed(2));
-    const peakOpacity = animated
-      ? Number(Math.min(0.88, baseOpacity + 0.24 * clampedIntensity + 0.08).toFixed(2))
-      : baseOpacity;
-    const staticOpacity = Number(Math.max(0.32, 0.72 - idx * 0.16).toFixed(2));
+    const maxPeakDiameterDp = Number((diameterDp * peakScale).toFixed(2));
 
     return {
       index: idx,
       color: ringColors[idx] ?? TACTILE_PALETTE.amberCore,
+      diameterDp,
+      maxPeakDiameterDp,
       strokeWidth: idx === 0 ? 3 : 2,
       phaseDelayMs: animated ? idx * 320 : 0,
       baseScale,
       peakScale,
-      baseOpacity,
-      peakOpacity,
-      staticOpacity,
+      baseOpacity: baseOpacities[idx] ?? 0.72,
+      peakOpacity: animated ? (peakOpacities[idx] ?? 0.9) : (baseOpacities[idx] ?? 0.72),
+      staticOpacity: staticOpacities[idx] ?? 0.74,
     };
   });
 
@@ -261,6 +288,7 @@ export function computeAmberBreathRings(
     clampedIntensity,
     reduceMotion: safeReduce,
     animated,
+    orbSlotSizeDp: SENIOR_MOTION_SAFETY.orbSlotSizeDp,
     periodMs,
     maxFrequencyHz,
     arc: {
@@ -289,12 +317,15 @@ export function computeHanjiSpreadTransition(
   const safeDirection = resolveDirection(direction);
   const safeTotalPages =
     typeof totalPages === 'number' && Number.isFinite(totalPages) && totalPages >= 1
-      ? Math.trunc(totalPages)
+      ? Math.min(SENIOR_MOTION_SAFETY.maxSafeBookletPages, Math.trunc(totalPages))
       : 1;
   const rawPage =
     typeof pageIndex === 'number' && Number.isFinite(pageIndex) ? Math.trunc(pageIndex) : 0;
-  const safePageIndex = Math.max(0, Math.min(safeTotalPages - 1, rawPage));
-  const progressRatio = Number(((safePageIndex + 1) / safeTotalPages).toFixed(4));
+  const safePageIndex = normalizeZero(Math.max(0, Math.min(safeTotalPages - 1, rawPage)));
+  const progressRatio = Math.max(
+    0.0001,
+    Number(((safePageIndex + 1) / safeTotalPages).toFixed(4)),
+  );
   const safeReduce = Boolean(reduceMotion);
   const pageIndicatorLabel = `${safePageIndex + 1} / ${safeTotalPages}`;
 
@@ -309,11 +340,22 @@ export function computeHanjiSpreadTransition(
       totalDurationMs: SENIOR_MOTION_SAFETY.reduceMotionFadeMs,
       preservesLayoutGeometry: true,
       pageIndicatorLabel,
+      spineColor: TACTILE_PALETTE.hanjiSpine,
+      spinePeakOpacity: 0,
+      phaseSpeedsDpPerSec: {
+        anticipation: 0,
+        glide: 0,
+        settle: 0,
+      },
       arc: {
+        startTranslateX: 0,
+        startScale: 1,
+        startOpacity: 0.45,
         anticipation: {
           durationMs: 0,
           liftOpacity: 0.45,
           translateX: 0,
+          toTranslateX: 0,
           scale: 1,
         },
         glide: {
@@ -324,6 +366,7 @@ export function computeHanjiSpreadTransition(
           shadowShiftDp: 0,
           fromOpacity: 0.45,
           toOpacity: 1,
+          scale: 1,
         },
         settle: {
           durationMs: 0,
@@ -335,14 +378,24 @@ export function computeHanjiSpreadTransition(
     };
   }
 
-  const anticipationMs = 55;
-  const glideMs = safeDirection === 'open' ? 215 : 245;
-  const settleMs = safeDirection === 'open' ? 70 : 80;
+  const anticipationMs = 60;
+  const glideMs = safeDirection === 'open' ? 200 : 220;
+  const settleMs = safeDirection === 'open' ? 80 : 100;
   const totalDurationMs = anticipationMs + glideMs + settleMs;
-  const slideDp =
-    safeDirection === 'next' ? 12 : safeDirection === 'prev' ? -12 : 0;
-  const anticipationX =
-    safeDirection === 'next' ? 4 : safeDirection === 'prev' ? -4 : 0;
+
+  const sign = safeDirection === 'next' ? 1 : safeDirection === 'prev' ? -1 : 0;
+  const startTranslateX = normalizeZero(sign * 12);
+  const anticipationToX = normalizeZero(sign * 13);
+  const glideToX = normalizeZero(sign * 1);
+  const finalTranslateX = 0;
+
+  const anticipationDist = Math.abs(anticipationToX - startTranslateX);
+  const glideDist = Math.abs(glideToX - anticipationToX);
+  const settleDist = Math.abs(finalTranslateX - glideToX);
+
+  const anticipationSpeed = Number(((anticipationDist / anticipationMs) * 1000).toFixed(1));
+  const glideSpeed = Number(((glideDist / glideMs) * 1000).toFixed(1));
+  const settleSpeed = Number(((settleDist / settleMs) * 1000).toFixed(1));
 
   return {
     direction: safeDirection,
@@ -354,26 +407,38 @@ export function computeHanjiSpreadTransition(
     totalDurationMs,
     preservesLayoutGeometry: true,
     pageIndicatorLabel,
+    spineColor: TACTILE_PALETTE.hanjiSpine,
+    spinePeakOpacity: 0.82,
+    phaseSpeedsDpPerSec: {
+      anticipation: anticipationSpeed,
+      glide: glideSpeed,
+      settle: settleSpeed,
+    },
     arc: {
+      startTranslateX,
+      startScale: safeDirection === 'open' ? 0.988 : 0.992,
+      startOpacity: safeDirection === 'open' ? 0.74 : 0.78,
       anticipation: {
         durationMs: anticipationMs,
-        liftOpacity: 0.88,
-        translateX: anticipationX,
-        scale: 0.992,
+        liftOpacity: safeDirection === 'open' ? 0.84 : 0.86,
+        translateX: anticipationToX,
+        toTranslateX: anticipationToX,
+        scale: safeDirection === 'open' ? 0.992 : 0.995,
       },
       glide: {
         durationMs: glideMs,
-        fromTranslateX: slideDp,
-        toTranslateX: 0,
+        fromTranslateX: anticipationToX,
+        toTranslateX: glideToX,
         bezier: [0.22, 1, 0.36, 1],
         shadowShiftDp: safeDirection === 'open' ? 2 : 6,
-        fromOpacity: 0.72,
-        toOpacity: 1,
+        fromOpacity: safeDirection === 'open' ? 0.84 : 0.86,
+        toOpacity: 0.98,
+        scale: 0.999,
       },
       settle: {
         durationMs: settleMs,
         finalScale: 1,
-        finalTranslateX: 0,
+        finalTranslateX,
         finalOpacity: 1,
       },
     },
@@ -406,12 +471,12 @@ const SEAL_COPY: Record<
 };
 
 const RESTRAINED_PETAL_SEEDS: readonly Omit<HanjiPetalSpec, 'id'>[] = [
-  {color: TACTILE_PALETTE.pinePetal, sizeDp: 8, startX: -36, driftX: -8, driftY: -12, delayMs: 80, durationMs: 620, maxOpacity: 0.78},
-  {color: TACTILE_PALETTE.hanjiPetal, sizeDp: 10, startX: 34, driftX: 9, driftY: -10, delayMs: 140, durationMs: 660, maxOpacity: 0.85},
-  {color: TACTILE_PALETTE.amberCore, sizeDp: 7, startX: -18, driftX: -6, driftY: -14, delayMs: 200, durationMs: 680, maxOpacity: 0.7},
-  {color: TACTILE_PALETTE.pinePetal, sizeDp: 9, startX: 20, driftX: 7, driftY: -11, delayMs: 260, durationMs: 640, maxOpacity: 0.74},
-  {color: TACTILE_PALETTE.hanjiPetal, sizeDp: 8, startX: -46, driftX: -5, driftY: -8, delayMs: 310, durationMs: 700, maxOpacity: 0.8},
-  {color: TACTILE_PALETTE.pinePetal, sizeDp: 7, startX: 46, driftX: 6, driftY: -9, delayMs: 350, durationMs: 700, maxOpacity: 0.72},
+  {color: TACTILE_PALETTE.pinePetal, sizeDp: 8, startX: -36, driftX: -8, driftY: -12, delayMs: 80, durationMs: 620, maxOpacity: 0.9},
+  {color: TACTILE_PALETTE.hanjiPetal, sizeDp: 10, startX: 34, driftX: 9, driftY: -10, delayMs: 140, durationMs: 660, maxOpacity: 0.92},
+  {color: TACTILE_PALETTE.amberCore, sizeDp: 7, startX: -18, driftX: -6, driftY: -14, delayMs: 200, durationMs: 680, maxOpacity: 0.88},
+  {color: TACTILE_PALETTE.pinePetal, sizeDp: 9, startX: 20, driftX: 7, driftY: -11, delayMs: 260, durationMs: 640, maxOpacity: 0.88},
+  {color: TACTILE_PALETTE.hanjiPetal, sizeDp: 8, startX: -46, driftX: -5, driftY: -8, delayMs: 310, durationMs: 700, maxOpacity: 0.9},
+  {color: TACTILE_PALETTE.pinePetal, sizeDp: 7, startX: 46, driftX: 6, driftY: -9, delayMs: 350, durationMs: 700, maxOpacity: 0.86},
 ];
 
 /**
@@ -439,7 +504,7 @@ export function computeFamilySealCelebration(
     sealInkColor: TACTILE_PALETTE.warmCream,
     titleColor: TACTILE_PALETTE.waxInk,
     bodyColor: TACTILE_PALETTE.espresso,
-    surfaceColor: TACTILE_PALETTE.pressedPaper,
+    surfaceColor: TACTILE_PALETTE.warmCream,
     sealGlyph: '가화',
     title: text.title,
     subtitle: text.subtitle,

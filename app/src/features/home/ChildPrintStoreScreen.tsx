@@ -13,6 +13,7 @@ import {
   type FamilyCalendarSelection,
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
+import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {
   buildSundayChapterBookPreview,
   summarizeSundayShelfProgress,
@@ -89,6 +90,8 @@ export function ChildPrintStoreScreen({
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
   const [spreadStartIndex, setSpreadStartIndex] = useState(1);
   const [customMagazineDoc, setCustomMagazineDoc] = useState<MonthlyMagazineDocument | null>(null);
+  const [sundayPreviewIdx, setSundayPreviewIdx] = useState(0);
+  const [chapterDirection, setChapterDirection] = useState<HanjiTransitionDirection>('open');
   const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
 
   useEffect(() => {
@@ -97,15 +100,38 @@ export function ChildPrintStoreScreen({
   }, [adapter]);
 
   const sundayArchive = snapshot.sundayArchive;
+  const safeChapterIdx =
+    sundayArchive.length > 0 ? Math.min(sundayPreviewIdx, sundayArchive.length - 1) : 0;
+  const selectedChapterWeek = sundayArchive[safeChapterIdx]?.week;
   const shelfProgress = useMemo(
     () => summarizeSundayShelfProgress(sundayArchive),
     [sundayArchive],
   );
   const sundayBookPreview = useMemo(
-    () => buildSundayChapterBookPreview(sundayArchive),
-    [sundayArchive],
+    () =>
+      buildSundayChapterBookPreview(
+        sundayArchive,
+        selectedChapterWeek !== undefined ? {selectedWeek: selectedChapterWeek} : undefined,
+      ),
+    [sundayArchive, selectedChapterWeek],
   );
   const magazineDoc = sundayBookPreview.magazineDocument;
+
+  const handlePrevChapterStory = () => {
+    if (sundayArchive.length <= 1) {
+      return;
+    }
+    setChapterDirection('prev');
+    setSundayPreviewIdx(idx => (idx <= 0 ? sundayArchive.length - 1 : idx - 1));
+  };
+
+  const handleNextChapterStory = () => {
+    if (sundayArchive.length <= 1) {
+      return;
+    }
+    setChapterDirection('next');
+    setSundayPreviewIdx(idx => (idx >= sundayArchive.length - 1 ? 0 : idx + 1));
+  };
 
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
@@ -246,18 +272,42 @@ export function ChildPrintStoreScreen({
         <View style={styles.belowFold}>
           <HanjiSpreadTransitionView
             testID="print-store-hanji-transition"
-            transitionKey={`${activeIssueMasthead}-${sundayBookPreview.bookletChapterTitle}`}
-            direction="open"
-            pageIndex={14}
-            totalPages={16}>
+            transitionKey={`${activeIssueMasthead}-${selectedChapterWeek ?? 0}-${safeChapterIdx}`}
+            direction={chapterDirection}
+            pageIndex={safeChapterIdx}
+            totalPages={Math.max(1, sundayArchive.length)}>
             <HybridToneSurface testID="print-sunday-chapter-summary" padding={18} gap={10}>
               <HybridText variant="eyebrow">
                 {`16쪽 한지 책자 15쪽 · ${sundayBookPreview.bookletChapterTitle} · ${sundayBookPreview.holidayTag}`}
               </HybridText>
-              <HybridText variant="sectionHeading">{sundayBookPreview.question}</HybridText>
+              <HybridText variant="sectionHeading" testID="print-sunday-chapter-question">
+                {sundayBookPreview.question}
+              </HybridText>
               <HybridText variant="cardBody">{`“${sundayBookPreview.largePrintSummary}”`}</HybridText>
               <HybridText variant="cardMeta">{sundayBookPreview.voiceQrLabel}</HybridText>
               <HybridText variant="cardMeta">{sundayBookPreview.singleCopyOrderNotice}</HybridText>
+              {sundayArchive.length > 1 ? (
+                <View style={styles.chapterPagerRow}>
+                  <HybridCapsule
+                    testID="print-chapter-prev"
+                    variant="hanjiPill"
+                    icon="back"
+                    iconSize={19}
+                    label="이전 기록"
+                    onPress={handlePrevChapterStory}
+                    style={styles.chapterPagerBtn}
+                  />
+                  <HybridCapsule
+                    testID="print-chapter-next"
+                    variant="hanjiPill"
+                    trailingIcon="next"
+                    iconSize={19}
+                    label="다음 기록"
+                    onPress={handleNextChapterStory}
+                    style={styles.chapterPagerBtn}
+                  />
+                </View>
+              ) : null}
               <HybridCapsule
                 testID="print-open-sunday-p15-preview"
                 variant="espresso"
@@ -518,4 +568,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepBtn: {minWidth: 48, paddingHorizontal: 12},
+  chapterPagerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  chapterPagerBtn: {
+    flex: 1,
+    minWidth: 120,
+  },
 });
