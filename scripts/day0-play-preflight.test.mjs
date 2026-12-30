@@ -209,7 +209,7 @@ test('변이 4: site/join 법적 고지 누락(만 19세/30일 파기/거부권)
     );
 
     // 저대비 --sub 색상 주입 (5.47:1 < 7.0:1)
-    fs.writeFileSync(joinPath, orig.replace('--sub:#6B421D', '--sub:#85592F'));
+    fs.writeFileSync(joinPath, orig.replace(/--sub:#[0-9a-fA-F]{6}/, '--sub:#85592F'));
     report = runPreflight({ rootDir: dir, target: 'check' });
     assert.equal(report.exitCode, 1);
     assert.match(
@@ -455,7 +455,7 @@ test('변이 7: 전체 공개 웹(privacy/terms/delete-account/c/style.css) 금�
       {
         name: 'style.css 라이트 accent 저대비(#b85000 < 7:1)',
         rel: 'site/style.css',
-        transform: (s) => s.replace('--accent:#744821', '--accent:#b85000'),
+        transform: (s) => s.replace(/--accent:#[0-9a-fA-F]{6}/, '--accent:#b85000'),
         expectRe: /WCAG AAA/,
       },
       {
