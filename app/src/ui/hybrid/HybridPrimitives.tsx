@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type ImageSourcePropType,
   type StyleProp,
@@ -105,6 +106,7 @@ export function HybridText({
   style,
   testID,
   accessibilityRole,
+  accessibilityLiveRegion,
   children,
 }: {
   readonly variant: HybridTextVariant;
@@ -113,12 +115,14 @@ export function HybridText({
   readonly style?: StyleProp<TextStyle>;
   readonly testID?: string;
   readonly accessibilityRole?: 'header' | 'text';
+  readonly accessibilityLiveRegion?: 'none' | 'polite' | 'assertive';
   readonly children: React.ReactNode;
 }) {
   return (
     <Text
       testID={testID}
       accessibilityRole={accessibilityRole}
+      accessibilityLiveRegion={accessibilityLiveRegion}
       maxFontSizeMultiplier={BODY_SCALING_VARIANTS.has(variant) ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX}
       style={[
         TEXT_VARIANTS[variant],
@@ -268,6 +272,7 @@ export function HybridCapsule({
   icon,
   trailingIcon,
   iconSize,
+  maxFontSizeMultiplier,
   onPress,
   selected,
   disabled,
@@ -280,6 +285,7 @@ export function HybridCapsule({
   readonly icon?: HybridIconName;
   readonly trailingIcon?: HybridIconName;
   readonly iconSize?: number;
+  readonly maxFontSizeMultiplier?: number;
   readonly onPress?: () => void;
   readonly selected?: boolean;
   readonly disabled?: boolean;
@@ -289,6 +295,8 @@ export function HybridCapsule({
 }) {
   const spec = CAPSULE_SPECS[variant];
   const resolvedIconSize = iconSize ?? (spec.minH >= 56 ? 24 : 21);
+  const resolvedFontScaleMax =
+    maxFontSizeMultiplier ?? (spec.fontSize >= 20 ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX);
   return (
     <Pressable
       testID={testID}
@@ -320,7 +328,7 @@ export function HybridCapsule({
       {icon ? <HybridIcon name={icon} size={resolvedIconSize} color={spec.fg} accentColor={spec.accent} /> : null}
       {label ? (
         <Text
-          maxFontSizeMultiplier={HYBRID_FONT_SCALE_MAX}
+          maxFontSizeMultiplier={resolvedFontScaleMax}
           style={[
             styles.capsuleText,
             {
@@ -387,6 +395,35 @@ export function HybridPhotoMat({
       ]}>
       <Image source={source} resizeMode="cover" style={[styles.photoImg, photoExtraStyle as never]} />
     </View>
+  );
+}
+
+export function HybridTextInput({
+  value,
+  onChangeText,
+  accessibilityLabel,
+  hintText,
+  testID,
+  style,
+}: {
+  readonly value: string;
+  readonly onChangeText: (next: string) => void;
+  readonly accessibilityLabel: string;
+  readonly hintText?: string;
+  readonly testID?: string;
+  readonly style?: StyleProp<TextStyle>;
+}) {
+  return (
+    <TextInput
+      testID={testID}
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={hintText}
+      placeholderTextColor={hybridColors.espressoMeta}
+      maxFontSizeMultiplier={HYBRID_FONT_SCALE_MAX_BODY}
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.seniorInput, style]}
+    />
   );
 }
 
@@ -502,12 +539,24 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   capsuleText: {
+    flexShrink: 1,
+    textAlign: 'center',
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
     ...hybridFontStyle('sansSemiBold'),
   },
   pressed: {opacity: 0.86},
   disabled: {opacity: 0.45},
+  seniorInput: {
+    minHeight: 56,
+    fontSize: 20,
+    lineHeight: 28,
+    color: hybridColors.espresso,
+    backgroundColor: hybridColors.warmCream,
+    borderRadius: hybridRadii.tile,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
   hairlineRule: {
     height: 1,
     width: '100%',

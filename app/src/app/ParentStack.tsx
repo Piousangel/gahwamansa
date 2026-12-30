@@ -1,9 +1,10 @@
-import React, {useEffect} from 'react';
+import React, {createContext, useContext, useEffect} from 'react';
 import {AppState, Platform} from 'react-native';
 import {createNativeStackNavigator, type NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {LivingFrameEntry} from '../data/stageADemoData';
 import {consumeWidgetOpenTarget} from '../native/familyWidget';
 import {navRef} from '../navigation/navRef';
+import {useSession} from './session';
 import {ConnectScreen} from '../features/link/ConnectScreen';
 import {ConsentScreen} from '../features/link/ConsentScreen';
 import {ParentLivingFrameScreen} from '../features/frame/ParentLivingFrameScreen';
@@ -40,10 +41,26 @@ export type ParentParams = {
 };
 
 const Stack = createNativeStackNavigator<ParentParams>();
+const ParentRouteContext = createContext<{prefill?: Prefill; restoredLinked: boolean}>({
+  prefill: undefined,
+  restoredLinked: false,
+});
 
 function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'LivingFrame' | 'CourseHome'>) {
+  const {content, startToday} = useSession();
+  const {prefill, restoredLinked} = useContext(ParentRouteContext);
+
+  useEffect(() => {
+    if (content === undefined) {
+      startToday().catch(() => {});
+    }
+  }, [content, startToday]);
+
+  const isLinked = content !== undefined ? !!content?.linked : restoredLinked;
   return (
     <ParentLivingFrameScreen
+      isLinked={isLinked}
+      onOpenConnect={() => navigation.push('Connect', {from: 'course', ...(prefill ? {prefill} : {})})}
       onOpenStandBy={(_entry, index) => navigation.navigate('StandByFrame', {initialIndex: index})}
       onOpenVoiceReply={entry => navigation.navigate('VoiceReply', {entry})}
       onOpenSundayInterview={() => navigation.navigate('SundayInterview')}
@@ -95,10 +112,12 @@ function SundayArchiveRoute({navigation}: NativeStackScreenProps<ParentParams, '
 export function ParentStack({
   initialRouteName = 'Connect',
   prefill,
+  restoredLinked = false,
   onWidgetOpenLivingFrame,
 }: {
   initialRouteName?: keyof ParentParams;
   prefill?: Prefill;
+  restoredLinked?: boolean;
   onWidgetOpenLivingFrame?: () => void;
 }) {
   useEffect(() => {
@@ -133,22 +152,24 @@ export function ParentStack({
   }, [onWidgetOpenLivingFrame]);
 
   return (
-    <Stack.Navigator initialRouteName={initialRouteName} screenOptions={stackScreenOptions(Platform.OS)}>
-      <Stack.Screen name="Connect" component={ConnectScreen} initialParams={prefill ? {prefill} : undefined} />
-      <Stack.Screen name="Consent" component={ConsentScreen} />
-      <Stack.Screen name="LivingFrame" component={LivingFrameRoute} />
-      <Stack.Screen name="CourseHome" component={LivingFrameRoute} />
-      <Stack.Screen name="StandByFrame" component={StandByFrameRoute} />
-      <Stack.Screen name="VoiceReply" component={VoiceReplyRoute} />
-      <Stack.Screen name="SundayInterview" component={SundayInterviewRoute} />
-      <Stack.Screen name="SundayArchive" component={SundayArchiveRoute} />
-      <Stack.Screen name="Settings" component={ParentSettings} />
-      <Stack.Screen name="Family" component={ParentFamilyScreen} />
-      <Stack.Screen name="DeleteAccount">{() => <DeleteAccountScreen role="parent" />}</Stack.Screen>
-      <Stack.Screen name="DeleteDone" component={DeleteDoneScreen} />
-      <Stack.Screen name="Web" component={WebScreen} />
-      <Stack.Screen name="Oss" component={OssScreen} />
-      <Stack.Screen name="FamilyPreview" component={FamilyPreviewScreen} />
-    </Stack.Navigator>
+    <ParentRouteContext.Provider value={{prefill, restoredLinked}}>
+      <Stack.Navigator initialRouteName={initialRouteName} screenOptions={stackScreenOptions(Platform.OS)}>
+        <Stack.Screen name="Connect" component={ConnectScreen} initialParams={prefill ? {prefill} : undefined} />
+        <Stack.Screen name="Consent" component={ConsentScreen} />
+        <Stack.Screen name="LivingFrame" component={LivingFrameRoute} />
+        <Stack.Screen name="CourseHome" component={LivingFrameRoute} />
+        <Stack.Screen name="StandByFrame" component={StandByFrameRoute} />
+        <Stack.Screen name="VoiceReply" component={VoiceReplyRoute} />
+        <Stack.Screen name="SundayInterview" component={SundayInterviewRoute} />
+        <Stack.Screen name="SundayArchive" component={SundayArchiveRoute} />
+        <Stack.Screen name="Settings" component={ParentSettings} />
+        <Stack.Screen name="Family" component={ParentFamilyScreen} />
+        <Stack.Screen name="DeleteAccount">{() => <DeleteAccountScreen role="parent" />}</Stack.Screen>
+        <Stack.Screen name="DeleteDone" component={DeleteDoneScreen} />
+        <Stack.Screen name="Web" component={WebScreen} />
+        <Stack.Screen name="Oss" component={OssScreen} />
+        <Stack.Screen name="FamilyPreview" component={FamilyPreviewScreen} />
+      </Stack.Navigator>
+    </ParentRouteContext.Provider>
   );
 }

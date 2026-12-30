@@ -8,6 +8,8 @@ import {
   STAGE_A_SUNDAY_ARCHIVE,
 } from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
+import {copyText} from '../../ui/clipboard';
+import {buildChildInviteShareMessage} from '../../shared/inviteCodeFlow';
 import {
   cancelStageARecording,
   createSafeStageAPlayer,
@@ -51,6 +53,8 @@ export interface ChildHomeProps {
   readonly presenceState?: ChildPresenceState;
   readonly initialEditorOpen?: boolean;
   readonly showStandaloneTabs?: boolean;
+  readonly inviteCode?: string;
+  readonly parentTitle?: string;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onInviteFamily?: () => void;
@@ -64,6 +68,8 @@ export function ChildHome({
   presenceState = 'active',
   initialEditorOpen = false,
   showStandaloneTabs = false,
+  inviteCode,
+  parentTitle,
   syncAdapter,
   onSelectTab,
   onInviteFamily,
@@ -86,6 +92,7 @@ export function ChildHome({
   const [recordingMemo, setRecordingMemo] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const inviteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playerRef = useRef<VoicePlayer | null>(null);
 
   useEffect(() => {
@@ -95,6 +102,10 @@ export function ChildHome({
     });
     return () => {
       unsub();
+      if (inviteTimerRef.current) {
+        clearTimeout(inviteTimerRef.current);
+        inviteTimerRef.current = null;
+      }
       cancelStageARecording().catch(() => {});
       releaseStageAVoice(playerRef.current).catch(() => {});
       playerRef.current = null;
@@ -187,7 +198,22 @@ export function ChildHome({
   };
 
   const handleInvite = () => {
-    setInviteCopied(true);
+    if (inviteCode) {
+      const shareText = buildChildInviteShareMessage({
+        code: inviteCode,
+        parentTitle,
+      });
+      if (shareText && copyText(shareText)) {
+        setInviteCopied(true);
+        if (inviteTimerRef.current) {
+          clearTimeout(inviteTimerRef.current);
+        }
+        inviteTimerRef.current = setTimeout(() => {
+          setInviteCopied(false);
+          inviteTimerRef.current = null;
+        }, 2500);
+      }
+    }
     onInviteFamily?.();
   };
 

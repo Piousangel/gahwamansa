@@ -29,6 +29,21 @@ import {legalLinks, useLegalOpen} from '../../shared/legalLinks';
 import {consumeInvite, subscribeInvite} from '../../lib/linkSources';
 import {formatInviteGreeting, titleKeyFromLabel, type InviteGreetingKey, type InviteTitleKey} from '../../shared/inviteGreeting';
 import {ReadAloudNotice, ttsText, useReadAloudAction} from '../../shared/ReadAloud';
+import {hybridColors} from '../../theme/hybridTokens';
+import {
+  HybridCapsule,
+  HybridText,
+  HybridTextInput,
+  HybridToneSurface,
+} from '../../ui/hybrid/HybridPrimitives';
+import {
+  formatInviteErrorGuide,
+  formatSeniorInviteCode,
+  mapConnectFailToInviteError,
+  parseSeniorInviteInput,
+  type InviteRecoveryAction,
+  type InviteRecoveryActionType,
+} from './inviteCodeFlow';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
 
@@ -141,10 +156,17 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       consumeInvite().catch(() => {});
     }
   }, [prefillDone]);
+  const resetPaste = () => {
+    setPasteRaw('');
+    setPasteFormatted(null);
+    setPasteError(null);
+  };
   const other = () => {
     if (prefill && state.kind !== 'redeeming') {
       consumeInvite().catch(() => {});
     }
+    resetPaste();
+    setRequestHelpVisible(false);
     flow.other();
   };
 
@@ -181,7 +203,34 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   const baseKey = level === picked.level ? picked.keyH : keyFor(level, input);
   const keyH = level >= 4 ? KEY_MIN : a?.key && a.key.level === level ? a.key.k : baseKey;
   const [help, setHelp] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteRaw, setPasteRaw] = useState('');
+  const [pasteError, setPasteError] = useState<string | null>(null);
+  const [pasteFormatted, setPasteFormatted] = useState<string | null>(null);
+  const [requestHelpVisible, setRequestHelpVisible] = useState(false);
   const legal = useLegalOpen(); // 약관 줄 링크(앱 안 웹 화면), 오프라인 Banner 는 본문에(L27)
+  const goPreview = () =>
+    fromCourse && navigation.canGoBack()
+      ? navigation.goBack()
+      : navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'LivingFrame'}]}));
+  const onPasteText = (raw: string) => {
+    setPasteRaw(raw);
+    if (!raw.trim()) {
+      setPasteError(null);
+      setPasteFormatted(null);
+      return;
+    }
+    const parsed = parseSeniorInviteInput(raw);
+    if (parsed.ok) {
+      setPasteError(null);
+      setPasteFormatted(parsed.formatted);
+      edit(parsed.code);
+      return;
+    }
+    const guide = formatInviteErrorGuide(parsed.error);
+    setPasteFormatted(null);
+    setPasteError(`${guide.title}. ${guide.body}`);
+  };
   const legalInBody = level >= 2;
   const noDock = level >= 3;
   const overflow = level >= 4;
@@ -318,7 +367,10 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   }
   if (state.kind === 'failed') {
     const m = failMessage(state.reason);
+    const guide = formatInviteErrorGuide(mapConnectFailToInviteError(state.reason));
     const onFailButton = () => {
+      setRequestHelpVisible(false);
+      resetPaste();
       if (state.reason === 'already_linked') {
         toConsent();
       } else if (state.reason === 'not_parent_device') {
@@ -327,12 +379,74 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
         retry(); // 인터넷·서버면 같은 단계 다시, 번호 문제면 비우고 번호 쓰기로
       }
     };
+    const runRecoveryAction = (actionType: InviteRecoveryActionType) => {
+      switch (actionType) {
+        case 'retry_input':
+        case 'retry_connection':
+          setRequestHelpVisible(false);
+          resetPaste();
+          retry();
+          break;
+        case 'request_new_code':
+          setRequestHelpVisible(true);
+          break;
+        case 'open_living_frame':
+          setRequestHelpVisible(false);
+          resetPaste();
+          navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'LivingFrame'}]}));
+          break;
+        case 'return_preview':
+          setRequestHelpVisible(false);
+          resetPaste();
+          goPreview();
+          break;
+      }
+    };
+    const recoveryTestId = (actionType: InviteRecoveryActionType): string => {
+      switch (actionType) {
+        case 'retry_input':
+        case 'retry_connection':
+          return 'connect-recovery-retry';
+        case 'request_new_code':
+          return 'connect-recovery-request-new';
+        case 'open_living_frame':
+          return 'connect-recovery-open-frame';
+        case 'return_preview':
+          return 'connect-recovery-preview';
+      }
+    };
+    const renderRecoveryButton = (action: InviteRecoveryAction, isPrimary: boolean) => (
+      <HybridCapsule
+        key={`${action.type}-${isPrimary ? 'p' : 's'}`}
+        testID={recoveryTestId(action.type)}
+        variant={isPrimary ? 'espresso' : 'pressed'}
+        label={action.label}
+        onPress={() => runRecoveryAction(action.type)}
+        style={isPrimary ? undefined : styles.recoverySecondaryCap}
+      />
+    );
     return (
       <Screen key="failed" top={<BackBar onBack={state.step === 'redeem' ? other : back} to={state.step === 'redeem' ? copy.nav.to.Connect : backTo} />} bottom={<BigButton variant="secondary" label={m.button} onPress={onFailButton} />}>
         <View testID="connect-failed" accessibilityLiveRegion="polite" style={styles.failed}>
           <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.title}>{m.title}</Text20>
-          <Text20>{m.body}</Text20>
         </View>
+        <HybridToneSurface testID="connect-recovery-guide" tone="pressed" padding={18} gap={12}>
+          <HybridText testID="connect-recovery-title" variant="sectionHeading">
+            {guide.title}
+          </HybridText>
+          <HybridText testID="connect-recovery-body" variant="b2Body">
+            {guide.body}
+          </HybridText>
+          <View style={styles.recoveryActions}>
+            {renderRecoveryButton(guide.primaryAction, true)}
+            {renderRecoveryButton(guide.secondaryAction, false)}
+          </View>
+          {requestHelpVisible ? (
+            <HybridText testID="connect-recovery-request-help" variant="b2Body" accessibilityLiveRegion="polite">
+              자녀에게 전화나 문자로 가화만사성 새 번호를 보내 달라고 말씀해 주세요
+            </HybridText>
+          ) : null}
+        </HybridToneSurface>
       </Screen>
     );
   }
@@ -356,8 +470,8 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   const links = (
     <View testID="connect-links" style={styles.links}>
       <TextLink label={copy.connect.no_code_link} touch={64} onPress={() => setHelp(h => !h)} />
-      {/* 미연결 '코스 보기'도 코스 홈을 뿌리로(PR #133 리뷰 M1): 뒤로 두 번에 처음 화면으로 가며 기기 도장이 지워지지 않게. 번호는 코스 홈의 띠로 다시 연다 */}
-      <TextLink label={copy.connect.view_course} touch={64} onPress={() => (fromCourse ? navigation.popTo('CourseHome') : navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'CourseHome'}]})))} />
+      {/* 미연결 '코스 보기'도 거실 액자로 자연스럽게 복귀 */}
+      <TextLink label={copy.connect.view_course} touch={64} onPress={goPreview} />
     </View>
   );
 
@@ -392,7 +506,20 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
         <View testID="keypad-area" style={overflow ? null : styles.area} onLayout={onArea}>
           {/* 키패드 내용 높이(늘어나지 않는 감싸개)로 넘침을 잰다(재확인 5 M9) */}
           <View testID="keypad-content" onLayout={onPad}>
-            <CodeEntry value={state.code} onChange={edit} keyHeight={keyH} groupLabel={groupA11y(state.code, invalid)} belowCells={below} groupRef={groupRef} foldGap={foldGap} onRowLayout={onRowLayout} keysGap={keysGap} />
+            <CodeEntry
+              value={state.code}
+              onChange={next => {
+                resetPaste();
+                edit(next);
+              }}
+              keyHeight={keyH}
+              groupLabel={groupA11y(state.code, invalid)}
+              belowCells={below}
+              groupRef={groupRef}
+              foldGap={foldGap}
+              onRowLayout={onRowLayout}
+              keysGap={keysGap}
+            />
           </View>
         </View>
       </View>
@@ -405,6 +532,58 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
           {copy.connect.no_code_help}
         </Text20>
       ) : null}
+      {invalid ? (
+        <HybridToneSurface testID="connect-inline-recovery" tone="pressed" padding={18} gap={12}>
+          <HybridText variant="sectionHeading">
+            {formatInviteErrorGuide('invalid_code').title}
+          </HybridText>
+          <HybridText variant="b2Body">
+            {formatInviteErrorGuide('invalid_code').body}
+          </HybridText>
+          <View style={styles.recoveryActions}>
+            <HybridCapsule
+              testID="connect-inline-retry"
+              variant="espresso"
+              label="번호 다시 입력하기"
+              onPress={other}
+            />
+          </View>
+        </HybridToneSurface>
+      ) : null}
+      <View testID="connect-paste-section" style={styles.pasteSection}>
+        <HybridCapsule
+          testID="connect-paste-toggle"
+          variant="pressed"
+          label="받은 문자·카톡 번호 붙여넣기"
+          accessibilityLabel="받은 문자나 카톡 번호 붙여넣기"
+          onPress={() => setPasteOpen(o => !o)}
+        />
+        {pasteOpen ? (
+          <HybridToneSurface tone="pressed" padding={16} gap={12}>
+            <HybridTextInput
+              testID="connect-paste-input"
+              value={pasteRaw}
+              onChangeText={onPasteText}
+              hintText="카톡이나 문자 문구를 그대로 붙여 넣으세요"
+              accessibilityLabel="받은 초대 번호 붙여넣기 칸"
+            />
+            {pasteFormatted || state.code.length > 0 ? (
+              <HybridText testID="connect-paste-formatted" variant="sectionHeading">
+                {`확인된 번호 · ${pasteFormatted ?? formatSeniorInviteCode(state.code)}`}
+              </HybridText>
+            ) : null}
+            {pasteError ? (
+              <HybridText
+                testID="connect-paste-error"
+                variant="b2Body"
+                colorOverride={hybridColors.waxInk}
+                accessibilityLiveRegion="polite">
+                {pasteError}
+              </HybridText>
+            ) : null}
+          </HybridToneSurface>
+        ) : null}
+      </View>
       {legalInBody ? <LegalLine legal={legal} /> : null}
       {/* 재확인 6 L27·L23: 약관 링크 확인 중 줄·오프라인 Banner 는 늘 본문(하단 고정을 키우지 않아 키패드 판정을 흔들지 않음) */}
       {legal.busy ? <Text20 testID="legal-busy" style={styles.legal} accessibilityLiveRegion="polite">{copy.app.loading}</Text20> : null}
@@ -614,4 +793,7 @@ const styles = StyleSheet.create({
   greetingHeadCol: {flexDirection: 'column', alignItems: 'flex-start', rowGap: 6},
   greetingBadge: {backgroundColor: ds.color.actionSoft, borderRadius: ds.radius.row, padding: 8},
   greetingListenWrap: {gap: 8, marginTop: 4},
+  recoveryActions: {gap: 12},
+  recoverySecondaryCap: {backgroundColor: hybridColors.cottonHanji},
+  pasteSection: {gap: 12, marginTop: 4},
 });

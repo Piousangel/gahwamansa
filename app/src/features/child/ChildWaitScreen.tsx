@@ -15,7 +15,8 @@ import {formatCode} from '../../ui/codeInputLogic';
 import {useBootLoading} from '../../app/splash';
 import {childErrorMessage} from '../../shared/childError';
 import {codeA11y, formatExpiry} from '../../lib/childFormat';
-import {appShareLink} from '../../lib/env';
+import {appShareLink, getAppEnv} from '../../lib/env';
+import {buildChildInviteShareMessage} from '../../shared/inviteCodeFlow';
 import {
   buildInviteShareMessage,
   DEFAULT_INVITE_GREETING,
@@ -56,6 +57,7 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
   const [sent, setSent] = useState(false);
   const [greetingKey, setGreetingKey] = useState<InviteGreetingKey>(DEFAULT_INVITE_GREETING);
   const [copied, setCopied] = useState(0); // 감사 L2: 번호 카드 위 '복사했어요' 띠(2초)
+  const [messageCopied, setMessageCopied] = useState(0);
   useEffect(() => {
     if (!copied) {
       return;
@@ -63,6 +65,13 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
     const t = setTimeout(() => setCopied(0), 2000);
     return () => clearTimeout(t);
   }, [copied]);
+  useEffect(() => {
+    if (!messageCopied) {
+      return;
+    }
+    const t = setTimeout(() => setMessageCopied(0), 2500);
+    return () => clearTimeout(t);
+  }, [messageCopied]);
   const {show} = useToast();
   const notify = useNotifyPermission();
   useBootLoading(!state && !error); // 앱 시작 중이면 스플래시 대기 화면이 덮는다
@@ -170,6 +179,23 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
       setCopied(n => n + 1);
     }
   };
+  const copyInviteMessage = () => {
+    if (!code) {
+      return;
+    }
+    const msg = buildChildInviteShareMessage({
+      code: code.code,
+      parentTitle: title,
+      linkHost: getAppEnv().APP_LINK_HOST || undefined,
+      expiryLabel: formatExpiry(code.expiresAt),
+      greetingKey,
+    });
+    if (msg && copyText(msg)) {
+      track(api, 'invite_share_tapped', {channel: 'copy'});
+      didCopy.current = true;
+      setMessageCopied(n => n + 1);
+    }
+  };
   const settings = () => navigation.navigate('Settings');
   // 디자인 결정(PR #83 ②): 큰 글자(150% 이상)에서는 Dock = 주 버튼 하나, '복사하기'·알림 줄은 본문으로(번호 카드가 첫 화면에 통째로, R-15)
   const big = useWindowDimensions().fontScale >= 1.5;
@@ -263,7 +289,14 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
           <Card tone="notice" testID="wait-expired">
             <Heading level={2}>{w.expired_title}</Heading>
             <Text role="body">{w.expired_body}</Text>
-            {/* new_code_note 는 뺌(디자인 결정 PR #83 L2: 만료되면 보낸 번호는 이미 못 씀 — 새 정보 아님, 시안과 같게) */}
+            <Button
+              kind="primary"
+              size="inline"
+              label="새 번호 바로 만들기"
+              loading={busy}
+              onPress={makeCode}
+              testID="wait-expired-reissue"
+            />
           </Card>
         ) : null}
         {/* 리뷰 L5: 연달아 누르면 다시 마운트해 다시 읽는다 */}
@@ -284,6 +317,23 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
               </View>
             </View>
             {renewed ? <Text role="body">{copy.code.old_invalid}</Text> : null}
+            <View style={styles.copyMsgRow}>
+              <Button
+                kind="secondary"
+                size="inline"
+                label="초대 문구 복사하기"
+                onPress={copyInviteMessage}
+                testID="wait-copy-message"
+              />
+              {messageCopied ? (
+                <Banner
+                  key={messageCopied}
+                  testID="wait-message-copied"
+                  tone="done"
+                  text="카톡·문자에 바로 붙여 넣을 초대 문구를 복사했어요"
+                />
+              ) : null}
+            </View>
             {/* UX U12(11-9): 공유 창에서 돌아오면 안내 한 줄(보냈는지는 앱이 알 수 없어 단정하지 않음) */}
             {sent ? (
               <Text role="body" testID="wait-after-share">
@@ -343,6 +393,7 @@ const styles = StyleSheet.create({
   head: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12},
   headTitle: {flexShrink: 1},
   group: {gap: 4, alignSelf: 'stretch'},
+  copyMsgRow: {gap: 8, alignSelf: 'stretch', marginTop: 4},
   notify: {gap: 4, borderTopWidth: 1.5, borderTopColor: ds.color.lineSoft, paddingTop: 10, alignSelf: 'stretch'},
   notifyOut: {gap: 4, alignSelf: 'stretch'},
   steps: {gap: 12, alignSelf: 'stretch'},

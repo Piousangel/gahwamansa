@@ -34,6 +34,8 @@ import {StageAWaveform} from '../../ui/stageA/Primitives';
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
   readonly initialIndex?: number;
+  readonly isLinked?: boolean;
+  readonly onOpenConnect?: () => void;
   readonly onOpenStandBy?: (entry: LivingFrameEntry, index: number) => void;
   readonly onOpenVoiceReply?: (entry: LivingFrameEntry) => void;
   readonly onOpenSundayInterview?: () => void;
@@ -68,6 +70,8 @@ function extractPhotoUri(source: LivingFrameEntry['photo']): string | null {
 export function ParentLivingFrameScreen({
   entries = STAGE_A_LIVING_FRAME_ENTRIES,
   initialIndex = 0,
+  isLinked = false,
+  onOpenConnect,
   onOpenStandBy,
   onOpenVoiceReply,
   onOpenSundayInterview,
@@ -273,6 +277,21 @@ export function ParentLivingFrameScreen({
               />
             </View>
           </View>
+
+          {!isLinked && onOpenConnect ? (
+            <HybridToneSurface testID="living-frame-connect-bridge" tone="pressed" padding={16} gap={12}>
+              <HybridText testID="living-frame-connect-guide" variant="b2Body">
+                가족에게 받은 6자리 번호로 바로 연결해 우리 집 사진을 받아 보세요
+              </HybridText>
+              <HybridCapsule
+                testID="living-frame-connect-btn"
+                variant="espresso"
+                icon="family"
+                label="가족 번호로 연결하기"
+                onPress={onOpenConnect}
+              />
+            </HybridToneSurface>
+          ) : null}
         </View>
       </View>
 
