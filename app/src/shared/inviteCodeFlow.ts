@@ -33,10 +33,14 @@ const ALLOWED_PARENT_TITLES = new Set([
 // XSS·스크립트·HTML Fail-Closed 차단 패턴(널 바이트는 문자열 검사로 분리해 no-control-regex 경고 0건)
 const DANGEROUS_INPUT_RE = /[<>]|javascript\s*:|vbscript\s*:|data\s*:|\bon[a-z]+\s*=/i;
 
-// 본문 내 모든 HTTP/HTTPS URL 토큰 탐지(비허용 도메인·비-HTTPS 즉시 Fail-Closed)
-const ANY_URL_RE = /https?:\/\/[^\s]+/gi;
-const HAS_URL_RE = /https?:\/\//i;
-const HTTPS_URL_PARTS_RE = /^https:\/\/([^/?#:]+)(?::\d+)?(\/[^\s#]*)?(?:#([^\s]*))?$/i;
+// 본문 내 모든 스킴 URL·프로토콜 상대 URL·스킴 생략 URL 토큰 탐지(비허용 도메인·비-HTTPS 즉시 Fail-Closed)
+const ANY_URL_RE = /[a-z][a-z0-9+.-]*:\/\/[^\s]+/gi;
+const HAS_URL_RE = /[a-z][a-z0-9+.-]*:\/\//i;
+const PROTOCOL_RELATIVE_URL_RE = /(?:^|[\s(「『"'<])\/\/[^\s]+/;
+const HTTPS_URL_PARTS_RE = /^https:\/\/([^/?#:@]+)(?::\d+)?(\/[^\s#]*)?(?:#([^\s]*))?$/i;
+const SCHEMELESS_URL_RE =
+  /(?:^|[^\w./-])((?:[^\s/@]+@)?(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d+)?(?:[/?#][^\s]*)?|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?[/?#][^\s]*))/gi;
+const SCHEMELESS_URL_PARTS_RE = /^([^/?#:@]+)(?::\d+)?(\/[^\s#]*)?(?:#([^\s]*))?$/i;
 
 // 한국 전화번호(휴대폰, 국제 +82, 인터넷전화 070, 안심번호 050x, 무료 080, 지역번호, 대표번호) 오추출 방지
 const PHONE_NUMBER_RE =
@@ -152,7 +156,11 @@ export function normalizeSeniorInviteCode(raw: unknown): string | null {
     return null;
   }
 
-  // 1) 본문 내 모든 URL 토큰을 먼저 검사: 비허용 호스트 또는 비-HTTPS URL이 단 1개라도 있으면 즉시 null(Fail-Closed)
+  // 1) 본문 내 모든 URL 토큰(스킴 포함·프로토콜 상대·스킴 생략)을 먼저 검사: 비허용 호스트 또는 비-HTTPS가 단 1개라도 있으면 즉시 null(Fail-Closed)
+  if (PROTOCOL_RELATIVE_URL_RE.test(normalized)) {
+    return null;
+  }
+
   const urlTokens = normalized.match(ANY_URL_RE) ?? [];
   const urlCodes: string[] = [];
 
@@ -176,14 +184,45 @@ export function normalizeSeniorInviteCode(raw: unknown): string | null {
     }
   }
 
+  const bodyWithoutSchemeUrls = normalized.replace(ANY_URL_RE, ' ');
+  let schemelessCount = 0;
+  SCHEMELESS_URL_RE.lastIndex = 0;
+  let schemelessMatch: RegExpExecArray | null;
+  while ((schemelessMatch = SCHEMELESS_URL_RE.exec(bodyWithoutSchemeUrls)) !== null) {
+    schemelessCount += 1;
+    const cleanedUrl = schemelessMatch[1].replace(/[),.;]+$/, '');
+    const m = SCHEMELESS_URL_PARTS_RE.exec(cleanedUrl);
+    if (!m) {
+      return null;
+    }
+    const host = m[1].toLowerCase();
+    if (!ALLOWED_INVITE_HOSTS.has(host)) {
+      return null;
+    }
+    const pathPart = m[2] ?? '';
+    const hashPart = m[3] ?? '';
+    if (/^\/c\/?(?:\?.*)?$/i.test(pathPart) && hashPart) {
+      const extracted = extractCodeFromInviteHash(hashPart);
+      if (extracted) {
+        urlCodes.push(extracted);
+      }
+    }
+  }
+
   // 2) URL이 없는 순수 숫자+구분자 입력은 정확히 6자리일 때만 허용
-  if (urlTokens.length === 0 && /^[\d\s\-·]+$/.test(normalized)) {
+  if (urlTokens.length === 0 && schemelessCount === 0 && /^[\d\s\-·]+$/.test(normalized)) {
     const digits = normalized.replace(/[\s\-·]/g, '');
     return digits.length === INVITE_CODE_LENGTH && isCleanSixDigitToken(normalized) ? digits : null;
   }
 
   // 3) 허용 URL 토큰을 제거한 본문에서 전화번호 마스킹 후 다자리(주민번호·계좌 등) 결합 토큰 차단
-  const bodyWithoutUrls = normalized.replace(ANY_URL_RE, ' ');
+  const bodyWithoutUrls =
+    schemelessCount > 0
+      ? bodyWithoutSchemeUrls.replace(
+          SCHEMELESS_URL_RE,
+          (full, urlPart: string) => `${full.slice(0, full.length - urlPart.length)} `,
+        )
+      : bodyWithoutSchemeUrls;
   const withoutPhones = bodyWithoutUrls.replace(PHONE_NUMBER_RE, ' ');
   const tokens = withoutPhones.match(/\d+(?:[\s\-·.]+\d+)*/g) ?? [];
   const bodyCodes: string[] = [];

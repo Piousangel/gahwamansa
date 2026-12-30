@@ -557,4 +557,92 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
       expect(src).not.toContain('\\u0000');
     }
   });
+
+  test('[W5-08 / L-1] 스킴 생략 비허용 도메인 URL Fail-Closed 차단 및 공식 도메인(gahwamansa.com / www.gahwamansa.com) 정상 허용', () => {
+    // 비허용 스킴 생략 URL·단축 URL·스푸핑·프로토콜 상대 URL·자격증명 위장 URL 전면 Fail-Closed
+    expect(normalizeSeniorInviteCode('evil.com/c#123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('www.evil.com/c#123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('bit.ly/123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('gahwamansa.com.evil.com/c#123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('sub.gahwamansa.com/c#123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('엄마 여기 눌러요 evil.com/c#123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('엄마 링크 bit.ly/123456 번호 123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('엄마 여기 www.evil.com 번호 123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('//evil.com/c#123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('gahwamansa.com@evil.com/c#123456')).toBeNull();
+    expect(normalizeSeniorInviteCode('gahwamansa.com/other#123456')).toBeNull();
+    expect(parseSeniorInviteInput('evil.com/c#123456')).toEqual({
+      ok: false,
+      code: null,
+      error: 'invalid_code',
+    });
+    expect(
+      buildChildInviteShareMessage({
+        code: 'evil.com/c#123456',
+        parentTitle: '엄마',
+      }),
+    ).toBe('');
+
+    // 공식 도메인 스킴 생략 초대 URL 정상 허용
+    expect(normalizeSeniorInviteCode('gahwamansa.com/c#123456')).toBe('123456');
+    expect(normalizeSeniorInviteCode('www.gahwamansa.com/c#123456')).toBe('123456');
+    expect(normalizeSeniorInviteCode('gahwamansa.com/c#c=482915&t=mom&g=morning')).toBe('482915');
+    expect(normalizeSeniorInviteCode('www.gahwamansa.com/c#c=482915&t=mom&g=morning')).toBe('482915');
+    expect(normalizeSeniorInviteCode('엄마 여기 눌러 주세요 gahwamansa.com/c#654321')).toBe('654321');
+    expect(
+      normalizeSeniorInviteCode('엄마 여기 눌러 주세요 www.gahwamansa.com/c#654321 번호는 654-321'),
+    ).toBe('654321');
+    expect(parseSeniorInviteInput('gahwamansa.com/c#123456')).toEqual({
+      ok: true,
+      code: '123456',
+      formatted: '123 · 456',
+    });
+  });
+
+  test('[W5-09 / L-2] ChildStack SendTab 초대 번호 발급 핸들러 issuingRef 더블탭 래치: 초고속 연타 시 issueInviteCode 중복 호출 0건', async () => {
+    const expiredChildApi = createFakeApi({
+      who: 'child',
+      childFamily: true,
+      childCodeExpired: true,
+      parentTitle: '엄마',
+    });
+
+    let resolveIssue!: (code: string) => void;
+    const issueSpy = jest.spyOn(expiredChildApi, 'issueInviteCode').mockImplementation(
+      () =>
+        new Promise<string>(resolve => {
+          resolveIssue = resolve;
+        }),
+    );
+
+    const view = render(<AppRoot api={expiredChildApi} role="child" />);
+    await waitFor(() => view.getByTestId('child-home-invite-btn'));
+    // 초기 마운트 getChildState 비동기 적재 대기
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const inviteBtn = view.getByTestId('child-home-invite-btn');
+    // 초고속 3연타: 발급 완료 전 중복 issueInviteCode 호출 차단 검증
+    await act(async () => {
+      fireEvent.press(inviteBtn);
+      fireEvent.press(inviteBtn);
+      fireEvent.press(inviteBtn);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(issueSpy).toHaveBeenCalledTimes(1);
+
+    // 발급 완료 후 Code 화면 정상 전환
+    await act(async () => {
+      resolveIssue('778899');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => view.getByTestId('code-show'));
+    expect(issueSpy).toHaveBeenCalledTimes(1);
+    view.unmount();
+  });
 });

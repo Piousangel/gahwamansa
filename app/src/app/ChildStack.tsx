@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Platform} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
@@ -51,6 +51,7 @@ function SendTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
   const {api} = useSession();
   const [inviteInfo, setInviteInfo] = useState<{code?: string; title?: string}>({});
+  const issuingRef = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -72,9 +73,10 @@ function SendTab() {
   }, [api]);
 
   const handleInviteFamily = () => {
-    if (inviteInfo.code) {
+    if (inviteInfo.code || issuingRef.current) {
       return;
     }
+    issuingRef.current = true;
     api
       .getChildState()
       .then(async st => {
@@ -98,6 +100,9 @@ function SendTab() {
       })
       .catch(() => {
         navigation.navigate('Wait');
+      })
+      .finally(() => {
+        issuingRef.current = false;
       });
   };
 
