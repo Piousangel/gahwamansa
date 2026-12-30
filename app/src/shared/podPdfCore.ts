@@ -173,7 +173,15 @@ function collectPageTexts(page: MagazinePage): string[] {
         ...page.slots.flatMap(s => [s.senderLine, s.dateLabel, s.caption, s.voiceDurationLabel ?? '']),
       ];
     case 'sunday_story':
-      return [page.chapterTitle, page.question, page.recordedDate, page.durationLabel, page.editedTranscript];
+      return [
+        page.chapterTitle,
+        page.seasonLabel ?? '',
+        page.holidayTag ?? '',
+        page.question,
+        page.recordedDate,
+        page.durationLabel,
+        page.editedTranscript,
+      ];
     case 'back_cover':
       return [
         page.familyName,

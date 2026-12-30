@@ -41,6 +41,8 @@ export interface MagazineParticipantInput {
 export interface MagazineSundayHighlightInput {
   readonly week: number;
   readonly chapterTitle: string;
+  readonly seasonLabel?: string;
+  readonly holidayTag?: string;
   readonly question: string;
   readonly recordedDate: string;
   readonly durationLabel: string;
@@ -103,6 +105,8 @@ export interface MagazineSundayStoryPage {
   readonly kind: 'sunday_story';
   readonly week: number;
   readonly chapterTitle: string;
+  readonly seasonLabel?: string;
+  readonly holidayTag?: string;
   readonly question: string;
   readonly recordedDate: string;
   readonly durationLabel: string;
@@ -283,6 +287,8 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     kind: 'sunday_story',
     week: input.sundayHighlight.week,
     chapterTitle: input.sundayHighlight.chapterTitle,
+    seasonLabel: input.sundayHighlight.seasonLabel,
+    holidayTag: input.sundayHighlight.holidayTag,
     question: input.sundayHighlight.question,
     recordedDate: input.sundayHighlight.recordedDate,
     durationLabel: input.sundayHighlight.durationLabel,
@@ -344,6 +350,7 @@ export function createDefaultMonthlyMagazine(overrides?: {
   readonly familyName?: string;
   readonly issueLabel?: string;
   readonly sundayTranscript?: string;
+  readonly sundayHighlight?: Partial<MagazineSundayHighlightInput>;
 }): MonthlyMagazineDocument {
   const baseEntries = STAGE_A_LIVING_FRAME_ENTRIES;
   const extendedCaptions: readonly {
@@ -492,18 +499,22 @@ export function createDefaultMonthlyMagazine(overrides?: {
   ];
 
   const sunday = STAGE_A_SUNDAY_ARCHIVE[0];
+  const highlightOverride = overrides?.sundayHighlight;
   return buildMonthlyMagazine({
     familyName: overrides?.familyName ?? '박영자 어머니 가족',
     issueLabel: overrides?.issueLabel ?? '2026년 12월호',
     photos: extendedCaptions,
     sundayHighlight: {
-      week: sunday.week,
-      chapterTitle: sunday.chapterTitle,
-      question: sunday.question,
-      recordedDate: sunday.recordedDate,
-      durationLabel: sunday.durationLabel,
-      editedTranscript: overrides?.sundayTranscript ?? sunday.editedTranscript,
-      voiceToken: 'sunday-w01-2612',
+      week: highlightOverride?.week ?? sunday.week,
+      chapterTitle: highlightOverride?.chapterTitle ?? sunday.chapterTitle,
+      seasonLabel: highlightOverride?.seasonLabel ?? '겨울 · 어린 날',
+      holidayTag: highlightOverride?.holidayTag ?? '새해 첫 주 · 골목 추억',
+      question: highlightOverride?.question ?? sunday.question,
+      recordedDate: highlightOverride?.recordedDate ?? sunday.recordedDate,
+      durationLabel: highlightOverride?.durationLabel ?? sunday.durationLabel,
+      editedTranscript:
+        highlightOverride?.editedTranscript ?? overrides?.sundayTranscript ?? sunday.editedTranscript,
+      voiceToken: highlightOverride?.voiceToken ?? 'sunday-w01-2612',
     },
     participants: [
       {id: 'p-1', name: '박영자', roleLabel: '어머니', contributionNote: '일요일 구술 1편'},

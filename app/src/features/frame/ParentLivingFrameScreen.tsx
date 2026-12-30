@@ -8,8 +8,8 @@ import {
 } from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
-import {SUNDAY_LIFE_QUESTIONS_52} from '../../data/sundayLifeQuestions52';
 import {withSubjectParticle} from '../../lib/josa';
+import {selectSundayStoryWeek} from '../../shared/sundayStoryEngine';
 import {
   createAudioClarityController,
   type AudioClarityController,
@@ -38,7 +38,7 @@ export interface ParentLivingFrameProps {
   readonly onOpenConnect?: () => void;
   readonly onOpenStandBy?: (entry: LivingFrameEntry, index: number) => void;
   readonly onOpenVoiceReply?: (entry: LivingFrameEntry) => void;
-  readonly onOpenSundayInterview?: () => void;
+  readonly onOpenSundayInterview?: (week?: number) => void;
   readonly onOpenSettings?: () => void;
 }
 
@@ -100,7 +100,8 @@ export function ParentLivingFrameScreen({
   const entry = safeList[index];
   const relationSpec = getRelationQuickReplies(entry.relation);
   const senderSubject = withSubjectParticle(entry.senderName, relationSpec.useFriendlyNameSuffix);
-  const thisWeekQuestion = SUNDAY_LIFE_QUESTIONS_52[0];
+  const thisWeekSelection = selectSundayStoryWeek();
+  const thisWeekQuestion = thisWeekSelection.story;
   const entryPhotoUri = extractPhotoUri(entry.photo);
 
   useEffect(() => {
@@ -306,7 +307,12 @@ export function ParentLivingFrameScreen({
         />
 
         <HybridToneSurface testID="living-frame-sunday-card" padding={20} gap={10}>
-          <HybridText variant="eyebrow">이번 주 일요일 이야기</HybridText>
+          <HybridText
+            testID="living-frame-sunday-badge"
+            variant="b2Body"
+            colorOverride={hybridColors.waxInk}>
+            {`이번 주 일요일 이야기 · ${thisWeekSelection.seasonLabel} · ${thisWeekSelection.holidayTag}`}
+          </HybridText>
           <HybridText variant="sectionHeading">{thisWeekQuestion.parentQuestion}</HybridText>
           <HybridText variant="b2Body">편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요</HybridText>
           <HybridCapsule
@@ -314,7 +320,7 @@ export function ParentLivingFrameScreen({
             variant="espresso"
             icon="book"
             label="일요일 이야기 남기기"
-            onPress={() => onOpenSundayInterview?.()}
+            onPress={() => onOpenSundayInterview?.(thisWeekSelection.week)}
             style={styles.sundayBtnGap}
           />
         </HybridToneSurface>

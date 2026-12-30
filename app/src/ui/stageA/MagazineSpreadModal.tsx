@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Modal, ScrollView, StyleSheet, View} from 'react-native';
 import {
   createDefaultMonthlyMagazine,
@@ -164,6 +164,11 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
           <StageAText role="childMeta" tone="pine">
             {`이달의 일요일 인생 이야기 · ${page.week}주차`}
           </StageAText>
+          {page.seasonLabel || page.holidayTag ? (
+            <StageAText role="childMeta" tone="pine" testID="magazine-sunday-season-tag">
+              {[page.seasonLabel, page.holidayTag].filter(Boolean).join(' · ')}
+            </StageAText>
+          ) : null}
           <StageAText role="childMeta" tone="walnut">
             {`${page.chapterTitle} · ${page.recordedDate} · ${page.durationLabel}`}
           </StageAText>
@@ -191,6 +196,9 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               accessibilityLabel="일요일 인생 이야기 원본 목소리 QR 코드"
             />
           </View>
+          <StageAText role="childMeta" tone="muted" testID="magazine-sunday-booklet-note">
+            단권 주문형 16쪽 코튼 한지 책자 · 음성 QR 영구 보관
+          </StageAText>
         </View>
       ) : null}
 
@@ -297,6 +305,12 @@ export function MagazineSpreadModal({
   const [spreadIdx, setSpreadIdx] = useState(
     Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)),
   );
+
+  useEffect(() => {
+    if (visible) {
+      setSpreadIdx(Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)));
+    }
+  }, [visible, initialSpreadIndex, spreads.length]);
 
   if (!visible) {
     return null;

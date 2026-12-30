@@ -1,14 +1,22 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import {
+  buildSundayChapterBookPreview,
+  getSundayStoryMeta,
+  SUNDAY_STORY_SEASONS,
+  summarizeSundayShelfProgress,
+} from '../../shared/sundayStoryEngine';
 import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
   HybridCapsule,
+  HybridHairline,
   HybridPhotoMat,
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
 import {
   StageAScreen,
   StageATabBar,
@@ -28,7 +36,8 @@ export interface ChildAlbumScreenProps {
 
 /**
  * 가족 앨범 탭 — Gate 0 Option B 킨포크 코튼 한지 에디토리얼 톤 통일.
- * - 대표 가족 사진 + 2열 소형 갤러리 + 52주 일요일 구술 아카이브 + 하단 순수 디지털 패스.
+ * - 첫인상: 이번 달 가족 사진 + 52주 일요일 구술 무죄책감 책장 현황 + 1탭 16쪽 한지 책자 15쪽 미리보기.
+ * - 하단: 52주 구술 아카이브 + 순수 디지털 가족 패스(Apple 3.1.1 물리 분리 유지).
  */
 export function ChildAlbumScreen({
   showStandaloneTabs = false,
@@ -42,6 +51,8 @@ export function ChildAlbumScreen({
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
   const [passOpen, setPassOpen] = useState(initialPassOpen);
+  const [bookPreviewOpen, setBookPreviewOpen] = useState(false);
+  const [previewWeek, setPreviewWeek] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     setSnapshot(adapter.getSnapshot());
@@ -50,11 +61,27 @@ export function ChildAlbumScreen({
 
   const featuredLetter = snapshot.letters[0];
   const secondaryLetters = snapshot.letters.slice(1, 3);
+  const shelfProgress = useMemo(
+    () => summarizeSundayShelfProgress(snapshot.sundayArchive),
+    [snapshot.sundayArchive],
+  );
+  const activeBookPreview = useMemo(
+    () =>
+      buildSundayChapterBookPreview(snapshot.sundayArchive, {
+        selectedWeek: previewWeek,
+      }),
+    [snapshot.sundayArchive, previewWeek],
+  );
+
+  const openBookletPreview = (week?: number) => {
+    setPreviewWeek(week);
+    setBookPreviewOpen(true);
+  };
 
   const header = (
     <View style={styles.headerRow}>
       <View style={styles.headerTitleCol}>
-        <HybridText variant="eyebrow">최대 8명 평생 무료</HybridText>
+        <HybridText variant="eyebrow">최대 8명 가족 함께 무료</HybridText>
         <HybridText variant="sectionHeading" accessibilityRole="header">
           우리 가족 앨범
         </HybridText>
@@ -88,7 +115,10 @@ export function ChildAlbumScreen({
         footer={footer}
         contentPadding={20}
         gap={14}>
-        <HybridText variant="sectionHeading">최근 주고받은 가족 사진</HybridText>
+        <View style={styles.sectionHeadRow}>
+          <HybridText variant="sectionHeading">이번 달 가족 사진</HybridText>
+          <HybridText variant="cardMeta">{`${snapshot.letters.length}장 모임`}</HybridText>
+        </View>
 
         {featuredLetter ? (
           <View style={styles.photoEntry}>
@@ -127,20 +157,71 @@ export function ChildAlbumScreen({
           </View>
         ) : null}
 
+        {/* 첫인상 핵심: 52주 일요일 구술 진행 현황(무죄책감 서사) + 1탭 16쪽 한지 책자 15쪽 미리보기 */}
+        <HybridToneSurface testID="child-album-sunday-progress-card" padding={18} gap={12}>
+          <HybridText variant="eyebrow">52주 일요일 구술 책장 · 16쪽 한지 책자 15쪽</HybridText>
+          <HybridText variant="sectionHeading" testID="child-album-sunday-progress-headline">
+            {shelfProgress.headline}
+          </HybridText>
+          <HybridText variant="cardBody">{shelfProgress.subline}</HybridText>
+
+          <View style={styles.seasonGrid} testID="child-album-season-counts">
+            {SUNDAY_STORY_SEASONS.map(season => (
+              <View key={season.id} style={styles.seasonChip}>
+                <HybridText variant="eyebrow">{season.shortLabel}</HybridText>
+                <HybridText variant="cardMeta">
+                  {`${shelfProgress.bySeason[season.id]}편`}
+                </HybridText>
+              </View>
+            ))}
+          </View>
+
+          <HybridHairline />
+
+          <View style={styles.chapterPreviewMeta}>
+            <HybridText variant="eyebrow">
+              {`15쪽 수록 챕터 · ${activeBookPreview.bookletChapterTitle} · ${activeBookPreview.holidayTag}`}
+            </HybridText>
+            <HybridText variant="cardTitle">{activeBookPreview.question}</HybridText>
+            <HybridText variant="cardMeta">{activeBookPreview.voiceQrLabel}</HybridText>
+            <HybridText variant="cardMeta">{activeBookPreview.singleCopyOrderNotice}</HybridText>
+          </View>
+
+          <HybridCapsule
+            testID="child-album-open-p15-preview"
+            variant="espresso"
+            icon="book"
+            label="16쪽 한지 책자 15쪽 미리보기"
+            onPress={() => openBookletPreview(undefined)}
+          />
+        </HybridToneSurface>
+
         <View style={styles.oralHeaderBlock}>
           <HybridText variant="eyebrow">52주 구술 아카이브</HybridText>
           <HybridText variant="sectionHeading">엄마 일요일 인생 이야기 기록</HybridText>
         </View>
 
-        {snapshot.sundayArchive.map(story => (
-          <HybridToneSurface key={story.week} padding={16} gap={6}>
-            <HybridText variant="eyebrow">
-              {`${story.chapterTitle} · ${story.recordedDate} · ${story.durationLabel}`}
-            </HybridText>
-            <HybridText variant="cardTitle">{story.question}</HybridText>
-            <HybridText variant="cardBody">{story.editedTranscript}</HybridText>
-          </HybridToneSurface>
-        ))}
+        {snapshot.sundayArchive.map(story => {
+          const meta = getSundayStoryMeta(story.week);
+          return (
+            <HybridToneSurface key={story.week} padding={16} gap={8}>
+              <HybridText variant="eyebrow">
+                {`${meta.seasonLabel} · ${meta.holidayTag} · ${story.recordedDate} · ${story.durationLabel}`}
+              </HybridText>
+              <HybridText variant="cardTitle">{story.question}</HybridText>
+              <HybridText variant="cardBody">{story.editedTranscript}</HybridText>
+              <HybridCapsule
+                testID={`child-album-story-preview-${story.week}`}
+                variant="ghostWax"
+                icon="book"
+                iconSize={19}
+                label="15쪽 책자 펼침면 보기"
+                onPress={() => openBookletPreview(story.week)}
+                style={styles.alignStart}
+              />
+            </HybridToneSurface>
+          );
+        })}
 
         <HybridToneSurface testID="child-album-digital-pass-card" padding={20} gap={10}>
           <HybridText variant="eyebrow">디지털 전용 멤버십</HybridText>
@@ -166,6 +247,13 @@ export function ChildAlbumScreen({
         onOpenTerms={onOpenTerms}
         onOpenPrivacy={onOpenPrivacy}
       />
+
+      <MagazineSpreadModal
+        visible={bookPreviewOpen}
+        document={activeBookPreview.magazineDocument}
+        initialSpreadIndex={7}
+        onClose={() => setBookPreviewOpen(false)}
+      />
     </View>
   );
 }
@@ -180,6 +268,12 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   headerTitleCol: {gap: 2},
+  sectionHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   photoEntry: {gap: 8},
   entryCaptionWrap: {gap: 2, paddingHorizontal: 2},
   twoUpGrid: {
@@ -190,6 +284,23 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 6,
   },
+  seasonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  seasonChip: {
+    flex: 1,
+    minWidth: 70,
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: hybridColors.cottonHanji,
+    gap: 2,
+  },
+  chapterPreviewMeta: {gap: 4},
+  alignStart: {alignSelf: 'flex-start'},
   oralHeaderBlock: {marginTop: 4, gap: 2},
   passBtnGap: {marginTop: 4},
 });

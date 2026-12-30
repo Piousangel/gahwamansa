@@ -379,25 +379,25 @@ export const SUNDAY_LIFE_QUESTIONS_52: readonly SundayLifeQuestion[] = [
     week: 44,
     chapterId: 4,
     chapter: '4부 · 지금의 나, 자식과 손주에게 남기고 싶은 말',
-    parentQuestion: '오랜 세월 곁을 지켜 준 고마운 친구가 있나요?',
-    hint: '안부 전화, 오랜만에 마주 앉은 차',
-    childNotification: '오랜 세월 곁을 지켜 준 친구 이야기를 남기셨어요',
+    parentQuestion: '오랜 세월 곁에 남아 준 고마운 친구가 있나요?',
+    hint: '반가운 전화, 오랜만에 마주 앉은 차',
+    childNotification: '오랜 세월 곁에 남아 준 친구 이야기를 남기셨어요',
   },
   {
     week: 45,
     chapterId: 4,
     chapter: '4부 · 지금의 나, 자식과 손주에게 남기고 싶은 말',
     parentQuestion: '자식들에게 미처 다 못 한 고마운 말이 있나요?',
-    hint: '잘 자라 준 것, 자주 안부 물어 준 일',
+    hint: '잘 자라 준 것, 자주 전화 걸어 준 일',
     childNotification: '자식들에게 전하고 싶던 고마움을 남기셨어요',
   },
   {
     week: 46,
     chapterId: 4,
     chapter: '4부 · 지금의 나, 자식과 손주에게 남기고 싶은 말',
-    parentQuestion: '자식들이 바쁠 때 꼭 지켜 주었으면 하는 것은요?',
+    parentQuestion: '자식들이 바쁠 때 꼭 챙겼으면 하는 것은요?',
     hint: '끼니 거르지 않기, 잠 푹 자기',
-    childNotification: '바쁜 자식들에게 당부하는 마음을 남기셨어요',
+    childNotification: '바쁜 자식들에게 전하고 싶은 마음을 남기셨어요',
   },
   {
     week: 47,
@@ -450,6 +450,9 @@ export const SUNDAY_LIFE_QUESTIONS_52: readonly SundayLifeQuestion[] = [
 ] as const;
 
 export function getQuestionByWeek(week: number): SundayLifeQuestion {
+  if (!Number.isFinite(week)) {
+    return SUNDAY_LIFE_QUESTIONS_52[0];
+  }
   const clamped = Math.max(1, Math.min(SUNDAY_LIFE_QUESTIONS_52.length, Math.trunc(week)));
   return SUNDAY_LIFE_QUESTIONS_52[clamped - 1];
 }

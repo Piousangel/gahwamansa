@@ -128,7 +128,17 @@ function AlbumTab() {
 }
 
 function PrintTab() {
-  return <ChildPrintStoreScreen />;
+  const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
+  return (
+    <ChildPrintStoreScreen
+      onBackToAlbum={() => navigation.navigate('Tabs', {screen: 'Album'} as never)}
+      onSelectTab={tab => {
+        const screenMap = {send: 'Send', album: 'Album', print: 'Print'} as const;
+        navigation.navigate('Tabs', {screen: screenMap[tab]} as never);
+      }}
+      onOpenSettings={() => navigation.navigate('Settings')}
+    />
+  );
 }
 
 // 3탭 구조(보내기 · 가족 앨범 · 종이 소식지): Apple 3.1.1 디지털 패스(가족 앨범)와 3.1.3(e) 실물 우편 출판(종이 소식지) 100% 물리 분리.

@@ -462,7 +462,7 @@ export function HybridToneSurface({
     <View
       testID={testID}
       accessibilityLabel={accessibilityLabel}
-      style={[{backgroundColor: bg, borderRadius: radius, borderWidth: 0, padding, gap}, style]}>
+      style={[styles.toneSurface, {backgroundColor: bg, borderRadius: radius, padding, gap}, style]}>
       {children}
     </View>
   );
@@ -592,6 +592,9 @@ const styles = StyleSheet.create({
   spotImg: {
     width: '100%',
     height: '100%',
+  },
+  toneSurface: {
+    borderWidth: 0,
   },
   tabItem: {
     flex: 1,

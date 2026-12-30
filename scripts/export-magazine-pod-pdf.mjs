@@ -272,13 +272,15 @@ function renderPageBody(page, photoCache) {
   }
 
   if (page.kind === 'sunday_story') {
+    const seasonHoliday = [page.seasonLabel, page.holidayTag].filter(Boolean).join(' · ');
+    const chapterLine = seasonHoliday ? `${page.chapterTitle} · ${seasonHoliday}` : page.chapterTitle;
     return `
       <div class="inner-page sunday-page">
         <div class="page-head">
           <span class="head-kicker">이달의 일요일 인생 이야기 · ${page.week}주차</span>
           <span class="head-num">15쪽</span>
         </div>
-        <div class="chapter-pill">${escapeHtml(page.chapterTitle)}</div>
+        <div class="chapter-pill">${escapeHtml(chapterLine)}</div>
         <h2 class="sunday-question">${escapeHtml(page.question)}</h2>
         <div class="sunday-meta">${escapeHtml(page.recordedDate)} · 원본 목소리 ${escapeHtml(page.durationLabel)}</div>
         <div class="sunday-transcript-box">
@@ -1171,6 +1173,10 @@ for page in pages {
     } else if kind == "sunday_story" {
         let week = page["week"] as! Int
         let chapterTitle = page["chapterTitle"] as! String
+        let seasonLabel = (page["seasonLabel"] as? String) ?? ""
+        let holidayTag = (page["holidayTag"] as? String) ?? ""
+        let seasonParts = [seasonLabel, holidayTag].filter { !$0.isEmpty }
+        let chapterLine = seasonParts.isEmpty ? chapterTitle : "\\(chapterTitle) · \\(seasonParts.joined(separator: " · "))"
         let question = page["question"] as! String
         let recordedDate = page["recordedDate"] as! String
         let durationLabel = page["durationLabel"] as! String
@@ -1179,8 +1185,8 @@ for page in pages {
         let qr = page["qr"] as! [String: Any]
 
         drawPageHead(ctx, sx: sx, sy: sy, sw: sw, kicker: "이달의 일요일 인생 이야기 · \\(week)주차", pageNum: pageNum)
-        fillRounded(ctx, rect: cgRect(sx, sy + 11.5, 62.0, 6.8), radiusMm: 2.0, fill: hexColor("#E8F0EB"))
-        drawText(ctx, text: chapterTitle, rect: cgRect(sx + 3.0, sy + 12.6, 56.0, 5.0), fontNames: SANS_BOLD, sizePt: 9, lineHeightMult: 1.25, colorHex: "#1F4A32")
+        fillRounded(ctx, rect: cgRect(sx, sy + 11.5, sw, 6.8), radiusMm: 2.0, fill: hexColor("#E8F0EB"))
+        drawText(ctx, text: chapterLine, rect: cgRect(sx + 3.0, sy + 12.6, sw - 6.0, 5.0), fontNames: SANS_BOLD, sizePt: 8.5, lineHeightMult: 1.25, colorHex: "#1F4A32")
         drawText(ctx, text: question, rect: cgRect(sx, sy + 21.0, sw, 15.0), fontNames: SERIF_BOLD, sizePt: 15, lineHeightMult: 1.35, colorHex: "#2B1E14")
         drawText(ctx, text: "\\(recordedDate) · 원본 목소리 \\(durationLabel)", rect: cgRect(sx, sy + 37.0, sw, 5.5), fontNames: SANS_REG, sizePt: 9, lineHeightMult: 1.3, colorHex: "#483728")
 
@@ -1307,6 +1313,8 @@ function buildBundleWithPhotoCount(podMod, photosCount) {
     sundayHighlight: {
       week: sundayPage.week,
       chapterTitle: sundayPage.chapterTitle,
+      seasonLabel: sundayPage.seasonLabel,
+      holidayTag: sundayPage.holidayTag,
       question: sundayPage.question,
       recordedDate: sundayPage.recordedDate,
       durationLabel: sundayPage.durationLabel,
