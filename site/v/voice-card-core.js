@@ -12,20 +12,21 @@
     '127.0.0.1',
   ]);
   var DEMO_AUDIO = 'audio/demo-voice-greeting.m4a';
+  var SAFE_AUDIO_RE = /^audio\/[A-Za-z0-9_-]+\.m4a$/;
 
   var VOICE_POSTCARDS = Object.freeze({
     ginkgo2612a: Object.freeze({
       token: 'ginkgo2612a',
       issueLabel: '2026년 12월호 · 3쪽',
-      senderRole: '큰딸',
-      senderName: '수진',
+      senderRole: '막내',
+      senderName: '지은',
       dateLabel: '12월 2일 수요일',
-      heading: '수진이가 사진과 목소리를 보냈어요',
+      heading: '지은이가 서촌 사진과 목소리를 보냈어요',
       caption: '서촌 돌담길, 어머니와 나란히 걸은 오후',
-      transcript: '엄마, 주말에 공원 다녀왔어요. 서준이가 노란 은행잎을 주워서 할머니 드린다고 주머니에 넣었어요. 그날 햇살이 참 포근해서 오래 기억에 남아요.',
+      transcript: '엄마, 서촌 돌담길 걸으며 찍은 사진이에요. 그날 햇살이 참 포근해서 오래 기억에 남아요.',
       durationSec: 18,
-      photo: 'img/ginkgo-park.jpg',
-      photoAlt: '은행나무 공원에서 조부모와 손자가 함께 걷는 가족 사진',
+      photo: 'img/photo-seochon-film.jpg',
+      photoAlt: '서촌 한옥 돌담길을 어머니와 딸이 팔짱을 끼고 나란히 걷는 가족 사진',
       audio: DEMO_AUDIO,
     }),
     lunch2612b: Object.freeze({
@@ -209,6 +210,49 @@
     return raw.trim().replace(/[^0-9A-Za-z_-]/g, '').slice(0, 40);
   }
 
+  function sanitizeInviteCode(raw) {
+    if (typeof raw !== 'string') {
+      return '';
+    }
+    return raw.trim().replace(/[^0-9A-Za-z_-]/g, '').slice(0, 16);
+  }
+
+  function resolveSafeAudioSrc(candidate, fallback) {
+    var safeFallback =
+      typeof fallback === 'string' && SAFE_AUDIO_RE.test(fallback) ? fallback : DEMO_AUDIO;
+    if (typeof candidate !== 'string') {
+      return safeFallback;
+    }
+    var trimmed = candidate.trim();
+    if (!trimmed || trimmed.indexOf('..') !== -1 || trimmed.indexOf('//') !== -1 || trimmed.indexOf('\\') !== -1) {
+      return safeFallback;
+    }
+    return SAFE_AUDIO_RE.test(trimmed) ? trimmed : safeFallback;
+  }
+
+  function hasKoreanBatchim(text) {
+    if (typeof text !== 'string') {
+      return false;
+    }
+    var trimmed = text.trim();
+    if (!trimmed) {
+      return false;
+    }
+    var code = trimmed.charCodeAt(trimmed.length - 1);
+    if (code >= 0xac00 && code <= 0xd7a3) {
+      return (code - 0xac00) % 28 !== 0;
+    }
+    return false;
+  }
+
+  function withSubjectParticle(name) {
+    var trimmed = typeof name === 'string' ? name.trim() : '';
+    if (!trimmed) {
+      return '';
+    }
+    return trimmed + (hasKoreanBatchim(trimmed) ? '이' : '가');
+  }
+
   function extractTokenFromLocation(loc) {
     var source = loc || {};
     var search = typeof source.search === 'string' ? source.search : '';
@@ -218,7 +262,8 @@
     if (search) {
       try {
         var params = new URLSearchParams(search);
-        var fromQuery = params.get('id') || params.get('token') || params.get('v') || params.get('code') || '';
+        // 초대 코드(?code=)는 /c# 전용으로 분리하고 엽서 토큰에서는 읽지 않는다
+        var fromQuery = params.get('id') || params.get('token') || params.get('v') || '';
         var cleanQuery = sanitizeToken(fromQuery);
         if (cleanQuery) {
           return cleanQuery;
@@ -279,7 +324,7 @@
         token: DEFAULT_TOKEN,
         requestedToken: requestedToken,
         isFallback: true,
-        fallbackNotice: '요청하신 엽서를 찾지 못해 12월호 대표 가족 엽서를 열어 드렸어요.',
+        fallbackNotice: '요청하신 엽서를 찾을 수 없어 12월호 대표 가족 엽서를 열어 드렸어요.',
         card: fallbackCard,
       };
     }
@@ -340,7 +385,7 @@
     var url = buildCleanShareUrl(currentHref, target.token);
     var sender = target.senderRole ? target.senderRole + ' ' + target.senderName : target.senderName;
     var title = '가화만사성 · ' + sender + '의 가족 엽서';
-    var text = sender + '이 남긴 사진과 목소리 엽서를 함께 들어 보세요.';
+    var text = withSubjectParticle(sender) + ' 남긴 사진과 목소리 엽서를 함께 들어 보세요.';
     return {
       title: title,
       text: text,
@@ -351,8 +396,13 @@
 
   var api = {
     DEFAULT_TOKEN: DEFAULT_TOKEN,
+    DEMO_AUDIO: DEMO_AUDIO,
     VOICE_POSTCARDS: VOICE_POSTCARDS,
     sanitizeToken: sanitizeToken,
+    sanitizeInviteCode: sanitizeInviteCode,
+    resolveSafeAudioSrc: resolveSafeAudioSrc,
+    hasKoreanBatchim: hasKoreanBatchim,
+    withSubjectParticle: withSubjectParticle,
     extractTokenFromLocation: extractTokenFromLocation,
     resolvePostcard: resolvePostcard,
     formatTime: formatTime,

@@ -52,7 +52,7 @@
   .demo-section h2{margin:.625rem 0 .375rem;padding-top:0;border-top:0;font-size:1.375rem}
   .demo-lead{margin:0 0 1rem;color:var(--sub);font-size:1.0625rem;line-height:1.55}
 
-  .step-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 1rem}
+  .step-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 1rem}
   .step-tab{display:flex;align-items:center;justify-content:center;min-height:52px;padding:8px 6px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font-size:.9375rem;font-weight:700;line-height:1.3;text-align:center;transition:background-color .15s ease,color .15s ease}
   .step-tab.is-active{background:var(--btn);color:var(--on-btn)}
 
@@ -115,7 +115,7 @@
   .course-list{margin:6px 0 0;padding-left:22px}
   .course-list li{margin:4px 0}
 
-  .mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
+  .mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
   .mode-btn{min-height:48px;padding:8px 6px;border:0;border-radius:12px;background:#EBE2D5;color:#3E342C;font-size:.9375rem;font-weight:700;line-height:1.3;text-align:center}
   .mode-btn.is-active{background:#762A18;color:#FAF6F0}
   .mode-btn:focus-visible{outline:3px solid #231D19;outline-offset:2px}
@@ -185,7 +185,7 @@
     .hero-stage .demo-eyebrow{padding:3px 10px;font-size:.875rem}
     .hero-stage .demo-section h2{margin:.35rem 0 .2rem;font-size:1.125rem;line-height:1.34}
     .hero-stage .demo-lead{margin:0 0 .6rem;font-size:.9375rem;line-height:1.42}
-    .hero-stage .step-tabs{gap:6px;margin:0 0 .6rem}
+    .hero-stage .step-tabs{gap:12px;margin:0 0 .6rem}
     .hero-stage .step-tab{min-height:48px;padding:6px 6px;font-size:.90625rem}
     .hero-stage .phone-frame{max-width:100%;padding:8px;border-radius:26px}
     .hero-stage .phone-speaker{margin:1px auto 5px}
@@ -208,14 +208,14 @@
     .brand{font-size:1.125rem;padding:0 0 .45rem}
     h1{font-size:1.4375rem;line-height:1.32;margin:.6rem 0 .25rem}
     .tags{font-size:1rem;line-height:1.4;margin:0 0 .4rem}
-    .hero-lead{font-size:1.0625rem;line-height:1.5;margin:0}
+    .hero-lead{font-size:1.1875rem;line-height:1.52;margin:0}
     .btn{min-height:3.5rem;margin:.7rem 0 .3rem;padding:12px 18px;font-size:1.1875rem}
     .note{font-size:.9375rem;line-height:1.4}
     .demo-section{margin:.75rem 0 1.4rem;padding:14px 13px 16px;border-radius:20px}
     .demo-eyebrow{padding:3px 10px;font-size:.875rem}
     .demo-section h2{margin:.35rem 0 .2rem;font-size:1.1875rem;line-height:1.34}
     .demo-lead{margin:0 0 .55rem;font-size:.96875rem;line-height:1.44}
-    .step-tabs{gap:6px;margin:0 0 .6rem}
+    .step-tabs{gap:12px;margin:0 0 .6rem}
     .step-tab{min-height:48px;padding:6px 4px;font-size:.90625rem}
     .phone-frame{padding:8px;border-radius:26px}
     .phone-speaker{margin:1px auto 6px}
@@ -267,7 +267,7 @@
 
 <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform">2주 테스트 신청하기 (1분)</a>
 <p class="note">Gmail·폰 종류만 받아요. 이름·전화번호는 받지 않아요.</p>
-<p class="hero-demo-hint">오른쪽 안드로이드 폰 화면에서 거실 액자·야간 OLED 탁상 시계·16쪽 한지 책자를 바로 눌러 보세요.</p>
+<p class="hero-demo-hint">오른쪽 안드로이드 폰 화면에서 거실 액자·야간 탁상 시계·16쪽 한지 책자를 바로 눌러 보세요.</p>
 </div>
 
 <section id="parent-demo" class="demo-section" aria-labelledby="demo-heading">
@@ -309,7 +309,7 @@
               <span class="letter-photo-tag">미리보기 예시 · AI 그림</span>
             </div>
             <div class="letter-photo-viewport">
-              <img src="../img/step1-nostalgia-day01.jpg" width="720" height="580" alt="마을 어귀 큰 느티나무와 돌평상이 놓인 옛 시골길 풍경(미리보기 예시 · AI 그림)">
+              <img src="../img/step1-nostalgia-day01.jpg" width="720" height="580" decoding="async" alt="마을 어귀 큰 느티나무와 돌평상이 놓인 옛 시골길 풍경(미리보기 예시 · AI 그림)">
             </div>
             <figcaption class="letter-photo-caption">오늘의 옛날 사진(AI가 만든 그림) 예시예요. 가족 편지 아래에서 크게 보실 수 있어요.</figcaption>
           </figure>
@@ -333,8 +333,8 @@
 
       <!-- 2단계: 야간 OLED 탁상 시계 + 1탭 답장 → 자녀 알림 루프 -->
       <div id="panel-step-2" class="screen-panel" role="tabpanel" aria-labelledby="tab-step-2" data-step-panel="2" hidden>
-        <div class="oled-clock-card" aria-label="야간 OLED 탁상 시계 예시">
-          <p class="oled-clock-meta">야간 OLED 탁상 시계 · 12월 29일 화요일</p>
+        <div class="oled-clock-card" aria-label="어두운 밤 시계 예시">
+          <p class="oled-clock-meta">어두운 밤 시계 · 12월 29일 화요일</p>
           <p class="oled-clock-time">22:15</p>
           <p class="oled-clock-sub">밤에는 눈부심 없는 짙은 바탕과 따뜻한 호박빛 큰 시계로 조용히 쉬어요.</p>
         </div>
@@ -372,7 +372,7 @@
             <div class="badge-row">
               <span class="badge-upcoming">출시 후 업데이트 예정</span>
             </div>
-            <p class="screen-sub">현재 2주 비공개 테스트(v1)에는 포함되지 않았으며, 테스트 의견을 받아 출시 뒤 순차로 열 예정이에요.</p>
+            <p class="screen-sub">현재 첫 2주 비공개 테스트에는 포함되지 않았으며, 테스트 의견을 받아 출시 뒤 순차로 열 예정이에요.</p>
             <ul class="course-list">
               <li><b>한 번 눌러 짧은 음성 답장</b> — 자판 없이 목소리로 답하기 (출시 후 예정)</li>
               <li><b>가족 사진 편지 · 16쪽 한지 사진책</b> — 자녀 전용 보관함 확장 (출시 후 예정)</li>
@@ -464,7 +464,7 @@
 <div class="body-prose">
 <figure class="preview">
   <p class="preview-label">안드로이드 앱 화면 구성 미리보기</p>
-  <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 부모님 전용 큰 글씨 한지 홈 화면 구성 미리보기 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
+  <img src="../img/parent-preview.png" width="600" height="1066" decoding="async" alt="가화만사성 부모님 전용 큰 글씨 한지 홈 화면 구성 미리보기 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
   <figcaption>안드로이드 앱 화면 구성 미리보기 — 큰 글씨와 넓은 버튼으로 한 화면에 행동 하나만 담았어요.</figcaption>
 </figure>
 

@@ -211,7 +211,9 @@ test('[H-05] site/v/(음성 QR 엽서·이미지·오디오·코어) 복사, 테
     assert.equal(res.ok, true);
     assert.ok(fs.existsSync(path.join(dir, 'v/index.html')), 'v/index.html 이 복사되어야 함');
     assert.ok(fs.existsSync(path.join(dir, 'v/voice-card-core.js')), 'v/voice-card-core.js 가 복사되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, 'v/voice-card-ui.js')), 'v/voice-card-ui.js 가 복사되어야 함');
     assert.ok(fs.existsSync(path.join(dir, 'v/audio/demo-voice-greeting.m4a')), 'v/audio/demo-voice-greeting.m4a 가 복사되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, 'v/img/photo-seochon-film.jpg')), 'v/img/photo-seochon-film.jpg 에셋이 복사되어야 함');
     assert.ok(fs.existsSync(path.join(dir, 'v/img/ginkgo-park.jpg')), 'v/img 에셋이 복사되어야 함');
     assert.ok(!fs.existsSync(path.join(dir, 'v/no-external.test.js')), 'v 테스트 파일은 제외되어야 함');
     assert.ok(!fs.existsSync(path.join(dir, 'v/voice-card.test.mjs')), 'v .test.mjs 파일은 제외되어야 함');
