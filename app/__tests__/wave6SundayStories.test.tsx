@@ -685,4 +685,82 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     const decYearEnd = selectSundayStoryWeek(Date.UTC(2026, 11, 28, 3, 0, 0), 540); // 12월 28일 KST (52주차)
     expect(decYearEnd.holidayTag).toContain('연말');
   });
+
+  test('[W6-14][Obs-1] SundayInterviewScreen 동일 initialWeek 재진입(52 -> 내부 이동 10 -> 52 + 신규 focusNonce) 즉시 복귀 & ParentStack focusNonce 배선', () => {
+    // 1) initialWeek=52 진입 후 내부 버튼(1부 클릭 -> 1주차 -> 다음으로 이동)으로 다른 주차로 이동
+    const view = render(
+      <SundayInterviewScreen initialWeek={52} focusNonce={1} initialRecordState="recorded" initialDurationSec={25} />,
+    );
+    expect(view.getByTestId('sunday-question-text').props.children).toBe(
+      getQuestionByWeek(52).parentQuestion,
+    );
+
+    fireEvent.press(view.getByTestId('sunday-chapter-1'));
+    expect(view.getByTestId('sunday-question-text').props.children).toBe(
+      getQuestionByWeek(1).parentQuestion,
+    );
+
+    // 2) SundayArchiveScreen에서 다시 정확히 52주차 "더 남기기"를 눌렀을 때(동일 initialWeek=52, 신규 focusNonce=2)
+    view.rerender(<SundayInterviewScreen initialWeek={52} focusNonce={2} />);
+    expect(view.getByTestId('sunday-question-text').props.children).toBe(
+      getQuestionByWeek(52).parentQuestion,
+    );
+    expect(view.getByTestId('sunday-timer').props.children).toBe('0:00 / 3:00');
+    expect(view.getByTestId('sunday-start-record')).toBeTruthy();
+
+    // 3) ParentStack이 SundayInterview 라우트 파라미터에 focusNonce를 발급·전달하는지 확인
+    const parentStackSrc = fs.readFileSync(path.join(SRC_ROOT, 'app/ParentStack.tsx'), 'utf8');
+    expect(parentStackSrc).toContain('focusNonce?: number');
+    expect(parentStackSrc).toContain('focusNonce={route.params?.focusNonce}');
+    expect(parentStackSrc).toMatch(/onOpenWeek=\{week => navigation\.navigate\('SundayInterview',\s*\{week,\s*focusNonce:/);
+  });
+
+  test('[W6-15][Obs-2] 양력 경계월(4월·8월·10월·1월) seasonLabel ↔ holidayTag 계절 모순 0건 전수 불변량', () => {
+    // 4월 초(14주차): '여름 · 봄꽃' 모순 금지 -> '봄 · 청춘과 일'
+    const earlyApr = selectSundayStoryWeek(Date.UTC(2026, 3, 5, 3, 0, 0), 540);
+    expect(earlyApr.week).toBe(14);
+    expect(earlyApr.seasonLabel).toMatch(/^봄 · /);
+    expect(earlyApr.holidayTag).toContain('봄꽃');
+
+    // 8월 중순(33주차): '가을 · 늦여름' 모순 금지 -> '여름 · 우리 가족'
+    const midAug = selectSundayStoryWeek(Date.UTC(2026, 7, 16, 3, 0, 0), 540);
+    expect(midAug.week).toBe(33);
+    expect(midAug.seasonLabel).toMatch(/^여름 · /);
+    expect(midAug.holidayTag).toContain('늦여름');
+
+    // 10월 말(43주차): '겨울 · 단풍' 모순 금지 -> '가을 · 남기고 싶은 말'
+    const lateOct = selectSundayStoryWeek(Date.UTC(2026, 9, 25, 3, 0, 0), 540);
+    expect(lateOct.week).toBe(43);
+    expect(lateOct.seasonLabel).toMatch(/^가을 · /);
+    expect(lateOct.holidayTag).toContain('단풍');
+
+    // 1월 첫 주(1주차): '봄 · 새해 첫 주' 모순 금지 -> '겨울 · 어린 날'
+    const earlyJan = selectSundayStoryWeek(Date.UTC(2026, 0, 4, 3, 0, 0), 540);
+    expect(earlyJan.week).toBe(1);
+    expect(earlyJan.seasonLabel).toMatch(/^겨울 · /);
+
+    // 52주 전수 교차 검증: holidayTag의 계절 키워드가 seasonLabel의 계절과 단 1건도 충돌하지 않아야 함
+    for (const story of SUNDAY_STORIES_52) {
+      if (/봄/.test(story.holidayTag)) {
+        expect({week: story.week, seasonLabel: story.seasonLabel, holidayTag: story.holidayTag}).toEqual(
+          expect.objectContaining({seasonLabel: expect.stringMatching(/^봄 · /)}),
+        );
+      }
+      if (/여름/.test(story.holidayTag)) {
+        expect({week: story.week, seasonLabel: story.seasonLabel, holidayTag: story.holidayTag}).toEqual(
+          expect.objectContaining({seasonLabel: expect.stringMatching(/^여름 · /)}),
+        );
+      }
+      if (/가을|단풍|추석/.test(story.holidayTag)) {
+        expect({week: story.week, seasonLabel: story.seasonLabel, holidayTag: story.holidayTag}).toEqual(
+          expect.objectContaining({seasonLabel: expect.stringMatching(/^가을 · /)}),
+        );
+      }
+      if (/겨울|설날|동지|연말/.test(story.holidayTag)) {
+        expect({week: story.week, seasonLabel: story.seasonLabel, holidayTag: story.holidayTag}).toEqual(
+          expect.objectContaining({seasonLabel: expect.stringMatching(/^겨울 · /)}),
+        );
+      }
+    }
+  });
 });

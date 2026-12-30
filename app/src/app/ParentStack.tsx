@@ -29,7 +29,7 @@ export type ParentParams = {
   CourseHome: undefined;
   StandByFrame: {initialIndex?: number} | undefined;
   VoiceReply: {entry?: LivingFrameEntry} | undefined;
-  SundayInterview: {week?: number} | undefined;
+  SundayInterview: {week?: number; focusNonce?: number} | undefined;
   SundayArchive: undefined;
   Settings: {expand?: 'resume'} | undefined;
   Family: undefined;
@@ -45,6 +45,12 @@ const ParentRouteContext = createContext<{prefill?: Prefill; restoredLinked: boo
   prefill: undefined,
   restoredLinked: false,
 });
+
+let sundayFocusSeq = 0;
+function nextSundayFocusNonce(): number {
+  sundayFocusSeq += 1;
+  return sundayFocusSeq;
+}
 
 function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'LivingFrame' | 'CourseHome'>) {
   const {content, startToday} = useSession();
@@ -64,7 +70,10 @@ function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'Li
       onOpenStandBy={(_entry, index) => navigation.navigate('StandByFrame', {initialIndex: index})}
       onOpenVoiceReply={entry => navigation.navigate('VoiceReply', {entry})}
       onOpenSundayInterview={week =>
-        navigation.navigate('SundayInterview', week !== undefined ? {week} : undefined)
+        navigation.navigate(
+          'SundayInterview',
+          week !== undefined ? {week, focusNonce: nextSundayFocusNonce()} : undefined,
+        )
       }
       onOpenSettings={() => navigation.navigate('Settings')}
     />
@@ -96,6 +105,7 @@ function SundayInterviewRoute({navigation, route}: NativeStackScreenProps<Parent
   return (
     <SundayInterviewScreen
       initialWeek={route.params?.week}
+      focusNonce={route.params?.focusNonce}
       onBack={() => navigation.goBack()}
       onOpenArchive={() => navigation.navigate('SundayArchive')}
     />
@@ -106,7 +116,7 @@ function SundayArchiveRoute({navigation}: NativeStackScreenProps<ParentParams, '
   return (
     <SundayArchiveScreen
       onBack={() => navigation.goBack()}
-      onOpenWeek={week => navigation.navigate('SundayInterview', {week})}
+      onOpenWeek={week => navigation.navigate('SundayInterview', {week, focusNonce: nextSundayFocusNonce()})}
     />
   );
 }

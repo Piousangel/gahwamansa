@@ -37,6 +37,7 @@ export type InterviewRecordState = 'idle' | 'recording' | 'recorded' | 'saved';
 
 export interface SundayInterviewProps {
   readonly initialWeek?: number;
+  readonly focusNonce?: number | string;
   readonly initialRecordState?: InterviewRecordState;
   readonly initialDurationSec?: number;
   readonly syncAdapter?: FamilySyncAdapter;
@@ -59,6 +60,7 @@ function formatDuration(sec: number): string {
  */
 export function SundayInterviewScreen({
   initialWeek,
+  focusNonce,
   initialRecordState = 'idle',
   initialDurationSec = 0,
   syncAdapter,
@@ -76,15 +78,21 @@ export function SundayInterviewScreen({
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const playerRef = useRef<VoicePlayer | null>(null);
-  const prevInitialWeekRef = useRef<number | undefined>(initialWeek);
+  const prevSelectionRef = useRef<{week?: number; nonce?: number | string}>({
+    week: initialWeek,
+    nonce: focusNonce,
+  });
   const recordSeqRef = useRef(0);
   const recordedAtMsRef = useRef(Date.now());
 
   useEffect(() => {
-    if (initialWeek === prevInitialWeekRef.current) {
+    if (
+      initialWeek === prevSelectionRef.current.week &&
+      focusNonce === prevSelectionRef.current.nonce
+    ) {
       return;
     }
-    prevInitialWeekRef.current = initialWeek;
+    prevSelectionRef.current = {week: initialWeek, nonce: focusNonce};
     if (initialWeek !== undefined) {
       stopStageAVoice(playerRef.current).catch(() => {});
       cancelStageARecording().catch(() => {});
@@ -94,7 +102,7 @@ export function SundayInterviewScreen({
       setDurationSec(0);
       setRecordedUri(undefined);
     }
-  }, [initialWeek]);
+  }, [initialWeek, focusNonce]);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();

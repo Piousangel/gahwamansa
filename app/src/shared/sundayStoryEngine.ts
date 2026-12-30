@@ -26,6 +26,7 @@ export interface SundaySeasonSpec {
 export interface SundayStoryWeekMeta {
   readonly week: number;
   readonly seasonId: SundaySeasonId;
+  readonly calendarSeasonId: SundaySeasonId;
   readonly seasonLabel: string;
   readonly chapterId: LifeStoryChapterId;
   readonly chapterTitle: string;
@@ -40,6 +41,7 @@ export interface SundayStoryWeekMeta {
 export interface SundayStoryWeekSelection {
   readonly week: number;
   readonly seasonId: SundaySeasonId;
+  readonly calendarSeasonId: SundaySeasonId;
   readonly seasonLabel: string;
   readonly holidayTag: string;
   readonly isSunday: boolean;
@@ -196,18 +198,55 @@ const SUNDAY_HOLIDAY_TAGS_52: readonly string[] = [
   '연말 · 나에게 인사',
 ] as const;
 
+const CALENDAR_SEASON_SHORT: Readonly<Record<SundaySeasonId, string>> = {
+  spring: '봄',
+  summer: '여름',
+  autumn: '가을',
+  winter: '겨울',
+};
+
+const CHAPTER_THEME_SHORT: Readonly<Record<LifeStoryChapterId, string>> = {
+  1: '어린 날',
+  2: '청춘과 일',
+  3: '우리 가족',
+  4: '남기고 싶은 말',
+};
+
+/**
+ * 양력 주차(1~52)를 실제 한국 양력 절기 계절로 매핑한다.
+ * - 9~20주(2월 말~5월 중순): 봄 (새 학기·봄꽃·어버이날·스승의 날)
+ * - 21~34주(5월 말~8월 말): 여름 (초여름·여름장마·초복·늦여름·처서)
+ * - 35~47주(8월 말~11월 말): 가을 (초가을·추석·단풍·늦가을·김장)
+ * - 48~52주·1~8주(11월 말~2월 말): 겨울 (초겨울·동지·연말·새해·설날)
+ */
+function resolveSolarCalendarSeasonId(week: number): SundaySeasonId {
+  if (week >= 9 && week <= 20) {
+    return 'spring';
+  }
+  if (week >= 21 && week <= 34) {
+    return 'summer';
+  }
+  if (week >= 35 && week <= 47) {
+    return 'autumn';
+  }
+  return 'winter';
+}
+
 export const SUNDAY_STORIES_52: readonly SundayStoryWeekMeta[] = SUNDAY_LIFE_QUESTIONS_52.map(
   (q: SundayLifeQuestion, idx: number): SundayStoryWeekMeta => {
     const season = SEASON_BY_CHAPTER[q.chapterId];
+    const calendarSeasonId = resolveSolarCalendarSeasonId(q.week);
+    const seasonLabel = `${CALENDAR_SEASON_SHORT[calendarSeasonId]} · ${CHAPTER_THEME_SHORT[q.chapterId]}`;
     return {
       week: q.week,
       seasonId: season.id,
-      seasonLabel: season.label,
+      calendarSeasonId,
+      seasonLabel,
       chapterId: q.chapterId,
       chapterTitle: q.chapter,
       bookletChapterTitle: season.bookletChapterTitle,
       bookletPageNumber: 15,
-      holidayTag: SUNDAY_HOLIDAY_TAGS_52[idx] ?? season.label,
+      holidayTag: SUNDAY_HOLIDAY_TAGS_52[idx] ?? seasonLabel,
       parentQuestion: q.parentQuestion,
       hint: q.hint,
       childNotification: q.childNotification,
@@ -273,6 +312,7 @@ export function selectSundayStoryWeek(
     return {
       week: story.week,
       seasonId: story.seasonId,
+      calendarSeasonId: story.calendarSeasonId,
       seasonLabel: story.seasonLabel,
       holidayTag: story.holidayTag,
       isSunday: false,
@@ -297,6 +337,7 @@ export function selectSundayStoryWeek(
     return {
       week: story.week,
       seasonId: story.seasonId,
+      calendarSeasonId: story.calendarSeasonId,
       seasonLabel: story.seasonLabel,
       holidayTag: story.holidayTag,
       isSunday: false,
@@ -320,6 +361,7 @@ export function selectSundayStoryWeek(
   return {
     week: story.week,
     seasonId: story.seasonId,
+    calendarSeasonId: story.calendarSeasonId,
     seasonLabel: story.seasonLabel,
     holidayTag: story.holidayTag,
     isSunday,
