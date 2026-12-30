@@ -700,9 +700,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   closeBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: 22,
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: 24,
     backgroundColor: ds.color.card,
     borderWidth: 1,
     borderColor: ds.color.paperEdge,

@@ -201,7 +201,7 @@ export function ParentLivingFrameScreen({
           {playing ? (
             <HybridToneSurface testID="living-frame-playing" padding={12} gap={6}>
               <StageAWaveform active tone="pine" />
-              <HybridText variant="cardMeta" colorOverride={hybridColors.waxInk} align="center">
+              <HybridText variant="b2Body" colorOverride={hybridColors.waxInk} align="center">
                 {entry.voiceTranscript}
               </HybridText>
             </HybridToneSurface>
@@ -269,7 +269,7 @@ export function ParentLivingFrameScreen({
         <HybridToneSurface testID="living-frame-sunday-card" padding={20} gap={10}>
           <HybridText variant="eyebrow">이번 주 일요일 이야기</HybridText>
           <HybridText variant="sectionHeading">{thisWeekQuestion.parentQuestion}</HybridText>
-          <HybridText variant="cardBody">편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요</HybridText>
+          <HybridText variant="b2Body">편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요</HybridText>
           <HybridCapsule
             testID="living-frame-sunday-btn"
             variant="espresso"
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   folioRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
   },
   photoMat: {
     paddingHorizontal: 14,
@@ -323,11 +323,12 @@ const styles = StyleSheet.create({
   },
   bookplateHead: {alignItems: 'center'},
   metaGap: {marginTop: 4},
-  actionsBlock: {gap: 6},
+  actionsBlock: {gap: 12},
   gestureBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     width: '100%',
   },
   gestureFlex: {flex: 1},

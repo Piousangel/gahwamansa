@@ -178,46 +178,103 @@ function verifyMigrationSql() {
   };
 }
 
+function loadDryRunBundleWithTsFallback() {
+  const tsReq = createRequire(path.join(ROOT, 'app/package.json'));
+  const ts = tsReq('typescript');
+  const cache = new Map();
+  const ASSET_RE = /\.(jpg|jpeg|png|m4a)$/i;
+
+  function loadModule(absPath) {
+    if (cache.has(absPath)) {
+      return cache.get(absPath).exports;
+    }
+    const mod = {exports: {}};
+    cache.set(absPath, mod);
+    const src = fs.readFileSync(absPath, 'utf8');
+    const out = ts.transpileModule(src, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+        esModuleInterop: true,
+      },
+      fileName: absPath,
+    }).outputText;
+
+    const localRequire = spec => {
+      if (spec === 'react-native') {
+        return {Platform: {OS: 'node'}};
+      }
+      if (spec.startsWith('.')) {
+        const base = path.resolve(path.dirname(absPath), spec);
+        if (ASSET_RE.test(base)) {
+          return base;
+        }
+        for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, path.join(base, 'index.ts')]) {
+          if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
+            return loadModule(cand);
+          }
+        }
+      }
+      return tsReq(spec);
+    };
+
+    const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', out);
+    fn(localRequire, mod, mod.exports, absPath, path.dirname(absPath));
+    return mod.exports;
+  }
+
+  return {
+    ...loadModule(path.join(ROOT, 'app/src/lib/supabaseStageConfig.ts')),
+    ...loadModule(path.join(ROOT, 'app/src/lib/syncConfig.ts')),
+    RlsGuardError: loadModule(path.join(ROOT, 'app/src/lib/familySyncCore.ts')).RlsGuardError,
+  };
+}
+
 async function runDryRunSimulation() {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-supa-dryrun-'));
   try {
-    const req = createRequire(path.join(HARNESS_DIR, 'package.json'));
-    const esbuild = req('esbuild');
-    const entryFile = path.join(workDir, 'entry.ts');
-    const outFile = path.join(workDir, 'bundle.cjs');
-    fs.writeFileSync(
-      entryFile,
-      `export * from ${JSON.stringify(path.join(ROOT, 'app/src/lib/supabaseStageConfig.ts'))};
+    let mod;
+    const harnessPkg = path.join(HARNESS_DIR, 'package.json');
+    if (fs.existsSync(harnessPkg)) {
+      const req = createRequire(harnessPkg);
+      const esbuild = req('esbuild');
+      const entryFile = path.join(workDir, 'entry.ts');
+      const outFile = path.join(workDir, 'bundle.cjs');
+      fs.writeFileSync(
+        entryFile,
+        `export * from ${JSON.stringify(path.join(ROOT, 'app/src/lib/supabaseStageConfig.ts'))};
 export * from ${JSON.stringify(path.join(ROOT, 'app/src/lib/syncConfig.ts'))};
 export {RlsGuardError} from ${JSON.stringify(path.join(ROOT, 'app/src/lib/familySyncCore.ts'))};
 `,
-      'utf8',
-    );
-    await esbuild.build({
-      entryPoints: [entryFile],
-      bundle: true,
-      platform: 'node',
-      format: 'cjs',
-      outfile: outFile,
-      plugins: [
-        {
-          name: 'rn-and-assets',
-          setup(build) {
-            build.onResolve({filter: /^react-native$/}, () => ({path: 'rn', namespace: 'rn'}));
-            build.onLoad({filter: /.*/, namespace: 'rn'}, () => ({
-              contents: 'module.exports = { Platform: { OS: "node" } };',
-              loader: 'js',
-            }));
-            build.onLoad({filter: /\.(jpg|jpeg|png|m4a)$/i}, args => ({
-              contents: `module.exports = ${JSON.stringify(args.path)};`,
-              loader: 'js',
-            }));
+        'utf8',
+      );
+      await esbuild.build({
+        entryPoints: [entryFile],
+        bundle: true,
+        platform: 'node',
+        format: 'cjs',
+        outfile: outFile,
+        plugins: [
+          {
+            name: 'rn-and-assets',
+            setup(build) {
+              build.onResolve({filter: /^react-native$/}, () => ({path: 'rn', namespace: 'rn'}));
+              build.onLoad({filter: /.*/, namespace: 'rn'}, () => ({
+                contents: 'module.exports = { Platform: { OS: "node" } };',
+                loader: 'js',
+              }));
+              build.onLoad({filter: /\.(jpg|jpeg|png|m4a)$/i}, args => ({
+                contents: `module.exports = ${JSON.stringify(args.path)};`,
+                loader: 'js',
+              }));
+            },
           },
-        },
-      ],
-    });
-
-    const mod = createRequire(import.meta.url)(outFile);
+        ],
+      });
+      mod = createRequire(import.meta.url)(outFile);
+    } else {
+      mod = loadDryRunBundleWithTsFallback();
+    }
     const errors = [];
 
     const anonJwt = makeFakeJwt({role: 'anon', ref: 'abcdefghij1234567890'});

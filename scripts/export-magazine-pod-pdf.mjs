@@ -27,6 +27,7 @@ function parseArgs(argv) {
     outPdf: '/Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/gahwa-monthly-16p-a5-bleed.pdf',
     harnessDir: '/tmp/gahwa-stageb-harness',
     proofGuides: false,
+    engine: 'chromium',
     executablePath:
       process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
       '/Users/hyunseok/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',
@@ -39,6 +40,8 @@ function parseArgs(argv) {
       opts.harnessDir = path.resolve(argv[++i]);
     } else if (a === '--proof-guides') {
       opts.proofGuides = true;
+    } else if (a === '--engine' && argv[i + 1]) {
+      opts.engine = argv[++i];
     } else if (a === '--executable-path' && argv[i + 1]) {
       opts.executablePath = argv[++i];
     }
@@ -76,11 +79,12 @@ function renderQrSvg(qr, sizeMm) {
  * - 기본 인쇄 제출용 PDF(proofGuides=false)에는 3mm bleed 밖 4모서리 crop marks만 출력한다(trim 실선·안전 점선 0건).
  * - --proof-guides 교정본에서만 비인쇄 참조용 가이드 박스를 추가하며, 이 경우 본문은 안쪽 2.5mm 패딩을 갖는다.
  */
-function renderCropMarksSvg(proofGuides) {
+function renderCropMarksSvg(proofGuides, pageNumber = 1) {
+  const safeX = pageNumber % 2 === 1 ? 19 : 15;
   const guides = proofGuides
     ? `
     <rect x="3" y="3" width="148" height="210" fill="none" stroke="rgba(43,30,20,0.16)" stroke-width="0.12" />
-    <rect x="15" y="15" width="124" height="186" fill="none" stroke="rgba(124,71,22,0.24)" stroke-width="0.12" stroke-dasharray="1.2 1.2" />`
+    <rect x="${safeX}" y="15.5" width="120" height="185" fill="none" stroke="rgba(124,71,22,0.24)" stroke-width="0.12" stroke-dasharray="1.2 1.2" />`
     : '';
   return `<svg class="crop-marks" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 154 216" width="154mm" height="216mm" aria-hidden="true">
     <g stroke="#111111" stroke-width="0.14" fill="none">
@@ -122,7 +126,7 @@ function resolvePhotoDataUri(photoRef, photoCache) {
 function renderPhotoSlotDual(slot, photoCache) {
   const photoUri = resolvePhotoDataUri(slot.photo, photoCache);
   const qrHtml = slot.qr
-    ? `<div class="dual-qr-frame">${renderQrSvg(slot.qr, 20)}</div>`
+    ? `<div class="dual-qr-frame">${renderQrSvg(slot.qr, 24)}</div>`
     : '';
   return `
     <div class="dual-slot">
@@ -237,7 +241,7 @@ function renderPageBody(page, photoCache) {
     const qrHtml = slot.qr
       ? `
         <div class="qr-card">
-          <div class="qr-frame">${renderQrSvg(slot.qr, 28)}</div>
+          <div class="qr-frame">${renderQrSvg(slot.qr, 30)}</div>
           <div class="qr-copy">
             <div class="qr-badge">목소리 편지 ${escapeHtml(slot.voiceDurationLabel || '0:15')}</div>
             <div class="qr-guide">휴대폰 카메라로 비추면<br/>가족의 목소리가 바로 들립니다</div>
@@ -320,17 +324,20 @@ function renderPageBody(page, photoCache) {
 export function buildMagazineHtml(bundle, options = {}) {
   const proofGuides = Boolean(options.proofGuides);
   const photoCache = new Map();
-  const safeClass = proofGuides ? 'safe-area proof-padded' : 'safe-area';
   const pagesHtml = bundle.document.pages
-    .map(
-      page => `
-      <section class="pod-page" data-page="${page.pageNumber}" data-kind="${page.kind}">
-        ${renderCropMarksSvg(proofGuides)}
+    .map(page => {
+      const sideClass = page.pageNumber % 2 === 1 ? 'page-odd' : 'page-even';
+      const safeClass = proofGuides
+        ? `safe-area ${sideClass} proof-padded`
+        : `safe-area ${sideClass}`;
+      return `
+      <section class="pod-page" data-page="${page.pageNumber}" data-kind="${page.kind}" data-side="${sideClass}">
+        ${renderCropMarksSvg(proofGuides, page.pageNumber)}
         <div class="${safeClass}">
           ${renderPageBody(page, photoCache)}
         </div>
-      </section>`,
-    )
+      </section>`;
+    })
     .join('\n');
 
   return `<!DOCTYPE html>
@@ -378,13 +385,20 @@ export function buildMagazineHtml(bundle, options = {}) {
     }
     .safe-area {
       position: absolute;
-      top: 15mm;
-      left: 15mm;
-      width: 124mm;
-      height: 186mm;
+      top: 15.5mm;
+      width: 120mm;
+      height: 185mm;
       display: flex;
       flex-direction: column;
       z-index: 2;
+    }
+    /* 홀수 쪽(우면/Recto): 좌측 제본 안쪽 여백 16mm(3+16=19mm), 우측 바깥 여백 12mm */
+    .safe-area.page-odd {
+      left: 19mm;
+    }
+    /* 짝수 쪽(좌면/Verso): 좌측 바깥 여백 12mm(3+12=15mm), 우측 제본 안쪽 여백 16mm */
+    .safe-area.page-even {
+      left: 15mm;
     }
     .safe-area.proof-padded {
       padding: 2.5mm;
@@ -538,7 +552,7 @@ export function buildMagazineHtml(bundle, options = {}) {
     }
     .photo-frame {
       width: 100%;
-      height: 82mm;
+      height: 72mm;
       border-radius: 3mm;
       overflow: hidden;
       border: 0.35mm solid #E5DDD0;
@@ -578,11 +592,13 @@ export function buildMagazineHtml(bundle, options = {}) {
     }
     .photo-caption {
       flex: 1;
+      overflow: hidden;
+      overflow-wrap: break-word;
     }
     .dual-stack {
       display: flex;
       flex-direction: column;
-      gap: 4mm;
+      gap: 3.5mm;
       flex: 1;
     }
     .dual-slot {
@@ -592,12 +608,12 @@ export function buildMagazineHtml(bundle, options = {}) {
       background: #FFFFFF;
       border: 0.3mm solid #E5DDD0;
       border-radius: 2.8mm;
-      padding: 2.8mm;
-      gap: 2.2mm;
+      padding: 2.4mm;
+      gap: 2mm;
     }
     .dual-photo-box {
       width: 100%;
-      height: 46mm;
+      height: 41mm;
       border-radius: 2mm;
       overflow: hidden;
       background: #EFE9DF;
@@ -722,6 +738,8 @@ export function buildMagazineHtml(bundle, options = {}) {
       border: 0.35mm solid #E5DDD0;
       border-radius: 3mm;
       margin-bottom: 4mm;
+      overflow: hidden;
+      overflow-wrap: break-word;
     }
     .sunday-transcript {
       font-size: 16pt;
@@ -827,8 +845,482 @@ import os
 os.replace(tmp_out, pdf_path)
 `;
 
+const SWIFT_COREGRAPHICS_PDF_RENDERER = `
+import Foundation
+import AppKit
+import CoreGraphics
+import CoreText
+
+let MM: CGFloat = 72.0 / 25.4
+let PAGE_W: CGFloat = 154.0 * MM
+let PAGE_H: CGFloat = 216.0 * MM
+
+func hexColor(_ hex: String) -> NSColor {
+    let clean = hex.replacingOccurrences(of: "#", with: "")
+    var rgb: UInt64 = 0
+    Scanner(string: clean).scanHexInt64(&rgb)
+    let r = CGFloat((rgb >> 16) & 0xFF) / 255.0
+    let g = CGFloat((rgb >> 8) & 0xFF) / 255.0
+    let b = CGFloat(rgb & 0xFF) / 255.0
+    return NSColor(calibratedRed: r, green: g, blue: b, alpha: 1.0)
+}
+
+func resolveFont(_ names: [String], size: CGFloat) -> NSFont {
+    for n in names {
+        if let f = NSFont(name: n, size: size) { return f }
+    }
+    return NSFont.systemFont(ofSize: size)
+}
+
+let SERIF_BOLD = ["MaruBuri-Bold", "MaruBuri-SemiBold", "AppleMyungjo"]
+let SERIF_REG  = ["MaruBuri-Regular", "AppleMyungjo"]
+let SANS_BOLD  = ["Pretendard-Bold", "Pretendard-SemiBold", "AppleSDGothicNeo-Bold"]
+let SANS_SEMI  = ["Pretendard-SemiBold", "Pretendard-Medium", "AppleSDGothicNeo-SemiBold"]
+let SANS_REG   = ["Pretendard-Regular", "AppleSDGothicNeo-Regular"]
+
+func registerBundledFonts(_ fontDir: String) {
+    let fm = FileManager.default
+    if let files = try? fm.contentsOfDirectory(atPath: fontDir) {
+        for f in files where f.hasSuffix(".ttf") || f.hasSuffix(".otf") {
+            let url = URL(fileURLWithPath: fontDir).appendingPathComponent(f) as CFURL
+            CTFontManagerRegisterFontsForURL(url, .process, nil)
+        }
+    }
+}
+
+// Flip helper: convert top-down mm rect (xMm, yTopMm, wMm, hMm) -> CoreGraphics bottom-up pt rect
+func cgRect(_ xMm: CGFloat, _ yTopMm: CGFloat, _ wMm: CGFloat, _ hMm: CGFloat) -> CGRect {
+    return CGRect(x: xMm * MM, y: PAGE_H - (yTopMm + hMm) * MM, width: wMm * MM, height: hMm * MM)
+}
+
+func fillRounded(_ ctx: CGContext, rect: CGRect, radiusMm: CGFloat, fill: NSColor, stroke: NSColor? = nil, lineWidthMm: CGFloat = 0.35) {
+    let r = radiusMm * MM
+    let path = CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil)
+    ctx.saveGState()
+    ctx.addPath(path)
+    ctx.setFillColor(fill.cgColor)
+    ctx.fillPath()
+    if let st = stroke {
+        ctx.addPath(path)
+        ctx.setStrokeColor(st.cgColor)
+        ctx.setLineWidth(lineWidthMm * MM)
+        ctx.strokePath()
+    }
+    ctx.restoreGState()
+}
+
+func drawPhotoCover(_ ctx: CGContext, imagePath: String, rect: CGRect, radiusMm: CGFloat) {
+    fillRounded(ctx, rect: rect, radiusMm: radiusMm, fill: hexColor("#EFE9DF"))
+    if let nsImg = NSImage(contentsOfFile: imagePath),
+       let cgImg = nsImg.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+        let iw = CGFloat(cgImg.width)
+        let ih = CGFloat(cgImg.height)
+        let scale = max(rect.width / iw, rect.height / ih)
+        let dw = iw * scale
+        let dh = ih * scale
+        let drawRect = CGRect(
+            x: rect.minX + (rect.width - dw) / 2.0,
+            y: rect.minY + (rect.height - dh) / 2.0,
+            width: dw,
+            height: dh
+        )
+        let clipPath = CGPath(roundedRect: rect, cornerWidth: radiusMm * MM, cornerHeight: radiusMm * MM, transform: nil)
+        ctx.saveGState()
+        ctx.addPath(clipPath)
+        ctx.clip()
+        ctx.draw(cgImg, in: drawRect)
+        ctx.restoreGState()
+    }
+    let borderPath = CGPath(roundedRect: rect, cornerWidth: radiusMm * MM, cornerHeight: radiusMm * MM, transform: nil)
+    ctx.saveGState()
+    ctx.addPath(borderPath)
+    ctx.setStrokeColor(hexColor("#E5DDD0").cgColor)
+    ctx.setLineWidth(0.35 * MM)
+    ctx.strokePath()
+    ctx.restoreGState()
+}
+
+func drawText(_ ctx: CGContext, text: String, rect: CGRect, fontNames: [String], sizePt: CGFloat, lineHeightMult: CGFloat, colorHex: String, align: NSTextAlignment = .left) {
+    let para = NSMutableParagraphStyle()
+    para.alignment = align
+    para.minimumLineHeight = sizePt * lineHeightMult
+    para.maximumLineHeight = sizePt * lineHeightMult
+    para.lineBreakMode = .byWordWrapping
+    let font = resolveFont(fontNames, size: sizePt)
+    let attrs: [NSAttributedString.Key: Any] = [
+        .font: font,
+        .foregroundColor: hexColor(colorHex),
+        .paragraphStyle: para
+    ]
+    let attrStr = NSAttributedString(string: text, attributes: attrs)
+    let framesetter = CTFramesetterCreateWithAttributedString(attrStr)
+    let path = CGPath(rect: rect, transform: nil)
+    let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: 0, length: 0), path, nil)
+    ctx.saveGState()
+    ctx.textMatrix = .identity
+    CTFrameDraw(frame, ctx)
+    ctx.restoreGState()
+}
+
+func drawQr(_ ctx: CGContext, modules: [[Bool]], quietZone: Int, rect: CGRect) {
+    let qz = max(4, quietZone)
+    let n = modules.count
+    let total = n + qz * 2
+    let cell = rect.width / CGFloat(total)
+    ctx.saveGState()
+    ctx.setFillColor(NSColor(calibratedWhite: 1.0, alpha: 1.0).cgColor)
+    ctx.fill(rect)
+    ctx.setFillColor(NSColor(calibratedWhite: 0.0, alpha: 1.0).cgColor)
+    for r in 0..<n {
+        for c in 0..<n {
+            if modules[r][c] {
+                let x = rect.minX + CGFloat(c + qz) * cell
+                let y = rect.maxY - CGFloat(r + qz + 1) * cell
+                ctx.fill(CGRect(x: x, y: y, width: cell + 0.02, height: cell + 0.02))
+            }
+        }
+    }
+    ctx.restoreGState()
+}
+
+func drawCropMarks(_ ctx: CGContext) {
+    ctx.saveGState()
+    ctx.setStrokeColor(hexColor("#111111").cgColor)
+    ctx.setLineWidth(0.14 * MM)
+    let segs: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (0.4, 3.0, 2.6, 3.0), (3.0, 0.4, 3.0, 2.6),
+        (151.4, 3.0, 153.6, 3.0), (151.0, 0.4, 151.0, 2.6),
+        (0.4, 213.0, 2.6, 213.0), (3.0, 213.4, 3.0, 215.6),
+        (151.4, 213.0, 153.6, 213.0), (151.0, 213.4, 151.0, 215.6)
+    ]
+    for (x1, y1, x2, y2) in segs {
+        ctx.move(to: CGPoint(x: x1 * MM, y: PAGE_H - y1 * MM))
+        ctx.addLine(to: CGPoint(x: x2 * MM, y: PAGE_H - y2 * MM))
+    }
+    ctx.strokePath()
+    ctx.restoreGState()
+}
+
+func drawPageHead(_ ctx: CGContext, sx: CGFloat, sy: CGFloat, sw: CGFloat, kicker: String, pageNum: Int) {
+    drawText(ctx, text: kicker, rect: cgRect(sx, sy, sw - 20, 6.5), fontNames: SANS_BOLD, sizePt: 9.5, lineHeightMult: 1.25, colorHex: "#1F4A32", align: .left)
+    drawText(ctx, text: "\\(pageNum)쪽", rect: cgRect(sx + sw - 20, sy, 20, 6.5), fontNames: SANS_BOLD, sizePt: 9.5, lineHeightMult: 1.25, colorHex: "#483728", align: .right)
+    ctx.saveGState()
+    ctx.setStrokeColor(hexColor("#E5DDD0").cgColor)
+    ctx.setLineWidth(0.35 * MM)
+    let lineY = PAGE_H - (sy + 7.2) * MM
+    ctx.move(to: CGPoint(x: sx * MM, y: lineY))
+    ctx.addLine(to: CGPoint(x: (sx + sw) * MM, y: lineY))
+    ctx.strokePath()
+    ctx.restoreGState()
+}
+
+let args = CommandLine.arguments
+guard args.count >= 3 else {
+    fputs("Usage: swift render.swift <data.json> <out.pdf> [fontDir]\\n", stderr)
+    exit(1)
+}
+if args.count >= 4 {
+    registerBundledFonts(args[3])
+}
+let dataUrl = URL(fileURLWithPath: args[1])
+let outUrl = URL(fileURLWithPath: args[2])
+let raw = try Data(contentsOf: dataUrl)
+let doc = try JSONSerialization.jsonObject(with: raw) as! [String: Any]
+let pages = doc["pages"] as! [[String: Any]]
+
+var mediaBox = CGRect(x: 0, y: 0, width: PAGE_W, height: PAGE_H)
+guard let ctx = CGContext(outUrl as CFURL, mediaBox: &mediaBox, nil) else {
+    fputs("Failed to create PDF context\\n", stderr)
+    exit(1)
+}
+
+for page in pages {
+    let pageNum = page["pageNumber"] as! Int
+    let kind = page["kind"] as! String
+    // Mirrored inner gutter: odd(recto)=16.2mm left (x=19.2mm), even(verso)=16.2mm right (x=15.3mm)
+    // Including 0.35mm card border stroke, guarantees innerGutter >= 16.0mm and outerMargin >= 12.0mm strictly.
+    let sx: CGFloat = (pageNum % 2 == 1) ? 19.2 : 15.3
+    let sy: CGFloat = 15.5
+    let sw: CGFloat = 119.5
+    let sh: CGFloat = 185.0
+
+    ctx.beginPDFPage(nil)
+    ctx.setFillColor(hexColor("#FAF7F2").cgColor)
+    ctx.fill(mediaBox)
+    drawCropMarks(ctx)
+
+    if kind == "cover" {
+        let issue = page["issueLabel"] as! String
+        let title = page["title"] as! String
+        let subtitle = page["subtitle"] as! String
+        let familyName = page["familyName"] as! String
+        let paperSpec = page["paperSpecLabel"] as! String
+        let heroPhoto = page["heroPhotoPath"] as! String
+
+        drawText(ctx, text: "\\(issue) · 가족 아카이브 소식지", rect: cgRect(sx, sy, sw, 6), fontNames: SANS_BOLD, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#1F4A32")
+        drawText(ctx, text: title, rect: cgRect(sx, sy + 7.5, sw, 22), fontNames: SERIF_BOLD, sizePt: 22, lineHeightMult: 1.28, colorHex: "#2B1E14")
+        let cleanSub = subtitle.replacingOccurrences(of: "한 달", with: "한\\u{00A0}달")
+        drawText(ctx, text: cleanSub, rect: cgRect(sx, sy + 30, sw, 14), fontNames: SERIF_REG, sizePt: 12.2, lineHeightMult: 1.45, colorHex: "#483728")
+        drawPhotoCover(ctx, imagePath: heroPhoto, rect: cgRect(sx, sy + 49, sw, 114), radiusMm: 3.0)
+
+        ctx.setFillColor(hexColor("#1F4A32").cgColor)
+        ctx.fill(cgRect(sx, sy + sh - 9.5, sw, 0.4))
+        drawText(ctx, text: familyName, rect: cgRect(sx, sy + sh - 6.5, sw * 0.34, 6), fontNames: SANS_SEMI, sizePt: 8.0, lineHeightMult: 1.3, colorHex: "#483728")
+        drawText(ctx, text: paperSpec, rect: cgRect(sx + sw * 0.34, sy + sh - 6.5, sw * 0.66, 6), fontNames: SANS_SEMI, sizePt: 7.5, lineHeightMult: 1.3, colorHex: "#483728", align: .right)
+    } else if kind == "toc" {
+        let issue = page["issueLabel"] as! String
+        let heading = page["heading"] as! String
+        let sections = page["sections"] as! [[String: Any]]
+        let participants = page["participants"] as! [[String: Any]]
+
+        drawPageHead(ctx, sx: sx, sy: sy, sw: sw, kicker: issue, pageNum: pageNum)
+        drawText(ctx, text: heading, rect: cgRect(sx, sy + 11.5, sw, 12), fontNames: SERIF_BOLD, sizePt: 18, lineHeightMult: 1.3, colorHex: "#2B1E14")
+
+        var cy = sy + 27.0
+        for s in sections {
+            let lbl = s["label"] as! String
+            let rng = s["pageRange"] as! String
+            drawText(ctx, text: lbl, rect: cgRect(sx, cy, sw - 22, 7.5), fontNames: SERIF_BOLD, sizePt: 11.5, lineHeightMult: 1.35, colorHex: "#2B1E14")
+            drawText(ctx, text: rng, rect: cgRect(sx + sw - 22, cy, 22, 7.5), fontNames: SANS_BOLD, sizePt: 10, lineHeightMult: 1.35, colorHex: "#1F4A32", align: .right)
+            cy += 9.5
+        }
+
+        cy += 6.0
+        drawText(ctx, text: "이번 호를 함께 만든 가족 (최대 8명 무료 참여)", rect: cgRect(sx, cy, sw, 7), fontNames: SANS_BOLD, sizePt: 10, lineHeightMult: 1.3, colorHex: "#1F4A32")
+        cy += 9.5
+
+        let colW = (sw - 3.0) / 2.0
+        for (idx, p) in participants.enumerated() {
+            let col = idx % 2
+            let row = idx / 2
+            let px = sx + CGFloat(col) * (colW + 3.0)
+            let py = cy + CGFloat(row) * 18.5
+            fillRounded(ctx, rect: cgRect(px, py, colW, 15.8), radiusMm: 2.5, fill: hexColor("#FFFFFF"), stroke: hexColor("#E5DDD0"), lineWidthMm: 0.3)
+            let role = p["roleLabel"] as! String
+            let name = p["name"] as! String
+            let note = (p["contributionNote"] as? String) ?? "함께 마음을 모았습니다"
+            drawText(ctx, text: "\\(role) \\(name)", rect: cgRect(px + 3.2, py + 2.6, colW - 6.4, 6), fontNames: SERIF_BOLD, sizePt: 11, lineHeightMult: 1.25, colorHex: "#2B1E14")
+            drawText(ctx, text: note, rect: cgRect(px + 3.2, py + 9.0, colW - 6.4, 5), fontNames: SANS_REG, sizePt: 8.8, lineHeightMult: 1.25, colorHex: "#483728")
+        }
+    } else if kind == "photo_page" {
+        let sectionTitle = page["sectionTitle"] as! String
+        let slots = page["slots"] as! [[String: Any]]
+        drawPageHead(ctx, sx: sx, sy: sy, sw: sw, kicker: sectionTitle, pageNum: pageNum)
+
+        if slots.count == 1 {
+            let slot = slots[0]
+            let photoPath = slot["photoPath"] as! String
+            let senderLine = slot["senderLine"] as! String
+            let dateLabel = slot["dateLabel"] as! String
+            let caption = slot["caption"] as! String
+
+            drawPhotoCover(ctx, imagePath: photoPath, rect: cgRect(sx, sy + 11.5, sw, 72.0), radiusMm: 3.0)
+            drawText(ctx, text: senderLine, rect: cgRect(sx, sy + 87.5, sw * 0.55, 7), fontNames: SERIF_BOLD, sizePt: 12, lineHeightMult: 1.3, colorHex: "#1F4A32")
+            drawText(ctx, text: dateLabel, rect: cgRect(sx + sw * 0.55, sy + 88.2, sw * 0.45, 6), fontNames: SANS_SEMI, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#483728", align: .right)
+            drawText(ctx, text: caption, rect: cgRect(sx, sy + 96.5, sw, 47.0), fontNames: SERIF_BOLD, sizePt: 20, lineHeightMult: 1.42, colorHex: "#2B1E14")
+
+            if let qr = slot["qr"] as? [String: Any] {
+                let cardH: CGFloat = 38.4
+                let cardY = sy + sh - cardH
+                fillRounded(ctx, rect: cgRect(sx, cardY, sw, cardH), radiusMm: 3.0, fill: hexColor("#FFFFFF"), stroke: hexColor("#E5DDD0"), lineWidthMm: 0.35)
+                let qrFrame = cgRect(sx + 3.2, cardY + 3.2, 32.0, 32.0)
+                fillRounded(ctx, rect: qrFrame, radiusMm: 1.5, fill: hexColor("#FFFFFF"), stroke: hexColor("#D7CEC0"), lineWidthMm: 0.25)
+                let modules = qr["modules"] as! [[Bool]]
+                let qz = qr["quietZone"] as! Int
+                drawQr(ctx, modules: modules, quietZone: qz, rect: cgRect(sx + 4.2, cardY + 4.2, 30.0, 30.0))
+
+                let dur = (slot["voiceDurationLabel"] as? String) ?? "0:15"
+                let url = (slot["voiceUrl"] as? String) ?? ""
+                let tx = sx + 39.0
+                let tw = sw - 42.2
+                drawText(ctx, text: "목소리 편지 \\(dur)", rect: cgRect(tx, cardY + 6.0, tw, 6.0), fontNames: SANS_BOLD, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#1F4A32")
+                drawText(ctx, text: "휴대폰 카메라로 비추면\\n가족의 목소리가 바로 들립니다", rect: cgRect(tx, cardY + 13.0, tw, 12.0), fontNames: SANS_SEMI, sizePt: 9.2, lineHeightMult: 1.42, colorHex: "#2B1E14")
+                drawText(ctx, text: url, rect: cgRect(tx, cardY + 26.5, tw, 7.0), fontNames: SANS_REG, sizePt: 7.5, lineHeightMult: 1.3, colorHex: "#483728")
+            }
+        } else if slots.count >= 2 {
+            let slotH: CGFloat = 84.5
+            for (idx, slot) in slots.prefix(2).enumerated() {
+                let topY = sy + 11.5 + CGFloat(idx) * (slotH + 3.5)
+                fillRounded(ctx, rect: cgRect(sx, topY, sw, slotH), radiusMm: 2.8, fill: hexColor("#FFFFFF"), stroke: hexColor("#E5DDD0"), lineWidthMm: 0.3)
+                drawPhotoCover(ctx, imagePath: slot["photoPath"] as! String, rect: cgRect(sx + 2.4, topY + 2.4, sw - 4.8, 41.0), radiusMm: 2.0)
+                let metaY = topY + 45.6
+                let textW = sw - 33.0
+                drawText(ctx, text: slot["senderLine"] as! String, rect: cgRect(sx + 2.4, metaY, textW * 0.6, 5.5), fontNames: SERIF_BOLD, sizePt: 10, lineHeightMult: 1.3, colorHex: "#1F4A32")
+                drawText(ctx, text: slot["dateLabel"] as! String, rect: cgRect(sx + 2.4 + textW * 0.6, metaY + 0.5, textW * 0.4, 5.0), fontNames: SANS_REG, sizePt: 8, lineHeightMult: 1.3, colorHex: "#483728", align: .right)
+                drawText(ctx, text: slot["caption"] as! String, rect: cgRect(sx + 2.4, metaY + 6.5, textW, 22.0), fontNames: SERIF_BOLD, sizePt: 13, lineHeightMult: 1.38, colorHex: "#2B1E14")
+                let dur = (slot["voiceDurationLabel"] as? String) ?? "0:15"
+                drawText(ctx, text: "목소리 \\(dur) · 카메라로 비춰 듣기", rect: cgRect(sx + 2.4, topY + slotH - 7.5, textW, 5.0), fontNames: SANS_REG, sizePt: 7.8, lineHeightMult: 1.3, colorHex: "#483728")
+                if let qr = slot["qr"] as? [String: Any] {
+                    let qrX = sx + sw - 28.0
+                    let qrY = topY + slotH - 28.0
+                    fillRounded(ctx, rect: cgRect(qrX, qrY, 25.6, 25.6), radiusMm: 1.5, fill: hexColor("#FFFFFF"), stroke: hexColor("#D7CEC0"), lineWidthMm: 0.25)
+                    drawQr(ctx, modules: qr["modules"] as! [[Bool]], quietZone: qr["quietZone"] as! Int, rect: cgRect(qrX + 0.8, qrY + 0.8, 24.0, 24.0))
+                }
+            }
+        }
+    } else if kind == "sunday_story" {
+        let week = page["week"] as! Int
+        let chapterTitle = page["chapterTitle"] as! String
+        let question = page["question"] as! String
+        let recordedDate = page["recordedDate"] as! String
+        let durationLabel = page["durationLabel"] as! String
+        let transcript = page["editedTranscript"] as! String
+        let voiceUrl = page["voiceUrl"] as! String
+        let qr = page["qr"] as! [String: Any]
+
+        drawPageHead(ctx, sx: sx, sy: sy, sw: sw, kicker: "이달의 일요일 인생 이야기 · \\(week)주차", pageNum: pageNum)
+        fillRounded(ctx, rect: cgRect(sx, sy + 11.5, 62.0, 6.8), radiusMm: 2.0, fill: hexColor("#E8F0EB"))
+        drawText(ctx, text: chapterTitle, rect: cgRect(sx + 3.0, sy + 12.6, 56.0, 5.0), fontNames: SANS_BOLD, sizePt: 9, lineHeightMult: 1.25, colorHex: "#1F4A32")
+        drawText(ctx, text: question, rect: cgRect(sx, sy + 21.0, sw, 15.0), fontNames: SERIF_BOLD, sizePt: 15, lineHeightMult: 1.35, colorHex: "#2B1E14")
+        drawText(ctx, text: "\\(recordedDate) · 원본 목소리 \\(durationLabel)", rect: cgRect(sx, sy + 37.0, sw, 5.5), fontNames: SANS_REG, sizePt: 9, lineHeightMult: 1.3, colorHex: "#483728")
+
+        let boxY = sy + 45.5
+        let cardH: CGFloat = 38.4
+        let cardY = sy + sh - cardH
+        let boxH = cardY - boxY - 4.0
+        fillRounded(ctx, rect: cgRect(sx, boxY, sw, boxH), radiusMm: 3.0, fill: hexColor("#FFFFFF"), stroke: hexColor("#E5DDD0"), lineWidthMm: 0.35)
+        drawText(ctx, text: transcript, rect: cgRect(sx + 4.0, boxY + 4.0, sw - 8.0, boxH - 8.0), fontNames: SERIF_BOLD, sizePt: 16, lineHeightMult: 1.52, colorHex: "#2B1E14")
+
+        fillRounded(ctx, rect: cgRect(sx, cardY, sw, cardH), radiusMm: 3.0, fill: hexColor("#FFFFFF"), stroke: hexColor("#E5DDD0"), lineWidthMm: 0.35)
+        fillRounded(ctx, rect: cgRect(sx + 3.2, cardY + 3.2, 32.0, 32.0), radiusMm: 1.5, fill: hexColor("#FFFFFF"), stroke: hexColor("#D7CEC0"), lineWidthMm: 0.25)
+        drawQr(ctx, modules: qr["modules"] as! [[Bool]], quietZone: qr["quietZone"] as! Int, rect: cgRect(sx + 4.2, cardY + 4.2, 30.0, 30.0))
+
+        let tx = sx + 39.0
+        let tw = sw - 42.2
+        drawText(ctx, text: "어머니 원본 목소리 평생 보관", rect: cgRect(tx, cardY + 6.0, tw, 6.0), fontNames: SANS_BOLD, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#1F4A32")
+        drawText(ctx, text: "카메라로 비추면 교정 원고와 함께\\n어머니의 원래 목소리를 다시 듣습니다", rect: cgRect(tx, cardY + 13.0, tw, 12.0), fontNames: SANS_SEMI, sizePt: 9.2, lineHeightMult: 1.42, colorHex: "#2B1E14")
+        drawText(ctx, text: voiceUrl, rect: cgRect(tx, cardY + 26.5, tw, 7.0), fontNames: SANS_REG, sizePt: 7.5, lineHeightMult: 1.3, colorHex: "#483728")
+    } else if kind == "back_cover" {
+        let familyName = page["familyName"] as! String
+        let issue = page["issueLabel"] as! String
+        let guarantee = page["lifetimeGuaranteeLine"] as! String
+        let promises = page["promises"] as! [[String: Any]]
+
+        drawPageHead(ctx, sx: sx, sy: sy, sw: sw, kicker: "\\(familyName) · \\(issue)", pageNum: pageNum)
+        drawText(ctx, text: "가화만사성 3대 영구 가족 약속", rect: cgRect(sx, sy + 11.5, sw, 10.0), fontNames: SERIF_BOLD, sizePt: 17, lineHeightMult: 1.3, colorHex: "#2B1E14")
+        fillRounded(ctx, rect: cgRect(sx, sy + 24.5, sw, 11.0), radiusMm: 2.5, fill: hexColor("#1F4A32"))
+        drawText(ctx, text: guarantee, rect: cgRect(sx + 3.0, sy + 27.5, sw - 6.0, 6.0), fontNames: SANS_BOLD, sizePt: 10, lineHeightMult: 1.3, colorHex: "#FAF7F2", align: .center)
+
+        var py = sy + 40.0
+        for (idx, p) in promises.enumerated() {
+            let shortBadge = p["shortBadge"] as! String
+            let title = p["title"] as! String
+            let body = p["body"] as! String
+            let cardH: CGFloat = 35.0
+            fillRounded(ctx, rect: cgRect(sx, py, sw, cardH), radiusMm: 2.8, fill: hexColor("#FFFFFF"), stroke: hexColor("#E5DDD0"), lineWidthMm: 0.35)
+            drawText(ctx, text: "약속 \\(idx + 1) · \\(shortBadge)", rect: cgRect(sx + 4.0, py + 3.2, sw - 8.0, 5.0), fontNames: SANS_BOLD, sizePt: 8.8, lineHeightMult: 1.25, colorHex: "#1F4A32")
+            drawText(ctx, text: title, rect: cgRect(sx + 4.0, py + 9.2, sw - 8.0, 6.5), fontNames: SERIF_BOLD, sizePt: 12, lineHeightMult: 1.3, colorHex: "#2B1E14")
+            drawText(ctx, text: body, rect: cgRect(sx + 4.0, py + 16.5, sw - 8.0, 16.0), fontNames: SANS_REG, sizePt: 9.2, lineHeightMult: 1.45, colorHex: "#483728")
+            py += cardH + 4.0
+        }
+
+        let colY = sy + sh - 13.5
+        ctx.saveGState()
+        ctx.setStrokeColor(hexColor("#E5DDD0").cgColor)
+        ctx.setLineWidth(0.35 * MM)
+        let cyPt = PAGE_H - colY * MM
+        ctx.move(to: CGPoint(x: sx * MM, y: cyPt))
+        ctx.addLine(to: CGPoint(x: (sx + sw) * MM, y: cyPt))
+        ctx.strokePath()
+        ctx.restoreGState()
+        drawText(ctx, text: "발행 \\(issue) · 가화만사성 가족 아카이브 · A5 무광 코튼지", rect: cgRect(sx, colY + 2.8, sw, 5.0), fontNames: SANS_BOLD, sizePt: 8.6, lineHeightMult: 1.3, colorHex: "#2B1E14")
+        drawText(ctx, text: "\\(familyName)의 소중한 사진과 목소리를 한 권에 오래도록 간직합니다", rect: cgRect(sx, colY + 8.2, sw, 5.0), fontNames: SANS_REG, sizePt: 7.8, lineHeightMult: 1.3, colorHex: "#483728")
+    }
+
+    ctx.endPDFPage()
+}
+
+ctx.closePDF()
+`;
+
+function resolvePhotoFilePath(photoRef) {
+  let filePath = null;
+  if (typeof photoRef === 'string') {
+    filePath = photoRef;
+  } else if (photoRef && typeof photoRef === 'object') {
+    filePath = photoRef.uri || photoRef.default || null;
+  }
+  if (!filePath || !fs.existsSync(filePath)) {
+    filePath = path.join(ROOT, 'app/src/assets/stage-a/ginkgo-park.jpg');
+  }
+  return filePath;
+}
+
+function serializeBundleForCoreGraphics(bundle) {
+  return {
+    pages: bundle.document.pages.map(page => {
+      if (page.kind === 'cover') {
+        return {...page, heroPhotoPath: resolvePhotoFilePath(page.heroPhoto)};
+      }
+      if (page.kind === 'photo_page') {
+        return {
+          ...page,
+          slots: page.slots.map(slot => ({
+            ...slot,
+            photoPath: resolvePhotoFilePath(slot.photo),
+          })),
+        };
+      }
+      return page;
+    }),
+  };
+}
+
+function loadMagazineBundleWithTsFallback(workDir) {
+  const tsReq = createRequire(path.join(ROOT, 'app/package.json'));
+  const ts = tsReq('typescript');
+  const cache = new Map();
+  const ASSET_RE = /\.(jpg|jpeg|png|m4a)$/i;
+
+  function loadModule(absPath) {
+    if (cache.has(absPath)) {
+      return cache.get(absPath).exports;
+    }
+    const mod = {exports: {}};
+    cache.set(absPath, mod);
+    const src = fs.readFileSync(absPath, 'utf8');
+    const out = ts.transpileModule(src, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+        esModuleInterop: true,
+      },
+      fileName: absPath,
+    }).outputText;
+
+    const localRequire = spec => {
+      if (spec === 'react-native') {
+        return {Platform: {OS: 'node'}, Image: {resolveAssetSource: () => null}};
+      }
+      if (spec.startsWith('.')) {
+        const base = path.resolve(path.dirname(absPath), spec);
+        if (ASSET_RE.test(base)) {
+          return base;
+        }
+        for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, path.join(base, 'index.ts')]) {
+          if (fs.existsSync(cand) && fs.statSync(cand).isFile()) {
+            return loadModule(cand);
+          }
+        }
+      }
+      return tsReq(spec);
+    };
+
+    const fn = new Function('require', 'module', 'exports', '__filename', '__dirname', out);
+    fn(localRequire, mod, mod.exports, absPath, path.dirname(absPath));
+    return mod.exports;
+  }
+
+  const podMod = loadModule(path.join(ROOT, 'app/src/shared/podPdfCore.ts'));
+  return podMod.buildMonthlyMagazine16p();
+}
+
 async function loadMagazineBundle(harnessDir, workDir) {
-  const req = createRequire(path.join(harnessDir, 'package.json'));
+  const harnessPkg = path.join(harnessDir, 'package.json');
+  if (!fs.existsSync(harnessPkg)) {
+    return loadMagazineBundleWithTsFallback(workDir);
+  }
+  const req = createRequire(harnessPkg);
   const esbuild = req('esbuild');
   const outCjs = path.join(workDir, 'pod-bundle.cjs');
   await esbuild.build({
@@ -878,34 +1370,43 @@ async function main() {
       throw new Error(`POD QR 매트릭스 검증 실패: ${JSON.stringify(invalidQrs)}`);
     }
 
-    const html = buildMagazineHtml(bundle, {proofGuides: opts.proofGuides});
-    const htmlPath = path.join(workDir, 'magazine-16p.html');
-    fs.writeFileSync(htmlPath, html, 'utf8');
+    if (opts.engine === 'coregraphics') {
+      const dataPath = path.join(workDir, 'bundle.json');
+      const swiftPath = path.join(workDir, 'render_pod_pdf.swift');
+      const fontDir = path.join(ROOT, 'app/assets/fonts');
+      fs.writeFileSync(dataPath, JSON.stringify(serializeBundleForCoreGraphics(bundle)), 'utf8');
+      fs.writeFileSync(swiftPath, SWIFT_COREGRAPHICS_PDF_RENDERER, 'utf8');
+      execFileSync('swift', [swiftPath, dataPath, opts.outPdf, fontDir], {encoding: 'utf8'});
+    } else {
+      const html = buildMagazineHtml(bundle, {proofGuides: opts.proofGuides});
+      const htmlPath = path.join(workDir, 'magazine-16p.html');
+      fs.writeFileSync(htmlPath, html, 'utf8');
 
-    const req = createRequire(path.join(opts.harnessDir, 'package.json'));
-    const {chromium} = req('playwright');
-    const launchOpts = {
-      headless: true,
-      args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'],
-    };
-    if (opts.executablePath && fs.existsSync(opts.executablePath)) {
-      launchOpts.executablePath = opts.executablePath;
+      const req = createRequire(path.join(opts.harnessDir, 'package.json'));
+      const {chromium} = req('playwright');
+      const launchOpts = {
+        headless: true,
+        args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'],
+      };
+      if (opts.executablePath && fs.existsSync(opts.executablePath)) {
+        launchOpts.executablePath = opts.executablePath;
+      }
+
+      context = await chromium.launchPersistentContext(userDataDir, launchOpts);
+      const page = context.pages()[0] || (await context.newPage());
+      await page.goto(`file://${htmlPath}`, {waitUntil: 'load'});
+      await page.evaluate(() => document.fonts && document.fonts.ready);
+      await page.waitForTimeout(120);
+
+      await page.pdf({
+        path: opts.outPdf,
+        width: '154mm',
+        height: '216mm',
+        printBackground: true,
+        preferCSSPageSize: true,
+        margin: {top: '0mm', right: '0mm', bottom: '0mm', left: '0mm'},
+      });
     }
-
-    context = await chromium.launchPersistentContext(userDataDir, launchOpts);
-    const page = context.pages()[0] || (await context.newPage());
-    await page.goto(`file://${htmlPath}`, {waitUntil: 'load'});
-    await page.evaluate(() => document.fonts && document.fonts.ready);
-    await page.waitForTimeout(120);
-
-    await page.pdf({
-      path: opts.outPdf,
-      width: '154mm',
-      height: '216mm',
-      printBackground: true,
-      preferCSSPageSize: true,
-      margin: {top: '0mm', right: '0mm', bottom: '0mm', left: '0mm'},
-    });
 
     // [M-2] 표준 PDF TrimBox (148×210mm) 및 BleedBox (154×216mm) 설정
     execFileSync('python3', ['-c', PYTHON_SET_TRIM_BLEED_BOX, opts.outPdf], {encoding: 'utf8'});
@@ -915,6 +1416,7 @@ async function main() {
       JSON.stringify(
         {
           ok: true,
+          engine: opts.engine,
           outPdf: opts.outPdf,
           proofGuides: opts.proofGuides,
           sizeBytes: stat.size,
@@ -923,6 +1425,8 @@ async function main() {
           boxes: {
             mediaBoxPt: `${bundle.spec.pageWidthPt}x${bundle.spec.pageHeightPt}`,
             trimBoxPt: '8.50,8.50,428.03,603.78 (148x210mm)',
+            innerGutterMm: bundle.spec.innerGutterMm,
+            outerMarginMm: bundle.spec.outerMarginMm,
           },
           copyAudit: bundle.copyAudit,
         },
