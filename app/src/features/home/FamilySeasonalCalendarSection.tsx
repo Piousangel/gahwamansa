@@ -1,0 +1,438 @@
+import React, {useEffect, useMemo, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
+import {
+  buildCuratedMagazineDocument,
+  buildFamilySeasonalCalendar,
+  buildMonthlyBookletCuration,
+  type BookletCurationScope,
+  type CalendarSeasonId,
+} from '../../shared/familySeasonalCalendar';
+import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
+import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {
+  HybridCapsule,
+  HybridHairline,
+  HybridText,
+  HybridToneSurface,
+} from '../../ui/hybrid/HybridPrimitives';
+import {StageAProgressBar} from '../../ui/stageA/Primitives';
+
+export interface FamilySeasonalCalendarSectionProps {
+  readonly mode?: 'album' | 'print';
+  readonly syncAdapter?: FamilySyncAdapter;
+  readonly referenceNowMs?: number;
+  readonly familyName?: string;
+  readonly onOpenPrintStore?: () => void;
+  readonly onOpenCuratedSpread?: (document: MonthlyMagazineDocument) => void;
+}
+
+/**
+ * 우리 집 계절 달력 & 월간 15쪽 A5 면지 소책자 자동 큐레이션 섹션 (자녀 전용).
+ * - 4계절(봄·여름·가을·겨울) 및 12개월 통합 집계와 15쪽 자동 배치를 죄책감·압박 없이 보여준다.
+ * - 가족 동기화 어댑터를 연결해 부모의 새 일요일 구술이나 가족 기록이 저장되면 즉시 반영한다.
+ */
+export function FamilySeasonalCalendarSection({
+  mode = 'album',
+  syncAdapter,
+  referenceNowMs,
+  familyName = '박영자 어머니 가족',
+  onOpenPrintStore,
+  onOpenCuratedSpread,
+}: FamilySeasonalCalendarSectionProps) {
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+  const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
+
+  useEffect(() => {
+    setSnapshot(adapter.getSnapshot());
+    return adapter.subscribe(setSnapshot);
+  }, [adapter]);
+
+  const calendar = useMemo(
+    () =>
+      buildFamilySeasonalCalendar({
+        photos: snapshot.letters,
+        sundayStories: snapshot.sundayArchive,
+        referenceNowMs,
+        familyName,
+      }),
+    [snapshot.letters, snapshot.sundayArchive, referenceNowMs, familyName],
+  );
+
+  const [selectedSeasonId, setSelectedSeasonId] = useState<CalendarSeasonId>(
+    calendar.referenceSeasonId,
+  );
+  const [selectedMonth, setSelectedMonth] = useState<number>(calendar.referenceMonth);
+  const [curationScope, setCurationScope] = useState<BookletCurationScope>('month');
+
+  const activeSeason = useMemo(
+    () => calendar.seasons.find(s => s.id === selectedSeasonId) ?? calendar.seasons[3],
+    [calendar.seasons, selectedSeasonId],
+  );
+
+  const activeMonthSummary = useMemo(
+    () => calendar.monthsByNumber[selectedMonth] ?? activeSeason.months[0],
+    [calendar.monthsByNumber, selectedMonth, activeSeason],
+  );
+
+  const curation = useMemo(
+    () =>
+      buildMonthlyBookletCuration(calendar, {
+        scope: curationScope,
+        month: activeMonthSummary.month,
+        seasonId: activeSeason.id,
+      }),
+    [calendar, curationScope, activeMonthSummary.month, activeSeason.id],
+  );
+
+  const handleSelectSeason = (seasonId: CalendarSeasonId) => {
+    setSelectedSeasonId(seasonId);
+    const targetSeason = calendar.seasons.find(s => s.id === seasonId);
+    if (targetSeason) {
+      const preferred =
+        targetSeason.months.find(m => m.totalMoments > 0) ?? targetSeason.months[0];
+      setSelectedMonth(preferred.month);
+    }
+  };
+
+  const handleSelectMonth = (month: number) => {
+    setSelectedMonth(month);
+    setCurationScope('month');
+  };
+
+  const handlePrimaryAction = () => {
+    if (mode === 'print' && onOpenCuratedSpread) {
+      const doc = buildCuratedMagazineDocument(curation, {familyName: calendar.familyName});
+      onOpenCuratedSpread(doc);
+      return;
+    }
+    if (onOpenPrintStore) {
+      onOpenPrintStore();
+      return;
+    }
+    if (onOpenCuratedSpread) {
+      const doc = buildCuratedMagazineDocument(curation, {familyName: calendar.familyName});
+      onOpenCuratedSpread(doc);
+    }
+  };
+
+  const primaryActionLabel =
+    mode === 'print'
+      ? `${curationScope === 'season' ? `${activeSeason.label} 계절` : `${activeMonthSummary.month}월`} 16쪽 펼침면 보기`
+      : '15쪽 A5 면지 소책자 인쇄 준비하기';
+
+  return (
+    <HybridToneSurface
+      testID="family-seasonal-calendar-section"
+      padding={18}
+      gap={14}
+      accessibilityLabel="우리 집 계절 달력 및 월간 15쪽 소책자 자동 큐레이션">
+      {/* ① 헤더: 4계절 12달 통합 안내 */}
+      <View style={styles.headerBlock}>
+        <HybridText variant="eyebrow">우리 집 계절 달력 · 4계절 12달</HybridText>
+        <HybridText variant="sectionHeading" accessibilityRole="header">
+          계절마다 쌓인 가족의 하루
+        </HybridText>
+        <HybridText variant="cardMeta" testID="seasonal-calendar-demo-notice">
+          {calendar.localDemoNotice}
+        </HybridText>
+      </View>
+
+      {/* ② 4계절 탭 (봄 / 여름 / 가을 / 겨울) */}
+      <View style={styles.seasonTabsRow} testID="seasonal-calendar-season-tabs">
+        {calendar.seasons.map(season => {
+          const isSelected = season.id === activeSeason.id;
+          return (
+            <HybridCapsule
+              key={season.id}
+              testID={`seasonal-calendar-season-${season.id}`}
+              variant={isSelected ? 'pillActive' : 'hanjiPill'}
+              selected={isSelected}
+              label={
+                season.totalMoments > 0
+                  ? `${season.label} · ${season.totalMoments}`
+                  : season.label
+              }
+              onPress={() => handleSelectSeason(season.id)}
+              style={styles.seasonTabBtn}
+            />
+          );
+        })}
+      </View>
+
+      {/* ③ 선택한 계절의 3개월 선택 + 계절 전체 묶기 */}
+      <View style={styles.seasonSubHeader}>
+        <HybridText variant="cardMeta" colorOverride={hybridColors.espresso}>
+          {`${activeSeason.label} (${activeSeason.periodLabel}) · ${activeSeason.subtitle}`}
+        </HybridText>
+        <HybridText variant="cardMeta" testID="seasonal-calendar-season-summary">
+          {activeSeason.warmSummary}
+        </HybridText>
+      </View>
+
+      <View style={styles.monthTabsRow} testID="seasonal-calendar-month-tabs">
+        {activeSeason.months.map(m => {
+          const isSelected = curationScope === 'month' && m.month === activeMonthSummary.month;
+          return (
+            <HybridCapsule
+              key={m.month}
+              testID={`seasonal-calendar-month-${m.month}`}
+              variant={isSelected ? 'waxMini' : 'hanjiPill'}
+              selected={isSelected}
+              label={m.totalMoments > 0 ? `${m.monthLabel} (${m.totalMoments})` : m.monthLabel}
+              onPress={() => handleSelectMonth(m.month)}
+              style={styles.monthTabBtn}
+            />
+          );
+        })}
+        <HybridCapsule
+          testID="seasonal-calendar-scope-season"
+          variant={curationScope === 'season' ? 'waxMini' : 'hanjiPill'}
+          selected={curationScope === 'season'}
+          label={`${activeSeason.label} 전체`}
+          onPress={() => setCurationScope('season')}
+          style={styles.monthTabBtn}
+        />
+      </View>
+
+      <HybridHairline />
+
+      {/* ④ 선택 월/계절 사진 · 음성 · 일요 구술 통합 현황 및 하이라이트 */}
+      <View style={styles.summaryBlock} testID="seasonal-calendar-month-summary">
+        <View style={styles.summaryTitleRow}>
+          <HybridText variant="eyebrow">
+            {curationScope === 'season'
+              ? `${activeSeason.label} 계절 통합 기록`
+              : `${activeMonthSummary.monthLabel} · ${activeMonthSummary.solarTermLabel}`}
+          </HybridText>
+        </View>
+
+        <View style={styles.metricsRow} testID="seasonal-calendar-metrics">
+          <View style={styles.metricPill}>
+            <View style={styles.pineDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={hybridColors.espresso}
+              testID="seasonal-calendar-metric-photo">
+              {`사진 ${curationScope === 'season' ? activeSeason.photoCount : activeMonthSummary.photoCount}장`}
+            </HybridText>
+          </View>
+          <View style={styles.metricPill}>
+            <View style={styles.waxDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={hybridColors.espresso}
+              testID="seasonal-calendar-metric-voice">
+              {`목소리 ${curationScope === 'season' ? activeSeason.voiceCount : activeMonthSummary.voiceCount}편`}
+            </HybridText>
+          </View>
+          <View style={styles.metricPill}>
+            <View style={styles.pineDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={hybridColors.espresso}
+              testID="seasonal-calendar-metric-sunday">
+              {`일요 구술 ${curationScope === 'season' ? activeSeason.sundayStoryCount : activeMonthSummary.sundayStoryCount}편`}
+            </HybridText>
+          </View>
+        </View>
+
+        <HybridText variant="cardBody" testID="seasonal-calendar-warm-summary">
+          {curationScope === 'season' ? activeSeason.warmSummary : activeMonthSummary.warmSummary}
+        </HybridText>
+
+        {activeMonthSummary.highlightCaption && curationScope === 'month' ? (
+          <View style={styles.highlightStrip}>
+            <HybridText variant="cardMeta" colorOverride={hybridColors.waxInk}>
+              대표 기록 한 줄
+            </HybridText>
+            <HybridText variant="cardTitle">{activeMonthSummary.highlightCaption}</HybridText>
+          </View>
+        ) : null}
+      </View>
+
+      <HybridHairline />
+
+      {/* ⑤ 월간 15쪽 A5 면지 소책자 자동 큐레이션 보드 */}
+      <View style={styles.curationBoard} testID="seasonal-calendar-curation-board">
+        <View style={styles.curationHeadRow}>
+          <View style={styles.curationTitleCol}>
+            <HybridText variant="eyebrow">{curation.title}</HybridText>
+            <HybridText
+              variant="cardTitle"
+              colorOverride={hybridColors.waxInk}
+              testID="seasonal-calendar-readiness-label">
+              {curation.readinessLabel}
+            </HybridText>
+          </View>
+          <HybridText
+            variant="b3ProgressCount"
+            testID="seasonal-calendar-curated-count">
+            {`${curation.curatedCount} / 15쪽 구성됨`}
+          </HybridText>
+        </View>
+
+        <StageAProgressBar current={curation.curatedCount} total={15} />
+
+        <HybridText variant="cardBody">{curation.readinessDescription}</HybridText>
+
+        <View style={styles.slotGrid} testID="seasonal-calendar-slot-grid">
+          {curation.slots.map(slot => {
+            const isCurated = slot.status === 'curated';
+            return (
+              <View
+                key={slot.pageNumber}
+                testID={`seasonal-calendar-slot-${slot.pageNumber}`}
+                style={styles.slotCard}>
+                <View style={styles.slotHead}>
+                  <View
+                    style={isCurated ? styles.pineDot : styles.restDot}
+                  />
+                  <HybridText variant="cardMeta" colorOverride={hybridColors.espresso}>
+                    {slot.slotLabel}
+                  </HybridText>
+                </View>
+                <HybridText
+                  variant="eyebrow"
+                  colorOverride={isCurated ? hybridColors.waxInk : hybridColors.espressoMetaSoft}
+                  testID={`seasonal-calendar-slot-${slot.pageNumber}-status`}>
+                  {slot.statusLabel}
+                </HybridText>
+                <HybridText variant="cardMeta" style={styles.slotExcerpt}>
+                  {slot.title}
+                </HybridText>
+              </View>
+            );
+          })}
+        </View>
+
+        <HybridText variant="cardMeta">{curation.backCoverNote}</HybridText>
+        <HybridText variant="cardMeta">{curation.singleCopyOrderNotice}</HybridText>
+
+        <HybridCapsule
+          testID="seasonal-calendar-open-print-btn"
+          variant={mode === 'print' ? 'espresso' : 'wax'}
+          icon={mode === 'print' ? 'book' : 'magazine'}
+          label={primaryActionLabel}
+          onPress={handlePrimaryAction}
+        />
+      </View>
+    </HybridToneSurface>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerBlock: {
+    gap: 4,
+    flexShrink: 1,
+  },
+  seasonTabsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  seasonTabBtn: {
+    flexGrow: 1,
+    minWidth: 74,
+  },
+  seasonSubHeader: {
+    gap: 4,
+    flexShrink: 1,
+  },
+  monthTabsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  monthTabBtn: {
+    flexGrow: 1,
+    minWidth: 72,
+  },
+  summaryBlock: {
+    gap: 10,
+    flexShrink: 1,
+  },
+  summaryTitleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  metricPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: hybridColors.cottonHanji,
+    borderRadius: hybridRadii.tile,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  pineDot: {
+    width: 8,
+    minHeight: 8,
+    borderRadius: 4,
+    backgroundColor: hybridColors.oliveSage,
+  },
+  waxDot: {
+    width: 8,
+    minHeight: 8,
+    borderRadius: 4,
+    backgroundColor: hybridColors.waxAccent,
+  },
+  restDot: {
+    width: 8,
+    minHeight: 8,
+    borderRadius: 4,
+    backgroundColor: hybridColors.inkTrack,
+  },
+  highlightStrip: {
+    backgroundColor: hybridColors.cottonHanji,
+    borderRadius: hybridRadii.tile,
+    padding: 12,
+    gap: 4,
+    flexShrink: 1,
+  },
+  curationBoard: {
+    gap: 12,
+    flexShrink: 1,
+  },
+  curationHeadRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  curationTitleCol: {
+    gap: 2,
+    flexShrink: 1,
+  },
+  slotGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  slotCard: {
+    flexGrow: 1,
+    minWidth: 132,
+    backgroundColor: hybridColors.cottonHanji,
+    borderRadius: hybridRadii.tile,
+    padding: 12,
+    gap: 4,
+    flexShrink: 1,
+  },
+  slotHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  slotExcerpt: {
+    flexShrink: 1,
+  },
+});

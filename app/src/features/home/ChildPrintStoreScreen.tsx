@@ -8,6 +8,7 @@ import {
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
 import {
   buildSundayChapterBookPreview,
   summarizeSundayShelfProgress,
@@ -29,6 +30,7 @@ import {
   StageAText,
 } from '../../ui/stageA/Primitives';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
+import {FamilySeasonalCalendarSection} from './FamilySeasonalCalendarSection';
 
 export interface ChildPrintStoreProps {
   readonly recordedStoryCount?: number;
@@ -79,6 +81,7 @@ export function ChildPrintStoreScreen({
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
   const [spreadStartIndex, setSpreadStartIndex] = useState(1);
+  const [customMagazineDoc, setCustomMagazineDoc] = useState<MonthlyMagazineDocument | null>(null);
   const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
 
   useEffect(() => {
@@ -197,6 +200,7 @@ export function ChildPrintStoreScreen({
               icon="book"
               label="16쪽 펼침면 미리보기"
               onPress={() => {
+                setCustomMagazineDoc(null);
                 setSpreadStartIndex(1);
                 setSpreadPreviewOpen(true);
               }}
@@ -223,11 +227,22 @@ export function ChildPrintStoreScreen({
               icon="book"
               label="15쪽 일요일 구술 미리보기"
               onPress={() => {
+                setCustomMagazineDoc(null);
                 setSpreadStartIndex(7);
                 setSpreadPreviewOpen(true);
               }}
             />
           </HybridToneSurface>
+
+          <FamilySeasonalCalendarSection
+            mode="print"
+            syncAdapter={adapter}
+            onOpenCuratedSpread={doc => {
+              setCustomMagazineDoc(doc);
+              setSpreadStartIndex(0);
+              setSpreadPreviewOpen(true);
+            }}
+          />
 
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
@@ -386,9 +401,12 @@ export function ChildPrintStoreScreen({
 
       <MagazineSpreadModal
         visible={spreadPreviewOpen}
-        document={magazineDoc}
+        document={customMagazineDoc ?? magazineDoc}
         initialSpreadIndex={spreadStartIndex}
-        onClose={() => setSpreadPreviewOpen(false)}
+        onClose={() => {
+          setSpreadPreviewOpen(false);
+          setCustomMagazineDoc(null);
+        }}
       />
     </View>
   );

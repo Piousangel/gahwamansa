@@ -120,6 +120,10 @@ function AlbumTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
   return (
     <ChildAlbumScreen
+      onSelectTab={tab => {
+        const screenMap = {send: 'Send', album: 'Album', print: 'Print'} as const;
+        navigation.navigate('Tabs', {screen: screenMap[tab]} as never);
+      }}
       onOpenSettings={() => navigation.navigate('Settings')}
       onOpenTerms={() => navigation.navigate('Web', {target: 'terms'})}
       onOpenPrivacy={() => navigation.navigate('Web', {target: 'privacy'})}
