@@ -7,6 +7,7 @@ import {
   buildMonthlyBookletCuration,
   type BookletCurationScope,
   type CalendarSeasonId,
+  type FamilyCalendarSelection,
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
 import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
@@ -23,7 +24,8 @@ export interface FamilySeasonalCalendarSectionProps {
   readonly syncAdapter?: FamilySyncAdapter;
   readonly referenceNowMs?: number;
   readonly familyName?: string;
-  readonly onOpenPrintStore?: () => void;
+  readonly initialSelection?: FamilyCalendarSelection;
+  readonly onOpenPrintStore?: (selection: FamilyCalendarSelection) => void;
   readonly onOpenCuratedSpread?: (document: MonthlyMagazineDocument) => void;
 }
 
@@ -37,6 +39,7 @@ export function FamilySeasonalCalendarSection({
   syncAdapter,
   referenceNowMs,
   familyName = '박영자 어머니 가족',
+  initialSelection,
   onOpenPrintStore,
   onOpenCuratedSpread,
 }: FamilySeasonalCalendarSectionProps) {
@@ -54,16 +57,30 @@ export function FamilySeasonalCalendarSection({
         photos: snapshot.letters,
         sundayStories: snapshot.sundayArchive,
         referenceNowMs,
+        targetYear: initialSelection?.year,
         familyName,
       }),
-    [snapshot.letters, snapshot.sundayArchive, referenceNowMs, familyName],
+    [snapshot.letters, snapshot.sundayArchive, referenceNowMs, initialSelection?.year, familyName],
   );
 
   const [selectedSeasonId, setSelectedSeasonId] = useState<CalendarSeasonId>(
-    calendar.referenceSeasonId,
+    initialSelection?.seasonId ?? calendar.referenceSeasonId,
   );
-  const [selectedMonth, setSelectedMonth] = useState<number>(calendar.referenceMonth);
-  const [curationScope, setCurationScope] = useState<BookletCurationScope>('month');
+  const [selectedMonth, setSelectedMonth] = useState<number>(
+    initialSelection?.month ?? calendar.referenceMonth,
+  );
+  const [curationScope, setCurationScope] = useState<BookletCurationScope>(
+    initialSelection?.scope ?? 'month',
+  );
+
+  useEffect(() => {
+    if (!initialSelection) {
+      return;
+    }
+    setSelectedSeasonId(initialSelection.seasonId);
+    setSelectedMonth(initialSelection.month);
+    setCurationScope(initialSelection.scope);
+  }, [initialSelection]);
 
   const activeSeason = useMemo(
     () => calendar.seasons.find(s => s.id === selectedSeasonId) ?? calendar.seasons[3],
@@ -81,8 +98,9 @@ export function FamilySeasonalCalendarSection({
         scope: curationScope,
         month: activeMonthSummary.month,
         seasonId: activeSeason.id,
+        year: initialSelection?.year ?? calendar.referenceYear,
       }),
-    [calendar, curationScope, activeMonthSummary.month, activeSeason.id],
+    [calendar, curationScope, activeMonthSummary.month, activeSeason.id, initialSelection?.year],
   );
 
   const handleSelectSeason = (seasonId: CalendarSeasonId) => {
@@ -101,13 +119,19 @@ export function FamilySeasonalCalendarSection({
   };
 
   const handlePrimaryAction = () => {
+    const activeSelection: FamilyCalendarSelection = {
+      scope: curationScope,
+      seasonId: activeSeason.id,
+      month: activeMonthSummary.month,
+      year: curation.year,
+    };
     if (mode === 'print' && onOpenCuratedSpread) {
       const doc = buildCuratedMagazineDocument(curation, {familyName: calendar.familyName});
       onOpenCuratedSpread(doc);
       return;
     }
     if (onOpenPrintStore) {
-      onOpenPrintStore();
+      onOpenPrintStore(activeSelection);
       return;
     }
     if (onOpenCuratedSpread) {
@@ -118,8 +142,8 @@ export function FamilySeasonalCalendarSection({
 
   const primaryActionLabel =
     mode === 'print'
-      ? `${curationScope === 'season' ? `${activeSeason.label} 계절` : `${activeMonthSummary.month}월`} 16쪽 펼침면 보기`
-      : '15쪽 A5 면지 소책자 인쇄 준비하기';
+      ? `${curationScope === 'season' ? activeSeason.label : `${activeMonthSummary.month}월`} 16쪽 펼침면 보기`
+      : `${curationScope === 'season' ? activeSeason.label : `${activeMonthSummary.month}월`} 소책자 인쇄 준비`;
 
   return (
     <HybridToneSurface
@@ -389,7 +413,9 @@ const styles = StyleSheet.create({
     width: 8,
     minHeight: 8,
     borderRadius: 4,
-    backgroundColor: hybridColors.inkTrack,
+    borderWidth: 2,
+    borderColor: hybridColors.espressoMeta,
+    backgroundColor: hybridColors.cottonHanji,
   },
   highlightStrip: {
     backgroundColor: hybridColors.cottonHanji,

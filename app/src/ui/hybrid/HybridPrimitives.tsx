@@ -536,7 +536,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    maxWidth: '100%',
   },
   capsuleText: {
     flexShrink: 1,

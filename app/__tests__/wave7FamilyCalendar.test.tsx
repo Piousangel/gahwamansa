@@ -624,4 +624,305 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
       });
     }
   });
+
+  test('[W7-08][H-1] ChildAlbumScreen -> ChildStack -> ChildPrintStoreScreen 선택 계절·월·범위 컨텍스트 끝까지 전달 및 동기화', () => {
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const capturedSelections: unknown[] = [];
+
+    // 1) 앨범 탭에서 봄 -> 4월 선택 후 CTA 클릭 시 {scope: 'month', seasonId: 'spring', month: 4} 전달
+    const album = render(
+      <ChildAlbumScreen
+        syncAdapter={adapter}
+        onOpenPrintWithSelection={sel => capturedSelections.push(sel)}
+      />,
+    );
+    fireEvent.press(album.getByTestId('seasonal-calendar-season-spring'));
+    fireEvent.press(album.getByTestId('seasonal-calendar-month-4'));
+    fireEvent.press(album.getByTestId('seasonal-calendar-open-print-btn'));
+    expect(capturedSelections).toHaveLength(1);
+    expect(capturedSelections[0]).toMatchObject({
+      scope: 'month',
+      seasonId: 'spring',
+      month: 4,
+    });
+
+    // 2) 전달된 선택 컨텍스트를 ChildPrintStoreScreen이 수신해 4월 큐레이션 및 마스트헤드에 즉시 반영
+    const printStore = render(
+      <ChildPrintStoreScreen
+        syncAdapter={adapter}
+        initialCalendarSelection={capturedSelections[0] as never}
+      />,
+    );
+    expect(printStore.getByTestId('seasonal-calendar-readiness-label').props.children).toBe(
+      '천천히 모으는 중',
+    );
+    expect(String(printStore.getByTestId('print-active-issue-label').props.children)).toContain('4월호');
+
+    // 3) ChildStack AlbumTab -> PrintTab params.selection 실배선 확인
+    const childStackSrc = fs.readFileSync(path.join(SRC_ROOT, 'app/ChildStack.tsx'), 'utf8');
+    expect(childStackSrc).toContain('onOpenPrintWithSelection');
+    expect(childStackSrc).toContain('initialCalendarSelection');
+  });
+
+  test('[W7-09][H-2] PII·외부 URL 전수 차단(+82 국제전화·무하이픈/외국인 주민번호·공백/연속 계좌·카드·이메일·Bare URL)', () => {
+    const hostileSamples: readonly {readonly label: string; readonly raw: string; readonly forbiddenSubstr: string}[] = [
+      {label: 'RRN foreign 5-8', raw: '외국인번호 900101-5234567 입니다', forbiddenSubstr: '900101-5234567'},
+      {label: 'RRN no hyphen', raw: '주민번호 9001011234567 입니다', forbiddenSubstr: '9001011234567'},
+      {label: 'RRN attached prefix', raw: 'id900101-1234567 확인', forbiddenSubstr: '900101-1234567'},
+      {label: 'Intl +82 hyphen', raw: '국제전화 +82-10-1234-5678 연락', forbiddenSubstr: '1234-5678'},
+      {label: 'Intl +82 space', raw: '국제전화 +82 10 1234 5678 연락', forbiddenSubstr: '1234 5678'},
+      {label: 'Intl +82 compact', raw: '국제전화 +821012345678 연락', forbiddenSubstr: '+821012345678'},
+      {label: 'Bank space', raw: '계좌 110 123 456789 입금', forbiddenSubstr: '110 123 456789'},
+      {label: 'Bank compact 12d', raw: '계좌 110123456789 입금', forbiddenSubstr: '110123456789'},
+      {label: 'Card 16d', raw: '카드 1234-5678-9012-3456 결제', forbiddenSubstr: '1234-5678-9012-3456'},
+      {label: 'HTTPS URL', raw: '링크 https://evil.example.com/phish?u=1 확인', forbiddenSubstr: 'evil.example.com'},
+      {label: 'HTTP URL', raw: '링크 http://bit.ly/abc123 확인', forbiddenSubstr: 'bit.ly/abc123'},
+      {label: 'www URL', raw: '주소 www.example.com/secret 확인', forbiddenSubstr: 'www.example.com'},
+      {label: 'Bare domain/path', raw: '여기 evil.com/path 눌러봐', forbiddenSubstr: 'evil.com/path'},
+      {label: 'Email', raw: '메일 mom@example.com 보내줘', forbiddenSubstr: 'mom@example.com'},
+    ];
+
+    for (const sample of hostileSamples) {
+      // 감사기가 원문의 누출을 반드시 잡아야 함
+      const rawAudit = auditFamilyCalendarCopy(sample.raw);
+      expect({label: sample.label, rawPassed: rawAudit.passed}).toEqual({
+        label: sample.label,
+        rawPassed: false,
+      });
+
+      // 정제 후에는 누출 문자열이 제거되고 감사 통과
+      const cleaned = sanitizeCalendarText(sample.raw, '가족 기록', 180);
+      expect(cleaned).not.toContain(sample.forbiddenSubstr);
+      const cleanAudit = auditFamilyCalendarCopy(cleaned);
+      expect({label: sample.label, cleaned, hits: cleanAudit.hits}).toEqual({
+        label: sample.label,
+        cleaned,
+        hits: [],
+      });
+    }
+  });
+
+  test('[W7-10][H-3] buildCuratedMagazineDocument: 단독 voiceLetters 보존·빈 달 허위 데모 합성 0건·계절별 펼침면 제목·15장 배치 정합', () => {
+    // 1) 단독 음성 편지 2편(9월, 사진 0장) -> 16쪽 문서에 2편 모두 QR과 함께 보존
+    const voiceOnlyCal = buildFamilySeasonalCalendar({
+      photos: [],
+      voiceLetters: [
+        {
+          id: 'vl-sep-1',
+          senderName: '민수',
+          senderRoleLabel: '아들',
+          dateLabel: '9월 10일',
+          transcript: '가을 바람이 시원해졌어요 어머니',
+          durationSec: 18,
+        },
+        {
+          id: 'vl-sep-2',
+          senderName: '수진',
+          senderRoleLabel: '큰딸',
+          dateLabel: '9월 21일',
+          transcript: '추석에 맛있는 송편 챙겨 갈게요',
+          durationSec: 22,
+        },
+      ],
+      sundayStories: [],
+      referenceNowMs: DEC_2026_KST_MS,
+    });
+    const sepCur = buildMonthlyBookletCuration(voiceOnlyCal, {month: 9});
+    const sepDoc = buildCuratedMagazineDocument(sepCur);
+    const sepSlotsCount = sepDoc.pages
+      .filter(p => p.kind === 'photo_page')
+      .reduce((acc, p) => acc + (p.kind === 'photo_page' ? p.slots.length : 0), 0);
+    expect(sepSlotsCount).toBe(2);
+    expect(sepDoc.qrUrls).toHaveLength(2);
+
+    // 2) 빈 달(4월 0건) -> 데모 참여자 4명 합성 0건, 1주차 데모 구술 합성 0건, 봄 펼침면 제목('겨울 나들이' 금지)
+    const emptyAprCur = buildMonthlyBookletCuration(voiceOnlyCal, {month: 4});
+    const emptyAprDoc = buildCuratedMagazineDocument(emptyAprCur);
+    const tocPage = emptyAprDoc.pages[1];
+    expect(tocPage.kind).toBe('toc');
+    if (tocPage.kind === 'toc') {
+      expect(tocPage.participants).toHaveLength(0);
+    }
+    const p3 = emptyAprDoc.pages[2];
+    expect(p3.kind).toBe('photo_page');
+    if (p3.kind === 'photo_page') {
+      expect(p3.sectionTitle).not.toContain('겨울');
+    }
+    const p15 = emptyAprDoc.pages[14];
+    expect(p15.kind).toBe('sunday_story_rest');
+    if (p15.kind === 'sunday_story_rest') {
+      expect(p15.question).not.toContain('골목');
+      expect(p15.isEditorialRest).toBe(true);
+    }
+    expect(emptyAprDoc.qrUrls).toHaveLength(0);
+
+    // 3) 5월 사진 15장 -> 큐레이션 슬롯과 16쪽 문서 사진 배치 수량 정합 (3쪽에 2장 배치 일관성)
+    const fifteenPhotos = Array.from({length: 15}, (_, i) => ({
+      id: `may-p-${i + 1}`,
+      senderName: '수진',
+      senderRoleLabel: '큰딸',
+      dateLabel: `5월 ${i + 1}일`,
+      caption: `오월의 봄날 기록 ${i + 1}`,
+      photo: STAGE_A_PHOTOS.ginkgoPark,
+      photoAlt: '봄날 가족 사진',
+      voiceDurationSec: 12,
+    }));
+    const mayCal = buildFamilySeasonalCalendar({
+      photos: fifteenPhotos,
+      sundayStories: [],
+      referenceNowMs: DEC_2026_KST_MS,
+    });
+    const mayCur = buildMonthlyBookletCuration(mayCal, {month: 5});
+    const mayDoc = buildCuratedMagazineDocument(mayCur);
+    expect(mayCur.slots[2].itemCount).toBe(2);
+    const mayDocP3 = mayDoc.pages[2];
+    expect(mayDocP3.kind).toBe('photo_page');
+    if (mayDocP3.kind === 'photo_page') {
+      expect(mayDocP3.slots).toHaveLength(2);
+      expect(mayDocP3.sectionTitle).not.toContain('겨울');
+    }
+  });
+
+  test('[W7-11][M-1] 이모지 서로게이트 쌍 절단 0건(lone surrogate 금지 + maxChars 상한 준수)', () => {
+    const hasLoneSurrogate = (s: string): boolean => {
+      for (let i = 0; i < s.length; i += 1) {
+        const code = s.charCodeAt(i);
+        if (code >= 0xd800 && code <= 0xdbff) {
+          const next = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+          if (next < 0xdc00 || next > 0xdfff) {
+            return true;
+          }
+          i += 1;
+        } else if (code >= 0xdc00 && code <= 0xdfff) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const cases = [
+      `${'가'.repeat(178)}🌸봄꽃 나들이`,
+      '🌸'.repeat(100),
+      `${'가족'.repeat(89)}👨‍👩‍👧‍👦 따뜻한 하루`,
+      `손상 입력 \uD83C 단독 서로게이트 테스트`,
+    ];
+
+    for (const input of cases) {
+      const out = sanitizeCalendarText(input, '가족 기록', MAX_CALENDAR_CAPTION_CHARS);
+      expect(out.length).toBeLessThanOrEqual(MAX_CALENDAR_CAPTION_CHARS);
+      expect(hasLoneSurrogate(out)).toBe(false);
+    }
+  });
+
+  test('[W7-12][M-2] issueLabel 동적 연도 산출(2026 하드코딩 제거) & 다연도 겨울(12·1·2월) 연도 경계 분리', () => {
+    const feb2028Ms = Date.UTC(2028, 1, 29, 3, 0, 0);
+    const multiYearCal = buildFamilySeasonalCalendar({
+      photos: [
+        {
+          id: 'w-2025-12',
+          senderName: '수진',
+          senderRoleLabel: '큰딸',
+          createdAt: '2025-12-25T03:00:00Z',
+          dateLabel: '2025년 12월 25일',
+          caption: '2025년 겨울 기록',
+          photo: STAGE_A_PHOTOS.ginkgoPark,
+          photoAlt: '사진',
+        },
+        {
+          id: 'w-2026-01',
+          senderName: '민수',
+          senderRoleLabel: '아들',
+          createdAt: '2026-01-05T03:00:00Z',
+          dateLabel: '2026년 1월 5일',
+          caption: '2026년 1월 새해 기록',
+          photo: STAGE_A_PHOTOS.ginkgoPark,
+          photoAlt: '사진',
+        },
+        {
+          id: 'w-2026-12',
+          senderName: '수진',
+          senderRoleLabel: '큰딸',
+          createdAt: '2026-12-25T03:00:00Z',
+          dateLabel: '2026년 12월 25일',
+          caption: '2026년 12월 겨울 기록',
+          photo: STAGE_A_PHOTOS.ginkgoPark,
+          photoAlt: '사진',
+        },
+        {
+          id: 'w-2027-01',
+          senderName: '민수',
+          senderRoleLabel: '아들',
+          createdAt: '2027-01-05T03:00:00Z',
+          dateLabel: '2027년 1월 5일',
+          caption: '2027년 1월 새해 기록',
+          photo: STAGE_A_PHOTOS.ginkgoPark,
+          photoAlt: '사진',
+        },
+        {
+          id: 'w-2028-02',
+          senderName: '지은',
+          senderRoleLabel: '막내',
+          createdAt: '2028-02-29T03:00:00Z',
+          dateLabel: '2028년 2월 29일',
+          caption: '2028년 윤년 2월 기록',
+          photo: STAGE_A_PHOTOS.ginkgoPark,
+          photoAlt: '사진',
+        },
+      ],
+      sundayStories: [],
+      referenceNowMs: feb2028Ms,
+    });
+
+    // 1) 2028-02-29 기준 2월호 issueLabel은 '2028년 2월호' ('2026년' 하드코딩 금지)
+    const feb2028Cur = buildMonthlyBookletCuration(multiYearCal, {month: 2});
+    expect(feb2028Cur.issueLabel).toBe('2028년 2월호');
+    expect(feb2028Cur.sourcePhotos.map(p => p.id)).toEqual(['w-2028-02']);
+
+    // 2) 2026–2027 겨울호에는 2026년 12월 + 2027년 1월만 포함 (2025-12, 2026-01, 2028-02 혼입 금지)
+    const winter2026Cur = buildMonthlyBookletCuration(multiYearCal, {
+      scope: 'season',
+      seasonId: 'winter',
+      year: 2026,
+    });
+    expect(winter2026Cur.issueLabel).toBe('2026–2027년 겨울호');
+    expect(winter2026Cur.sourcePhotos.map(p => p.id).sort()).toEqual(['w-2026-12', 'w-2027-01']);
+
+    // 3) 2025–2026 겨울호에는 2025년 12월 + 2026년 1월만 포함
+    const winter2025Cur = buildMonthlyBookletCuration(multiYearCal, {
+      scope: 'season',
+      seasonId: 'winter',
+      year: 2025,
+    });
+    expect(winter2025Cur.issueLabel).toBe('2025–2026년 겨울호');
+    expect(winter2025Cur.sourcePhotos.map(p => p.id).sort()).toEqual(['w-2025-12', 'w-2026-01']);
+  });
+
+  test('[W7-13][M-3 & L-1] 360dp 20pt CTA 캡슐 flexShrink 줄바꿈 방어 & restDot 비텍스트 명암비 >= 3.0:1', () => {
+    // M-3: HybridCapsule capsuleText flexShrink: 1 + 간결한 CTA 라벨 확인
+    const hybridPrimSrc = fs.readFileSync(path.join(SRC_ROOT, 'ui/hybrid/HybridPrimitives.tsx'), 'utf8');
+    const capsuleTextBlock = hybridPrimSrc.match(/capsuleText:\s*\{([^}]*)\}/);
+    expect(capsuleTextBlock).not.toBeNull();
+    expect(capsuleTextBlock![1]).toMatch(/flexShrink:\s*1/);
+
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const view = render(
+      <FamilySeasonalCalendarSection syncAdapter={adapter} referenceNowMs={DEC_2026_KST_MS} />,
+    );
+    const ctaBtn = view.getByTestId('seasonal-calendar-open-print-btn');
+    const ctaLabel = String(ctaBtn.props.accessibilityLabel ?? '');
+    expect(ctaLabel.length).toBeLessThanOrEqual(15);
+
+    // L-1: restDot 색상이 cottonHanji(#F5EFE6) 위에서 WCAG SC 1.4.11 (>= 3.0:1) 충족
+    const sectionSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'features/home/FamilySeasonalCalendarSection.tsx'),
+      'utf8',
+    );
+    const restDotBlock = sectionSrc.match(/restDot:\s*\{([^}]*)\}/);
+    expect(restDotBlock).not.toBeNull();
+    expect(restDotBlock![1]).not.toMatch(/inkTrack/);
+    const tokenMatch = restDotBlock![1].match(/hybridColors\.(\w+)/);
+    expect(tokenMatch).not.toBeNull();
+    const restHex = hybridColors[tokenMatch![1] as keyof typeof hybridColors];
+    expect(contrastRatio(restHex, hybridColors.cottonHanji)).toBeGreaterThanOrEqual(3.0);
+  });
 });

@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import type {FamilyCalendarSelection} from '../../shared/familySeasonalCalendar';
 import {
   buildSundayChapterBookPreview,
   getSundayStoryMeta,
@@ -30,6 +31,7 @@ export interface ChildAlbumScreenProps {
   readonly initialPassOpen?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
+  readonly onOpenPrintWithSelection?: (selection: FamilyCalendarSelection) => void;
   readonly onOpenSettings?: () => void;
   readonly onOpenTerms?: () => void;
   readonly onOpenPrivacy?: () => void;
@@ -45,6 +47,7 @@ export function ChildAlbumScreen({
   initialPassOpen = false,
   syncAdapter,
   onSelectTab,
+  onOpenPrintWithSelection,
   onOpenSettings,
   onOpenTerms,
   onOpenPrivacy,
@@ -201,7 +204,13 @@ export function ChildAlbumScreen({
         <FamilySeasonalCalendarSection
           mode="album"
           syncAdapter={adapter}
-          onOpenPrintStore={() => onSelectTab?.('print')}
+          onOpenPrintStore={selection => {
+            if (onOpenPrintWithSelection) {
+              onOpenPrintWithSelection(selection);
+            } else {
+              onSelectTab?.('print');
+            }
+          }}
         />
 
         <View style={styles.oralHeaderBlock}>

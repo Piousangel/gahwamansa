@@ -7,7 +7,9 @@ import {
 } from '../data/stageADemoData';
 import {
   buildMonthlyMagazine,
+  MAGAZINE_MAX_PHOTOS,
   MAGAZINE_PAGE_COUNT,
+  type MagazineParticipantInput,
   type MagazinePhotoInput,
   type MonthlyMagazineDocument,
 } from './magazineLayoutCore';
@@ -23,6 +25,13 @@ export type BookletSlotRole = 'cover' | 'opening_letter' | 'photo_spread' | 'sun
 export type BookletSlotStatus = 'curated' | 'editorial_rest';
 export type BookletReadinessStage = 'gathering' | 'ready_with_rest' | 'rich_edition';
 export type BookletCurationScope = 'month' | 'season';
+
+export interface FamilyCalendarSelection {
+  readonly scope: BookletCurationScope;
+  readonly seasonId: CalendarSeasonId;
+  readonly month: number;
+  readonly year?: number;
+}
 
 export const BOOKLET_CURATED_SLOT_COUNT = 15;
 export const MAX_CALENDAR_CAPTION_CHARS = 180;
@@ -103,11 +112,22 @@ const MIN_TZ_OFFSET_MIN = -720;
 const MAX_TZ_OFFSET_MIN = 840;
 const MIN_SAFE_EPOCH_MS = 0; // 1970-01-01T00:00:00Z
 const MAX_SAFE_EPOCH_MS = 4_102_444_800_000; // 2100-01-01T00:00:00Z
+const FALLBACK_DEFAULT_YEAR = 2026;
 
-const KOREAN_RRN_RE = /\b\d{6}\s*-\s*[1-4]\d{6}\b/g;
-const KOREAN_MOBILE_RE = /\b01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}\b/g;
-const KOREAN_LANDLINE_RE = /\b0(?:2|[3-6]\d)[-\s.]?\d{3,4}[-\s.]?\d{4}\b/g;
-const KOREAN_BANK_ACCOUNT_RE = /\b\d{3,4}-\d{2,6}-\d{4,7}(?:-\d{1,3})?\b/g;
+// H-2: PII 및 외부 링크 전면 차단 패턴 (ASCII 접두어 부착·무하이픈·외국인 5~8·+82 국제전화·공백/무구분 계좌·카드·이메일·Bare URL 포함)
+const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+/g;
+const PROTOCOL_OR_WWW_URL_RE = /(?:https?:\/\/|www\.)[^\s<>"')]+/gi;
+const BARE_DOMAIN_PATH_URL_RE =
+  /(^|[\s([{"'])(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|kr|co\.kr|io|ly|me|app|dev|xyz|shop|site|link|info|biz)(?:\/[^\s<>"')]*)?(?=$|[\s.,;:)\]}"'])/gi;
+const RRN_HYPHEN_RE = /(^|[^0-9])(\d{6}\s*-\s*[1-8]\d{6})(?![0-9])/g;
+const RRN_COMPACT_RE = /(^|[^0-9])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[1-8]\d{6})(?![0-9])/g;
+const INTL_KR_PHONE_RE =
+  /(^|[^0-9+])(?:\+|00)82[-\s.]?(?:0)?(?:1[016789]|2|[3-6]\d)[-\s.]?\d{3,4}[-\s.]?\d{4}(?![0-9])/g;
+const KOREAN_MOBILE_RE = /(^|[^0-9])(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})(?![0-9])/g;
+const KOREAN_LANDLINE_RE = /(^|[^0-9])(0(?:2|[3-6]\d)[-\s.]?\d{3,4}[-\s.]?\d{4})(?![0-9])/g;
+const CARD_NUMBER_RE = /(^|[^0-9])(\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4})(?![0-9])/g;
+const BANK_DELIMITED_RE = /(^|[^0-9])(\d{3,4}[-\s]\d{2,6}[-\s]\d{4,7}(?:[-\s]\d{1,3})?)(?![0-9])/g;
+const BANK_OR_CARD_COMPACT_RE = /(^|[^0-9])(\d{10,16})(?![0-9])/g;
 
 const ALL_FORBIDDEN_TOKENS: readonly string[] = [
   ...SUNDAY_FORBIDDEN_WORDS_38,
@@ -120,6 +140,7 @@ export interface FamilyCalendarPhotoInput {
   readonly senderRoleLabel?: string;
   readonly dateLabel?: string;
   readonly createdAt?: string | number;
+  readonly year?: number;
   readonly month?: number;
   readonly caption?: string;
   readonly voiceTranscript?: string;
@@ -136,6 +157,7 @@ export interface FamilyCalendarVoiceLetterInput {
   readonly senderRoleLabel?: string;
   readonly dateLabel?: string;
   readonly createdAt?: string | number;
+  readonly year?: number;
   readonly month?: number;
   readonly transcript?: string;
   readonly durationSec?: number;
@@ -147,11 +169,13 @@ export interface FamilySeasonalCalendarInput {
   readonly sundayStories?: readonly SundayInterviewArchiveItem[] | null;
   readonly referenceNowMs?: number;
   readonly tzOffsetMin?: number;
+  readonly targetYear?: number;
   readonly familyName?: string;
 }
 
 export interface NormalizedCalendarPhoto {
   readonly id: string;
+  readonly year: number;
   readonly month: number;
   readonly senderName: string;
   readonly senderRoleLabel: string;
@@ -165,6 +189,7 @@ export interface NormalizedCalendarPhoto {
 
 export interface NormalizedCalendarVoiceLetter {
   readonly id: string;
+  readonly year: number;
   readonly month: number;
   readonly senderName: string;
   readonly senderRoleLabel: string;
@@ -175,6 +200,7 @@ export interface NormalizedCalendarVoiceLetter {
 
 export interface NormalizedCalendarSundayStory {
   readonly week: number;
+  readonly year: number;
   readonly month: number;
   readonly chapterTitle: string;
   readonly question: string;
@@ -186,6 +212,7 @@ export interface NormalizedCalendarSundayStory {
 }
 
 export interface FamilyCalendarMonthSummary {
+  readonly year: number;
   readonly month: number;
   readonly monthLabel: string;
   readonly seasonId: CalendarSeasonId;
@@ -217,10 +244,15 @@ export interface FamilyCalendarSeasonSummary {
 
 export interface FamilySeasonalCalendar {
   readonly familyName: string;
+  readonly referenceYear: number;
   readonly referenceMonth: number;
   readonly referenceSeasonId: CalendarSeasonId;
+  readonly availableYears: readonly number[];
   readonly seasons: readonly FamilyCalendarSeasonSummary[];
   readonly monthsByNumber: Readonly<Record<number, FamilyCalendarMonthSummary>>;
+  readonly allPhotos: readonly NormalizedCalendarPhoto[];
+  readonly allVoiceLetters: readonly NormalizedCalendarVoiceLetter[];
+  readonly allSundayStories: readonly NormalizedCalendarSundayStory[];
   readonly totalPhotoCount: number;
   readonly totalVoiceCount: number;
   readonly totalSundayStoryCount: number;
@@ -237,6 +269,7 @@ export interface BookletCurationSlot {
   readonly statusLabel: string;
   readonly title: string;
   readonly excerpt: string;
+  readonly itemCount: number;
   readonly senderLine?: string;
   readonly dateLabel?: string;
   readonly hasVoiceQr: boolean;
@@ -247,6 +280,8 @@ export interface BookletCurationSlot {
 
 export interface MonthlyBookletCuration {
   readonly scope: BookletCurationScope;
+  readonly year: number;
+  readonly winterEndYear?: number;
   readonly month: number;
   readonly seasonId: CalendarSeasonId;
   readonly seasonLabel: string;
@@ -264,6 +299,7 @@ export interface MonthlyBookletCuration {
   readonly clampedMonthFallback: boolean;
   readonly slots: readonly BookletCurationSlot[];
   readonly sourcePhotos: readonly NormalizedCalendarPhoto[];
+  readonly sourceVoiceLetters: readonly NormalizedCalendarVoiceLetter[];
   readonly sourceSundayStory?: NormalizedCalendarSundayStory;
 }
 
@@ -289,25 +325,70 @@ function isBidiOrControlCode(code: number): boolean {
   return false;
 }
 
+/**
+ * 제어문자·BiDi 제어문자 및 단독 서로게이트(lone surrogate)를 제거한다.
+ */
 export function stripControlAndBidiChars(input: string): string {
   let out = '';
   for (let i = 0; i < input.length; i += 1) {
     const code = input.charCodeAt(i);
     if (isBidiOrControlCode(code)) {
       out += ' ';
-    } else {
-      out += input[i];
+      continue;
     }
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < input.length ? input.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += input[i] + input[i + 1];
+        i += 1;
+      } else {
+        out += ' ';
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      out += ' ';
+      continue;
+    }
+    out += input[i];
   }
   return out;
 }
 
+/**
+ * M-1: 코드포인트(이모지 서로게이트 쌍) 안전 절단.
+ * - UTF-16 `.length <= maxUnits`를 지키면서 서로게이트 쌍을 절대 반으로 자르지 않는다.
+ */
+function truncateCodePointSafe(text: string, maxUnits: number): string {
+  const safeMax = Number.isFinite(maxUnits) ? Math.max(2, Math.trunc(maxUnits)) : MAX_CALENDAR_CAPTION_CHARS;
+  if (text.length <= safeMax) {
+    return text;
+  }
+  const budget = safeMax - 1; // 말줄임표 '…'(1 unit) 공간 확보
+  let acc = '';
+  for (const cp of Array.from(text)) {
+    if (acc.length + cp.length > budget) {
+      break;
+    }
+    acc += cp;
+  }
+  const trimmed = acc.trimEnd();
+  return trimmed.length > 0 ? `${trimmed}…` : '…';
+}
+
 export function maskCalendarPii(input: string): string {
   return input
-    .replace(KOREAN_RRN_RE, '[개인정보 보호]')
-    .replace(KOREAN_MOBILE_RE, '[연락처 보호]')
-    .replace(KOREAN_LANDLINE_RE, '[연락처 보호]')
-    .replace(KOREAN_BANK_ACCOUNT_RE, '[계좌 보호]');
+    .replace(EMAIL_RE, '[이메일 보호]')
+    .replace(PROTOCOL_OR_WWW_URL_RE, '[외부 링크 보호]')
+    .replace(BARE_DOMAIN_PATH_URL_RE, '$1[외부 링크 보호]')
+    .replace(RRN_HYPHEN_RE, '$1[개인정보 보호]')
+    .replace(RRN_COMPACT_RE, '$1[개인정보 보호]')
+    .replace(INTL_KR_PHONE_RE, '$1[연락처 보호]')
+    .replace(KOREAN_MOBILE_RE, '$1[연락처 보호]')
+    .replace(KOREAN_LANDLINE_RE, '$1[연락처 보호]')
+    .replace(CARD_NUMBER_RE, '$1[계좌 보호]')
+    .replace(BANK_DELIMITED_RE, '$1[계좌 보호]')
+    .replace(BANK_OR_CARD_COMPACT_RE, '$1[계좌 보호]');
 }
 
 function scrubForbiddenTokens(input: string): string {
@@ -331,7 +412,7 @@ export function sanitizeCalendarText(
     .trim();
 
   if (typeof raw !== 'string' || raw.trim().length === 0) {
-    return safeFallback.length <= safeMax ? safeFallback : `${safeFallback.slice(0, safeMax - 1).trimEnd()}…`;
+    return truncateCodePointSafe(safeFallback, safeMax);
   }
 
   const cleaned = scrubForbiddenTokens(maskCalendarPii(stripControlAndBidiChars(raw)))
@@ -339,32 +420,58 @@ export function sanitizeCalendarText(
     .trim();
 
   const resolved = cleaned.length > 0 ? cleaned : safeFallback;
-  if (resolved.length <= safeMax) {
-    return resolved;
-  }
-  return `${resolved.slice(0, safeMax - 1).trimEnd()}…`;
+  return truncateCodePointSafe(resolved, safeMax);
 }
 
 /**
  * 계절 달력·소책자 출력 문구 전수 정책 감사기.
- * - 레포 38종 금지어 + 추가 정책 금지어 + 감탄부호 + 주민번호·전화번호·계좌 PII 차단.
+ * - 레포 38종 금지어 + 추가 정책 금지어 + 감탄부호 + 주민/외국인번호·국내/국제전화·계좌/카드·이메일·외부 URL·제어/BiDi/서로게이트 차단.
  */
 export function auditFamilyCalendarCopy(text: string): FamilyCalendarCopyAuditResult {
   const baseAudit = auditSundayStoryCopy(text);
   const hits: string[] = [...baseAudit.hits];
 
-  if (new RegExp(KOREAN_RRN_RE.source).test(text)) {
+  if (new RegExp(EMAIL_RE.source).test(text)) {
+    hits.push('pii:email');
+  }
+  if (
+    new RegExp(PROTOCOL_OR_WWW_URL_RE.source, 'i').test(text) ||
+    new RegExp(BARE_DOMAIN_PATH_URL_RE.source, 'i').test(text)
+  ) {
+    hits.push('pii:url');
+  }
+  if (new RegExp(RRN_HYPHEN_RE.source).test(text) || new RegExp(RRN_COMPACT_RE.source).test(text)) {
     hits.push('pii:rrn');
   }
-  if (new RegExp(KOREAN_MOBILE_RE.source).test(text) || new RegExp(KOREAN_LANDLINE_RE.source).test(text)) {
+  if (
+    new RegExp(INTL_KR_PHONE_RE.source).test(text) ||
+    new RegExp(KOREAN_MOBILE_RE.source).test(text) ||
+    new RegExp(KOREAN_LANDLINE_RE.source).test(text)
+  ) {
     hits.push('pii:phone');
   }
-  if (new RegExp(KOREAN_BANK_ACCOUNT_RE.source).test(text)) {
+  if (
+    new RegExp(CARD_NUMBER_RE.source).test(text) ||
+    new RegExp(BANK_DELIMITED_RE.source).test(text) ||
+    new RegExp(BANK_OR_CARD_COMPACT_RE.source).test(text)
+  ) {
     hits.push('pii:bank_account');
   }
   for (let i = 0; i < text.length; i += 1) {
-    if (isBidiOrControlCode(text.charCodeAt(i))) {
+    const code = text.charCodeAt(i);
+    if (isBidiOrControlCode(code)) {
       hits.push('control_or_bidi');
+      break;
+    }
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0;
+      if (next < 0xdc00 || next > 0xdfff) {
+        hits.push('lone_surrogate');
+        break;
+      }
+      i += 1;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      hits.push('lone_surrogate');
       break;
     }
   }
@@ -388,23 +495,32 @@ function resolveSafeTzOffset(tzOffsetMin?: number): number {
   return Math.max(MIN_TZ_OFFSET_MIN, Math.min(MAX_TZ_OFFSET_MIN, Math.trunc(tzOffsetMin)));
 }
 
-function resolveReferenceMonth(referenceNowMs?: number, tzOffsetMin?: number): number {
+function resolveReferenceYearMonth(
+  referenceNowMs?: number,
+  tzOffsetMin?: number,
+): {readonly year: number; readonly month: number} {
   const safeTz = resolveSafeTzOffset(tzOffsetMin);
   const rawNow = referenceNowMs === undefined ? Date.now() : referenceNowMs;
   if (typeof rawNow !== 'number' || !Number.isFinite(rawNow)) {
-    return 12;
+    return {year: FALLBACK_DEFAULT_YEAR, month: 12};
   }
   if (rawNow < MIN_SAFE_EPOCH_MS || rawNow > MAX_SAFE_EPOCH_MS) {
-    return 12;
+    return {year: FALLBACK_DEFAULT_YEAR, month: 12};
   }
   const shifted = new Date(rawNow + safeTz * 60_000);
   if (Number.isNaN(shifted.getTime())) {
-    return 12;
+    return {year: FALLBACK_DEFAULT_YEAR, month: 12};
   }
-  return shifted.getUTCMonth() + 1;
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+  };
 }
 
-function parseIsoMonth(raw: string, tzOffsetMin: number): number | null {
+function parseIsoYearMonth(
+  raw: string,
+  tzOffsetMin: number,
+): {readonly year: number; readonly month: number} | null {
   const trimmed = stripControlAndBidiChars(raw).trim();
   if (!trimmed || /^invalid\s*date$/i.test(trimmed)) {
     return null;
@@ -424,34 +540,58 @@ function parseIsoMonth(raw: string, tzOffsetMin: number): number | null {
     return null;
   }
   if (!isoDateMatch[5]) {
-    return month;
+    return {year, month};
   }
   const parsedMs = Date.parse(trimmed);
   if (!Number.isFinite(parsedMs) || parsedMs < MIN_SAFE_EPOCH_MS || parsedMs > MAX_SAFE_EPOCH_MS) {
     return null;
   }
   const shifted = new Date(parsedMs + tzOffsetMin * 60_000);
-  return Number.isNaN(shifted.getTime()) ? null : shifted.getUTCMonth() + 1;
+  if (Number.isNaN(shifted.getTime())) {
+    return null;
+  }
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+  };
 }
 
-export function resolveSafeCalendarMonth(
+function resolveSafeCalendarYearMonth(
   source: {
+    readonly year?: unknown;
     readonly month?: unknown;
     readonly createdAt?: unknown;
     readonly dateLabel?: unknown;
     readonly recordedDate?: unknown;
   },
+  fallbackYear: number,
   fallbackMonth: number,
   tzOffsetMin: number = DEFAULT_KST_OFFSET_MIN,
-): {readonly month: number; readonly normalizedFallback: boolean} {
-  const safeFallback =
+): {readonly year: number; readonly month: number; readonly normalizedFallback: boolean} {
+  const safeFallbackYear =
+    Number.isInteger(fallbackYear) && fallbackYear >= 1970 && fallbackYear <= 2100
+      ? fallbackYear
+      : FALLBACK_DEFAULT_YEAR;
+  const safeFallbackMonth =
     Number.isFinite(fallbackMonth) && Math.trunc(fallbackMonth) >= 1 && Math.trunc(fallbackMonth) <= 12
       ? Math.trunc(fallbackMonth)
       : 12;
   const safeTz = resolveSafeTzOffset(tzOffsetMin);
 
+  const explicitYear =
+    typeof source.year === 'number' &&
+    Number.isInteger(source.year) &&
+    source.year >= 1970 &&
+    source.year <= 2100
+      ? source.year
+      : undefined;
+
   if (typeof source.month === 'number' && Number.isInteger(source.month) && source.month >= 1 && source.month <= 12) {
-    return {month: source.month, normalizedFallback: false};
+    return {
+      year: explicitYear ?? safeFallbackYear,
+      month: source.month,
+      normalizedFallback: false,
+    };
   }
 
   if (typeof source.createdAt === 'number') {
@@ -462,13 +602,21 @@ export function resolveSafeCalendarMonth(
     ) {
       const shifted = new Date(source.createdAt + safeTz * 60_000);
       if (!Number.isNaN(shifted.getTime())) {
-        return {month: shifted.getUTCMonth() + 1, normalizedFallback: false};
+        return {
+          year: explicitYear ?? shifted.getUTCFullYear(),
+          month: shifted.getUTCMonth() + 1,
+          normalizedFallback: false,
+        };
       }
     }
   } else if (typeof source.createdAt === 'string') {
-    const isoMonth = parseIsoMonth(source.createdAt, safeTz);
-    if (isoMonth !== null) {
-      return {month: isoMonth, normalizedFallback: false};
+    const isoYM = parseIsoYearMonth(source.createdAt, safeTz);
+    if (isoYM !== null) {
+      return {
+        year: explicitYear ?? isoYM.year,
+        month: isoYM.month,
+        normalizedFallback: false,
+      };
     }
   }
 
@@ -481,19 +629,52 @@ export function resolveSafeCalendarMonth(
 
   if (labelCandidate) {
     const cleanLabel = stripControlAndBidiChars(labelCandidate).trim();
+    const korYearMatch = /(\d{4})\s*년/.exec(cleanLabel);
+    const parsedYear = korYearMatch ? Number(korYearMatch[1]) : undefined;
+    const validLabelYear =
+      parsedYear !== undefined && Number.isInteger(parsedYear) && parsedYear >= 1970 && parsedYear <= 2100
+        ? parsedYear
+        : undefined;
+
     const korMonth = /(\d{1,2})\s*월/.exec(cleanLabel);
     if (korMonth) {
       const parsed = Number(korMonth[1]);
       if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 12) {
-        return {month: parsed, normalizedFallback: false};
+        return {
+          year: explicitYear ?? validLabelYear ?? safeFallbackYear,
+          month: parsed,
+          normalizedFallback: false,
+        };
       }
     }
     if (/(?:방금|오늘|어제|이번\s*주)/.test(cleanLabel)) {
-      return {month: safeFallback, normalizedFallback: false};
+      return {
+        year: explicitYear ?? validLabelYear ?? safeFallbackYear,
+        month: safeFallbackMonth,
+        normalizedFallback: false,
+      };
     }
   }
 
-  return {month: safeFallback, normalizedFallback: true};
+  return {
+    year: explicitYear ?? safeFallbackYear,
+    month: safeFallbackMonth,
+    normalizedFallback: true,
+  };
+}
+
+export function resolveSafeCalendarMonth(
+  source: {
+    readonly month?: unknown;
+    readonly createdAt?: unknown;
+    readonly dateLabel?: unknown;
+    readonly recordedDate?: unknown;
+  },
+  fallbackMonth: number,
+  tzOffsetMin: number = DEFAULT_KST_OFFSET_MIN,
+): {readonly month: number; readonly normalizedFallback: boolean} {
+  const resolved = resolveSafeCalendarYearMonth(source, FALLBACK_DEFAULT_YEAR, fallbackMonth, tzOffsetMin);
+  return {month: resolved.month, normalizedFallback: resolved.normalizedFallback};
 }
 
 function monthFromSundayWeek(week: number): number {
@@ -548,6 +729,7 @@ function buildSeasonWarmSummary(
 /**
  * 4계절·12개월 가족 기록 통합 달력 빌더.
  * - 사진, 음성 편지, 52주 일요일 구술 이야기를 한국 4계절(봄 3~5 / 여름 6~8 / 가을 9~11 / 겨울 12~2)로 묶는다.
+ * - 항목별 연도를 보존하고 `targetYear`(기본 `referenceYear`) 기준으로 연도 경계를 분리해 다연도 혼선을 방지한다.
  * - 0건인 달/계절에도 죄책감·압박 표현 0건을 보장한다.
  */
 export function buildFamilySeasonalCalendar(
@@ -555,18 +737,22 @@ export function buildFamilySeasonalCalendar(
 ): FamilySeasonalCalendar {
   const safeInput: FamilySeasonalCalendarInput = input && typeof input === 'object' ? input : {};
   const tzOffsetMin = resolveSafeTzOffset(safeInput.tzOffsetMin);
-  const referenceMonth = resolveReferenceMonth(safeInput.referenceNowMs, tzOffsetMin);
+  const refYM = resolveReferenceYearMonth(safeInput.referenceNowMs, tzOffsetMin);
+  const referenceYear =
+    typeof safeInput.targetYear === 'number' &&
+    Number.isInteger(safeInput.targetYear) &&
+    safeInput.targetYear >= 1970 &&
+    safeInput.targetYear <= 2100
+      ? safeInput.targetYear
+      : refYM.year;
+  const referenceMonth = refYM.month;
   const referenceSeasonId = getSeasonForMonth(referenceMonth).id;
   const familyName = sanitizeCalendarText(safeInput.familyName, '우리 집', 32);
 
-  const photosByMonth = new Map<number, NormalizedCalendarPhoto[]>();
-  const voicesByMonth = new Map<number, NormalizedCalendarVoiceLetter[]>();
-  const sundaysByMonth = new Map<number, NormalizedCalendarSundayStory[]>();
-  for (let m = 1; m <= 12; m += 1) {
-    photosByMonth.set(m, []);
-    voicesByMonth.set(m, []);
-    sundaysByMonth.set(m, []);
-  }
+  const allPhotos: NormalizedCalendarPhoto[] = [];
+  const allVoiceLetters: NormalizedCalendarVoiceLetter[] = [];
+  const allSundayStories: NormalizedCalendarSundayStory[] = [];
+  const yearsSet = new Set<number>([referenceYear]);
 
   const seenPhotoIds = new Set<string>();
   const rawPhotos = Array.isArray(safeInput.photos) ? safeInput.photos : [];
@@ -584,12 +770,14 @@ export function buildFamilySeasonalCalendar(
     }
     seenPhotoIds.add(id);
 
-    const {month, normalizedFallback} = resolveSafeCalendarMonth(
+    const {year, month, normalizedFallback} = resolveSafeCalendarYearMonth(
       {
+        year: candidate.year,
         month: candidate.month,
         createdAt: candidate.createdAt,
         dateLabel: candidate.dateLabel,
       },
+      referenceYear,
       referenceMonth,
       tzOffsetMin,
     );
@@ -605,8 +793,10 @@ export function buildFamilySeasonalCalendar(
       ? fallbackDateLabel
       : sanitizeCalendarText(candidate.dateLabel, fallbackDateLabel, 24);
 
-    const normalized: NormalizedCalendarPhoto = {
+    yearsSet.add(year);
+    allPhotos.push({
       id,
+      year,
       month,
       senderName: sanitizeCalendarText(candidate.senderName, '가족', MAX_CALENDAR_SENDER_CHARS),
       senderRoleLabel: sanitizeCalendarText(candidate.senderRoleLabel, '식구', MAX_CALENDAR_SENDER_CHARS),
@@ -620,8 +810,7 @@ export function buildFamilySeasonalCalendar(
       voiceDurationSec: safeDuration,
       photo: candidate.photo ?? STAGE_A_PHOTOS.ginkgoPark,
       photoAlt: sanitizeCalendarText(candidate.photoAlt, '가족의 하루가 담긴 사진', 80),
-    };
-    photosByMonth.get(month)!.push(normalized);
+    });
   });
 
   const seenVoiceIds = new Set<string>();
@@ -640,12 +829,14 @@ export function buildFamilySeasonalCalendar(
     }
     seenVoiceIds.add(id);
 
-    const {month, normalizedFallback} = resolveSafeCalendarMonth(
+    const {year, month, normalizedFallback} = resolveSafeCalendarYearMonth(
       {
+        year: candidate.year,
         month: candidate.month,
         createdAt: candidate.createdAt,
         dateLabel: candidate.dateLabel,
       },
+      referenceYear,
       referenceMonth,
       tzOffsetMin,
     );
@@ -659,8 +850,10 @@ export function buildFamilySeasonalCalendar(
       ? fallbackDateLabel
       : sanitizeCalendarText(candidate.dateLabel, fallbackDateLabel, 24);
 
-    voicesByMonth.get(month)!.push({
+    yearsSet.add(year);
+    allVoiceLetters.push({
       id,
+      year,
       month,
       senderName: sanitizeCalendarText(candidate.senderName, '가족', MAX_CALENDAR_SENDER_CHARS),
       senderRoleLabel: sanitizeCalendarText(candidate.senderRoleLabel, '식구', MAX_CALENDAR_SENDER_CHARS),
@@ -674,7 +867,7 @@ export function buildFamilySeasonalCalendar(
     });
   });
 
-  const seenSundayWeeks = new Set<number>();
+  const seenSundayKeys = new Set<string>();
   const rawSundays = Array.isArray(safeInput.sundayStories) ? safeInput.sundayStories : [];
   rawSundays.forEach(item => {
     if (!item || typeof item !== 'object') {
@@ -685,25 +878,32 @@ export function buildFamilySeasonalCalendar(
       return;
     }
     const wk = Math.trunc(candidate.week);
-    if (wk < 1 || wk > 52 || seenSundayWeeks.has(wk)) {
+    if (wk < 1 || wk > 52) {
       return;
     }
     if (typeof candidate.editedTranscript !== 'string' || candidate.editedTranscript.trim().length === 0) {
       return;
     }
-    seenSundayWeeks.add(wk);
 
     const meta = getSundayStoryMeta(wk);
     const weekFallbackMonth = monthFromSundayWeek(wk);
-    const {month, normalizedFallback} = resolveSafeCalendarMonth(
+    const {year, month, normalizedFallback} = resolveSafeCalendarYearMonth(
       {recordedDate: candidate.recordedDate},
+      referenceYear,
       weekFallbackMonth,
       tzOffsetMin,
     );
+    const dedupKey = `${year}-${wk}`;
+    if (seenSundayKeys.has(dedupKey)) {
+      return;
+    }
+    seenSundayKeys.add(dedupKey);
     const fallbackDateLabel = `${month}월 일요일`;
 
-    sundaysByMonth.get(month)!.push({
+    yearsSet.add(year);
+    allSundayStories.push({
       week: wk,
+      year,
       month,
       chapterTitle: sanitizeCalendarText(candidate.chapterTitle, meta.chapterTitle, 48),
       question: sanitizeCalendarText(candidate.question, meta.parentQuestion, 60),
@@ -721,6 +921,7 @@ export function buildFamilySeasonalCalendar(
     });
   });
 
+  // referenceYear 기준으로 월별 집계 (다연도 기록이 단일 월에 혼입되지 않도록 연도 분리)
   const monthsByNumber: Record<number, FamilyCalendarMonthSummary> = {};
   let totalPhotoCount = 0;
   let totalVoiceCount = 0;
@@ -730,9 +931,9 @@ export function buildFamilySeasonalCalendar(
 
   for (let m = 1; m <= 12; m += 1) {
     const season = getSeasonForMonth(m);
-    const mPhotos = photosByMonth.get(m)!;
-    const mVoices = voicesByMonth.get(m)!;
-    const mSundays = sundaysByMonth.get(m)!;
+    const mPhotos = allPhotos.filter(p => p.year === referenceYear && p.month === m);
+    const mVoices = allVoiceLetters.filter(v => v.year === referenceYear && v.month === m);
+    const mSundays = allSundayStories.filter(s => s.year === referenceYear && s.month === m);
 
     const photoCount = mPhotos.length;
     const voiceCount = mPhotos.filter(p => p.hasVoice).length + mVoices.length;
@@ -751,6 +952,7 @@ export function buildFamilySeasonalCalendar(
       mPhotos[0]?.caption ?? mSundays[0]?.editedTranscript ?? mVoices[0]?.transcript;
 
     monthsByNumber[m] = {
+      year: referenceYear,
       month: m,
       monthLabel: `${m}월`,
       seasonId: season.id,
@@ -791,12 +993,19 @@ export function buildFamilySeasonalCalendar(
     };
   });
 
+  const availableYears = Array.from(yearsSet).sort((a, b) => a - b);
+
   return {
     familyName,
+    referenceYear,
     referenceMonth,
     referenceSeasonId,
+    availableYears,
     seasons,
     monthsByNumber,
+    allPhotos,
+    allVoiceLetters,
+    allSundayStories,
     totalPhotoCount,
     totalVoiceCount,
     totalSundayStoryCount,
@@ -832,9 +1041,20 @@ function resolveReadiness(curatedCount: number): {
   };
 }
 
+function matchesWinterSpan(year: number, month: number, winterStartYear: number): boolean {
+  if (month === 12) {
+    return year === winterStartYear;
+  }
+  if (month === 1 || month === 2) {
+    return year === winterStartYear + 1;
+  }
+  return false;
+}
+
 /**
  * 월간(또는 계절) 15쪽 A5 면지 소책자 자동 큐레이션 엔진.
  * - 기존 16쪽 면지 소책자(표지 1쪽 + 여는 차례 2쪽 + 사진·편지 펼침면 3~14쪽 + 일요일 구술 15쪽 + 뒤표지 16쪽)와 1:1 정합.
+ * - 동적 연도(`calendar.referenceYear` / `options.year`)로 `issueLabel`을 산출하고 겨울(12·1·2월) 다연도 경계를 분리한다.
  * - 빈 슬롯은 실패·결핍이 아닌 의도된 편집 여백(`editorial_rest`)으로 아름답게 마감한다.
  */
 export function buildMonthlyBookletCuration(
@@ -843,6 +1063,7 @@ export function buildMonthlyBookletCuration(
     readonly scope?: BookletCurationScope;
     readonly month?: number;
     readonly seasonId?: CalendarSeasonId;
+    readonly year?: number;
   },
 ): MonthlyBookletCuration {
   const scope: BookletCurationScope = options?.scope === 'season' ? 'season' : 'month';
@@ -874,18 +1095,47 @@ export function buildMonthlyBookletCuration(
     targetMonth = seasonSpec.months[0];
   }
 
-  const targetMonths: readonly FamilyCalendarMonthSummary[] =
-    scope === 'season'
-      ? seasonSpec.months.map(m => calendar.monthsByNumber[m])
-      : [calendar.monthsByNumber[targetMonth]];
+  const explicitYear =
+    typeof options?.year === 'number' &&
+    Number.isInteger(options.year) &&
+    options.year >= 1970 &&
+    options.year <= 2100
+      ? options.year
+      : undefined;
 
-  const photos = targetMonths.flatMap(m => m.photos);
-  const voiceLetters = targetMonths.flatMap(m => m.voiceLetters);
-  const sundayStories = targetMonths.flatMap(m => m.sundayStories);
+  const baseYear = explicitYear ?? calendar.referenceYear;
+  const isWinterSeason = scope === 'season' && seasonSpec.id === 'winter';
+  const winterStartYear = isWinterSeason
+    ? explicitYear !== undefined
+      ? explicitYear
+      : calendar.referenceMonth === 12
+        ? baseYear
+        : baseYear - 1
+    : baseYear;
+
+  const filterItem = <T extends {readonly year: number; readonly month: number}>(
+    items: readonly T[],
+  ): readonly T[] => {
+    if (scope === 'month') {
+      return items.filter(it => it.year === baseYear && it.month === targetMonth);
+    }
+    if (isWinterSeason) {
+      return items.filter(it => matchesWinterSpan(it.year, it.month, winterStartYear));
+    }
+    return items.filter(it => it.year === baseYear && seasonSpec.months.includes(it.month));
+  };
+
+  const photos = filterItem(calendar.allPhotos);
+  const voiceLetters = filterItem(calendar.allVoiceLetters);
+  const sundayStories = filterItem(calendar.allSundayStories);
   const primaryMonth = calendar.monthsByNumber[targetMonth];
 
   const titlePrefix = scope === 'season' ? `${seasonSpec.label} 계절` : `${targetMonth}월`;
-  const issueLabel = scope === 'season' ? `2026년 ${seasonSpec.label}호` : `2026년 ${targetMonth}월호`;
+  const issueLabel = isWinterSeason
+    ? `${winterStartYear}–${winterStartYear + 1}년 겨울호`
+    : scope === 'season'
+      ? `${baseYear}년 ${seasonSpec.label}호`
+      : `${baseYear}년 ${targetMonth}월호`;
   const slots: BookletCurationSlot[] = [];
 
   // 1쪽: 표지
@@ -898,7 +1148,12 @@ export function buildMonthlyBookletCuration(
       status: 'curated',
       statusLabel: '수록됨',
       title: `${titlePrefix} 대표 사진 표지`,
-      excerpt: sanitizeCalendarText(coverPhoto.caption, '가족의 계절을 여는 표지 사진이에요', MAX_CALENDAR_SUMMARY_CHARS),
+      excerpt: sanitizeCalendarText(
+        coverPhoto.caption,
+        '가족의 계절을 여는 표지 사진이에요',
+        MAX_CALENDAR_SUMMARY_CHARS,
+      ),
+      itemCount: 1,
       senderLine: `${coverPhoto.senderRoleLabel} ${coverPhoto.senderName}`,
       dateLabel: coverPhoto.dateLabel,
       hasVoiceQr: coverPhoto.hasVoice,
@@ -914,6 +1169,7 @@ export function buildMonthlyBookletCuration(
       statusLabel: '한지 여백',
       title: `${primaryMonth.solarTermLabel} 표지`,
       excerpt: '단정한 면지 타이포 표지로 시작하거나 가족 사진이 모이면 표지에 자동 배치돼요',
+      itemCount: 0,
       hasVoiceQr: false,
     });
   }
@@ -927,8 +1183,7 @@ export function buildMonthlyBookletCuration(
         ...voiceLetters.map(v => `${v.senderRoleLabel} ${v.senderName}`),
       ]),
     ).slice(0, 4);
-    const participantsLine =
-      senderNames.length > 0 ? senderNames.join(', ') : '부모님과 가족';
+    const participantsLine = senderNames.length > 0 ? senderNames.join(', ') : '부모님과 가족';
     slots.push({
       pageNumber: 2,
       role: 'opening_letter',
@@ -941,6 +1196,7 @@ export function buildMonthlyBookletCuration(
         '가족의 기록을 큰 글씨 차례로 정리했어요',
         MAX_CALENDAR_SUMMARY_CHARS,
       ),
+      itemCount: Math.max(1, senderNames.length),
       hasVoiceQr: voiceLetters.length > 0 || photos.some(p => p.hasVoice),
     });
   } else {
@@ -952,12 +1208,14 @@ export function buildMonthlyBookletCuration(
       statusLabel: '한지 여백',
       title: '여는 인사 · 손글씨 차례 면',
       excerpt: '책장을 열며 전하고 싶은 가족의 짧은 인사를 손글씨로 남길 수 있어요',
+      itemCount: 0,
       hasVoiceQr: false,
     });
   }
 
-  // 3~14쪽 (12쪽): 가족 사진 및 음성 편지 펼침면
-  const mediaCards: readonly {
+  // 3~14쪽 (12쪽): 가족 사진 및 단독 음성 편지 균형 배분 (최대 24건, magazineLayoutCore 1:1 정합)
+  type SpreadMediaItem = {
+    readonly kind: 'photo' | 'voice';
     readonly title: string;
     readonly excerpt: string;
     readonly senderLine: string;
@@ -965,42 +1223,61 @@ export function buildMonthlyBookletCuration(
     readonly hasVoiceQr: boolean;
     readonly photo?: ImageSourcePropType;
     readonly photoAlt?: string;
-  }[] = [
-    ...photos.slice(0, 12).map((p, idx) => ({
-      title: `${idx + 1}번째 가족 사진 펼침면`,
-      excerpt: sanitizeCalendarText(p.caption, '가족의 따뜻한 하루예요', MAX_CALENDAR_SUMMARY_CHARS),
-      senderLine: `${p.senderRoleLabel} ${p.senderName}`,
-      dateLabel: p.dateLabel,
-      hasVoiceQr: p.hasVoice,
-      photo: p.photo,
-      photoAlt: p.photoAlt,
-    })),
-    ...voiceLetters.map(v => ({
-      title: '목소리 편지 & QR 지면',
-      excerpt: sanitizeCalendarText(v.transcript, '목소리로 전한 편지예요', MAX_CALENDAR_SUMMARY_CHARS),
-      senderLine: `${v.senderRoleLabel} ${v.senderName}`,
-      dateLabel: v.dateLabel,
-      hasVoiceQr: true,
-    })),
-  ];
+  };
+  const mediaCards: readonly SpreadMediaItem[] = [
+    ...photos.map(
+      (p, idx): SpreadMediaItem => ({
+        kind: 'photo',
+        title: `${idx + 1}번째 가족 사진 펼침면`,
+        excerpt: sanitizeCalendarText(p.caption, '가족의 따뜻한 하루예요', MAX_CALENDAR_SUMMARY_CHARS),
+        senderLine: `${p.senderRoleLabel} ${p.senderName}`,
+        dateLabel: p.dateLabel,
+        hasVoiceQr: p.hasVoice,
+        photo: p.photo,
+        photoAlt: p.photoAlt,
+      }),
+    ),
+    ...voiceLetters.map(
+      (v): SpreadMediaItem => ({
+        kind: 'voice',
+        title: '목소리 편지 & QR 지면',
+        excerpt: sanitizeCalendarText(v.transcript, '목소리로 전한 편지예요', MAX_CALENDAR_SUMMARY_CHARS),
+        senderLine: `${v.senderRoleLabel} ${v.senderName}`,
+        dateLabel: v.dateLabel,
+        hasVoiceQr: true,
+      }),
+    ),
+  ].slice(0, MAGAZINE_MAX_PHOTOS);
+
+  const pageBuckets: SpreadMediaItem[][] = Array.from({length: 12}, () => []);
+  mediaCards.forEach((item, idx) => {
+    const pageIdx = idx < 12 ? idx : idx - 12;
+    pageBuckets[pageIdx].push(item);
+  });
 
   for (let i = 0; i < 12; i += 1) {
     const pageNumber = i + 3;
-    const item = mediaCards[i];
-    if (item) {
+    const bucket = pageBuckets[i];
+    if (bucket.length > 0) {
+      const primary = bucket[0];
+      const slotTitle =
+        bucket.length > 1
+          ? `${i + 1}번째 펼침면 (${bucket.length}편 수록)`
+          : primary.title;
       slots.push({
         pageNumber,
         role: 'photo_spread',
         slotLabel: `${pageNumber}쪽 · 펼침면`,
         status: 'curated',
         statusLabel: '수록됨',
-        title: item.title,
-        excerpt: item.excerpt,
-        senderLine: item.senderLine,
-        dateLabel: item.dateLabel,
-        hasVoiceQr: item.hasVoiceQr,
-        photo: item.photo,
-        photoAlt: item.photoAlt,
+        title: slotTitle,
+        excerpt: primary.excerpt,
+        itemCount: bucket.length,
+        senderLine: primary.senderLine,
+        dateLabel: primary.dateLabel,
+        hasVoiceQr: bucket.some(b => b.hasVoiceQr),
+        photo: primary.photo,
+        photoAlt: primary.photoAlt,
       });
     } else {
       const restTemplate = EDITORIAL_REST_TEMPLATES[i % EDITORIAL_REST_TEMPLATES.length];
@@ -1012,6 +1289,7 @@ export function buildMonthlyBookletCuration(
         statusLabel: '한지 여백',
         title: restTemplate.title,
         excerpt: restTemplate.excerpt,
+        itemCount: 0,
         hasVoiceQr: false,
       });
     }
@@ -1036,6 +1314,7 @@ export function buildMonthlyBookletCuration(
         '부모님의 일요일 구술 이야기가 큰 글씨로 실려요',
         MAX_CALENDAR_SUMMARY_CHARS,
       ),
+      itemCount: 1,
       dateLabel: primarySunday.recordedDate,
       hasVoiceQr: true,
       sundayWeek: primarySunday.week,
@@ -1049,6 +1328,7 @@ export function buildMonthlyBookletCuration(
       statusLabel: '한지 여백',
       title: '일요일 인생 이야기 자리',
       excerpt: '부모님이 편한 일요일에 들려주신 이야기가 15쪽에 큰 글씨와 음성 QR로 실려요',
+      itemCount: 0,
       hasVoiceQr: false,
     });
   }
@@ -1059,6 +1339,8 @@ export function buildMonthlyBookletCuration(
 
   return {
     scope,
+    year: isWinterSeason ? winterStartYear : baseYear,
+    winterEndYear: isWinterSeason ? winterStartYear + 1 : undefined,
     month: targetMonth,
     seasonId: seasonSpec.id,
     seasonLabel: seasonSpec.label,
@@ -1076,19 +1358,24 @@ export function buildMonthlyBookletCuration(
     clampedMonthFallback,
     slots,
     sourcePhotos: photos,
+    sourceVoiceLetters: voiceLetters,
     sourceSundayStory: primarySunday,
   };
 }
 
 /**
- * 큐레이션된 월간/계절 소책자 구성을 16쪽 실제 조판 문서(MonthlyMagazineDocument)로 변환한다.
+ * H-3: 큐레이션된 월간/계절 소책자 구성을 16쪽 실제 조판 문서(MonthlyMagazineDocument)로 정직하게 변환한다.
+ * - 사진과 단독 음성 편지(QR 포함)를 모두 보존한다.
+ * - 기록이 없는 달에는 데모 참여자나 1주차 데모 구술을 합성하지 않고 한지 여백으로 마감한다.
+ * - 선택한 계절(`seasonId`)에 맞는 펼침면 제목을 적용한다.
  */
 export function buildCuratedMagazineDocument(
   curation: MonthlyBookletCuration,
   options?: {readonly familyName?: string},
 ): MonthlyMagazineDocument {
   const familyName = sanitizeCalendarText(options?.familyName, '우리 집', 32);
-  const magazinePhotos: readonly MagazinePhotoInput[] = curation.sourcePhotos.map((p, idx) => ({
+
+  const photoItems: readonly MagazinePhotoInput[] = curation.sourcePhotos.map((p, idx) => ({
     id: p.id,
     senderName: p.senderName,
     senderRoleLabel: p.senderRoleLabel,
@@ -1096,31 +1383,114 @@ export function buildCuratedMagazineDocument(
     caption: p.caption,
     photo: p.photo,
     photoAlt: p.photoAlt,
-    voiceToken: p.hasVoice ? `cal-m${String(curation.month).padStart(2, '0')}-${idx + 1}` : undefined,
+    voiceToken: p.hasVoice ? `cal-m${String(curation.month).padStart(2, '0')}-p${idx + 1}` : undefined,
     voiceDurationSec: p.hasVoice ? Math.max(10, p.voiceDurationSec) : undefined,
   }));
 
-  const fallbackSunday = STAGE_A_SUNDAY_ARCHIVE[0];
+  const voiceItems: readonly MagazinePhotoInput[] = curation.sourceVoiceLetters.map((v, idx) => ({
+    id: v.id,
+    senderName: v.senderName,
+    senderRoleLabel: v.senderRoleLabel,
+    dateLabel: v.dateLabel,
+    caption: v.transcript,
+    photo: STAGE_A_PHOTOS.sundayMorningTeacup,
+    photoAlt: `${v.senderRoleLabel} ${v.senderName} 목소리 편지 정물`,
+    voiceToken: `cal-m${String(curation.month).padStart(2, '0')}-v${idx + 1}`,
+    voiceDurationSec: Math.max(10, v.durationSec),
+  }));
+
+  const combinedMedia = [...photoItems, ...voiceItems].slice(0, MAGAZINE_MAX_PHOTOS);
+
+  // 실제 해당 월/계절 참여자만 집계 (0건이면 빈 배열 전달 -> 데모 참여자 허위 합성 차단)
+  const participantMap = new Map<
+    string,
+    {name: string; roleLabel: string; photos: number; voices: number; sunday: number}
+  >();
+  for (const p of curation.sourcePhotos) {
+    const key = `${p.senderRoleLabel}|${p.senderName}`;
+    const entry = participantMap.get(key) ?? {
+      name: p.senderName,
+      roleLabel: p.senderRoleLabel,
+      photos: 0,
+      voices: 0,
+      sunday: 0,
+    };
+    entry.photos += 1;
+    if (p.hasVoice) {
+      entry.voices += 1;
+    }
+    participantMap.set(key, entry);
+  }
+  for (const v of curation.sourceVoiceLetters) {
+    const key = `${v.senderRoleLabel}|${v.senderName}`;
+    const entry = participantMap.get(key) ?? {
+      name: v.senderName,
+      roleLabel: v.senderRoleLabel,
+      photos: 0,
+      voices: 0,
+      sunday: 0,
+    };
+    entry.voices += 1;
+    participantMap.set(key, entry);
+  }
+  if (curation.sourceSundayStory) {
+    const key = '부모님|어머니';
+    const entry = participantMap.get(key) ?? {
+      name: '어머니',
+      roleLabel: '부모님',
+      photos: 0,
+      voices: 0,
+      sunday: 0,
+    };
+    entry.sunday += 1;
+    participantMap.set(key, entry);
+  }
+
+  const participants: readonly MagazineParticipantInput[] = Array.from(participantMap.entries()).map(
+    ([, info], idx) => {
+      const notes: string[] = [];
+      if (info.photos > 0) {
+        notes.push(`사진 ${info.photos}장`);
+      }
+      if (info.voices > 0) {
+        notes.push(`목소리 ${info.voices}편`);
+      }
+      if (info.sunday > 0) {
+        notes.push(`일요 구술 ${info.sunday}편`);
+      }
+      return {
+        id: `curated-p-${idx + 1}`,
+        name: info.name,
+        roleLabel: info.roleLabel,
+        contributionNote: notes.join(' · '),
+      };
+    },
+  );
+
   const sunday = curation.sourceSundayStory;
-  const sundayWeek = sunday?.week ?? fallbackSunday.week;
-  const meta = getSundayStoryMeta(sundayWeek);
+  const sundayHighlight = sunday
+    ? (() => {
+        const meta = getSundayStoryMeta(sunday.week);
+        return {
+          week: sunday.week,
+          chapterTitle: sunday.chapterTitle || meta.chapterTitle,
+          seasonLabel: sunday.seasonLabel || meta.seasonLabel,
+          holidayTag: sunday.holidayTag || meta.holidayTag,
+          question: sunday.question || meta.parentQuestion,
+          recordedDate: sunday.recordedDate,
+          durationLabel: sunday.durationLabel,
+          editedTranscript: sunday.editedTranscript,
+          voiceToken: `sunday-w${String(sunday.week).padStart(2, '0')}-m${String(curation.month).padStart(2, '0')}`,
+        };
+      })()
+    : null;
 
   return buildMonthlyMagazine({
     familyName,
     issueLabel: curation.issueLabel,
-    photos: magazinePhotos,
-    sundayHighlight: {
-      week: sundayWeek,
-      chapterTitle: sunday?.chapterTitle ?? meta.chapterTitle,
-      seasonLabel: sunday?.seasonLabel ?? meta.seasonLabel,
-      holidayTag: sunday?.holidayTag ?? meta.holidayTag,
-      question: sunday?.question ?? meta.parentQuestion,
-      recordedDate: sunday?.recordedDate ?? `${curation.month}월 일요일`,
-      durationLabel: sunday?.durationLabel ?? '1분 20초',
-      editedTranscript:
-        sunday?.editedTranscript ??
-        '부모님과 가족이 나눈 계절의 이야기를 큰 글씨와 음성 QR로 오래 간직해요.',
-      voiceToken: `sunday-w${String(sundayWeek).padStart(2, '0')}-m${String(curation.month).padStart(2, '0')}`,
-    },
+    seasonId: curation.seasonId,
+    photos: combinedMedia,
+    participants,
+    sundayHighlight,
   });
 }

@@ -8,6 +8,10 @@ import {
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import {
+  CALENDAR_SEASONS,
+  type FamilyCalendarSelection,
+} from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
 import {
   buildSundayChapterBookPreview,
@@ -37,6 +41,7 @@ export interface ChildPrintStoreProps {
   readonly collectedPhotoCount?: number;
   readonly showStandaloneTabs?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
+  readonly initialCalendarSelection?: FamilyCalendarSelection;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onBackToAlbum?: () => void;
   readonly onOpenSettings?: () => void;
@@ -70,6 +75,7 @@ export function ChildPrintStoreScreen({
   collectedPhotoCount,
   showStandaloneTabs = false,
   syncAdapter,
+  initialCalendarSelection,
   onSelectTab,
   onBackToAlbum,
   onOpenSettings,
@@ -110,6 +116,28 @@ export function ChildPrintStoreScreen({
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
   const viewportH = winH > 0 ? winH : 844;
   const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
+  const activeIssueMasthead = useMemo(() => {
+    if (!initialCalendarSelection) {
+      return '2026년 12월호 · 제1권';
+    }
+    const selYear = initialCalendarSelection.year ?? new Date().getFullYear();
+    if (initialCalendarSelection.scope === 'season') {
+      const seasonLabel =
+        CALENDAR_SEASONS.find(s => s.id === initialCalendarSelection.seasonId)?.label ?? '계절';
+      return initialCalendarSelection.seasonId === 'winter'
+        ? `${selYear}–${selYear + 1}년 겨울호 · 계절 묶음`
+        : `${selYear}년 ${seasonLabel}호 · 계절 묶음`;
+    }
+    return `${selYear}년 ${initialCalendarSelection.month}월호 · 선택 책자`;
+  }, [initialCalendarSelection]);
+  const activeBookTitle = useMemo(() => {
+    if (!initialCalendarSelection) {
+      return '우리 집 겨울 사진책';
+    }
+    const seasonLabel =
+      CALENDAR_SEASONS.find(s => s.id === initialCalendarSelection.seasonId)?.label ?? '계절';
+    return `우리 집 ${seasonLabel} 사진책`;
+  }, [initialCalendarSelection]);
 
   return (
     <View style={styles.rootFlex} testID="child-print-store">
@@ -140,9 +168,11 @@ export function ChildPrintStoreScreen({
             </View>
 
             <View style={styles.masthead}>
-              <HybridText variant="b3Eyebrow">2026년 12월호 · 제1권</HybridText>
+              <HybridText variant="b3Eyebrow" testID="print-active-issue-label">
+                {activeIssueMasthead}
+              </HybridText>
               <HybridText variant="b3Title" accessibilityRole="header" style={styles.titleGap}>
-                우리 집 겨울 사진책
+                {activeBookTitle}
               </HybridText>
             </View>
 
@@ -237,6 +267,7 @@ export function ChildPrintStoreScreen({
           <FamilySeasonalCalendarSection
             mode="print"
             syncAdapter={adapter}
+            initialSelection={initialCalendarSelection}
             onOpenCuratedSpread={doc => {
               setCustomMagazineDoc(doc);
               setSpreadStartIndex(0);
