@@ -7,197 +7,215 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
+<meta name="theme-color" content="#F5EFE6">
 <title>가화만사성 2주 테스트 — 부모님과 함께할 12가족을 찾아요</title>
-<meta name="description" content="안드로이드 폰 · 14일 · 12가족 모집. 아침마다 가족 편지와 옛날 사진 한 장, 결제 유도·광고 없는 부모님 전용 큰 글씨 앱.">
+<meta name="description" content="안드로이드 폰 · 14일 · 12가족 비공개 모집. 거실 탁자 위 큰 글씨 한지 액자와 16쪽 한지 책자, 광고·결제 유도 없는 부모님 전용 앱.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="가화만사성 2주 가족 테스트 — 부모님과 옛날 사진 이야기">
-<meta property="og:description" content="광고·결제 유도 없는 부모님 전용 큰 글씨 앱. 옛날 사진 한 장으로 자연스럽게 가족 대화를 시작해요.">
+<meta property="og:title" content="가화만사성 2주 가족 테스트 — 거실 큰 글씨 액자와 16쪽 한지 책자">
+<meta property="og:description" content="광고·결제 유도 없는 부모님 전용 큰 글씨 앱. 가족 편지와 옛날 사진 한 장으로 자연스럽게 대화를 열어요.">
 <meta property="og:image" content="https://gahwamansa.com/img/og-join.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  /* 색은 /c 페이지(동결 시안 C_page) 계열을 유지하되 보조색은 라이트/다크 모두 WCAG AAA(7:1+) 대비를 맞춘다. 글자는 rem 이라 폰 글자 크기 설정을 따라 커지고, 좌우 여백은 px 이라 글자가 커져도 줄 폭을 덜 먹는다 */
-  :root{--bg:#F6F3EE;--ink:#4E2F14;--sub:#6B421D;--btn:#744821;--on-btn:#FFFFFF;--line:#E3D5C5;--card:#FFFFFF;--focus:#2B1706;--soft:#EFE7DB}
-  @media (prefers-color-scheme:dark){:root{--bg:#1c1a16;--ink:#f1ece0;--sub:#cdbfa6;--btn:#ffb069;--on-btn:#2b1a08;--line:#3c372e;--card:#26231d;--focus:#ffe0b2;--soft:#2e2a23}}
+  /* 하이브리드 킨포크·코튼 한지 디자인 토큰 정본(라이트/다크 전 텍스트 조합 WCAG 7.9:1~15.0:1). 글자는 rem 단위라 폰 글자 크기 확대 시 함께 커지고, 좌우 여백은 px 단위라 줄 폭을 보존한다 */
+  :root{--bg:#F5EFE6;--ink:#231D19;--sub:#433931;--btn:#762A18;--on-btn:#FAF6F0;--line:#D9CEBD;--card:#FAF6F0;--focus:#231D19;--soft:#EBE2D5;--wax-ink:#682312;--olive:#56614E;--olive-bg:#E8EEE5;--olive-ink:#2C3926}
+  @media (prefers-color-scheme:dark){:root{--bg:#120B07;--ink:#F0D5C2;--sub:#E6AD8E;--btn:#E89872;--on-btn:#1B0F0A;--line:#38261D;--card:#1D130D;--focus:#F5B896;--soft:#26170F;--wax-ink:#F5B896;--olive:#8F9E84;--olive-bg:#1D2A1C;--olive-ink:#DCEAD8}}
   *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-  body{margin:0;background:var(--bg);color:var(--ink);font:500 1.25rem/1.7 'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--ink);font:500 1.25rem/1.7 'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:hidden}
   .skip{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
-  .skip:focus,.skip:focus-visible{position:fixed;left:12px;top:12px;width:auto;height:auto;max-width:calc(100vw - 24px);overflow:visible;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-weight:700;text-decoration:none;outline:3px solid var(--focus);outline-offset:3px}
-  .wrap{max-width:39rem;margin:0 auto;padding:16px 20px 56px}
-  .brand{font-weight:700;font-size:1.25rem;padding:.25rem 0 .75rem;border-bottom:1px solid var(--line)}
+  .skip:focus,.skip:focus-visible{position:fixed;left:12px;top:12px;width:auto;height:auto;max-width:calc(100vw - 24px);overflow:visible;z-index:100;display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border-radius:999px;background:var(--btn);color:var(--on-btn);font-weight:700;text-decoration:none;outline:3px solid var(--focus);outline-offset:3px}
+  .wrap{max-width:40rem;margin:0 auto;padding:18px 20px 60px}
+  .brand{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:'Noto Serif KR','NanumMyeongjo','AppleMyungjo','Batang',Georgia,serif;font-weight:700;font-size:1.3125rem;padding:.25rem 0 .85rem;border-bottom:2px solid var(--line)}
+  .brand-folio{font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif;font-size:1rem;font-weight:700;color:var(--wax-ink)}
   main:focus{outline:none}
-  h1{font-size:1.75rem;line-height:1.35;margin:1.25rem 0 .5rem}
-  .tags{margin:0 0 1rem;color:var(--sub);font-weight:700}
-  h2{font-size:1.375rem;line-height:1.4;margin:2.25rem 0 .5rem;padding-top:1rem;border-top:1px solid var(--line)}
-  h3{font-size:1.25rem;margin:0 0 .25rem}
-  p,li{margin:.5rem 0}
-  .hero-lead{margin:0;line-height:1.55}
-  ul,ol{padding-left:clamp(28px,1.25em,48px);margin:.5rem 0}
-  a{color:var(--sub);text-underline-offset:.2em;text-decoration-thickness:2px}
+  h1,h2{font-family:'Noto Serif KR','NanumMyeongjo','AppleMyungjo','Batang',Georgia,serif;letter-spacing:-.02em}
+  h1{font-size:1.75rem;line-height:1.36;margin:1.25rem 0 .55rem;color:var(--ink)}
+  .tags{margin:0 0 1rem;color:var(--wax-ink);font-weight:700;font-size:1.125rem}
+  h2{font-size:1.4375rem;line-height:1.4;margin:2.35rem 0 .65rem;padding-top:1.1rem;border-top:2px solid var(--line)}
+  h3{font-size:1.25rem;margin:0 0 .3rem}
+  p,li{margin:.55rem 0}
+  .hero-lead{margin:0;line-height:1.6;color:var(--sub)}
+  ul,ol{padding-left:clamp(28px,1.25em,48px);margin:.55rem 0}
+  a{color:var(--wax-ink);text-underline-offset:.22em;text-decoration-thickness:2px}
   a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:10px}
   button{font:inherit;cursor:pointer}
-  .touch-link{display:inline-block;min-height:48px;min-width:48px;max-width:100%;padding:10px 4px;line-height:1.4;vertical-align:baseline;overflow-wrap:anywhere}
-  .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:3.5rem;margin:1.25rem 0 .5rem;padding:12px 20px;border:2px solid transparent;border-radius:999px;background:var(--btn);color:var(--on-btn);font-weight:700;font-size:1.375rem;line-height:1.4;text-align:center;text-decoration:none}
+  .touch-link{display:inline-block;min-height:48px;min-width:48px;max-width:100%;padding:10px 4px;line-height:1.4;vertical-align:baseline;overflow-wrap:anywhere;font-weight:700}
+  .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:3.625rem;margin:1.35rem 0 .55rem;padding:14px 22px;border:0;border-radius:999px;background:var(--btn);color:var(--on-btn);font-weight:700;font-size:1.3125rem;line-height:1.35;text-align:center;text-decoration:none;box-shadow:0 2px 5px rgba(118,42,24,.20),0 14px 28px -8px rgba(118,42,24,.28)}
   .btn:focus-visible{outline:3px solid var(--focus);outline-offset:4px;border-radius:999px}
   .note{margin:0;color:var(--sub);font-size:1.0625rem;text-align:center}
 
-  /* 3단계 부모님 화면 체험 섹션 (자녀 신뢰 프리뷰) */
-  .demo-section{margin:1.75rem 0;padding:20px 16px;background:var(--card);border:1px solid var(--line);border-radius:24px}
-  .demo-eyebrow{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--soft);color:var(--ink);font-size:.9375rem;font-weight:700;line-height:1.4}
+  /* 1st-fold 3탭 킨포크·야간 OLED·16쪽 한지 책자 미리보기 */
+  .demo-section{margin:1.75rem 0;padding:22px 18px;background:var(--soft);border:0;border-radius:24px}
+  .demo-eyebrow{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--card);color:var(--wax-ink);font-size:.9375rem;font-weight:700;line-height:1.4}
   .demo-section h2{margin:.625rem 0 .375rem;padding-top:0;border-top:0;font-size:1.375rem}
   .demo-lead{margin:0 0 1rem;color:var(--sub);font-size:1.0625rem;line-height:1.55}
 
-  .step-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 1rem}
-  .step-tab{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 6px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font-size:.9375rem;font-weight:700;line-height:1.3;text-align:center;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
-  .step-tab.is-active{background:var(--btn);border-color:var(--btn);color:var(--on-btn)}
+  .step-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 1rem}
+  .step-tab{display:flex;align-items:center;justify-content:center;min-height:52px;padding:8px 6px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font-size:.9375rem;font-weight:700;line-height:1.3;text-align:center;transition:background-color .15s ease,color .15s ease}
+  .step-tab.is-active{background:var(--btn);color:var(--on-btn)}
 
-  /* 실제 한국 안드로이드 폰 프레임 — 내부 부모님 화면은 다크 모드에서도 항상 따뜻한 한지(#FAF6EE)+진한 먹색(#1C1917, AAA 16.3:1) 실물 톤 유지 */
-  .phone-frame{max-width:23.5rem;margin:0 auto;padding:10px;border-radius:30px;background:#27231F;border:2px solid #4A4036;box-shadow:0 12px 28px rgba(43,23,6,.14)}
-  .phone-speaker{width:54px;height:5px;margin:2px auto 8px;border-radius:999px;background:#594F45}
-  .phone-screen{background:#FAF6EE;color:#1C1917;border-radius:22px;padding:14px 15px 18px;font-size:1.125rem;line-height:1.55}
-  .phone-status{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;color:#4E341D;font-size:.875rem;font-weight:700}
+  /* 실제 한국 안드로이드 폰 프레임 — 내부 부모님 화면은 다크 모드에서도 항상 코튼 한지(#F5EFE6)+에스프레소(#231D19, 14.57:1) 실물 톤 유지 */
+  .phone-frame{max-width:23.5rem;margin:0 auto;padding:10px;border-radius:30px;background:#231D19;border:0;box-shadow:0 16px 34px rgba(35,29,25,.20)}
+  .phone-speaker{width:54px;height:5px;margin:2px auto 8px;border-radius:999px;background:#4E443B}
+  .phone-screen{background:#F5EFE6;color:#231D19;border-radius:22px;padding:14px 15px 18px;font-size:1.125rem;line-height:1.55}
+  .phone-status{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;color:#433931;font-size:.875rem;font-weight:700}
   .phone-status-icons{display:inline-flex;align-items:center;gap:6px}
   .phone-signal{display:inline-flex;align-items:flex-end;gap:2px;height:10px}
-  .phone-signal i{display:block;width:3px;border-radius:1px;background:#4E341D}
+  .phone-signal i{display:block;width:3px;border-radius:1px;background:#433931}
   .phone-signal i:nth-child(1){height:4px}
   .phone-signal i:nth-child(2){height:7px}
   .phone-signal i:nth-child(3){height:10px}
-  .phone-battery{display:inline-block;width:18px;height:10px;border:2px solid #4E341D;border-radius:3px;position:relative;background:linear-gradient(90deg,#4E341D 0 75%,transparent 75%)}
-  .phone-battery::after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:4px;background:#4E341D;border-radius:0 1px 1px 0}
-  .phone-appbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #E5D9C8}
-  .phone-app-name{font-weight:700;font-size:1.125rem;color:#1C1917}
-  .phone-size-tag{padding:3px 10px;border-radius:999px;background:#EFE5D6;color:#4E341D;font-size:.875rem;font-weight:700}
+  .phone-battery{display:inline-block;width:18px;height:10px;border:2px solid #433931;border-radius:3px;position:relative;background:linear-gradient(90deg,#433931 0 75%,transparent 75%)}
+  .phone-battery::after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:4px;background:#433931;border-radius:0 1px 1px 0}
+  .phone-appbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;margin-bottom:12px;border-bottom:2px solid #D9CEBD}
+  .phone-app-name{font-family:'Noto Serif KR','NanumMyeongjo','AppleMyungjo',Georgia,serif;font-weight:700;font-size:1.125rem;color:#231D19}
+  .phone-size-tag{padding:3px 10px;border-radius:999px;background:#EBE2D5;color:#3E342C;font-size:.875rem;font-weight:700}
 
   .screen-panel[hidden]{display:none}
-  .screen-card{background:#FFFFFF;border:1px solid #DFD2C0;border-radius:18px;padding:14px 14px 16px;margin-bottom:12px}
+  .screen-card{background:#FAF6F0;border:0;border-radius:18px;padding:15px 15px 16px;margin-bottom:12px}
   .badge-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
-  .badge-live{display:inline-block;padding:3px 10px;border-radius:999px;background:#EDF4EC;color:#1C4B24;font-size:.875rem;font-weight:700;line-height:1.35}
-  .badge-upcoming{display:inline-block;padding:3px 10px;border-radius:999px;background:#F5ECE0;color:#5A3615;font-size:.875rem;font-weight:700;line-height:1.35}
-  .letter-quote{margin:4px 0 8px;font-size:1.3125rem;font-weight:700;line-height:1.45;color:#1C1917}
-  .letter-photo-frame{margin:10px 0 10px;padding:8px;border-radius:14px;background:#FAF6EE;border:1px solid #DFD2C0}
+  .badge-live{display:inline-block;padding:3px 10px;border-radius:999px;background:#E8EEE5;color:#2C3926;font-size:.875rem;font-weight:700;line-height:1.35}
+  .badge-upcoming{display:inline-block;padding:3px 10px;border-radius:999px;background:#EBE2D5;color:#682312;font-size:.875rem;font-weight:700;line-height:1.35}
+  .letter-quote{margin:4px 0 8px;font-family:'Noto Serif KR','NanumMyeongjo','AppleMyungjo',Georgia,serif;font-size:1.3125rem;font-weight:700;line-height:1.45;color:#231D19}
+  .letter-photo-frame{margin:10px 0 10px;padding:8px;border-radius:14px;background:#EBE2D5;border:0}
   .letter-photo-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-  .letter-photo-tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#EFE5D6;color:#4E341D;font-size:.875rem;font-weight:700;line-height:1.35}
-  .letter-photo-viewport{aspect-ratio:16/10;max-height:12rem;overflow:hidden;border-radius:10px;border:1px solid #E5D9C8;background:#F5EFE4}
+  .letter-photo-tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#FAF6F0;color:#3E342C;font-size:.875rem;font-weight:700;line-height:1.35}
+  .letter-photo-viewport{aspect-ratio:16/10;max-height:12rem;overflow:hidden;border-radius:10px;border:0;background:#EBE2D5}
   .letter-photo-viewport img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%}
-  .letter-photo-caption{margin:6px 0 0;color:#4E341D;font-size:.9375rem;line-height:1.42}
-  .screen-sub{margin:0;color:#4E341D;font-size:1rem;line-height:1.5}
+  .letter-photo-caption{margin:6px 0 0;color:#3E342C;font-size:.9375rem;line-height:1.42}
+  .screen-sub{margin:0;color:#433931;font-size:1rem;line-height:1.5}
 
-  .phone-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:10px;padding:12px 14px;border-radius:16px;font-size:1.1875rem;font-weight:700;line-height:1.35;text-align:center;transition:background-color .15s ease,border-color .15s ease}
-  .phone-btn-primary{border:2px solid #6E411B;background:#6E411B;color:#FFFFFF}
-  .phone-btn-secondary{border:2px solid #744821;background:#F3EADB;color:#2B1A0D}
-  .phone-btn-secondary.is-selected{border-color:#1C4B24;background:#EDF4EC;color:#1C4B24}
-  .phone-btn:focus-visible{outline:3px solid #1C1917;outline-offset:3px}
+  /* 야간 OLED 탁상 시계 미리보기 (True Black #000000 + Warm Amber #E89872 9.17:1 + Cream #F0D5C2 15.00:1) */
+  .oled-clock-card{background:#000000;color:#F0D5C2;border-radius:18px;padding:16px 16px 15px;margin-bottom:12px}
+  .oled-clock-meta{margin:0 0 4px;font-size:.875rem;font-weight:700;color:#DE9A78}
+  .oled-clock-time{margin:0;font-family:'Noto Serif KR','NanumMyeongjo',Georgia,serif;font-size:2.375rem;font-weight:700;line-height:1.1;color:#E89872;font-variant-numeric:tabular-nums}
+  .oled-clock-sub{margin:6px 0 0;font-size:.96875rem;line-height:1.45;color:#F0D5C2}
 
-  .course-box{margin-top:10px;padding:12px 14px;border-radius:14px;background:#F5EFE4;border:1px solid #DFD2C0;color:#1C1917;font-size:1rem}
+  /* 16쪽 한지 책자 펼침면 미니 미리보기 */
+  .book-spread-card{background:#FAF6F0;border-radius:18px;padding:14px;margin-bottom:12px}
+  .book-spread-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+  .book-page-box{background:#F5EFE6;border-radius:12px;padding:10px}
+  .book-page-folio{margin:0 0 4px;font-size:.8125rem;font-weight:700;color:#682312}
+  .book-page-story{margin:0;font-family:'Noto Serif KR','NanumMyeongjo',Georgia,serif;font-size:.9375rem;line-height:1.45;color:#231D19;font-weight:600}
+  .book-qr-row{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #D9CEBD}
+  .book-qr-svg{width:34px;height:34px;flex-shrink:0}
+  .book-qr-caption{margin:0;font-size:.8125rem;line-height:1.35;color:#433931;font-weight:700}
+
+  .phone-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:10px;padding:12px 14px;border-radius:999px;font-size:1.15625rem;font-weight:700;line-height:1.35;text-align:center;transition:background-color .15s ease}
+  .phone-btn-primary{border:0;background:#762A18;color:#FAF6F0}
+  .phone-btn-secondary{border:0;background:#EBE2D5;color:#231D19}
+  .phone-btn-secondary.is-selected{background:#E8EEE5;color:#2C3926}
+  .phone-btn:focus-visible{outline:3px solid #231D19;outline-offset:3px}
+
+  .course-box{margin-top:10px;padding:12px 14px;border-radius:14px;background:#EBE2D5;border:0;color:#231D19;font-size:1rem}
   .course-box[hidden]{display:none}
   .course-box strong{display:block;margin-bottom:4px;font-size:1.0625rem}
   .course-list{margin:6px 0 0;padding-left:22px}
   .course-list li{margin:4px 0}
 
-  .mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
-  .mode-btn{min-height:48px;padding:8px 6px;border:2px solid #D9C9B3;border-radius:12px;background:#FFFFFF;color:#4E341D;font-size:.9375rem;font-weight:700;line-height:1.3;text-align:center}
-  .mode-btn.is-active{border-color:#6E411B;background:#6E411B;color:#FFFFFF}
-  .mode-btn:focus-visible{outline:3px solid #1C1917;outline-offset:2px}
+  .mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+  .mode-btn{min-height:48px;padding:8px 6px;border:0;border-radius:12px;background:#EBE2D5;color:#3E342C;font-size:.9375rem;font-weight:700;line-height:1.3;text-align:center}
+  .mode-btn.is-active{background:#762A18;color:#FAF6F0}
+  .mode-btn:focus-visible{outline:3px solid #231D19;outline-offset:2px}
   .reply-pane[hidden]{display:none}
 
   /* 자녀 폰 알림 미리보기 토스트 */
-  .child-toast-idle{margin-top:12px;padding:12px 14px;border-radius:14px;border:1px dashed #8A694A;background:#F5EFE4;color:#4E341D;font-size:.96875rem;line-height:1.5;text-align:center}
+  .child-toast-idle{margin-top:12px;padding:12px 14px;border-radius:14px;background:#EBE2D5;color:#3E342C;font-size:.96875rem;line-height:1.5;text-align:center}
   .child-toast-idle[hidden]{display:none}
-  .child-toast-card{margin-top:12px;padding:14px 15px;border-radius:16px;background:#1C1917;color:#FAF6EE;box-shadow:0 6px 16px rgba(28,25,23,.2)}
+  .child-toast-card{margin-top:12px;padding:14px 15px;border-radius:16px;background:#231D19;color:#FAF6F0;box-shadow:0 6px 16px rgba(35,29,25,.24)}
   .child-toast-card[hidden]{display:none}
-  .child-toast-meta{display:inline-block;margin-bottom:6px;padding:2px 9px;border-radius:999px;background:#352E28;color:#F6D6A8;font-size:.875rem;font-weight:700}
-  .child-toast-title{margin:0 0 4px;font-size:1.125rem;font-weight:700;color:#FAF6EE;line-height:1.4}
+  .child-toast-meta{display:inline-block;margin-bottom:6px;padding:2px 9px;border-radius:999px;background:#3A2C24;color:#F5B896;font-size:.875rem;font-weight:700}
+  .child-toast-title{margin:0 0 4px;font-size:1.125rem;font-weight:700;color:#FAF6F0;line-height:1.4}
   .child-toast-body{margin:0;font-size:.96875rem;color:#EFE7DB;line-height:1.5}
   .phone-btn[hidden]{display:none}
 
   /* 3단계 신뢰 약속 카드 */
   .nowrap{white-space:nowrap}
-  .promise-banner{padding:12px 14px;margin-bottom:12px;border-radius:16px;background:#EDF4EC;border:2px solid #1C4B24;color:#1C4B24;font-size:1.0625rem;font-weight:700;line-height:1.45;text-align:center;text-wrap:balance}
-  .promise-item{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:54px;margin-bottom:10px;padding:12px 13px;border:2px solid #DFD2C0;border-radius:16px;background:#FFFFFF;color:#1C1917;text-align:left;transition:border-color .15s ease,background-color .15s ease}
-  .promise-item.is-checked{border-color:#1C4B24;background:#F3F8F2}
-  .promise-item:focus-visible{outline:3px solid #1C1917;outline-offset:2px}
-  .promise-check{flex:0 0 24px;width:24px;height:24px;margin-top:2px;border:2px solid #4E341D;border-radius:7px;background:#FFFFFF;position:relative}
-  .promise-item.is-checked .promise-check{border-color:#1C4B24;background:#1C4B24}
-  .promise-item.is-checked .promise-check::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #FFFFFF;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-  .promise-text strong{display:block;font-size:1.0625rem;color:#1C1917;line-height:1.4}
-  .promise-text span{display:block;margin-top:3px;font-size:.95rem;color:#4E341D;line-height:1.48;font-weight:500}
-  .promise-summary{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#F5EFE4;color:#4E341D;font-size:.95rem;line-height:1.5;font-weight:700}
+  .promise-banner{padding:12px 14px;margin-bottom:12px;border-radius:16px;background:#E8EEE5;border:0;color:#2C3926;font-size:1.0625rem;font-weight:700;line-height:1.45;text-align:center;text-wrap:balance}
+  .promise-item{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:56px;margin-bottom:10px;padding:12px 13px;border:0;border-radius:16px;background:#FAF6F0;color:#231D19;text-align:left;transition:background-color .15s ease}
+  .promise-item.is-checked{background:#E8EEE5}
+  .promise-item:focus-visible{outline:3px solid #231D19;outline-offset:2px}
+  .promise-check{flex:0 0 24px;width:24px;height:24px;margin-top:2px;border:2px solid #433931;border-radius:7px;background:#FAF6F0;position:relative}
+  .promise-item.is-checked .promise-check{border-color:#2C3926;background:#2C3926}
+  .promise-item.is-checked .promise-check::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #FAF6F0;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+  .promise-text strong{display:block;font-size:1.0625rem;color:#231D19;line-height:1.4}
+  .promise-text span{display:block;margin-top:3px;font-size:.95rem;color:#433931;line-height:1.48;font-weight:500}
+  .promise-summary{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#EBE2D5;color:#3E342C;font-size:.95rem;line-height:1.5;font-weight:700}
 
-  /* 배우자·형제 공유 상자 */
-  .share-box{margin-top:1.25rem;padding:16px;border-radius:18px;background:var(--bg);border:1px solid var(--line)}
+  /* 음성 엽서 바로 체험 상자 & 배우자·형제 공유 상자 */
+  .voice-try-box{margin-top:1.25rem;padding:16px 18px;border-radius:18px;background:var(--card)}
+  .voice-try-box h3{margin:0 0 4px;font-family:'Noto Serif KR','NanumMyeongjo',Georgia,serif;font-size:1.1875rem}
+  .voice-try-box p{margin:0 0 8px;color:var(--sub);font-size:1.03125rem;line-height:1.55}
+  .share-box{margin-top:1rem;padding:16px 18px;border-radius:18px;background:var(--card)}
   .share-box h3{margin:0 0 4px;font-size:1.1875rem}
   .share-box p{margin:0 0 12px;color:var(--sub);font-size:1.03125rem;line-height:1.55}
-  .share-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:12px 16px;border:2px solid var(--btn);border-radius:999px;background:var(--card);color:var(--ink);font-size:1.125rem;font-weight:700;line-height:1.35;text-align:center}
-  .share-box .share-status{margin:12px 0 0;min-height:1.5em;color:var(--sub);font-size:1rem;font-weight:700;line-height:1.5;text-align:center}
+  .share-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:12px 16px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font-size:1.125rem;font-weight:700;line-height:1.35;text-align:center}
+  .share-box .share-status{margin:12px 0 0;min-height:1.5em;color:var(--wax-ink);font-size:1rem;font-weight:700;line-height:1.5;text-align:center}
   .share-box .share-status:empty{margin-top:0;min-height:0}
 
-  .preview{margin:1.5rem 0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;text-align:center}
-  .preview-label{display:inline-block;margin:0 0 10px;padding:3px 12px;border-radius:999px;background:var(--soft);color:var(--ink);font-size:.9375rem;font-weight:700;line-height:1.4}
-  .preview img{display:block;width:100%;max-width:19rem;height:auto;margin:0 auto;border-radius:14px;border:1px solid var(--line)}
+  .preview{margin:1.75rem 0;padding:18px;background:var(--soft);border:0;border-radius:20px;text-align:center}
+  .preview-label{display:inline-block;margin:0 0 10px;padding:4px 12px;border-radius:999px;background:var(--card);color:var(--wax-ink);font-size:.9375rem;font-weight:700;line-height:1.4}
+  .preview img{display:block;width:100%;max-width:19rem;height:auto;margin:0 auto;border-radius:14px;border:0}
   .preview figcaption{margin:.75rem 0 0;color:var(--sub);font-size:1.0625rem;line-height:1.5}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:.75rem 0}
+  .card{background:var(--card);border:0;border-radius:18px;padding:16px 18px;margin:.85rem 0}
   .card ol{margin-bottom:0}
-  .ask{background:var(--card);border:2px solid var(--btn);border-radius:16px;padding:14px 16px;margin:1rem 0;font-weight:700}
+  .ask{background:var(--soft);border:0;border-radius:18px;padding:16px 18px;margin:1.1rem 0;font-weight:700;color:var(--wax-ink)}
   .info{margin:.5rem 0;padding:0;list-style:none}
   .info li{margin:.75rem 0}
   .info b{display:block}
   .hero-promise,.hero-demo-hint{display:none}
-  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--sub);font-size:1.0625rem;line-height:1.6}
+  footer{margin-top:3rem;padding-top:1.1rem;border-top:2px solid var(--line);color:var(--sub);font-size:1.0625rem;line-height:1.6}
   @media (min-width:1024px){
-    .wrap{max-width:68rem;padding:12px 32px 56px}
-    .brand{font-size:1.125rem;padding:0 0 .5rem}
-    .hero-stage{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:36px;align-items:start;margin:14px 0 32px}
+    .wrap{max-width:68rem;padding:14px 32px 60px}
+    .brand{font-size:1.1875rem;padding:0 0 .6rem}
+    .hero-stage{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:36px;align-items:start;margin:18px 0 34px}
     .hero-copy{padding-top:10px}
-    .hero-copy h1{font-size:2.125rem;line-height:1.28;margin:0 0 .75rem}
+    .hero-copy h1{font-size:2.125rem;line-height:1.3;margin:0 0 .75rem}
     .hero-copy .tags{font-size:1.125rem;margin:0 0 .875rem}
-    .hero-copy .hero-lead{font-size:1.1875rem;line-height:1.58;margin:0 0 1.125rem}
-    .hero-promise{display:block;margin:0 0 1.25rem;padding:14px 16px;border-radius:16px;background:#EDF4EC;border:2px solid #1C4B24;color:#1C4B24}
+    .hero-copy .hero-lead{font-size:1.1875rem;line-height:1.6;margin:0 0 1.2rem}
+    .hero-promise{display:block;margin:0 0 1.25rem;padding:15px 18px;border-radius:18px;background:var(--olive-bg);border:0;color:var(--olive-ink)}
     .hero-promise-title{margin:0 0 4px;font-size:1.0625rem;font-weight:700;line-height:1.4}
-    .hero-promise-body{margin:0;font-size:.96875rem;line-height:1.5;color:#1C1917}
-    .hero-copy .btn{margin:0 0 .5rem}
+    .hero-promise-body{margin:0;font-size:.96875rem;line-height:1.5;color:var(--ink)}
+    .hero-copy .btn{margin:0 0 .55rem}
     .hero-copy .note{text-align:left}
     .hero-demo-hint{display:block;margin:1rem 0 0;color:var(--sub);font-size:1rem;font-weight:700;line-height:1.5}
-    .hero-stage .demo-section{margin:0;padding:12px 15px 15px;border-radius:22px}
-    .hero-stage .demo-eyebrow{padding:2px 10px;font-size:.875rem}
-    .hero-stage .demo-section h2{margin:.3rem 0 .2rem;font-size:1.09375rem;line-height:1.32}
-    .hero-stage .demo-lead{margin:0 0 .55rem;font-size:.9375rem;line-height:1.4}
-    .hero-stage .step-tabs{gap:6px;margin:0 0 .55rem}
+    .hero-stage .demo-section{margin:0;padding:14px 16px 18px;border-radius:22px}
+    .hero-stage .demo-eyebrow{padding:3px 10px;font-size:.875rem}
+    .hero-stage .demo-section h2{margin:.35rem 0 .2rem;font-size:1.125rem;line-height:1.34}
+    .hero-stage .demo-lead{margin:0 0 .6rem;font-size:.9375rem;line-height:1.42}
+    .hero-stage .step-tabs{gap:12px;margin:0 0 .6rem}
     .hero-stage .step-tab{min-height:48px;padding:6px 6px;font-size:.90625rem}
     .hero-stage .phone-frame{max-width:100%;padding:8px;border-radius:26px}
     .hero-stage .phone-speaker{margin:1px auto 5px}
-    .hero-stage .phone-screen{padding:10px 13px 12px;border-radius:20px;font-size:1rem;line-height:1.45}
+    .hero-stage .phone-screen{padding:11px 13px 14px;border-radius:20px;font-size:1rem;line-height:1.45}
     .hero-stage .phone-status{margin-bottom:5px;font-size:.8125rem}
-    .hero-stage .phone-appbar{padding-bottom:6px;margin-bottom:7px}
-    .hero-stage .screen-card{padding:10px 12px 10px;margin-bottom:8px}
+    .hero-stage .phone-appbar{padding-bottom:6px;margin-bottom:8px}
+    .hero-stage .screen-card{padding:11px 12px 11px;margin-bottom:8px}
     .hero-stage .badge-row{margin-bottom:4px}
-    .hero-stage .letter-quote{margin:2px 0 5px;font-size:1.125rem;line-height:1.35}
+    .hero-stage .letter-quote{margin:2px 0 5px;font-size:1.125rem;line-height:1.36}
     .hero-stage .letter-photo-frame{margin:5px 0 6px;padding:6px}
     .hero-stage .letter-photo-head{margin-bottom:4px}
     .hero-stage .letter-photo-viewport{max-height:10.5rem}
     .hero-stage .letter-photo-caption{margin:4px 0 0;font-size:.875rem;line-height:1.36}
     .hero-stage .screen-sub{font-size:.9375rem;line-height:1.42}
-    .hero-stage .phone-btn{min-height:48px;margin-top:7px;padding:9px 12px;font-size:1.0625rem;border-radius:14px}
+    .hero-stage .phone-btn{min-height:50px;margin-top:8px;padding:10px 12px;font-size:1.0625rem;border-radius:999px}
     .body-prose{max-width:44rem;margin:0 auto}
   }
-  @media (min-width:1024px) and (prefers-color-scheme:dark){
-    .hero-promise{background:#1D2E20;border-color:#7EC887;color:#DCF5DE}
-    .hero-promise-body{color:#F1ECE0}
-  }
   @media (max-width:520px){
-    .wrap{padding:6px 16px 44px}
-    .brand{font-size:1.0625rem;padding:0 0 .35rem}
-    h1{font-size:1.375rem;line-height:1.28;margin:.5rem 0 .2rem}
-    .tags{font-size:1rem;line-height:1.4;margin:0 0 .35rem}
-    .hero-lead{font-size:1rem;line-height:1.46;margin:0}
-    .btn{min-height:3.25rem;margin:.55rem 0 .25rem;padding:10px 16px;font-size:1.1875rem}
+    .wrap{padding:10px 16px 48px}
+    .brand{font-size:1.125rem;padding:0 0 .45rem}
+    h1{font-size:1.4375rem;line-height:1.32;margin:.6rem 0 .25rem}
+    .tags{font-size:1rem;line-height:1.4;margin:0 0 .4rem}
+    .hero-lead{font-size:1.1875rem;line-height:1.52;margin:0}
+    .btn{min-height:3.5rem;margin:.7rem 0 .3rem;padding:12px 18px;font-size:1.1875rem}
     .note{font-size:.9375rem;line-height:1.4}
-    .demo-section{margin:.625rem 0 1.4rem;padding:11px 12px 14px;border-radius:20px}
-    .demo-eyebrow{padding:2px 10px;font-size:.875rem}
-    .demo-section h2{margin:.3rem 0 .2rem;font-size:1.15625rem;line-height:1.32}
-    .demo-lead{margin:0 0 .5rem;font-size:.96875rem;line-height:1.42}
-    .step-tabs{gap:6px;margin:0 0 .55rem}
+    .demo-section{margin:.75rem 0 1.4rem;padding:14px 13px 16px;border-radius:20px}
+    .demo-eyebrow{padding:3px 10px;font-size:.875rem}
+    .demo-section h2{margin:.35rem 0 .2rem;font-size:1.1875rem;line-height:1.34}
+    .demo-lead{margin:0 0 .55rem;font-size:.96875rem;line-height:1.44}
+    .step-tabs{gap:12px;margin:0 0 .6rem}
     .step-tab{min-height:48px;padding:6px 4px;font-size:.90625rem}
     .phone-frame{padding:8px;border-radius:26px}
     .phone-speaker{margin:1px auto 6px}
@@ -209,6 +227,7 @@
     .letter-quote{margin:2px 0 6px;font-size:1.1875rem;line-height:1.35}
     .letter-photo-frame{margin:6px 0 8px;padding:6px}
     .letter-photo-head{margin-bottom:4px}
+    .book-spread-grid{grid-template-columns:1fr}
   }
   @media (prefers-reduced-motion:reduce){.step-tab,.phone-btn,.promise-item{transition:none}}
   @media (forced-colors:active){.btn,.ask,.share-btn,.step-tab,.phone-btn,.promise-item{border:2px solid ButtonText}}
@@ -228,15 +247,18 @@
 -->
 <a class="skip" href="#main-content">본문으로 바로 가기</a>
 <div class="wrap">
-<header class="brand">가화만사성</header>
+<header class="brand">
+  <span>가화만사성</span>
+  <span class="brand-folio">12가족 · 14일 비공개 모집</span>
+</header>
 <main id="main-content" tabindex="-1">
 
 <div class="hero-stage">
 <div class="hero-copy">
-<h1>부모님과 2주 동안 같이 써 볼 가족을 찾아요</h1>
-<p class="tags">안드로이드 폰 · 14일 · 12가족</p>
+<h1>부모님께 카카오톡 대신, 거실 탁자 위 큰 글씨 액자와 16쪽 한지 책자</h1>
+<p class="tags">안드로이드 폰 · 14일 · 12가족 비공개 모집</p>
 
-<p class="hero-lead">가족 편지와 옛날 사진 한 장으로 대화를 열어요. 광고·결제 유도 없는 부모님 큰 글씨 앱이에요.</p>
+<p class="hero-lead">아침마다 가족의 따뜻한 편지와 옛날 사진 한 장이 거실 액자에 조용히 열리고, 한 달 이야기는 16쪽 한지 책자로 남아요. 광고·결제 유도 없는 부모님 전용 큰 글씨 앱이에요.</p>
 
 <div class="hero-promise">
   <p class="hero-promise-title">부모님 화면 계속 <span class="nowrap">0원</span> · 광고·결제 <span class="nowrap">유도 0건</span></p>
@@ -245,18 +267,18 @@
 
 <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform">2주 테스트 신청하기 (1분)</a>
 <p class="note">Gmail·폰 종류만 받아요. 이름·전화번호는 받지 않아요.</p>
-<p class="hero-demo-hint">오른쪽 안드로이드 폰 화면을 눌러 3단계 흐름을 바로 확인해 보세요.</p>
+<p class="hero-demo-hint">오른쪽 안드로이드 폰 화면에서 거실 액자·야간 탁상 시계·16쪽 한지 책자를 바로 눌러 보세요.</p>
 </div>
 
 <section id="parent-demo" class="demo-section" aria-labelledby="demo-heading">
-  <span class="demo-eyebrow">자녀용 먼저 눌러 보기</span>
-  <h2 id="demo-heading">부모님 폰에 깔기 전에, 3단계로 직접 눌러 보세요</h2>
-  <p class="demo-lead">가입·설치 없이 부모님 큰 글씨 화면과 가족 답장 흐름을 바로 확인해 보세요.</p>
+  <span class="demo-eyebrow">자녀용 바로 눌러 보는 미리보기</span>
+  <h2 id="demo-heading">부모님 폰에 깔기 전에, 3가지 화면을 직접 눌러 보세요</h2>
+  <p class="demo-lead">가입·설치 없이 거실 한지 액자, 야간 탁상 시계, 16쪽 한지 책자 흐름을 바로 확인해 보세요.</p>
 
   <div class="step-tabs" role="tablist" aria-label="부모님 화면 3단계 체험">
-    <button type="button" class="step-tab is-active" id="tab-step-1" role="tab" aria-selected="true" aria-controls="panel-step-1" tabindex="0" data-step-tab="1">1. 첫 화면</button>
-    <button type="button" class="step-tab" id="tab-step-2" role="tab" aria-selected="false" aria-controls="panel-step-2" tabindex="-1" data-step-tab="2">2. 바로 답장</button>
-    <button type="button" class="step-tab" id="tab-step-3" role="tab" aria-selected="false" aria-controls="panel-step-3" tabindex="-1" data-step-tab="3">3. 무료 약속</button>
+    <button type="button" class="step-tab is-active" id="tab-step-1" role="tab" aria-selected="true" aria-controls="panel-step-1" tabindex="0" data-step-tab="1">1. 거실 액자</button>
+    <button type="button" class="step-tab" id="tab-step-2" role="tab" aria-selected="false" aria-controls="panel-step-2" tabindex="-1" data-step-tab="2">2. 야간 시계·답장</button>
+    <button type="button" class="step-tab" id="tab-step-3" role="tab" aria-selected="false" aria-controls="panel-step-3" tabindex="-1" data-step-tab="3">3. 16쪽 책자·약속</button>
   </div>
 
   <div class="phone-frame" aria-label="부모님 안드로이드 폰 화면 미리보기">
@@ -274,7 +296,7 @@
         <span class="phone-size-tag">부모님 큰 글씨</span>
       </div>
 
-      <!-- 1단계: 부모님 첫 화면 -->
+      <!-- 1단계: 부모님 거실 한지 액자 -->
       <div id="panel-step-1" class="screen-panel" role="tabpanel" aria-labelledby="tab-step-1" data-step-panel="1">
         <div class="screen-card">
           <div class="badge-row">
@@ -287,7 +309,7 @@
               <span class="letter-photo-tag">미리보기 예시 · AI 그림</span>
             </div>
             <div class="letter-photo-viewport">
-              <img src="../img/step1-nostalgia-day01.jpg" width="720" height="580" alt="마을 어귀 큰 느티나무와 돌평상이 놓인 옛 시골길 풍경(미리보기 예시 · AI 그림)">
+              <img src="../img/step1-nostalgia-day01.jpg" width="720" height="580" decoding="async" alt="마을 어귀 큰 느티나무와 돌평상이 놓인 옛 시골길 풍경(미리보기 예시 · AI 그림)">
             </div>
             <figcaption class="letter-photo-caption">오늘의 옛날 사진(AI가 만든 그림) 예시예요. 가족 편지 아래에서 크게 보실 수 있어요.</figcaption>
           </figure>
@@ -305,12 +327,18 @@
             <li>떠올려 보기 · 둘 중 고르기</li>
             <li>고른 답이 자녀 화면과 주간 앨범 카드로 전달</li>
           </ol>
-          <button type="button" class="phone-btn phone-btn-primary" data-go-step="2">2단계: 바로 답장 눌러 보기</button>
+          <button type="button" class="phone-btn phone-btn-primary" data-go-step="2">2단계: 야간 시계·답장 보기</button>
         </div>
       </div>
 
-      <!-- 2단계: 부모님 1탭 답장 → 자녀 알림 루프 + 정직한 출시 후 예정 구분 -->
+      <!-- 2단계: 야간 OLED 탁상 시계 + 1탭 답장 → 자녀 알림 루프 -->
       <div id="panel-step-2" class="screen-panel" role="tabpanel" aria-labelledby="tab-step-2" data-step-panel="2" hidden>
+        <div class="oled-clock-card" aria-label="어두운 밤 시계 예시">
+          <p class="oled-clock-meta">어두운 밤 시계 · 12월 29일 화요일</p>
+          <p class="oled-clock-time">22:15</p>
+          <p class="oled-clock-sub">밤에는 눈부심 없는 짙은 바탕과 따뜻한 호박빛 큰 시계로 조용히 쉬어요.</p>
+        </div>
+
         <div class="mode-switch" role="group" aria-label="테스트 포함 기능과 출시 후 예정 기능 전환">
           <button type="button" class="mode-btn is-active" aria-pressed="true" data-reply-mode="v1">이번 테스트 포함</button>
           <button type="button" class="mode-btn" aria-pressed="false" data-reply-mode="upcoming">출시 후 예정</button>
@@ -336,7 +364,7 @@
             <p id="child-toast-body" class="child-toast-body"></p>
           </div>
 
-          <button type="button" id="child-toast-next" class="phone-btn phone-btn-primary" data-go-step="3" hidden>3단계: 무료·신뢰 약속 확인하기</button>
+          <button type="button" id="child-toast-next" class="phone-btn phone-btn-primary" data-go-step="3" hidden>3단계: 16쪽 책자·약속 확인하기</button>
         </div>
 
         <div id="reply-pane-upcoming" class="reply-pane" hidden>
@@ -344,26 +372,50 @@
             <div class="badge-row">
               <span class="badge-upcoming">출시 후 업데이트 예정</span>
             </div>
-            <p class="screen-sub">현재 2주 비공개 테스트(v1)에는 포함되지 않았으며, 테스트 의견을 받아 출시 뒤 순차로 열 예정이에요.</p>
+            <p class="screen-sub">현재 첫 2주 비공개 테스트에는 포함되지 않았으며, 테스트 의견을 받아 출시 뒤 순차로 열 예정이에요.</p>
             <ul class="course-list">
               <li><b>한 번 눌러 짧은 음성 답장</b> — 자판 없이 목소리로 답하기 (출시 후 예정)</li>
-              <li><b>가족 사진 편지 · 월간 PDF 가족 앨범</b> — 자녀 전용 보관함 확장 (출시 후 예정)</li>
+              <li><b>가족 사진 편지 · 16쪽 한지 사진책</b> — 자녀 전용 보관함 확장 (출시 후 예정)</li>
             </ul>
             <p class="screen-sub">이번 2주 테스트에서는 큰 글씨 가족 편지·떠올려 보기/둘 중 고르기·주간 앨범 카드를 먼저 써 보실 수 있어요.</p>
           </div>
           <button type="button" class="phone-btn phone-btn-secondary" data-reply-mode="v1">이번 테스트 기능 눌러 보기</button>
-          <button type="button" class="phone-btn phone-btn-primary" data-go-step="3">3단계: 무료·신뢰 약속 확인하기</button>
+          <button type="button" class="phone-btn phone-btn-primary" data-go-step="3">3단계: 16쪽 책자·약속 확인하기</button>
         </div>
       </div>
 
-      <!-- 3단계: 부모님 화면 계속 무료 약속 & 가족 신뢰 확인 -->
+      <!-- 3단계: 16쪽 한지 책자 음성 QR 펼침면 + 부모님 화면 0원 약속 -->
       <div id="panel-step-3" class="screen-panel" role="tabpanel" aria-labelledby="tab-step-3" data-step-panel="3" hidden>
+        <div class="book-spread-card">
+          <div class="badge-row">
+            <span class="badge-upcoming">16쪽 한지 사진책 펼침면 예시</span>
+          </div>
+          <div class="book-spread-grid">
+            <div class="book-page-box">
+              <p class="book-page-folio">3쪽 · 큰딸 수진</p>
+              <p class="book-page-story">서촌 돌담길, 어머니와 나란히 걸은 오후</p>
+            </div>
+            <div class="book-page-box">
+              <p class="book-page-folio">음성 QR 엽서</p>
+              <div class="book-qr-row">
+                <svg class="book-qr-svg" viewBox="0 0 24 24" fill="none" stroke="#231D19" stroke-width="1.8" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                  <path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z"></path>
+                </svg>
+                <p class="book-qr-caption">카메라로 비추면 큰 글씨 자막과 0.85x 또렷 듣기가 바로 열려요</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="promise-banner">부모님 화면 계속 <span class="nowrap">0원</span> · 광고·결제 <span class="nowrap">유도 0건</span></div>
 
         <button type="button" class="promise-item is-checked" aria-pressed="true" data-promise-key="noAdsPaywall">
           <span class="promise-check" aria-hidden="true"></span>
           <span class="promise-text">
-            <strong>부모님 화면은 광고·구독 팝업·결제 버튼이 0%예요</strong>
+            <strong>부모님 화면은 광고·유료 팝업·결제 버튼이 0%예요</strong>
             <span>부모님 폰에서는 어떤 결제 유도나 배너 광고도 나오지 않아요. 실수로 결제하실 걱정이 없어요.</span>
           </span>
         </button>
@@ -371,8 +423,8 @@
         <button type="button" class="promise-item" aria-pressed="false" data-promise-key="familyVault">
           <span class="promise-check" aria-hidden="true"></span>
           <span class="promise-text">
-            <strong>자녀 전용 가족 보관함·월간 PDF 앨범 (추후 선택)</strong>
-            <span>부모님은 기본 이용 무료예요. 출시 뒤 자녀 1명이 구독하면 구독 유지 기간 동안 부모님·형제 모두 추가 비용 없이 장기 보관함과 월간 가족 소식지를 함께 쓸 수 있어요.</span>
+            <strong>자녀 전용 가족 보관함·16쪽 한지 책자 (추후 선택)</strong>
+            <span>부모님은 기본 이용 무료예요. 출시 뒤 자녀가 원할 때만 가족 장기 보관함과 16쪽 한지 소식지를 선택해 부모님·형제와 함께 쓸 수 있어요.</span>
           </span>
         </button>
 
@@ -391,6 +443,12 @@
     </div>
   </div>
 
+  <div class="voice-try-box">
+    <h3>16쪽 한지 책자 속 음성 엽서를 지금 들어 보세요</h3>
+    <p>종이 책자 QR을 휴대폰 카메라로 스캔했을 때 친척과 가족이 처음 보게 되는 큰 글씨 음성 엽서 화면이에요.</p>
+    <a class="touch-link" href="../v/?id=ginkgo2612a">16쪽 한지 책자 음성 엽서 바로 열어 보기</a>
+  </div>
+
   <div class="share-box">
     <h3>배우자·형제와 먼저 상의해 보세요</h3>
     <p>부모님 폰에 깔아드리기 전에 가족에게 이 체험 페이지를 보내 함께 눌러 보고 결정하실 수 있어요.</p>
@@ -406,11 +464,11 @@
 <div class="body-prose">
 <figure class="preview">
   <p class="preview-label">안드로이드 앱 화면 구성 미리보기</p>
-  <img src="../img/parent-preview.png" width="600" height="1066" alt="가화만사성 부모님 전용 큰 글씨 한지 홈 화면 구성 미리보기 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
+  <img src="../img/parent-preview.png" width="600" height="1066" decoding="async" alt="가화만사성 부모님 전용 큰 글씨 한지 홈 화면 구성 미리보기 — 오늘의 가족 편지, 크게 듣기, 오늘 코스 4단계">
   <figcaption>안드로이드 앱 화면 구성 미리보기 — 큰 글씨와 넓은 버튼으로 한 화면에 행동 하나만 담았어요.</figcaption>
 </figure>
 
-<p>개인 개발자가 만들고 있어요. Play 스토어에 내기 전에 실제 가족이 2주 동안 써 보고 불편한 점을 알려 주시면, 고쳐서 내려고 해요.</p>
+<p>개인 개발자가 만들고 있어요. Play 스토어에 내기 전에 실제 가족이 2주 동안 써 보고 불편한 점을 알려 주시면, 중간 패치로 고쳐서 정갈하게 내려고 해요.</p>
 
 <h2>이런 건 없어요</h2>
 <ul>
@@ -419,6 +477,15 @@
 <li>가족 사진을 올리지 않아요. 앱의 옛날 사진은 AI가 만든 그림이고, 실제 장소가 아니에요.</li>
 <li>부모님이 고른 답과 날짜는 연결된 가족에게만 보여요. 부모님이 "안 보여 줄게요"를 누르면 가족에게 답이 보이지 않아요.</li>
 </ul>
+
+<h2>2주 비공개 테스트 3단계 참여 흐름</h2>
+<div class="card">
+<ol>
+<li><b>신청 (1분)</b> — 신청서에 Gmail 주소와 폰 종류만 적어요. 부모님도 함께하시면 먼저 말씀드리고 부모님 폰의 Gmail도 적어 주세요.</li>
+<li><b>숨은 참조 안내 메일 수령</b> — 참여자 주소가 서로 보이지 않도록 숨은 참조(BCC)로 Play 비공개 테스트 참여 링크를 보내 드려요. 메일 속 링크를 열고 [테스터 되기]를 누른 뒤 설치해요.</li>
+<li><b>14일 실기기 체험과 중간 패치</b> — 7일 차와 14일 차 짧은 설문으로 불편한 점을 알려 주시면, 테스트 도중 바로 고쳐 반영하고 결과도 투명하게 공유해요.</li>
+</ol>
+</div>
 
 <h2>2주 동안 하는 일</h2>
 <div class="card">
@@ -437,7 +504,6 @@
 <li>고른 뒤에는 "오늘은 여기까지 할게요"를 눌러 언제든 멈출 수 있어요.</li>
 </ol>
 </div>
-<p>7일 차와 14일 차에 짧은 설문을 보내 드려요.</p>
 <p class="ask">14일 동안 테스트를 그만두지 말고, 앱도 지우지 말아 주세요. 12명 이상이 14일 동안 이어서 참여해야 Play 스토어에 낼 수 있어요.</p>
 
 <h2>필요한 것</h2>
@@ -450,7 +516,7 @@
 <h2>신청 방법</h2>
 <ol>
 <li><b>신청서에 Gmail 주소를 적어요.</b> 부모님도 함께하시면, 부모님께 먼저 말씀드리고 부모님 폰의 Gmail도 적어 주세요.</li>
-<li><b>안내 메일이 오면, 메일 속 링크를 폰에서 열고 [테스터 되기]를 눌러요.</b> 폰의 Play 스토어 계정이 신청서에 적은 Gmail과 같아야 해요.</li>
+<li><b>숨은 참조 안내 메일이 오면, 메일 속 링크를 폰에서 열고 [테스터 되기]를 눌러요.</b> 폰의 Play 스토어 계정이 신청서에 적은 Gmail과 같아야 해요.</li>
 <li><b>Play 스토어에서 [설치]를 눌러요.</b> 부모님 폰은 자녀가 옆에서 도와드려도 돼요.</li>
 </ol>
 <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSetCkSafzgp_HtjF06vMqw8mZCB59b3EVWRg_ra4R6qnKVLJQ/viewform">2주 테스트 신청하기 (1분)</a>
@@ -466,8 +532,8 @@
 </ul>
 <p>앱이 다루는 정보는 <a class="touch-link" href="../">개인정보처리방침</a>에 있어요.</p>
 
-<h2>감사의 뜻</h2>
-<p>없음(받은 의견과 고친 점을 페이지에 적음)</p>
+<h2>감사의 뜻과 정직한 약속</h2>
+<p>돈이나 선물은 따로 드리지 않아요. 받은 의견과 고친 점을 이 페이지에 투명하게 적어 둘게요.</p>
 <p>리뷰나 별점은 부탁드리지 않아요. 의견은 설문으로만 받아요.</p>
 
 <h2>받은 의견은</h2>

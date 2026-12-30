@@ -3,26 +3,49 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#FAF7F2" />
-  <title>가화만사성 · 수진이가 보낸 가족 엽서</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; base-uri 'none'; form-action 'none'" />
+  <link rel="icon" href="data:," />
+  <meta name="theme-color" content="#F5EFE6" />
+  <title>가화만사성 · 가족 음성 엽서</title>
   <style>
     :root {
-      --paper: #FAF7F2;
-      --paper-soft: #F3ECE2;
-      --card: #FFFDF9;
-      --border: #E5DDD0;
-      --border-strong: #C5B7A6;
-      --ink-primary: #2B1E14;
-      --ink-walnut: #3D2614;
-      --ink-muted: #483728;
-      --pine: #1F4A32;
-      --pine-pressed: #173826;
-      --sage: #EBF2EC;
-      --sage-border: #BFD3C3;
-      --on-dark: #FAF7F2;
-      --subtitle-bg: #24201B;
+      --hanji: #F5EFE6;
+      --pressed: #EBE2D5;
+      --cream: #FAF6F0;
+      --ink: #231D19;
+      --meta: #433931;
+      --meta-soft: #3E342C;
+      --wax-cta: #762A18;
+      --wax-cta-pressed: #5E2012;
+      --wax-ink: #682312;
+      --on-cta: #FAF6F0;
+      --olive: #56614E;
+      --track: #D9CEBD;
+      --record-soft: #F5EAE4;
+      --focus: #231D19;
       --serif: "Noto Serif KR", "NanumMyeongjo", "AppleMyungjo", "Batang", Georgia, serif;
       --sans: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --hanji: #0A0604;
+        --pressed: #18100B;
+        --cream: #140D09;
+        --ink: #F0D5C2;
+        --meta: #E6AD8E;
+        --meta-soft: #E6AD8E;
+        --wax-cta: #E89872;
+        --wax-cta-pressed: #F0A682;
+        --wax-ink: #F5B896;
+        --on-cta: #1B0F0A;
+        --olive: #8F9E84;
+        --track: #38261D;
+        --record-soft: #26170F;
+        --focus: #F5B896;
+      }
     }
 
     * {
@@ -32,23 +55,62 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    html, body {
-      background: var(--paper);
-      color: var(--ink-primary);
-      font-family: var(--sans);
-      font-size: 20px;
-      line-height: 1.5;
-      word-break: keep-all;
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
       overflow-x: hidden;
     }
 
+    body {
+      background: var(--hanji);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 1.25rem;
+      line-height: 1.6;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      overflow-x: hidden;
+    }
+
+    .skip {
+      position: absolute;
+      left: -9999px;
+      top: auto;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+
+    .skip:focus,
+    .skip:focus-visible {
+      position: fixed;
+      left: 12px;
+      top: 12px;
+      width: auto;
+      height: auto;
+      max-width: calc(100vw - 24px);
+      overflow: visible;
+      z-index: 100;
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: var(--wax-cta);
+      color: var(--on-cta);
+      font-weight: 700;
+      text-decoration: none;
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
     .page {
-      max-width: 440px;
+      max-width: 32rem;
       margin: 0 auto;
-      padding: 20px 20px 36px;
+      padding: 24px 20px 44px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 22px;
     }
 
     .topbar {
@@ -56,60 +118,102 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
       gap: 10px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      color: var(--olive);
+      flex-shrink: 0;
     }
 
     .brand {
       font-family: var(--serif);
-      font-size: 22px;
+      font-size: 1.375rem;
       line-height: 1.35;
       font-weight: 700;
-      color: var(--ink-walnut);
+      color: var(--ink);
       letter-spacing: -0.02em;
     }
 
     .sender-tag {
-      font-size: 20px;
+      font-size: 1.25rem;
       line-height: 1.3;
       font-weight: 700;
-      color: var(--pine);
-      background: var(--sage);
-      border: 1.5px solid var(--sage-border);
-      border-radius: 12px;
-      padding: 8px 14px;
+      color: var(--wax-ink);
+      background: var(--pressed);
+      border-radius: 999px;
+      padding: 8px 16px;
+    }
+
+    .folio-rule {
+      height: 2px;
+      width: 100%;
+      background: var(--track);
+      border-radius: 2px;
+    }
+
+    .fallback-notice {
+      background: var(--record-soft);
+      color: var(--wax-ink);
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 1.25rem;
+      line-height: 1.5;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .fallback-notice[hidden] {
+      display: none;
     }
 
     .headline {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 6px;
+    }
+
+    .issue-folio {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 600;
+      color: var(--wax-ink);
     }
 
     .headline h1 {
       font-family: var(--serif);
-      font-size: 24px;
-      line-height: 1.4;
+      font-size: 1.625rem;
+      line-height: 1.38;
       font-weight: 700;
-      color: var(--ink-primary);
+      color: var(--ink);
       letter-spacing: -0.02em;
     }
 
     .date-line {
-      font-size: 20px;
-      line-height: 1.4;
-      color: var(--ink-muted);
+      font-size: 1.25rem;
+      line-height: 1.45;
+      color: var(--meta);
     }
 
-    /* 사진 위 텍스트·배지 오버레이 0건 */
+    /* 사진 위 텍스트·배지 오버레이 0건 · 무테두리 한지 매트 */
     .photo-frame {
       width: 100%;
       aspect-ratio: 4 / 3;
-      border-radius: 16px;
+      border-radius: 14px;
       overflow: hidden;
-      border: 1.5px solid var(--border);
-      background: var(--paper-soft);
+      border: 0;
+      background: var(--pressed);
+      box-shadow: 0 10px 28px -12px rgba(35, 29, 25, 0.24);
+      margin-top: 18px;
     }
 
     .photo-frame img {
@@ -119,66 +223,101 @@
       object-fit: cover;
     }
 
-    .subtitle-card {
-      background: var(--subtitle-bg);
-      color: var(--on-dark);
-      border-radius: 16px;
-      padding: 18px;
+    .photo-caption {
+      font-family: var(--serif);
+      font-size: 1.3125rem;
+      line-height: 1.5;
+      color: var(--meta);
+      padding: 0 2px;
+      margin-top: 12px;
+    }
+
+    .player-sheet {
+      background: var(--pressed);
+      border-radius: 18px;
+      padding: 22px 20px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 16px;
+      margin-top: 22px;
+    }
+
+    .player-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     .subtitle-label {
-      font-size: 20px;
-      line-height: 1.35;
-      font-weight: 600;
-      color: #E5DDD0;
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 700;
+      color: var(--meta-soft);
     }
 
-    .subtitle-text {
-      font-family: var(--serif);
-      font-size: 23px;
-      line-height: 1.5;
-      font-weight: 600;
-      color: var(--on-dark);
-      letter-spacing: -0.01em;
+    .time-readout {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 700;
+      color: var(--wax-ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--track);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--wax-cta);
+      border-radius: 999px;
+      transition: width 0.2s linear;
     }
 
     .wave {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 40px;
+      height: 36px;
       gap: 4px;
-      padding: 4px 2px;
+      padding: 2px 2px;
     }
 
     .wave span {
       flex: 1;
-      max-width: 6px;
+      max-width: 5px;
       border-radius: 3px;
-      background: #8EB29B;
-      transition: transform 0.2s ease, background-color 0.2s ease;
+      background: var(--olive);
+      opacity: 0.72;
+      transition: transform 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
     }
 
     .wave.playing span {
-      background: var(--on-dark);
+      background: var(--wax-cta);
+      opacity: 1;
     }
 
     .controls {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
 
-    button, .connect-link {
+    button,
+    .connect-link,
+    .join-link {
       appearance: none;
       width: 100%;
-      border-radius: 14px;
       font-family: var(--sans);
-      font-size: 21px;
-      line-height: 1.3;
+      font-size: 1.3125rem;
+      line-height: 1.35;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
@@ -186,60 +325,140 @@
       justify-content: center;
       gap: 10px;
       text-decoration: none;
-      padding: 12px 18px;
+      padding: 14px 20px;
+      border: 0;
+      transition: background-color 0.16s ease, transform 0.16s ease;
+    }
+
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
     }
 
     .btn-listen {
-      min-height: 62px;
-      background: var(--pine);
-      color: var(--on-dark);
-      border: 2px solid var(--pine);
+      min-height: 60px;
+      border-radius: 999px;
+      background: var(--wax-cta);
+      color: var(--on-cta);
+      box-shadow: 0 2px 5px rgba(118, 42, 24, 0.20), 0 14px 28px -8px rgba(118, 42, 24, 0.28);
     }
 
     .btn-listen:active {
-      background: var(--pine-pressed);
+      background: var(--wax-cta-pressed);
     }
 
     .btn-slow {
-      min-height: 58px;
-      background: var(--card);
-      color: var(--pine);
-      border: 2px solid var(--pine);
+      min-height: 56px;
+      border-radius: 999px;
+      background: var(--cream);
+      color: var(--wax-ink);
     }
 
     .btn-slow[aria-pressed="true"] {
-      background: var(--sage);
+      background: var(--record-soft);
+      color: var(--wax-ink);
     }
 
-    .connect-card {
-      background: var(--card);
-      border: 1.5px solid var(--border);
+    .btn-transcript {
+      min-height: 56px;
       border-radius: 16px;
-      padding: 18px;
+      background: var(--cream);
+      color: var(--ink);
+    }
+
+    .transcript-panel {
+      background: var(--cream);
+      border-radius: 16px;
+      padding: 20px 18px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
+    }
+
+    .transcript-panel[hidden] {
+      display: none;
+    }
+
+    .transcript-rule {
+      width: 36px;
+      height: 2px;
+      background: var(--olive);
+      border-radius: 2px;
+    }
+
+    .subtitle-text {
+      font-family: var(--serif);
+      font-size: 1.4375rem;
+      line-height: 1.6;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .family-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-top: 6px;
+      margin-top: 22px;
+    }
+
+    .btn-share {
+      min-height: 56px;
+      border-radius: 999px;
+      background: var(--pressed);
+      color: var(--ink);
+    }
+
+    .share-status {
+      font-size: 1.25rem;
+      line-height: 1.45;
+      color: var(--wax-ink);
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .share-status:empty {
+      display: none;
+    }
+
+    .editorial-bridge {
+      background: var(--pressed);
+      border-radius: 18px;
+      padding: 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 22px;
     }
 
     .connect-desc {
-      font-size: 20px;
-      line-height: 1.5;
-      color: var(--ink-primary);
+      font-size: 1.25rem;
+      line-height: 1.55;
+      color: var(--meta-soft);
     }
 
     .connect-link {
-      min-height: 58px;
-      background: var(--sage);
-      color: var(--pine);
-      border: 2px solid var(--pine);
+      min-height: 56px;
+      border-radius: 999px;
+      background: var(--cream);
+      color: var(--ink);
+    }
+
+    .join-link {
+      min-height: 56px;
+      border-radius: 999px;
+      background: var(--record-soft);
+      color: var(--wax-ink);
     }
 
     .promise-note {
-      font-size: 20px;
-      line-height: 1.45;
-      color: var(--ink-muted);
+      font-size: 1.25rem;
+      line-height: 1.5;
+      color: var(--meta);
       text-align: center;
-      padding-top: 4px;
+      padding-top: 6px;
     }
 
     .icon {
@@ -247,202 +466,149 @@
       height: 24px;
       flex-shrink: 0;
     }
+
+    main:focus {
+      outline: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .progress-fill,
+      .wave span,
+      button,
+      .connect-link,
+      .join-link {
+        transition: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .btn-listen,
+      .btn-slow,
+      .btn-transcript,
+      .btn-share,
+      .connect-link,
+      .join-link {
+        border: 2px solid ButtonText;
+      }
+    }
   </style>
 </head>
 <body>
-  <main class="page">
+  <!-- 12월호 가족 엽서 로컬 사진 자산: img/photo-seochon-film.jpg, img/ginkgo-park.jpg 등 7종(외부 CDN 0건) -->
+  <a class="skip" href="#main-content">본문으로 바로 가기</a>
+  <div class="page">
     <header class="topbar">
-      <div class="brand">가화만사성</div>
-      <div class="sender-tag" id="sender-tag">큰딸 수진</div>
+      <div class="brand-group">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20c0-6 4-11 8-14-5 1-9 4-10 9" />
+          <path d="M12 20c0-5-3-9-7-11 4 0 7 3 7 7" />
+          <path d="M12 20v-7" />
+        </svg>
+        <div class="brand">가화만사성</div>
+      </div>
+      <div class="sender-tag" id="sender-tag">막내 지은</div>
     </header>
 
-    <section class="headline">
-      <h1 id="postcard-heading">수진이가 사진과 목소리를 보냈어요</h1>
-      <p class="date-line" id="postcard-date">11월 16일 일요일 · 오전 9시</p>
-    </section>
+    <div class="folio-rule" aria-hidden="true"></div>
 
-    <figure class="photo-frame">
-      <img id="postcard-photo" src="img/ginkgo-park.jpg" alt="가을 은행나무 공원에서 조부모와 손자가 함께 걷는 가족 사진" />
-    </figure>
+    <main id="main-content" tabindex="-1">
+      <p class="fallback-notice" id="fallback-notice" role="status" aria-live="polite" hidden></p>
 
-    <section class="subtitle-card" aria-live="polite">
-      <div class="subtitle-label" id="audio-status">큰글씨 자막과 함께 듣기</div>
-      <p class="subtitle-text" id="voice-subtitle">
-        엄마, 주말에 공원 다녀왔어요. 서준이가 노란 은행잎을 주워서 할머니 드린다고 주머니에 넣었어요.
-      </p>
-      <div class="wave" id="wave-bars" aria-hidden="true">
-        <span style="height:14px"></span><span style="height:26px"></span><span style="height:34px"></span>
-        <span style="height:20px"></span><span style="height:38px"></span><span style="height:28px"></span>
-        <span style="height:18px"></span><span style="height:40px"></span><span style="height:30px"></span>
-        <span style="height:22px"></span><span style="height:36px"></span><span style="height:24px"></span>
-        <span style="height:16px"></span><span style="height:32px"></span><span style="height:26px"></span>
-        <span style="height:20px"></span>
-      </div>
-    </section>
+      <section class="headline">
+        <p class="issue-folio" id="issue-folio">2026년 12월호 · 3쪽</p>
+        <h1 id="postcard-heading">지은이가 서촌 사진과 목소리를 보냈어요</h1>
+        <p class="date-line" id="postcard-date">12월 2일 수요일</p>
+      </section>
 
-    <audio id="voice-audio" preload="none"></audio>
+      <figure class="photo-frame">
+        <img id="postcard-photo" src="img/photo-seochon-film.jpg" width="864" height="1152" decoding="async" alt="서촌 한옥 돌담길을 어머니와 딸이 팔짱을 끼고 나란히 걷는 가족 사진" />
+      </figure>
+      <p class="photo-caption" id="postcard-caption">서촌 돌담길, 어머니와 나란히 걸은 오후</p>
 
-    <section class="controls">
-      <button type="button" class="btn-listen" id="listen-btn" aria-pressed="false">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
-          <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
-          <path d="M18.8 5.8a9 9 0 0 1 0 12.4"></path>
-        </svg>
-        <span id="listen-label">목소리 듣기 (0:18)</span>
-      </button>
+      <section class="player-sheet" aria-label="가족 목소리 재생기">
+        <div class="player-header">
+          <div class="subtitle-label" id="audio-status" aria-live="polite">큰글씨 자막과 함께 듣기</div>
+          <div class="time-readout" id="time-readout">0:00 / 0:18</div>
+        </div>
 
-      <button type="button" class="btn-slow" id="slow-btn" aria-pressed="true">
-        <span id="slow-label">0.85x 또렷 듣기 켜짐</span>
-      </button>
-    </section>
+        <div class="progress-track" role="progressbar" id="audio-progress" aria-label="목소리 재생 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
 
-    <section class="connect-card">
-      <p class="connect-desc">
-        가족이 사진을 올릴 때마다 엄마 거실 액자에 자동으로 켜집니다.
-      </p>
-      <a class="connect-link" id="connect-btn" href="/c#">
-        우리 집 액자 열기
-      </a>
-    </section>
+        <div class="wave" id="wave-bars" aria-hidden="true">
+          <span style="height:12px"></span><span style="height:24px"></span><span style="height:32px"></span>
+          <span style="height:18px"></span><span style="height:34px"></span><span style="height:26px"></span>
+          <span style="height:16px"></span><span style="height:36px"></span><span style="height:28px"></span>
+          <span style="height:20px"></span><span style="height:34px"></span><span style="height:22px"></span>
+          <span style="height:14px"></span><span style="height:30px"></span><span style="height:24px"></span>
+          <span style="height:18px"></span>
+        </div>
 
-    <p class="promise-note">
-      남긴 목소리는 우리 가족만 오래 보관해요
-    </p>
-  </main>
+        <audio id="voice-audio" preload="none" src="audio/demo-voice-greeting.m4a"></audio>
 
-  <script>
-    (function () {
-      var listenBtn = document.getElementById('listen-btn');
-      var listenLabel = document.getElementById('listen-label');
-      var slowBtn = document.getElementById('slow-btn');
-      var slowLabel = document.getElementById('slow-label');
-      var statusEl = document.getElementById('audio-status');
-      var waveEl = document.getElementById('wave-bars');
-      var connectBtn = document.getElementById('connect-btn');
-      var voiceAudio = document.getElementById('voice-audio');
-      var senderTag = document.getElementById('sender-tag');
-      var headingEl = document.getElementById('postcard-heading');
+        <div class="controls">
+          <button type="button" class="btn-listen" id="listen-btn" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+              <path d="M18.8 5.8a9 9 0 0 1 0 12.4"></path>
+            </svg>
+            <span id="listen-label">목소리 듣기 (0:18)</span>
+          </button>
 
-      var params = new URLSearchParams(window.location.search || '');
-      var hashToken = (window.location.hash || '').replace(/^#/, '').trim();
-      var pathParts = (window.location.pathname || '').split('/').filter(Boolean);
-      var pathToken = pathParts.length > 1 && pathParts[0] === 'v' ? pathParts[1] : '';
-      var inviteCode = (params.get('code') || params.get('token') || hashToken || pathToken || '').replace(/[^0-9A-Za-z_-]/g, '');
-      var audioUrl = params.get('audio') || '';
-      var senderParam = (params.get('sender') || '').trim();
-      var roleParam = (params.get('role') || '').trim();
+          <button type="button" class="btn-slow" id="slow-btn" aria-pressed="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 7v5l3 2"></path>
+            </svg>
+            <span id="slow-label">0.85x 또렷 듣기 켜짐</span>
+          </button>
 
-      if (senderParam) {
-        senderTag.textContent = roleParam ? (roleParam + ' ' + senderParam) : senderParam;
-        headingEl.textContent = senderParam + '이 보낸 사진과 목소리예요';
-      }
+          <button type="button" class="btn-transcript" id="transcript-btn" aria-expanded="true" aria-controls="voice-subtitle-panel">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16"></path>
+              <path d="M4 12h16"></path>
+              <path d="M4 18h10"></path>
+            </svg>
+            <span id="transcript-btn-label">큰글씨 자막 접기</span>
+          </button>
+        </div>
 
-      connectBtn.setAttribute('href', inviteCode ? ('/c#' + encodeURIComponent(inviteCode)) : '/c#');
+        <div class="transcript-panel" id="voice-subtitle-panel">
+          <div class="transcript-rule" aria-hidden="true"></div>
+          <p class="subtitle-text" id="voice-subtitle">
+            엄마, 서촌 돌담길 걸으며 찍은 사진이에요. 그날 햇살이 참 포근해서 오래 기억에 남아요.
+          </p>
+        </div>
+      </section>
 
-      if (audioUrl && (/^(\/|img\/|audio\/)/.test(audioUrl) || /^https?:\/\//i.test(audioUrl))) {
-        voiceAudio.setAttribute('src', audioUrl);
-      }
+      <section class="family-actions" aria-label="가족과 나누기">
+        <button type="button" class="btn-share" id="share-postcard-btn">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="M7 8l5-5 5 5"></path>
+            <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"></path>
+          </svg>
+          <span>이 목소리 엽서 가족에게 나누기</span>
+        </button>
+        <p class="share-status" id="share-status" role="status" aria-live="polite"></p>
+      </section>
 
-      var slowMode = true;
-      var playing = false;
-      var audioCtx = null;
-      var stopTimer = null;
+      <section class="editorial-bridge" aria-label="우리 집 액자와 한지 책자">
+        <p class="connect-desc">
+          가족이 사진과 목소리를 보낼 때마다 부모님 거실 액자에 큰 글씨로 조용히 열리고, 한 달 이야기는 16쪽 한지 사진책으로 남아요.
+        </p>
+        <a class="connect-link" id="connect-btn" href="/c#">우리 집 액자 열기</a>
+        <a class="join-link" href="/join/">우리 집도 16쪽 한지 사진책 만들기</a>
+      </section>
+    </main>
 
-      function stopAudio() {
-        playing = false;
-        if (stopTimer) {
-          clearTimeout(stopTimer);
-          stopTimer = null;
-        }
-        try {
-          voiceAudio.pause();
-          voiceAudio.currentTime = 0;
-        } catch (e) {}
-        if (audioCtx && audioCtx.state !== 'closed') {
-          try { audioCtx.close(); } catch (e) {}
-          audioCtx = null;
-        }
-        listenBtn.setAttribute('aria-pressed', 'false');
-        listenLabel.textContent = '목소리 듣기 (0:18)';
-        statusEl.textContent = slowMode ? '큰글씨 자막과 함께 듣기 · 0.85x' : '큰글씨 자막과 함께 듣기';
-        waveEl.classList.remove('playing');
-      }
+    <footer>
+      <p class="promise-note">남긴 목소리는 우리 가족만 오래 보관해요</p>
+    </footer>
+  </div>
 
-      function playWarmFallbackTone() {
-        var AudioCtor = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtor) {
-          return;
-        }
-        try {
-          audioCtx = new AudioCtor();
-          var clarityFilter = audioCtx.createBiquadFilter();
-          clarityFilter.type = 'peaking';
-          clarityFilter.frequency.value = 3000;
-          clarityFilter.Q.value = 1.1;
-          clarityFilter.gain.value = slowMode ? 4 : 0;
-          clarityFilter.connect(audioCtx.destination);
-          var notes = [293.66, 329.63, 392.0, 329.63, 293.66];
-          var step = slowMode ? 0.55 : 0.44;
-          var now = audioCtx.currentTime;
-          notes.forEach(function (freq, idx) {
-            var osc = audioCtx.createOscillator();
-            var gain = audioCtx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + idx * step);
-            gain.gain.setValueAtTime(0.001, now + idx * step);
-            gain.gain.exponentialRampToValueAtTime(0.08, now + idx * step + 0.08);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + (idx + 1) * step - 0.04);
-            osc.connect(gain);
-            gain.connect(clarityFilter);
-            osc.start(now + idx * step);
-            osc.stop(now + (idx + 1) * step);
-          });
-        } catch (e) {
-          // 오디오 자동재생 제한 시 자막 모드로 유지
-        }
-      }
-
-      voiceAudio.addEventListener('ended', stopAudio);
-
-      listenBtn.addEventListener('click', function () {
-        if (playing) {
-          stopAudio();
-          return;
-        }
-        playing = true;
-        listenBtn.setAttribute('aria-pressed', 'true');
-        listenLabel.textContent = '잠시 멈추기';
-        statusEl.textContent = slowMode ? '0.85x 또렷 듣기 재생 중' : '보통 속도로 재생 중';
-        waveEl.classList.add('playing');
-
-        if (voiceAudio.getAttribute('src')) {
-          try {
-            voiceAudio.playbackRate = slowMode ? 0.85 : 1.0;
-            var playPromise = voiceAudio.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-              playPromise.catch(function () {
-                playWarmFallbackTone();
-                stopTimer = setTimeout(stopAudio, slowMode ? 3200 : 2500);
-              });
-            }
-            return;
-          } catch (e) {
-            // 폴백 재생으로 전환
-          }
-        }
-        playWarmFallbackTone();
-        stopTimer = setTimeout(stopAudio, slowMode ? 3200 : 2500);
-      });
-
-      slowBtn.addEventListener('click', function () {
-        slowMode = !slowMode;
-        voiceAudio.playbackRate = slowMode ? 0.85 : 1.0;
-        slowBtn.setAttribute('aria-pressed', slowMode ? 'true' : 'false');
-        slowLabel.textContent = slowMode ? '0.85x 또렷 듣기 켜짐' : '0.85x 또렷 듣기 꺼짐';
-        statusEl.textContent = slowMode ? '큰글씨 자막과 함께 듣기 · 0.85x' : '큰글씨 자막과 함께 듣기';
-      });
-    })();
-  </script>
+  <script src="voice-card-core.js" defer></script>
+  <script src="voice-card-ui.js" defer></script>
 </body>
 </html>
