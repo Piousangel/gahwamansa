@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
+import type {FamilyCalendarSelection} from '../../shared/familySeasonalCalendar';
 import {
   buildSundayChapterBookPreview,
   getSundayStoryMeta,
@@ -23,12 +24,14 @@ import {
 } from '../../ui/stageA/Primitives';
 import {ChildDigitalPassSheet} from './ChildDigitalPassSheet';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
+import {FamilySeasonalCalendarSection} from './FamilySeasonalCalendarSection';
 
 export interface ChildAlbumScreenProps {
   readonly showStandaloneTabs?: boolean;
   readonly initialPassOpen?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
+  readonly onOpenPrintWithSelection?: (selection: FamilyCalendarSelection) => void;
   readonly onOpenSettings?: () => void;
   readonly onOpenTerms?: () => void;
   readonly onOpenPrivacy?: () => void;
@@ -44,6 +47,7 @@ export function ChildAlbumScreen({
   initialPassOpen = false,
   syncAdapter,
   onSelectTab,
+  onOpenPrintWithSelection,
   onOpenSettings,
   onOpenTerms,
   onOpenPrivacy,
@@ -195,6 +199,19 @@ export function ChildAlbumScreen({
             onPress={() => openBookletPreview(undefined)}
           />
         </HybridToneSurface>
+
+        {/* 우리 집 계절 달력 & 월간 15쪽 A5 면지 소책자 자동 큐레이션 */}
+        <FamilySeasonalCalendarSection
+          mode="album"
+          syncAdapter={adapter}
+          onOpenPrintStore={selection => {
+            if (onOpenPrintWithSelection) {
+              onOpenPrintWithSelection(selection);
+            } else {
+              onSelectTab?.('print');
+            }
+          }}
+        />
 
         <View style={styles.oralHeaderBlock}>
           <HybridText variant="eyebrow">52주 구술 아카이브</HybridText>

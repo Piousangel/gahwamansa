@@ -182,6 +182,8 @@ function collectPageTexts(page: MagazinePage): string[] {
         page.durationLabel,
         page.editedTranscript,
       ];
+    case 'sunday_story_rest':
+      return [page.chapterTitle, page.question, page.recordedDate, page.editedTranscript];
     case 'back_cover':
       return [
         page.familyName,

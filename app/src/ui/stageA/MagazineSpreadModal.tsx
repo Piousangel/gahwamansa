@@ -92,18 +92,24 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             {`함께한 가족 (${page.participants.length}명)`}
           </StageAText>
           <View style={styles.participantGrid}>
-            {page.participants.map(p => (
-              <View key={p.id} style={styles.participantChip}>
-                <StageAText role="childMeta" tone="primary">
-                  {`${p.roleLabel} ${p.name}`}
-                </StageAText>
-                {p.contributionNote ? (
-                  <StageAText role="childMeta" tone="muted">
-                    {p.contributionNote}
+            {page.participants.length > 0 ? (
+              page.participants.map(p => (
+                <View key={p.id} style={styles.participantChip}>
+                  <StageAText role="childMeta" tone="primary">
+                    {`${p.roleLabel} ${p.name}`}
                   </StageAText>
-                ) : null}
-              </View>
-            ))}
+                  {p.contributionNote ? (
+                    <StageAText role="childMeta" tone="muted">
+                      {p.contributionNote}
+                    </StageAText>
+                  ) : null}
+                </View>
+              ))
+            ) : (
+              <StageAText role="childMeta" tone="muted">
+                이달의 사진과 목소리가 모이면 함께한 가족 이름이 여기에 담겨요
+              </StageAText>
+            )}
           </View>
         </View>
       ) : null}
@@ -195,6 +201,33 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               size={resolvedQr}
               accessibilityLabel="일요일 인생 이야기 원본 목소리 QR 코드"
             />
+          </View>
+          <StageAText role="childMeta" tone="muted" testID="magazine-sunday-booklet-note">
+            단권 주문형 16쪽 코튼 한지 책자 · 음성 QR 영구 보관
+          </StageAText>
+        </View>
+      ) : null}
+
+      {page.kind === 'sunday_story_rest' ? (
+        <View style={styles.sundayBody}>
+          <StageAText role="childMeta" tone="pine">
+            이달의 일요일 인생 이야기 · 한지 여백
+          </StageAText>
+          <StageAText role="childMeta" tone="walnut">
+            {`${page.chapterTitle} · ${page.recordedDate}`}
+          </StageAText>
+          <StageAText role={compact ? 'childHeading' : 'elderCaption'} tone="primary" serif>
+            {page.question}
+          </StageAText>
+          <View style={styles.transcriptQuote}>
+            <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
+              {page.editedTranscript}
+            </StageAText>
+          </View>
+          <View style={styles.quietSlot}>
+            <StageAText role="childMeta" tone="muted">
+              부모님이 일요일 이야기를 들려주시면 원본 목소리 QR이 자동으로 실려요
+            </StageAText>
           </View>
           <StageAText role="childMeta" tone="muted" testID="magazine-sunday-booklet-note">
             단권 주문형 16쪽 코튼 한지 책자 · 음성 QR 영구 보관

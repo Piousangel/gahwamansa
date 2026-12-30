@@ -1,8 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Platform} from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {FamilyCalendarSelection} from '../shared/familySeasonalCalendar';
 import {ChildHome} from '../features/home/ChildHome';
 import {ChildAlbumScreen} from '../features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../features/home/ChildPrintStoreScreen';
@@ -25,7 +26,12 @@ import {WebScreen, type WebParams} from './WebScreen';
 import {OssScreen} from './OssScreen';
 import './childBackDestination';
 
-const Tab = createBottomTabNavigator();
+type ChildTabParams = {
+  Send: undefined;
+  Album: undefined;
+  Print: {selection?: FamilyCalendarSelection} | undefined;
+};
+const Tab = createBottomTabNavigator<ChildTabParams>();
 export type ChildParams = {
   Gate: undefined;
   Login: undefined;
@@ -120,6 +126,13 @@ function AlbumTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
   return (
     <ChildAlbumScreen
+      onSelectTab={tab => {
+        const screenMap = {send: 'Send', album: 'Album', print: 'Print'} as const;
+        navigation.navigate('Tabs', {screen: screenMap[tab]} as never);
+      }}
+      onOpenPrintWithSelection={selection =>
+        navigation.navigate('Tabs', {screen: 'Print', params: {selection}} as never)
+      }
       onOpenSettings={() => navigation.navigate('Settings')}
       onOpenTerms={() => navigation.navigate('Web', {target: 'terms'})}
       onOpenPrivacy={() => navigation.navigate('Web', {target: 'privacy'})}
@@ -129,8 +142,10 @@ function AlbumTab() {
 
 function PrintTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
+  const route = useRoute<RouteProp<ChildTabParams, 'Print'>>();
   return (
     <ChildPrintStoreScreen
+      initialCalendarSelection={route.params?.selection}
       onBackToAlbum={() => navigation.navigate('Tabs', {screen: 'Album'} as never)}
       onSelectTab={tab => {
         const screenMap = {send: 'Send', album: 'Album', print: 'Print'} as const;

@@ -50,11 +50,14 @@ export interface MagazineSundayHighlightInput {
   readonly voiceToken: string;
 }
 
+export type MagazineSeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+
 export interface MonthlyMagazineInput {
   readonly familyName: string;
   readonly issueLabel: string;
+  readonly seasonId?: MagazineSeasonId;
   readonly photos: readonly MagazinePhotoInput[];
-  readonly sundayHighlight: MagazineSundayHighlightInput;
+  readonly sundayHighlight?: MagazineSundayHighlightInput | null;
   readonly participants?: readonly MagazineParticipantInput[];
 }
 
@@ -115,6 +118,16 @@ export interface MagazineSundayStoryPage {
   readonly qr: QrMatrixResult;
 }
 
+export interface MagazineSundayRestPage {
+  readonly pageNumber: 15;
+  readonly kind: 'sunday_story_rest';
+  readonly chapterTitle: string;
+  readonly question: string;
+  readonly recordedDate: string;
+  readonly editedTranscript: string;
+  readonly isEditorialRest: true;
+}
+
 export interface MagazineBackCoverPage {
   readonly pageNumber: 16;
   readonly kind: 'back_cover';
@@ -130,6 +143,7 @@ export type MagazinePage =
   | MagazineTocPage
   | MagazinePhotoPage
   | MagazineSundayStoryPage
+  | MagazineSundayRestPage
   | MagazineBackCoverPage;
 
 export interface MagazineSpread {
@@ -162,14 +176,40 @@ function formatDurationBadge(sec?: number): string | undefined {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-const PHOTO_SPREAD_TITLES = [
-  '겨울 나들이와 웃음',
-  '따뜻한 집밥 식탁',
-  '거실의 웃음소리',
-  '가족의 작은 하루',
-  '계절이 머문 풍경',
-  '마음을 전한 순간',
-] as const;
+const PHOTO_SPREAD_TITLES_BY_SEASON: Readonly<Record<MagazineSeasonId, readonly string[]>> = {
+  spring: [
+    '봄빛 나들이와 웃음',
+    '따뜻한 봄날 식탁',
+    '거실의 웃음소리',
+    '가족의 작은 하루',
+    '꽃이 머문 풍경',
+    '마음을 전한 순간',
+  ],
+  summer: [
+    '여름 그늘과 웃음',
+    '정갈한 여름 식탁',
+    '거실의 웃음소리',
+    '가족의 작은 하루',
+    '초록이 머문 풍경',
+    '마음을 전한 순간',
+  ],
+  autumn: [
+    '가을 단풍과 웃음',
+    '넉넉한 가을 식탁',
+    '거실의 웃음소리',
+    '가족의 작은 하루',
+    '단풍이 머문 풍경',
+    '마음을 전한 순간',
+  ],
+  winter: [
+    '겨울 나들이와 웃음',
+    '따뜻한 집밥 식탁',
+    '거실의 웃음소리',
+    '가족의 작은 하루',
+    '계절이 머문 풍경',
+    '마음을 전한 순간',
+  ],
+};
 
 /**
  * 월간 16쪽 종이 소식지 자동 조판 엔진.
@@ -179,17 +219,18 @@ const PHOTO_SPREAD_TITLES = [
 export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazineDocument {
   const familyName = input.familyName.trim() || '우리 집';
   const issueLabel = input.issueLabel.trim() || '2026년 12월호';
+  const seasonTitles = PHOTO_SPREAD_TITLES_BY_SEASON[input.seasonId ?? 'winter'];
   const boundedPhotos = input.photos.slice(0, MAGAZINE_MAX_PHOTOS);
   const qrUrls: string[] = [];
 
   const hero = boundedPhotos[0] ?? {
     id: 'fallback-hero',
-    senderName: '수진',
-    senderRoleLabel: '큰딸',
-    dateLabel: '12월 첫째 주',
+    senderName: '가족',
+    senderRoleLabel: '식구',
+    dateLabel: issueLabel,
     caption: '온 가족의 하루를 한 권에 담았습니다',
     photo: STAGE_A_PHOTOS.ginkgoPark,
-    photoAlt: '가족이 함께 걷는 겨울 공원 사진',
+    photoAlt: '가족이 함께 걷는 공원 사진',
   };
 
   // p.1 표지 (인쇄소 기술 사양 비노출 · 어르신용 담백한 판권)
@@ -205,9 +246,9 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     paperSpecLabel: '가화만사성 가족 아카이브 · 큰글씨 소식지',
   };
 
-  // p.2 차례 & 가족 참여자(최대 8명)
+  // p.2 차례 & 가족 참여자(최대 8명 — 빈 배열 명시 전달 시 허위 데모 참여자를 합성하지 않음)
   const rawParticipants: readonly MagazineParticipantInput[] =
-    input.participants && input.participants.length > 0
+    input.participants !== undefined
       ? input.participants
       : STAGE_A_FAMILY_RELAY.map(m => ({
           id: m.id,
@@ -217,6 +258,7 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
         }));
   const participants = rawParticipants.slice(0, MAGAZINE_MAX_PARTICIPANTS);
 
+  const sundayHighlight = input.sundayHighlight ?? null;
   const tocPage: MagazineTocPage = {
     pageNumber: 2,
     kind: 'toc',
@@ -226,7 +268,12 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
       {label: '표지 · 우리 집 이달의 사진', pageRange: '1쪽'},
       {label: '차례와 가족 참여자 명단', pageRange: '2쪽'},
       {label: `가족 사진과 목소리 편지 (${boundedPhotos.length}장)`, pageRange: '3~14쪽'},
-      {label: `이달의 일요일 인생 이야기 · ${input.sundayHighlight.week}주차`, pageRange: '15쪽'},
+      {
+        label: sundayHighlight
+          ? `이달의 일요일 인생 이야기 · ${sundayHighlight.week}주차`
+          : '이달의 일요일 인생 이야기 자리 (한지 여백)',
+        pageRange: '15쪽',
+      },
       {label: '3대 영구 가족 약속', pageRange: '16쪽'},
     ],
     participants,
@@ -242,7 +289,7 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
   const photoPages: MagazinePhotoPage[] = photoBuckets.map((bucket, idx) => {
     const pageNumber = idx + 3;
     const spreadIndex = Math.floor(idx / 2) + 1;
-    const sectionTitle = PHOTO_SPREAD_TITLES[spreadIndex - 1] ?? '우리 집 기록';
+    const sectionTitle = seasonTitles[spreadIndex - 1] ?? '우리 집 기록';
     const slots: MagazinePhotoSlot[] = bucket.map(item => {
       let voiceUrl: string | undefined;
       let qr: QrMatrixResult | undefined;
@@ -277,25 +324,39 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     };
   });
 
-  // p.15 이달의 일요일 인생 이야기
-  const sundayVoiceUrl = buildVoiceQrUrl(input.sundayHighlight.voiceToken);
-  const sundayQr = generateQrMatrix(sundayVoiceUrl);
-  qrUrls.push(sundayVoiceUrl);
+  // p.15 이달의 일요일 인생 이야기 (기록이 없을 때는 데모 구술을 합성하지 않고 정직한 한지 여백으로 마감)
+  let sundayPage: MagazineSundayStoryPage | MagazineSundayRestPage;
+  if (sundayHighlight) {
+    const sundayVoiceUrl = buildVoiceQrUrl(sundayHighlight.voiceToken);
+    const sundayQr = generateQrMatrix(sundayVoiceUrl);
+    qrUrls.push(sundayVoiceUrl);
 
-  const sundayPage: MagazineSundayStoryPage = {
-    pageNumber: 15,
-    kind: 'sunday_story',
-    week: input.sundayHighlight.week,
-    chapterTitle: input.sundayHighlight.chapterTitle,
-    seasonLabel: input.sundayHighlight.seasonLabel,
-    holidayTag: input.sundayHighlight.holidayTag,
-    question: input.sundayHighlight.question,
-    recordedDate: input.sundayHighlight.recordedDate,
-    durationLabel: input.sundayHighlight.durationLabel,
-    editedTranscript: input.sundayHighlight.editedTranscript,
-    voiceUrl: sundayVoiceUrl,
-    qr: sundayQr,
-  };
+    sundayPage = {
+      pageNumber: 15,
+      kind: 'sunday_story',
+      week: sundayHighlight.week,
+      chapterTitle: sundayHighlight.chapterTitle,
+      seasonLabel: sundayHighlight.seasonLabel,
+      holidayTag: sundayHighlight.holidayTag,
+      question: sundayHighlight.question,
+      recordedDate: sundayHighlight.recordedDate,
+      durationLabel: sundayHighlight.durationLabel,
+      editedTranscript: sundayHighlight.editedTranscript,
+      voiceUrl: sundayVoiceUrl,
+      qr: sundayQr,
+    };
+  } else {
+    sundayPage = {
+      pageNumber: 15,
+      kind: 'sunday_story_rest',
+      chapterTitle: '일요일 인생 이야기 한지 여백',
+      question: '이달의 일요일 인생 이야기 자리',
+      recordedDate: `${issueLabel} 편집 여백`,
+      editedTranscript:
+        '부모님이 편한 일요일에 들려주신 이야기가 15쪽에 큰 글씨와 음성 QR로 실려요. 지금은 손글씨 메모를 남겨 둘 수 있는 한지 여백이에요.',
+      isEditorialRest: true,
+    };
+  }
 
   // p.16 뒤표지 (3대 영구 가족 약속 · "구독"/"평생" 0건)
   const backCoverPage: MagazineBackCoverPage = {

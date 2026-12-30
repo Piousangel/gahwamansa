@@ -9,6 +9,11 @@ import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import {
+  CALENDAR_SEASONS,
+  type FamilyCalendarSelection,
+} from '../../shared/familySeasonalCalendar';
+import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
+import {
   buildSundayChapterBookPreview,
   summarizeSundayShelfProgress,
 } from '../../shared/sundayStoryEngine';
@@ -29,12 +34,14 @@ import {
   StageAText,
 } from '../../ui/stageA/Primitives';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
+import {FamilySeasonalCalendarSection} from './FamilySeasonalCalendarSection';
 
 export interface ChildPrintStoreProps {
   readonly recordedStoryCount?: number;
   readonly collectedPhotoCount?: number;
   readonly showStandaloneTabs?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
+  readonly initialCalendarSelection?: FamilyCalendarSelection;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onBackToAlbum?: () => void;
   readonly onOpenSettings?: () => void;
@@ -68,6 +75,7 @@ export function ChildPrintStoreScreen({
   collectedPhotoCount,
   showStandaloneTabs = false,
   syncAdapter,
+  initialCalendarSelection,
   onSelectTab,
   onBackToAlbum,
   onOpenSettings,
@@ -79,6 +87,7 @@ export function ChildPrintStoreScreen({
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
   const [spreadStartIndex, setSpreadStartIndex] = useState(1);
+  const [customMagazineDoc, setCustomMagazineDoc] = useState<MonthlyMagazineDocument | null>(null);
   const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
 
   useEffect(() => {
@@ -107,6 +116,28 @@ export function ChildPrintStoreScreen({
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
   const viewportH = winH > 0 ? winH : 844;
   const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
+  const activeIssueMasthead = useMemo(() => {
+    if (!initialCalendarSelection) {
+      return '2026년 12월호 · 제1권';
+    }
+    const selYear = initialCalendarSelection.year ?? new Date().getFullYear();
+    if (initialCalendarSelection.scope === 'season') {
+      const seasonLabel =
+        CALENDAR_SEASONS.find(s => s.id === initialCalendarSelection.seasonId)?.label ?? '계절';
+      return initialCalendarSelection.seasonId === 'winter'
+        ? `${selYear}–${selYear + 1}년 겨울호 · 계절 묶음`
+        : `${selYear}년 ${seasonLabel}호 · 계절 묶음`;
+    }
+    return `${selYear}년 ${initialCalendarSelection.month}월호 · 선택 책자`;
+  }, [initialCalendarSelection]);
+  const activeBookTitle = useMemo(() => {
+    if (!initialCalendarSelection) {
+      return '우리 집 겨울 사진책';
+    }
+    const seasonLabel =
+      CALENDAR_SEASONS.find(s => s.id === initialCalendarSelection.seasonId)?.label ?? '계절';
+    return `우리 집 ${seasonLabel} 사진책`;
+  }, [initialCalendarSelection]);
 
   return (
     <View style={styles.rootFlex} testID="child-print-store">
@@ -137,9 +168,11 @@ export function ChildPrintStoreScreen({
             </View>
 
             <View style={styles.masthead}>
-              <HybridText variant="b3Eyebrow">2026년 12월호 · 제1권</HybridText>
+              <HybridText variant="b3Eyebrow" testID="print-active-issue-label">
+                {activeIssueMasthead}
+              </HybridText>
               <HybridText variant="b3Title" accessibilityRole="header" style={styles.titleGap}>
-                우리 집 겨울 사진책
+                {activeBookTitle}
               </HybridText>
             </View>
 
@@ -197,6 +230,7 @@ export function ChildPrintStoreScreen({
               icon="book"
               label="16쪽 펼침면 미리보기"
               onPress={() => {
+                setCustomMagazineDoc(null);
                 setSpreadStartIndex(1);
                 setSpreadPreviewOpen(true);
               }}
@@ -223,11 +257,23 @@ export function ChildPrintStoreScreen({
               icon="book"
               label="15쪽 일요일 구술 미리보기"
               onPress={() => {
+                setCustomMagazineDoc(null);
                 setSpreadStartIndex(7);
                 setSpreadPreviewOpen(true);
               }}
             />
           </HybridToneSurface>
+
+          <FamilySeasonalCalendarSection
+            mode="print"
+            syncAdapter={adapter}
+            initialSelection={initialCalendarSelection}
+            onOpenCuratedSpread={doc => {
+              setCustomMagazineDoc(doc);
+              setSpreadStartIndex(0);
+              setSpreadPreviewOpen(true);
+            }}
+          />
 
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
@@ -386,9 +432,12 @@ export function ChildPrintStoreScreen({
 
       <MagazineSpreadModal
         visible={spreadPreviewOpen}
-        document={magazineDoc}
+        document={customMagazineDoc ?? magazineDoc}
         initialSpreadIndex={spreadStartIndex}
-        onClose={() => setSpreadPreviewOpen(false)}
+        onClose={() => {
+          setSpreadPreviewOpen(false);
+          setCustomMagazineDoc(null);
+        }}
       />
     </View>
   );
