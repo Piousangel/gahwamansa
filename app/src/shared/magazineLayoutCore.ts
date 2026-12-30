@@ -507,8 +507,8 @@ export function createDefaultMonthlyMagazine(overrides?: {
     sundayHighlight: {
       week: highlightOverride?.week ?? sunday.week,
       chapterTitle: highlightOverride?.chapterTitle ?? sunday.chapterTitle,
-      seasonLabel: highlightOverride?.seasonLabel,
-      holidayTag: highlightOverride?.holidayTag,
+      seasonLabel: highlightOverride?.seasonLabel ?? '봄 · 어린 날',
+      holidayTag: highlightOverride?.holidayTag ?? '새해 첫 주 · 골목 추억',
       question: highlightOverride?.question ?? sunday.question,
       recordedDate: highlightOverride?.recordedDate ?? sunday.recordedDate,
       durationLabel: highlightOverride?.durationLabel ?? sunday.durationLabel,

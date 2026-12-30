@@ -307,7 +307,10 @@ export function ParentLivingFrameScreen({
         />
 
         <HybridToneSurface testID="living-frame-sunday-card" padding={20} gap={10}>
-          <HybridText variant="eyebrow">
+          <HybridText
+            testID="living-frame-sunday-badge"
+            variant="b2Body"
+            colorOverride={hybridColors.waxInk}>
             {`이번 주 일요일 이야기 · ${thisWeekSelection.seasonLabel} · ${thisWeekSelection.holidayTag}`}
           </HybridText>
           <HybridText variant="sectionHeading">{thisWeekQuestion.parentQuestion}</HybridText>

@@ -21,6 +21,7 @@ import {
 } from '../src/shared/sundayStoryPolicy';
 import {verifyAndDecodeQrMatrix} from '../src/shared/qrMatrixCore';
 import {buildMonthlyMagazine16p} from '../src/shared/podPdfCore';
+import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
 import {SundayInterviewScreen} from '../src/features/interview/SundayInterviewScreen';
 import {SundayArchiveScreen} from '../src/features/interview/SundayArchiveScreen';
 import {ChildAlbumScreen} from '../src/features/home/ChildAlbumScreen';
@@ -273,7 +274,7 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     expect(preview.totalPages).toBe(16);
     expect(preview.week).toBe(15);
     expect(preview.seasonId).toBe('summer');
-    expect(preview.holidayTag).toContain('어버이날');
+    expect(preview.holidayTag).toContain('첫 월급');
     expect(preview.voiceQrStatus).toBe('ready');
     expect(preview.magazineDocument.pages).toHaveLength(16);
 
@@ -509,5 +510,179 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     const printSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/home/ChildPrintStoreScreen.tsx'), 'utf8');
     expect(albumSrc).not.toMatch(/ChildPrintStoreScreen/);
     expect(printSrc).not.toMatch(/ChildAlbumScreen|ChildDigitalPassSheet|구독|매월|양장본/);
+  });
+
+  test('[W6-08][H-01] SundayInterviewScreen: initialWeek prop 변경(rerender 52 -> 15) 시 주차·질문·녹음 상태 즉시 동기화', () => {
+    const view = render(<SundayInterviewScreen initialWeek={52} initialRecordState="recorded" initialDurationSec={40} />);
+    expect(view.getByTestId('sunday-question-text').props.children).toBe(
+      getQuestionByWeek(52).parentQuestion,
+    );
+
+    view.rerender(<SundayInterviewScreen initialWeek={15} />);
+    expect(view.getByTestId('sunday-question-text').props.children).toBe(
+      getQuestionByWeek(15).parentQuestion,
+    );
+    expect(view.getByTestId('sunday-timer').props.children).toBe('0:00 / 3:00');
+    expect(view.getByTestId('sunday-start-record')).toBeTruthy();
+  });
+
+  test('[W6-09][H-02] SundayInterviewScreen 저장 -> SundayArchiveScreen getSharedFamilySyncAdapter 실구독 즉시 반영', async () => {
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const archiveView = render(<SundayArchiveScreen syncAdapter={adapter} />);
+    expect(archiveView.queryByTestId('sunday-archive-item-52')).toBeNull();
+
+    const interviewView = render(
+      <SundayInterviewScreen
+        initialWeek={52}
+        initialRecordState="recorded"
+        initialDurationSec={32}
+        syncAdapter={adapter}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.press(interviewView.getByTestId('sunday-save-btn'));
+    });
+
+    expect(archiveView.getByTestId('sunday-archive-item-52')).toBeTruthy();
+    expect(String(archiveView.getByTestId('sunday-archive-summary').props.children)).toBe(
+      '4계절 중 4편의 이야기가 책장에 모였어요',
+    );
+  });
+
+  test('[W6-10][H-03 & M-03] 손상 입력(null/undefined/week=0/53/NaN/누락 필드) 크래시 0건·demo_seed 정직 폴백·5200자 상한·PII 마스킹 & 매월/프리뷰 금지어 차단', () => {
+    // M-03: 매월·프리뷰 차단
+    expect(auditSundayStoryCopy('매월 자동 결제').passed).toBe(false);
+    expect(auditSundayStoryCopy('책자 프리뷰 화면').passed).toBe(false);
+
+    // H-03: null/undefined/손상 배열 크래시 0건 + demo_seed 정직 폴백
+    expect(summarizeSundayShelfProgress(null as never).recordedCount).toBe(0);
+    expect(summarizeSundayShelfProgress([null as never, undefined as never]).recordedCount).toBe(0);
+    expect(summarizeSundayShelfProgress([{week: 1} as never]).recordedCount).toBe(0);
+
+    const corruptedCases: unknown[] = [
+      null,
+      undefined,
+      [null, undefined],
+      [{week: 1}],
+      [{week: 0, editedTranscript: 'BAD0', question: 'BAD0Q'}],
+      [{week: 53, editedTranscript: 'BAD53', question: 'BAD53Q'}],
+      [{week: Number.NaN, editedTranscript: 'BADNaN', question: 'BADNaNQ'}],
+      [{week: -5, editedTranscript: 'BADNEG', question: 'BADNEGQ'}],
+    ];
+
+    for (const bad of corruptedCases) {
+      const p = buildSundayChapterBookPreview(bad as never, {selectedWeek: 0});
+      expect(p.voiceQrStatus).toBe('demo_seed');
+      expect(p.week).toBeGreaterThanOrEqual(1);
+      expect(p.week).toBeLessThanOrEqual(52);
+      expect(p.question).not.toMatch(/^BAD/);
+      expect(p.magazineDocument.pages).toHaveLength(16);
+    }
+
+    // 5,200자 초대형 원고 + 주민번호/전화번호 PII + 감탄부호 정제
+    const giantPii = `${'옛날 골목 이야기입니다. '.repeat(350)}주민번호 550101-1234567 전화 010-1234-5678!`;
+    const preview = buildSundayChapterBookPreview([
+      {
+        week: 19,
+        chapterTitle: '2부 · 스무 살, 내 청춘과 첫 일터',
+        question: '처음 일터에 나갔을 때 가장 긴장된 일은요?',
+        recordedDate: '5월 10일 일요일',
+        durationLabel: '2분 40초',
+        voiceDurationSec: 160,
+        rawTranscript: giantPii,
+        editedTranscript: giantPii,
+        reviewedByChild: true,
+      },
+    ]);
+    expect(preview.voiceQrStatus).toBe('ready');
+    const p15 = preview.magazineDocument.pages[14];
+    expect(p15.kind).toBe('sunday_story');
+    if (p15.kind === 'sunday_story') {
+      expect(p15.editedTranscript.length).toBeLessThanOrEqual(280);
+      expect(p15.editedTranscript).not.toContain('550101-1234567');
+      expect(p15.editedTranscript).not.toContain('010-1234-5678');
+      expect(p15.editedTranscript).not.toContain('!');
+    }
+    expect(preview.largePrintSummary.length).toBeLessThanOrEqual(110);
+  });
+
+  test('[W6-11][M-01] 부모 화면 20pt+ / 200% 스케일 / 360dp flexWrap & gap>=12dp 전수 보강', () => {
+    const living = render(<ParentLivingFrameScreen />);
+    const badgeNode = living.getByTestId('living-frame-sunday-badge');
+    expect(flatStyle(badgeNode.props.style).fontSize).toBeGreaterThanOrEqual(20);
+    expect(badgeNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
+
+    const sundayBtnLabel = living.getByText('일요일 이야기 남기기');
+    expect(flatStyle(sundayBtnLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
+    expect(sundayBtnLabel.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
+
+    const interviewSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayInterviewScreen.tsx'), 'utf8');
+    for (const styleName of ['topBar', 'recorderTopRow', 'chapterGrid', 'weekNavRow', 'twoColRow']) {
+      const m = interviewSrc.match(new RegExp(`${styleName}:\\s*\\{([^}]*)\\}`));
+      expect(m).not.toBeNull();
+      expect(m![1]).toMatch(/flexWrap:\s*'wrap'/);
+      expect(Number(m![1].match(/gap:\s*(\d+)/)?.[1] ?? 0)).toBeGreaterThanOrEqual(12);
+    }
+    const chapterCellMatch = interviewSrc.match(/chapterCell:\s*\{([^}]*)\}/);
+    expect(chapterCellMatch).not.toBeNull();
+    expect(chapterCellMatch![1]).not.toMatch(/width:\s*'47%'/);
+    expect(chapterCellMatch![1]).toMatch(/minWidth:\s*140/);
+
+    const archiveSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayArchiveScreen.tsx'), 'utf8');
+    const archiveTopBar = archiveSrc.match(/topBar:\s*\{([^}]*)\}/);
+    expect(archiveTopBar).not.toBeNull();
+    expect(archiveTopBar![1]).toMatch(/flexWrap:\s*'wrap'/);
+    expect(Number(archiveTopBar![1].match(/gap:\s*(\d+)/)?.[1] ?? 0)).toBeGreaterThanOrEqual(12);
+  });
+
+  test('[W6-12][M-02] ChildPrintStoreScreen 실시간 기록·사진 수 동기화(3/52편 일치) & ChildStack PrintTab 헤더 콜백 실배선', () => {
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const printView = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
+    expect(printView.getByText('현재 3/52편 기록됨 (12편부터 미니 책자 제작 가능)')).toBeTruthy();
+    expect(printView.getByText('5 / 18장 모임')).toBeTruthy();
+
+    const childStackSrc = fs.readFileSync(path.join(SRC_ROOT, 'app/ChildStack.tsx'), 'utf8');
+    const printTabBlock = childStackSrc.match(/function PrintTab\(\)[\s\S]*?^\}/m);
+    expect(printTabBlock).not.toBeNull();
+    expect(printTabBlock![0]).toContain('onBackToAlbum');
+    expect(printTabBlock![0]).toContain('onOpenSettings');
+    expect(printTabBlock![0]).toContain('onSelectTab');
+  });
+
+  test('[W6-13][L-01 & L-02] POD PDF 15쪽 seasonLabel/holidayTag 동기화 & 한국 달력 계절·명절 정합성(2월 추석 금지)', () => {
+    // L-01: podPdfCore collectPageTexts + export-magazine-pod-pdf.mjs(HTML/CoreGraphics) 반영 확인
+    const podCoreSrc = fs.readFileSync(path.join(SRC_ROOT, 'shared/podPdfCore.ts'), 'utf8');
+    expect(podCoreSrc).toContain('page.seasonLabel');
+    expect(podCoreSrc).toContain('page.holidayTag');
+
+    const repoRoot = path.resolve(SRC_ROOT, '../..');
+    const exportSrc = fs.readFileSync(path.join(repoRoot, 'scripts/export-magazine-pod-pdf.mjs'), 'utf8');
+    expect(exportSrc).toContain('page.seasonLabel');
+    expect(exportSrc).toContain('page.holidayTag');
+    expect(exportSrc).toContain('page["seasonLabel"]');
+    expect(exportSrc).toContain('page["holidayTag"]');
+
+    // L-02: 양력 달력 계절·명절 정합성 (2월 말에 추석/물놀이 금지, 9월 추석, 5월 어버이날, 10월 단풍, 11월 김장, 12월 동지·연말)
+    const lateFeb = selectSundayStoryWeek(Date.UTC(2026, 1, 22, 3, 0, 0), 540); // 2월 22일 KST (8주차)
+    expect(lateFeb.holidayTag).not.toMatch(/추석|물놀이|여름/);
+
+    const mayParentsDay = selectSundayStoryWeek(Date.UTC(2026, 4, 8, 3, 0, 0), 540); // 5월 8일 KST (19주차)
+    expect(mayParentsDay.holidayTag).toContain('어버이날');
+
+    const sepChuseok = selectSundayStoryWeek(Date.UTC(2026, 8, 20, 3, 0, 0), 540); // 9월 20일 KST (38주차)
+    expect(sepChuseok.holidayTag).toContain('추석');
+
+    const octAutumn = selectSundayStoryWeek(Date.UTC(2026, 9, 25, 3, 0, 0), 540); // 10월 25일 KST (43주차)
+    expect(octAutumn.holidayTag).toContain('단풍');
+
+    const novKimjang = selectSundayStoryWeek(Date.UTC(2026, 10, 15, 3, 0, 0), 540); // 11월 15일 KST (46주차)
+    expect(novKimjang.holidayTag).toContain('김장');
+
+    const decDongji = selectSundayStoryWeek(Date.UTC(2026, 11, 21, 3, 0, 0), 540); // 12월 21일 KST (51주차)
+    expect(decDongji.holidayTag).toContain('동지');
+
+    const decYearEnd = selectSundayStoryWeek(Date.UTC(2026, 11, 28, 3, 0, 0), 540); // 12월 28일 KST (52주차)
+    expect(decYearEnd.holidayTag).toContain('연말');
   });
 });

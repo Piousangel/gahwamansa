@@ -1,8 +1,9 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {STAGE_A_SUNDAY_ARCHIVE, type SundayInterviewArchiveItem} from '../../data/stageADemoData';
+import type {SundayInterviewArchiveItem} from '../../data/stageADemoData';
 import {LIFE_STORY_CHAPTERS, type LifeStoryChapterId} from '../../data/sundayLifeQuestions52';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   createSafeStageAPlayer,
   playStageAVoice,
@@ -24,6 +25,7 @@ import {
 
 export interface SundayArchiveScreenProps {
   readonly items?: readonly SundayInterviewArchiveItem[];
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly onBack?: () => void;
   readonly onOpenWeek?: (week: number) => void;
 }
@@ -31,16 +33,28 @@ export interface SundayArchiveScreenProps {
 /**
  * 어르신 일요일 인생 이야기 지난 기록 목록 (Stage A + Wave 6B-2).
  * - 전 텍스트 >= 20px, 200% 큰글씨 허용, 52~60px 터치 타깃, gap >= 12dp, WCAG AAA.
- * - 4계절 자유 탐색과 무죄책감 책장 요약을 제공하며, 결제·광고·도장 요소 0건.
+ * - items 미전달 시 getSharedFamilySyncAdapter()를 구독해 방금 저장한 이야기도 즉시 반영한다.
  */
 export function SundayArchiveScreen({
-  items = STAGE_A_SUNDAY_ARCHIVE,
+  items,
+  syncAdapter,
   onBack,
   onOpenWeek,
 }: SundayArchiveScreenProps) {
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+  const [syncedItems, setSyncedItems] = useState<readonly SundayInterviewArchiveItem[]>(
+    () => adapter.getSnapshot().sundayArchive,
+  );
   const [playingWeek, setPlayingWeek] = useState<number | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<LifeStoryChapterId | null>(null);
   const playerRef = useRef<VoicePlayer | null>(null);
+
+  useEffect(() => {
+    setSyncedItems(adapter.getSnapshot().sundayArchive);
+    return adapter.subscribe(snap => {
+      setSyncedItems(snap.sundayArchive);
+    });
+  }, [adapter]);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
@@ -50,13 +64,14 @@ export function SundayArchiveScreen({
     };
   }, []);
 
-  const shelfSummary = useMemo(() => summarizeSundayShelfProgress(items), [items]);
+  const activeItems = items ?? syncedItems;
+  const shelfSummary = useMemo(() => summarizeSundayShelfProgress(activeItems), [activeItems]);
   const visibleItems = useMemo(() => {
     if (selectedChapter === null) {
-      return items;
+      return activeItems;
     }
-    return items.filter(item => getSundayStoryMeta(item.week).chapterId === selectedChapter);
-  }, [items, selectedChapter]);
+    return activeItems.filter(item => getSundayStoryMeta(item.week).chapterId === selectedChapter);
+  }, [activeItems, selectedChapter]);
 
   const handleTogglePlay = async (item: SundayInterviewArchiveItem) => {
     if (playingWeek === item.week) {
@@ -182,6 +197,7 @@ export function SundayArchiveScreen({
 const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,

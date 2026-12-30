@@ -49,6 +49,8 @@ export const SUNDAY_FORBIDDEN_WORDS_38: readonly string[] = [
 
 export const SUNDAY_EXTRA_FORBIDDEN_TERMS: readonly string[] = [
   '구독',
+  '매월',
+  '프리뷰',
   '양장본',
   '테스트',
   '수고했어요',

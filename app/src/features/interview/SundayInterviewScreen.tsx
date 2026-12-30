@@ -8,7 +8,7 @@ import {
   type LifeStoryChapterId,
 } from '../../data/sundayLifeQuestions52';
 import {kstDateLine} from '../../lib/kstDate';
-import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   getSundayStoryMeta,
   resolveNextSundayStoryWeek,
@@ -39,6 +39,7 @@ export interface SundayInterviewProps {
   readonly initialWeek?: number;
   readonly initialRecordState?: InterviewRecordState;
   readonly initialDurationSec?: number;
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly onBack?: () => void;
   readonly onOpenArchive?: () => void;
 }
@@ -60,9 +61,11 @@ export function SundayInterviewScreen({
   initialWeek,
   initialRecordState = 'idle',
   initialDurationSec = 0,
+  syncAdapter,
   onBack,
   onOpenArchive,
 }: SundayInterviewProps) {
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [week, setWeek] = useState(() =>
     initialWeek === undefined
       ? selectSundayStoryWeek().week
@@ -73,8 +76,25 @@ export function SundayInterviewScreen({
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const playerRef = useRef<VoicePlayer | null>(null);
+  const prevInitialWeekRef = useRef<number | undefined>(initialWeek);
   const recordSeqRef = useRef(0);
   const recordedAtMsRef = useRef(Date.now());
+
+  useEffect(() => {
+    if (initialWeek === prevInitialWeekRef.current) {
+      return;
+    }
+    prevInitialWeekRef.current = initialWeek;
+    if (initialWeek !== undefined) {
+      stopStageAVoice(playerRef.current).catch(() => {});
+      cancelStageARecording().catch(() => {});
+      setWeek(getSundayStoryMeta(initialWeek).week);
+      setPlaying(false);
+      setRecordState('idle');
+      setDurationSec(0);
+      setRecordedUri(undefined);
+    }
+  }, [initialWeek]);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
@@ -350,7 +370,7 @@ export function SundayInterviewScreen({
                 recordSeqRef.current += 1;
                 const seq = recordSeqRef.current;
                 const recordedAtMs = recordedAtMsRef.current || Date.now();
-                getSharedFamilySyncAdapter()
+                adapter
                   .saveSundayInterview({
                     idempotencyKey: `sunday-w${currentStory.week}-${seq}-${recordedAtMs}`,
                     familyId: 'family-gahwa-1',
@@ -392,6 +412,7 @@ export function SundayInterviewScreen({
 const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
@@ -404,7 +425,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   chapterCell: {
-    width: '47%',
+    minWidth: 140,
     flexGrow: 1,
   },
   weekNavRow: {
@@ -416,9 +437,10 @@ const styles = StyleSheet.create({
   weekNavBtn: {flex: 1, minWidth: 140, paddingHorizontal: 10},
   recorderTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 12,
   },
   actionStack: {gap: 12},
   twoColRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},

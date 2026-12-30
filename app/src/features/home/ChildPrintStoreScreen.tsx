@@ -8,7 +8,10 @@ import {
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
-import {buildSundayChapterBookPreview} from '../../shared/sundayStoryEngine';
+import {
+  buildSundayChapterBookPreview,
+  summarizeSundayShelfProgress,
+} from '../../shared/sundayStoryEngine';
 import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
   HybridCapsule,
@@ -61,8 +64,8 @@ function formatWon(amount: number): string {
  * 100% 실물 우편 출판 전용 화면 — Gate 0 Option B3 킨포크 종이 소식지 1:1 실코드 이식.
  */
 export function ChildPrintStoreScreen({
-  recordedStoryCount = 12,
-  collectedPhotoCount = 12,
+  recordedStoryCount,
+  collectedPhotoCount,
   showStandaloneTabs = false,
   syncAdapter,
   onSelectTab,
@@ -76,15 +79,18 @@ export function ChildPrintStoreScreen({
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
   const [spreadStartIndex, setSpreadStartIndex] = useState(1);
-  const [sundayArchive, setSundayArchive] = useState(() => adapter.getSnapshot().sundayArchive);
+  const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
 
   useEffect(() => {
-    setSundayArchive(adapter.getSnapshot().sundayArchive);
-    return adapter.subscribe(snap => {
-      setSundayArchive(snap.sundayArchive);
-    });
+    setSnapshot(adapter.getSnapshot());
+    return adapter.subscribe(setSnapshot);
   }, [adapter]);
 
+  const sundayArchive = snapshot.sundayArchive;
+  const shelfProgress = useMemo(
+    () => summarizeSundayShelfProgress(sundayArchive),
+    [sundayArchive],
+  );
   const sundayBookPreview = useMemo(
     () => buildSundayChapterBookPreview(sundayArchive),
     [sundayArchive],
@@ -95,7 +101,9 @@ export function ChildPrintStoreScreen({
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
   const totalBookPrice = calculateAutobiographyPrice(bookCopies);
   const singleOrderTotal = 11900 + (extraRecipient ? 7900 : 0);
-  const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, collectedPhotoCount));
+  const resolvedStoryCount = recordedStoryCount ?? shelfProgress.recordedCount;
+  const resolvedPhotoCount = collectedPhotoCount ?? snapshot.letters.length;
+  const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, resolvedPhotoCount));
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
   const viewportH = winH > 0 ? winH : 844;
   const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
@@ -275,9 +283,9 @@ export function ChildPrintStoreScreen({
 
             <View style={styles.storyProgress} testID="print-story-progress">
               <HybridText variant="eyebrow">
-                {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 책자 제작 가능)`}
+                {`현재 ${resolvedStoryCount}/52편 기록됨 (12편부터 미니 책자 제작 가능)`}
               </HybridText>
-              <StageAProgressBar current={recordedStoryCount} total={52} />
+              <StageAProgressBar current={resolvedStoryCount} total={52} />
             </View>
 
             <HybridText variant="cardBody">
