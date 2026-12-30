@@ -348,9 +348,10 @@ const styles = StyleSheet.create({
   previewActions: {gap: 12},
   twoColRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
   },
-  halfBtn: {flex: 1, paddingHorizontal: 10},
+  halfBtn: {flex: 1, minWidth: 140, paddingHorizontal: 10},
   sentBox: {gap: 12},
   quickSection: {gap: 12},
   quickButtons: {gap: 12},

@@ -76,7 +76,7 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
 
     const back = doc.pages[15];
     if (back.kind === 'back_cover') {
-      expect(back.lifetimeGuaranteeLine).toContain('목소리 QR 평생 재생 보장');
+      expect(back.lifetimeGuaranteeLine).toContain('목소리 QR 영구 재생 보장');
       expect(back.lifetimeGuaranteeLine).not.toContain('구독');
       expect(back.colophon).not.toContain('구독');
     }
@@ -345,13 +345,10 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
       expect(playWithClarity).toHaveBeenCalledWith('file:///cache/voice-letter.m4a', 1.0, 400, true);
       expect(playVoiceSpy).not.toHaveBeenCalled();
 
-      // StandByDeskFrameView: 재생 시작(멈춤 -> 다시 듣기) 시 네이티브 단독 재생, VoicePlayer.play 0회
+      // StandByDeskFrameView: 초기 playing=false -> 1탭 재생 시 네이티브 단독 재생, VoicePlayer.play 0회
       const standbyView = render(
         <StandByDeskFrameView entries={[entryWithNativeMedia]} initialControlsOpen initialSlowClear />,
       );
-      await act(async () => {
-        fireEvent.press(standbyView.getByTestId('standby-play-btn')); // stop
-      });
       await act(async () => {
         fireEvent.press(standbyView.getByTestId('standby-play-btn')); // play
       });

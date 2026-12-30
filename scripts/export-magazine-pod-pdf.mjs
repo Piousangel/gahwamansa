@@ -28,6 +28,7 @@ function parseArgs(argv) {
     harnessDir: '/tmp/gahwa-stageb-harness',
     proofGuides: false,
     engine: 'chromium',
+    photosCount: 12,
     executablePath:
       process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
       '/Users/hyunseok/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',
@@ -42,6 +43,8 @@ function parseArgs(argv) {
       opts.proofGuides = true;
     } else if (a === '--engine' && argv[i + 1]) {
       opts.engine = argv[++i];
+    } else if (a === '--photos-count' && argv[i + 1]) {
+      opts.photosCount = Number(argv[++i]) || 12;
     } else if (a === '--executable-path' && argv[i + 1]) {
       opts.executablePath = argv[++i];
     }
@@ -126,7 +129,7 @@ function resolvePhotoDataUri(photoRef, photoCache) {
 function renderPhotoSlotDual(slot, photoCache) {
   const photoUri = resolvePhotoDataUri(slot.photo, photoCache);
   const qrHtml = slot.qr
-    ? `<div class="dual-qr-frame">${renderQrSvg(slot.qr, 24)}</div>`
+    ? `<div class="dual-qr-frame">${renderQrSvg(slot.qr, 30)}</div>`
     : '';
   return `
     <div class="dual-slot">
@@ -284,7 +287,7 @@ function renderPageBody(page, photoCache) {
         <div class="qr-card sunday-qr-card">
           <div class="qr-frame">${renderQrSvg(page.qr, 30)}</div>
           <div class="qr-copy">
-            <div class="qr-badge">어머니 원본 목소리 평생 보관</div>
+            <div class="qr-badge">어머니 원본 목소리 영구 보관</div>
             <div class="qr-guide">카메라로 비추면 교정 원고와 함께<br/>어머니의 원래 목소리를 다시 듣습니다</div>
             <div class="qr-url">${escapeHtml(page.voiceUrl)}</div>
           </div>
@@ -552,7 +555,7 @@ export function buildMagazineHtml(bundle, options = {}) {
     }
     .photo-frame {
       width: 100%;
-      height: 72mm;
+      height: 70mm;
       border-radius: 3mm;
       overflow: hidden;
       border: 0.35mm solid #E5DDD0;
@@ -608,12 +611,12 @@ export function buildMagazineHtml(bundle, options = {}) {
       background: #FFFFFF;
       border: 0.3mm solid #E5DDD0;
       border-radius: 2.8mm;
-      padding: 2.4mm;
-      gap: 2mm;
+      padding: 2.2mm;
+      gap: 1.8mm;
     }
     .dual-photo-box {
       width: 100%;
-      height: 41mm;
+      height: 36mm;
       border-radius: 2mm;
       overflow: hidden;
       background: #EFE9DF;
@@ -946,6 +949,7 @@ func drawText(_ ctx: CGContext, text: String, rect: CGRect, fontNames: [String],
     para.minimumLineHeight = sizePt * lineHeightMult
     para.maximumLineHeight = sizePt * lineHeightMult
     para.lineBreakMode = .byWordWrapping
+    para.lineBreakStrategy = .hangulWordPriority
     let font = resolveFont(fontNames, size: sizePt)
     let attrs: [NSAttributedString.Key: Any] = [
         .font: font,
@@ -953,12 +957,15 @@ func drawText(_ ctx: CGContext, text: String, rect: CGRect, fontNames: [String],
         .paragraphStyle: para
     ]
     let attrStr = NSAttributedString(string: text, attributes: attrs)
-    let framesetter = CTFramesetterCreateWithAttributedString(attrStr)
-    let path = CGPath(rect: rect, transform: nil)
-    let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: 0, length: 0), path, nil)
     ctx.saveGState()
-    ctx.textMatrix = .identity
-    CTFrameDraw(frame, ctx)
+    ctx.translateBy(x: 0, y: PAGE_H)
+    ctx.scaleBy(x: 1, y: -1)
+    let flippedRect = CGRect(x: rect.minX, y: PAGE_H - rect.maxY, width: rect.width, height: rect.height)
+    let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: true)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = nsCtx
+    attrStr.draw(with: flippedRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
+    NSGraphicsContext.restoreGraphicsState()
     ctx.restoreGState()
 }
 
@@ -1107,17 +1114,20 @@ for page in pages {
         let slots = page["slots"] as! [[String: Any]]
         drawPageHead(ctx, sx: sx, sy: sy, sw: sw, kicker: sectionTitle, pageNum: pageNum)
 
-        if slots.count == 1 {
+        if slots.count == 0 {
+            let quietNote = (page["quietNote"] as? String) ?? "이번 달에 남겨 둔 여백입니다. 다음 호에는 더 많은 가족의 하루가 채워집니다."
+            drawText(ctx, text: quietNote, rect: cgRect(sx, sy + 20.0, sw, 60.0), fontNames: SERIF_BOLD, sizePt: 20, lineHeightMult: 1.48, colorHex: "#2B1E14")
+        } else if slots.count == 1 {
             let slot = slots[0]
             let photoPath = slot["photoPath"] as! String
             let senderLine = slot["senderLine"] as! String
             let dateLabel = slot["dateLabel"] as! String
             let caption = slot["caption"] as! String
 
-            drawPhotoCover(ctx, imagePath: photoPath, rect: cgRect(sx, sy + 11.5, sw, 72.0), radiusMm: 3.0)
-            drawText(ctx, text: senderLine, rect: cgRect(sx, sy + 87.5, sw * 0.55, 7), fontNames: SERIF_BOLD, sizePt: 12, lineHeightMult: 1.3, colorHex: "#1F4A32")
-            drawText(ctx, text: dateLabel, rect: cgRect(sx + sw * 0.55, sy + 88.2, sw * 0.45, 6), fontNames: SANS_SEMI, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#483728", align: .right)
-            drawText(ctx, text: caption, rect: cgRect(sx, sy + 96.5, sw, 47.0), fontNames: SERIF_BOLD, sizePt: 20, lineHeightMult: 1.42, colorHex: "#2B1E14")
+            drawPhotoCover(ctx, imagePath: photoPath, rect: cgRect(sx, sy + 11.5, sw, 70.0), radiusMm: 3.0)
+            drawText(ctx, text: senderLine, rect: cgRect(sx, sy + 85.5, sw * 0.55, 7), fontNames: SERIF_BOLD, sizePt: 12, lineHeightMult: 1.3, colorHex: "#1F4A32")
+            drawText(ctx, text: dateLabel, rect: cgRect(sx + sw * 0.55, sy + 86.2, sw * 0.45, 6), fontNames: SANS_SEMI, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#483728", align: .right)
+            drawText(ctx, text: caption, rect: cgRect(sx, sy + 94.5, sw, 50.5), fontNames: SERIF_BOLD, sizePt: 20, lineHeightMult: 1.42, colorHex: "#2B1E14")
 
             if let qr = slot["qr"] as? [String: Any] {
                 let cardH: CGFloat = 38.4
@@ -1138,23 +1148,23 @@ for page in pages {
                 drawText(ctx, text: url, rect: cgRect(tx, cardY + 26.5, tw, 7.0), fontNames: SANS_REG, sizePt: 7.5, lineHeightMult: 1.3, colorHex: "#483728")
             }
         } else if slots.count >= 2 {
-            let slotH: CGFloat = 84.5
+            let slotH: CGFloat = 85.0
             for (idx, slot) in slots.prefix(2).enumerated() {
                 let topY = sy + 11.5 + CGFloat(idx) * (slotH + 3.5)
                 fillRounded(ctx, rect: cgRect(sx, topY, sw, slotH), radiusMm: 2.8, fill: hexColor("#FFFFFF"), stroke: hexColor("#E5DDD0"), lineWidthMm: 0.3)
-                drawPhotoCover(ctx, imagePath: slot["photoPath"] as! String, rect: cgRect(sx + 2.4, topY + 2.4, sw - 4.8, 41.0), radiusMm: 2.0)
-                let metaY = topY + 45.6
-                let textW = sw - 33.0
-                drawText(ctx, text: slot["senderLine"] as! String, rect: cgRect(sx + 2.4, metaY, textW * 0.6, 5.5), fontNames: SERIF_BOLD, sizePt: 10, lineHeightMult: 1.3, colorHex: "#1F4A32")
-                drawText(ctx, text: slot["dateLabel"] as! String, rect: cgRect(sx + 2.4 + textW * 0.6, metaY + 0.5, textW * 0.4, 5.0), fontNames: SANS_REG, sizePt: 8, lineHeightMult: 1.3, colorHex: "#483728", align: .right)
-                drawText(ctx, text: slot["caption"] as! String, rect: cgRect(sx + 2.4, metaY + 6.5, textW, 22.0), fontNames: SERIF_BOLD, sizePt: 13, lineHeightMult: 1.38, colorHex: "#2B1E14")
+                drawPhotoCover(ctx, imagePath: slot["photoPath"] as! String, rect: cgRect(sx + 2.2, topY + 2.2, sw - 4.4, 36.0), radiusMm: 2.0)
+                let metaY = topY + 40.4
+                let textW = sw - 38.5
+                drawText(ctx, text: slot["senderLine"] as! String, rect: cgRect(sx + 2.2, metaY, textW * 0.58, 5.5), fontNames: SERIF_BOLD, sizePt: 10, lineHeightMult: 1.3, colorHex: "#1F4A32")
+                drawText(ctx, text: slot["dateLabel"] as! String, rect: cgRect(sx + 2.2 + textW * 0.58, metaY + 0.4, textW * 0.42, 5.0), fontNames: SANS_REG, sizePt: 8, lineHeightMult: 1.3, colorHex: "#483728", align: .right)
+                drawText(ctx, text: slot["caption"] as! String, rect: cgRect(sx + 2.2, metaY + 6.2, textW, 29.0), fontNames: SERIF_BOLD, sizePt: 12.5, lineHeightMult: 1.36, colorHex: "#2B1E14")
                 let dur = (slot["voiceDurationLabel"] as? String) ?? "0:15"
-                drawText(ctx, text: "목소리 \\(dur) · 카메라로 비춰 듣기", rect: cgRect(sx + 2.4, topY + slotH - 7.5, textW, 5.0), fontNames: SANS_REG, sizePt: 7.8, lineHeightMult: 1.3, colorHex: "#483728")
+                drawText(ctx, text: "목소리 \\(dur) · 카메라로 비춰 듣기", rect: cgRect(sx + 2.2, topY + slotH - 6.8, textW, 5.0), fontNames: SANS_REG, sizePt: 7.8, lineHeightMult: 1.3, colorHex: "#483728")
                 if let qr = slot["qr"] as? [String: Any] {
-                    let qrX = sx + sw - 28.0
-                    let qrY = topY + slotH - 28.0
-                    fillRounded(ctx, rect: cgRect(qrX, qrY, 25.6, 25.6), radiusMm: 1.5, fill: hexColor("#FFFFFF"), stroke: hexColor("#D7CEC0"), lineWidthMm: 0.25)
-                    drawQr(ctx, modules: qr["modules"] as! [[Bool]], quietZone: qr["quietZone"] as! Int, rect: cgRect(qrX + 0.8, qrY + 0.8, 24.0, 24.0))
+                    let qrX = sx + sw - 33.8
+                    let qrY = topY + slotH - 33.8
+                    fillRounded(ctx, rect: cgRect(qrX, qrY, 31.6, 31.6), radiusMm: 1.5, fill: hexColor("#FFFFFF"), stroke: hexColor("#D7CEC0"), lineWidthMm: 0.25)
+                    drawQr(ctx, modules: qr["modules"] as! [[Bool]], quietZone: qr["quietZone"] as! Int, rect: cgRect(qrX + 0.8, qrY + 0.8, 30.0, 30.0))
                 }
             }
         }
@@ -1187,7 +1197,7 @@ for page in pages {
 
         let tx = sx + 39.0
         let tw = sw - 42.2
-        drawText(ctx, text: "어머니 원본 목소리 평생 보관", rect: cgRect(tx, cardY + 6.0, tw, 6.0), fontNames: SANS_BOLD, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#1F4A32")
+        drawText(ctx, text: "어머니 원본 목소리 영구 보관", rect: cgRect(tx, cardY + 6.0, tw, 6.0), fontNames: SANS_BOLD, sizePt: 9.5, lineHeightMult: 1.3, colorHex: "#1F4A32")
         drawText(ctx, text: "카메라로 비추면 교정 원고와 함께\\n어머니의 원래 목소리를 다시 듣습니다", rect: cgRect(tx, cardY + 13.0, tw, 12.0), fontNames: SANS_SEMI, sizePt: 9.2, lineHeightMult: 1.42, colorHex: "#2B1E14")
         drawText(ctx, text: voiceUrl, rect: cgRect(tx, cardY + 26.5, tw, 7.0), fontNames: SANS_REG, sizePt: 7.5, lineHeightMult: 1.3, colorHex: "#483728")
     } else if kind == "back_cover" {
@@ -1266,7 +1276,47 @@ function serializeBundleForCoreGraphics(bundle) {
   };
 }
 
-function loadMagazineBundleWithTsFallback(workDir) {
+function buildBundleWithPhotoCount(podMod, photosCount) {
+  const base = podMod.buildMonthlyMagazine16p();
+  if (!photosCount || photosCount <= 12) {
+    return base;
+  }
+  const photoPages = base.document.pages.filter(p => p.kind === 'photo_page');
+  const baseSlots = photoPages.flatMap(p => p.slots);
+  const sundayPage = base.document.pages.find(p => p.kind === 'sunday_story');
+  const expanded = [];
+  for (let i = 0; i < Math.min(24, photosCount); i += 1) {
+    const src = baseSlots[i % baseSlots.length];
+    const parts = src.senderLine.split(' ');
+    expanded.push({
+      id: `dual-${String(i + 1).padStart(2, '0')}`,
+      senderRoleLabel: parts[0] || '가족',
+      senderName: parts.slice(1).join(' ') || '수진',
+      dateLabel: src.dateLabel,
+      caption: src.caption,
+      photo: src.photo,
+      photoAlt: src.photoAlt,
+      voiceToken: `dual2612p${String(i + 1).padStart(2, '0')}`,
+      voiceDurationSec: 15 + (i % 10),
+    });
+  }
+  return podMod.buildMonthlyMagazine16p({
+    familyName: base.document.familyName,
+    issueLabel: base.document.issueLabel,
+    photos: expanded,
+    sundayHighlight: {
+      week: sundayPage.week,
+      chapterTitle: sundayPage.chapterTitle,
+      question: sundayPage.question,
+      recordedDate: sundayPage.recordedDate,
+      durationLabel: sundayPage.durationLabel,
+      editedTranscript: sundayPage.editedTranscript,
+      voiceToken: 'sunday-w01-2612',
+    },
+  });
+}
+
+function loadMagazineBundleWithTsFallback(workDir, photosCount) {
   const tsReq = createRequire(path.join(ROOT, 'app/package.json'));
   const ts = tsReq('typescript');
   const cache = new Map();
@@ -1312,13 +1362,13 @@ function loadMagazineBundleWithTsFallback(workDir) {
   }
 
   const podMod = loadModule(path.join(ROOT, 'app/src/shared/podPdfCore.ts'));
-  return podMod.buildMonthlyMagazine16p();
+  return buildBundleWithPhotoCount(podMod, photosCount);
 }
 
-async function loadMagazineBundle(harnessDir, workDir) {
+async function loadMagazineBundle(harnessDir, workDir, photosCount) {
   const harnessPkg = path.join(harnessDir, 'package.json');
   if (!fs.existsSync(harnessPkg)) {
-    return loadMagazineBundleWithTsFallback(workDir);
+    return loadMagazineBundleWithTsFallback(workDir, photosCount);
   }
   const req = createRequire(harnessPkg);
   const esbuild = req('esbuild');
@@ -1350,7 +1400,7 @@ async function loadMagazineBundle(harnessDir, workDir) {
     ],
   });
   const mod = createRequire(import.meta.url)(outCjs);
-  return mod.buildMonthlyMagazine16p();
+  return buildBundleWithPhotoCount(mod, photosCount);
 }
 
 async function main() {
@@ -1361,7 +1411,7 @@ async function main() {
   let context;
 
   try {
-    const bundle = await loadMagazineBundle(opts.harnessDir, workDir);
+    const bundle = await loadMagazineBundle(opts.harnessDir, workDir, opts.photosCount);
     if (!bundle.copyAudit.passed) {
       throw new Error(`POD 카피 감사 실패: ${JSON.stringify(bundle.copyAudit)}`);
     }

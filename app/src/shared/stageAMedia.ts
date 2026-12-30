@@ -1,4 +1,5 @@
 import {makeVoicePlayer, type VoicePlayer} from '../audio/voicePlayer';
+import {isFeatureOn} from '../lib/features';
 import {photoPicker, type PickedPhoto} from '../native/photoPicker';
 import {voiceRecorder, type VoiceRecordingResult} from '../native/voiceRecorder';
 
@@ -68,6 +69,9 @@ export async function releaseStageAVoice(player: VoicePlayer | null): Promise<vo
 }
 
 export async function startStageARecording(maxDurationMs: number): Promise<SafeRecordStartResult> {
+  if (!isFeatureOn('voicePhotoLetters')) {
+    return {mode: 'fallback'};
+  }
   try {
     const started = await voiceRecorder().startRecording(maxDurationMs);
     return {mode: 'native', uri: started.uri};
@@ -77,6 +81,9 @@ export async function startStageARecording(maxDurationMs: number): Promise<SafeR
 }
 
 export async function stopStageARecording(): Promise<SafeRecordStopResult> {
+  if (!isFeatureOn('voicePhotoLetters')) {
+    return {mode: 'fallback'};
+  }
   try {
     const stopped: VoiceRecordingResult = await voiceRecorder().stopRecording();
     return {
@@ -90,6 +97,9 @@ export async function stopStageARecording(): Promise<SafeRecordStopResult> {
 }
 
 export async function cancelStageARecording(): Promise<void> {
+  if (!isFeatureOn('voicePhotoLetters')) {
+    return;
+  }
   try {
     await voiceRecorder().cancelRecording();
   } catch {

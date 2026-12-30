@@ -14,9 +14,9 @@ export interface FamilyPromiseSpec {
 export const PERMANENT_FAMILY_PROMISES: readonly FamilyPromiseSpec[] = [
   {
     id: 'lifetime_voice_archive',
-    shortBadge: '목소리 QR 평생 재생 보장',
-    title: '멤버십 없이도 부모님 목소리는 평생 남습니다',
-    body: '한 번 남긴 부모님 목소리와 인생 기록, 책자 속 음성 QR은 이용을 멈춰도 영구 보관과 평생 재생을 보장합니다.',
+    shortBadge: '목소리 QR 영구 재생 보장',
+    title: '멤버십 없이도 부모님 목소리는 영구히 남습니다',
+    body: '한 번 남긴 부모님 목소리와 인생 기록, 책자 속 음성 QR은 이용을 멈춰도 영구 보관과 재생을 보장합니다.',
     parentDisplaySafe: true,
   },
   {

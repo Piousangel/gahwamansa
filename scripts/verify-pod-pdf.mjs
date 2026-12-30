@@ -20,16 +20,24 @@ function parseArgs(argv) {
   const opts = {
     pdf: '/Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/gahwa-monthly-16p-a5-bleed.pdf',
     capturesDir: '/Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/captures',
-    writeSpreads: true,
+    writeSpreads: false,
+    pdfSet: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--pdf' && argv[i + 1]) {
       opts.pdf = path.resolve(argv[++i]);
+      opts.pdfSet = true;
     } else if (a === '--captures-dir' && argv[i + 1]) {
       opts.capturesDir = path.resolve(argv[++i]);
+      opts.writeSpreads = true;
+    } else if (a === '--write-spreads') {
+      opts.writeSpreads = true;
     } else if (a === '--no-spreads') {
       opts.writeSpreads = false;
+    } else if (!a.startsWith('--') && !opts.pdfSet) {
+      opts.pdf = path.resolve(a);
+      opts.pdfSet = true;
     }
   }
   return opts;
@@ -84,7 +92,7 @@ for idx, page in enumerate(reader.pages, start=1):
 
 full_text = "\\n".join(full_text_parts)
 sub_hits = len(re.findall(r"구독", full_text))
-forbidden_hits = sorted(set(re.findall(r"치매|감시|효도|테스트|수고했어요|응원해요", full_text)))
+forbidden_hits = sorted(set(re.findall(r"치매|감시|효도|테스트|수고했어요|응원해요|안부|평생|양장본", full_text)))
 excl_hits = re.findall(r"[가-힣][^\\n.?!]*!", full_text)
 tech_jargon_hits = sorted(set(re.findall(r"300dpi|CMYK-safe|재단 여백", full_text, re.IGNORECASE)))
 
@@ -99,7 +107,7 @@ print(json.dumps({
     "koreanExclamationHits": excl_hits,
     "techJargonHits": tech_jargon_hits,
     "weekLabelConsistent": p2_has_week_label and p15_has_week_label,
-    "hasLifetimeGuarantee": "목소리 QR 평생 재생 보장" in full_text,
+    "hasLifetimeGuarantee": "목소리 QR 영구 재생 보장" in full_text,
     "hasThreePromises": "3대 영구 가족 약속" in full_text,
     "hasCoverTitle": "월간 소식지" in full_text,
 }, ensure_ascii=False))
@@ -125,55 +133,80 @@ def rel_lum(rgb):
         vals.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)
     return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
 
-def decode_qr_opencv_with_metrics(img_path):
+def decode_region_opencv(region, mm_per_px_x, mm_per_px_y):
+    for variant in (region, cv2.GaussianBlur(region, (3, 3), 0)):
+        scale_used = 1.0
+        val, pts, _ = detector.detectAndDecode(variant)
+        if not val:
+            gray = cv2.cvtColor(variant, cv2.COLOR_BGR2GRAY)
+            _, thresh = cv2.threshold(gray, 160, 255, cv2.THRESH_BINARY)
+            val, pts, _ = detector.detectAndDecode(thresh)
+            if not val:
+                for scale in (0.5, 0.75, 1.5):
+                    resized = cv2.resize(thresh, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST)
+                    val, pts, _ = detector.detectAndDecode(resized)
+                    if val:
+                        scale_used = scale
+                        break
+        if val:
+            qr_size_mm = None
+            qr_contrast = None
+            if pts is not None and len(pts) > 0:
+                p = pts.reshape(-1, 2) / scale_used
+                bw = float(p[:, 0].max() - p[:, 0].min()) * mm_per_px_x
+                bh = float(p[:, 1].max() - p[:, 1].min()) * mm_per_px_y
+                qr_size_mm = round(min(bw, bh), 2)
+                rx0 = max(0, int(p[:, 0].min()))
+                rx1 = min(region.shape[1], int(p[:, 0].max()) + 1)
+                ry0 = max(0, int(p[:, 1].min()))
+                ry1 = min(region.shape[0], int(p[:, 1].max()) + 1)
+                crop_rgb = cv2.cvtColor(region[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2RGB)
+                if crop_rgb.size > 0:
+                    gray_c = crop_rgb.mean(axis=2)
+                    dark_px = crop_rgb[gray_c <= np.percentile(gray_c, 10)].mean(axis=0)
+                    light_px = crop_rgb[gray_c >= np.percentile(gray_c, 90)].mean(axis=0)
+                    l1 = rel_lum(light_px)
+                    l2 = rel_lum(dark_px)
+                    qr_contrast = round((max(l1, l2) + 0.05) / (min(l1, l2) + 0.05), 2)
+            return {"opencvDecoded": val, "qrSizeMm": qr_size_mm, "qrContrast": qr_contrast}
+    return None
+
+def decode_all_qrs_opencv(img_path):
     img = cv2.imread(img_path)
     if img is None:
-        return None, None, None
+        return []
     h, w = img.shape[:2]
     mm_per_px_x = 154.0 / w
     mm_per_px_y = 216.0 / h
-    candidates = [
-        (0, int(h * 0.70), int(w * 0.10), int(w * 0.44), int(h * 0.94)),
-        (0, 0, 0, w, h),
+
+    found = []
+    seen = set()
+
+    # Check dual-slot upper-right and lower-right regions first (24-photo mode)
+    dual_regions = [
+        img[int(h * 0.24):int(h * 0.56), int(w * 0.55):int(w * 0.96)],
+        img[int(h * 0.64):int(h * 0.96), int(w * 0.55):int(w * 0.96)],
     ]
-    for _, y0, x0, x1, y1 in candidates:
-        region = img[y0:y1, x0:x1]
-        for variant in (region, cv2.GaussianBlur(region, (3, 3), 0)):
-            scale_used = 1.0
-            val, pts, _ = detector.detectAndDecode(variant)
-            if not val:
-                gray = cv2.cvtColor(variant, cv2.COLOR_BGR2GRAY)
-                _, thresh = cv2.threshold(gray, 160, 255, cv2.THRESH_BINARY)
-                val, pts, _ = detector.detectAndDecode(thresh)
-                if not val:
-                    for scale in (0.5, 0.75, 1.5):
-                        resized = cv2.resize(thresh, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST)
-                        val, pts, _ = detector.detectAndDecode(resized)
-                        if val:
-                            scale_used = scale
-                            break
-            if val:
-                qr_size_mm = None
-                qr_contrast = None
-                if pts is not None and len(pts) > 0:
-                    p = pts.reshape(-1, 2) / scale_used
-                    bw = float(p[:, 0].max() - p[:, 0].min()) * mm_per_px_x
-                    bh = float(p[:, 1].max() - p[:, 1].min()) * mm_per_px_y
-                    qr_size_mm = round(min(bw, bh), 2)
-                    rx0 = max(0, int(p[:, 0].min()))
-                    rx1 = min(region.shape[1], int(p[:, 0].max()) + 1)
-                    ry0 = max(0, int(p[:, 1].min()))
-                    ry1 = min(region.shape[0], int(p[:, 1].max()) + 1)
-                    crop_rgb = cv2.cvtColor(region[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2RGB)
-                    if crop_rgb.size > 0:
-                        gray_c = crop_rgb.mean(axis=2)
-                        dark_px = crop_rgb[gray_c <= np.percentile(gray_c, 10)].mean(axis=0)
-                        light_px = crop_rgb[gray_c >= np.percentile(gray_c, 90)].mean(axis=0)
-                        l1 = rel_lum(light_px)
-                        l2 = rel_lum(dark_px)
-                        qr_contrast = round((max(l1, l2) + 0.05) / (min(l1, l2) + 0.05), 2)
-                return val, qr_size_mm, qr_contrast
-    return None, None, None
+    for reg in dual_regions:
+        res = decode_region_opencv(reg, mm_per_px_x, mm_per_px_y)
+        if res and res["opencvDecoded"] not in seen:
+            seen.add(res["opencvDecoded"])
+            found.append(res)
+    if len(found) >= 2:
+        return found
+
+    # Single-slot lower-left QR card region + full-page fallback
+    single_regions = [
+        img[int(h * 0.70):int(h * 0.94), int(w * 0.10):int(w * 0.44)],
+        img,
+    ]
+    for reg in single_regions:
+        res = decode_region_opencv(reg, mm_per_px_x, mm_per_px_y)
+        if res and res["opencvDecoded"] not in seen:
+            seen.add(res["opencvDecoded"])
+            found.append(res)
+            break
+    return found
 
 def measure_page_margins(img_path, page_num):
     im = Image.open(img_path).convert("RGB")
@@ -219,13 +252,11 @@ for p in target_pages:
     fname = os.path.join(render_dir, f"page-{p:02d}.png")
     if not os.path.exists(fname):
         fname = os.path.join(render_dir, f"page-{p}.png")
-    decoded, qr_size_mm, qr_contrast = decode_qr_opencv_with_metrics(fname)
+    items = decode_all_qrs_opencv(fname)
     qr_results.append({
         "page": p,
         "file": fname,
-        "opencvDecoded": decoded,
-        "qrSizeMm": qr_size_mm,
-        "qrContrast": qr_contrast,
+        "qrItems": items,
     })
 
 spread_files = []
@@ -285,11 +316,11 @@ if write_spreads:
         spread_files.append({"file": out_path, "width": canvas_w, "height": canvas_h})
 
     make_spread(
-        3, 4,
-        "p.3 가족 사진 · 목소리 QR (인쇄 제출용 PDF 실측)",
-        "p.4 가족 사진 · 목소리 QR (인쇄 제출용 PDF 실측)",
-        "실제 인쇄용 PDF 래스터화 · MediaBox 154×216mm / TrimBox 148×210mm · 4모서리 crop marks 전용 · 비인쇄 점선 0건 · 큰글씨 20pt · 13/13 QR",
-        "pod-pdf-spread-p3-p4.png",
+        4, 5,
+        "p.4 짝수 좌면 (우측 제본 안쪽 여백 16mm)",
+        "p.5 홀수 우면 (좌측 제본 안쪽 여백 16mm)",
+        "실제 대면 펼침면 래스터화 · 중앙 제본선 양측 16mm 대칭 안쪽 여백 · MediaBox 154×216mm / TrimBox 148×210mm · 큰글씨 20pt · QR 100%",
+        "pod-pdf-spread-p4-p5.png",
     )
     make_spread(
         1, 16,
@@ -389,24 +420,33 @@ function main() {
       coreImageMap = new Map();
     }
 
-    const mergedQr = qrResults.map(r => {
-      const ci = coreImageMap.get(r.file) ?? [];
-      const ciFirst = ci[0] ?? null;
+    const mergedQr = [];
+    for (const r of qrResults) {
+      const ciList = (coreImageMap.get(r.file) ?? []).filter(Boolean);
+      const cvItems = Array.isArray(r.qrItems) ? r.qrItems : [];
+      const count = Math.max(1, ciList.length, cvItems.length);
       const urlRe = /^https:\/\/gahwamansa\.com\/v\/[a-zA-Z0-9_-]+$/;
-      const coreOk = typeof ciFirst === 'string' && urlRe.test(ciFirst);
-      const cvOk = typeof r.opencvDecoded === 'string' && urlRe.test(r.opencvDecoded);
-      const agree = !coreOk || !cvOk || ciFirst === r.opencvDecoded;
-      const sizeOk = typeof r.qrSizeMm === 'number' && r.qrSizeMm >= 22.0;
-      const contrastOk = typeof r.qrContrast === 'number' && r.qrContrast >= 12.0;
-      return {
-        page: r.page,
-        opencvDecoded: r.opencvDecoded,
-        coreImageDecoded: ciFirst,
-        qrSizeMm: r.qrSizeMm,
-        qrContrast: r.qrContrast,
-        valid: coreOk && cvOk && agree && sizeOk && contrastOk,
-      };
-    });
+      for (let slotIdx = 0; slotIdx < count; slotIdx += 1) {
+        const cv = cvItems[slotIdx] ?? null;
+        const cvUrl = cv?.opencvDecoded ?? null;
+        const ciUrl =
+          (cvUrl && ciList.includes(cvUrl) ? cvUrl : ciList[slotIdx] ?? null);
+        const coreOk = typeof ciUrl === 'string' && urlRe.test(ciUrl);
+        const cvOk = typeof cvUrl === 'string' && urlRe.test(cvUrl);
+        const agree = !coreOk || !cvOk || ciUrl === cvUrl;
+        const sizeOk = typeof cv?.qrSizeMm === 'number' && cv.qrSizeMm >= 22.0;
+        const contrastOk = typeof cv?.qrContrast === 'number' && cv.qrContrast >= 12.0;
+        mergedQr.push({
+          page: r.page,
+          slot: slotIdx + 1,
+          opencvDecoded: cvUrl,
+          coreImageDecoded: ciUrl,
+          qrSizeMm: cv?.qrSizeMm ?? null,
+          qrContrast: cv?.qrContrast ?? null,
+          valid: coreOk && cvOk && agree && sizeOk && contrastOk,
+        });
+      }
+    }
 
     const marginFailures = (pageMargins || []).filter(
       m =>

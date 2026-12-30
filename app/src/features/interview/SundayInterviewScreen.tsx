@@ -395,10 +395,11 @@ const styles = StyleSheet.create({
   },
   weekNavRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
     paddingTop: 4,
   },
-  weekNavBtn: {flex: 1, paddingHorizontal: 10},
+  weekNavBtn: {flex: 1, minWidth: 140, paddingHorizontal: 10},
   recorderTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -406,5 +407,5 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   actionStack: {gap: 12},
-  twoColRow: {flexDirection: 'row', gap: 12},
+  twoColRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},
 });

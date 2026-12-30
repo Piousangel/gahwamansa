@@ -326,7 +326,7 @@ export function StageAButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{disabled, selected}}
-      hitSlop={minHeight < 52 ? {top: 6, bottom: 6, left: 6, right: 6} : undefined}
+      hitSlop={minHeight < 52 ? {top: 4, bottom: 4, left: 4, right: 4} : undefined}
       onPress={onPress}
       style={({pressed}) => [
         styles.buttonBase,

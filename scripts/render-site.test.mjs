@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -201,4 +202,40 @@ test('--out 이 저장소·홈·원본 폴더면 거부하고, 모르는 비어 
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-'));
   fs.writeFileSync(path.join(d, 'x.txt'), 'x');
   assert.throws(() => assertSafeOutDir(d));
+});
+
+test('[H-05] site/v/(음성 QR 엽서·이미지) 복사, 테스트 파일 제외, /privacy/index.html 및 privacy.html 생성', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-h05-'));
+  try {
+    const res = render({ values: allValues(), outDir: dir });
+    assert.equal(res.ok, true);
+    assert.ok(fs.existsSync(path.join(dir, 'v/index.html')), 'v/index.html 이 복사되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, 'v/img/ginkgo-park.jpg')), 'v/img 에셋이 복사되어야 함');
+    assert.ok(!fs.existsSync(path.join(dir, 'v/no-external.test.js')), 'v 테스트 파일은 제외되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, 'privacy.html')), 'privacy.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(dir, 'privacy/index.html')), 'privacy/index.html 이 생성되어야 함');
+    const privDirHtml = fs.readFileSync(path.join(dir, 'privacy/index.html'), 'utf8');
+    assert.ok(privDirHtml.includes('href="../style.css"'), 'privacy/index.html 은 ../style.css 를 참조해야 함');
+    assert.ok(privDirHtml.includes('href="../terms.html"'), 'privacy/index.html 은 ../terms.html 을 참조해야 함');
+    assert.ok(privDirHtml.includes('href="../delete-account.html"'), 'privacy/index.html 은 ../delete-account.html 을 참조해야 함');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('[H-05] 심링크 경로로 render-site.mjs CLI 실행 시 무음 종료 없이 정상 렌더링된다', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'site-symlink-'));
+  const valPath = path.join(tmpRoot, 'values.json');
+  const outDir = path.join(tmpRoot, 'out');
+  const linkScript = path.join(tmpRoot, 'render-site-link.mjs');
+  try {
+    fs.writeFileSync(valPath, JSON.stringify(allValues()), 'utf8');
+    fs.symlinkSync(path.resolve('scripts/render-site.mjs'), linkScript);
+    execFileSync(process.execPath, [linkScript, '--values', valPath, '--out', outDir], { encoding: 'utf8' });
+    assert.ok(fs.existsSync(path.join(outDir, 'index.html')), '심링크 CLI 실행 후 index.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'v/index.html')), '심링크 CLI 실행 후 v/index.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'privacy/index.html')), '심링크 CLI 실행 후 privacy/index.html 이 생성되어야 함');
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });

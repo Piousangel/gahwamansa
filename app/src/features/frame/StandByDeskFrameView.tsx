@@ -61,7 +61,7 @@ export function StandByDeskFrameView({
   const [index, setIndex] = useState(clampedInit);
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
   const [slowClear, setSlowClear] = useState(initialSlowClear);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [liveClock, setLiveClock] = useState(() => clockLabel ?? kstClockLabel());
   const playerRef = useRef<VoicePlayer | null>(null);
   const clarityRef = useRef<AudioClarityController | null>(null);
@@ -324,9 +324,10 @@ const styles = StyleSheet.create({
   },
   belowRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  flexOne: {flex: 1},
+  flexOne: {flex: 1, minWidth: 100},
 });

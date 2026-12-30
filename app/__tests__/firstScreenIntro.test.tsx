@@ -12,7 +12,7 @@ afterEach(() => {
   mockFontScale = 1;
 });
 
-const LEAD = '멀리 살아도 매일 한 장의 사진과 목소리를 엮어 둡니다';
+const LEAD = '멀리 살아도 가족의 사진과 목소리를 한 권에 엮어 둡니다';
 const INTRO = ['옛날 사진 보며 추억을 떠올려요', '고르신 답으로 가족과 이야기해요', '사진 속 낱말을 자판으로 써요'];
 const measure = async (w = 328, h = 300) =>
   act(async () => {

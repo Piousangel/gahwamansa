@@ -134,7 +134,7 @@ export const POD_A5_BLEED_SPEC: PodPdfPrintSpec = {
   ],
 };
 
-export const POD_FORBIDDEN_COPY_RE = /구독|치매|감시|효도|테스트|수고했어요|응원해요/;
+export const POD_FORBIDDEN_COPY_RE = /구독|치매|감시|효도|테스트|수고했어요|응원해요|안부|평생|양장본/;
 export const POD_KOREAN_EXCLAMATION_RE = /[가-힣][^.!?\n]*!/;
 
 export interface PodMagazineBundle {
