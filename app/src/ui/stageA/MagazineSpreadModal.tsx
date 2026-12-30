@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Modal, ScrollView, StyleSheet, View} from 'react-native';
+import {Modal, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {
   createDefaultMonthlyMagazine,
   groupMagazineSpreads,
@@ -8,6 +8,7 @@ import {
   type MonthlyMagazineDocument,
 } from '../../shared/magazineLayoutCore';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
+import {hybridFontStyle} from '../../theme/typography';
 import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
 import {
   StageAButton,
@@ -30,21 +31,114 @@ export interface MagazinePageSheetProps {
  */
 export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageSheetProps) {
   const resolvedQr = qrSize ?? (compact ? 72 : 104);
+  const milestoneCover = page.kind === 'cover' ? page.milestoneCover : undefined;
+  const mcPalette = milestoneCover?.palette;
 
   return (
-    <View style={[styles.paperSheet, compact ? styles.paperSheetCompact : styles.paperSheetWide]} testID={`magazine-page-${page.pageNumber}`}>
+    <View
+      style={[
+        styles.paperSheet,
+        compact ? styles.paperSheetCompact : styles.paperSheetWide,
+        mcPalette ? {backgroundColor: mcPalette.surface} : null,
+      ]}
+      testID={`magazine-page-${page.pageNumber}`}>
       <View style={styles.folioTop}>
-        <StageAText role="childMeta" tone="muted">
-          가화만사성 월간 소식지
-        </StageAText>
-        <StageAText role="childMeta" tone="walnut">
-          {`${page.pageNumber} / 16쪽`}
-        </StageAText>
+        {mcPalette ? (
+          <>
+            <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneFolioText, {color: mcPalette.accentInk}]}>
+              가화만사성 특별판 소책자
+            </Text>
+            <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneFolioText, {color: mcPalette.bodyInk}]}>
+              {`${page.pageNumber} / 16쪽`}
+            </Text>
+          </>
+        ) : (
+          <>
+            <StageAText role="childMeta" tone="muted">
+              가화만사성 월간 소식지
+            </StageAText>
+            <StageAText role="childMeta" tone="walnut">
+              {`${page.pageNumber} / 16쪽`}
+            </StageAText>
+          </>
+        )}
       </View>
 
-      <StageADivider />
+      {mcPalette ? (
+        <View
+          accessible={false}
+          style={[
+            styles.milestoneDivider,
+            {backgroundColor: mcPalette.ornamentStroke, opacity: mcPalette.ornamentAlpha},
+          ]}
+        />
+      ) : (
+        <StageADivider />
+      )}
 
-      {page.kind === 'cover' ? (
+      {page.kind === 'cover' && milestoneCover && mcPalette ? (
+        <View style={styles.milestoneCoverWrap}>
+          <View
+            accessible={false}
+            style={[styles.milestoneSpineBar, {backgroundColor: mcPalette.spineAccent}]}
+          />
+          <View style={styles.coverBodyFlex}>
+            <View style={styles.milestoneTopRow}>
+              <View style={[styles.milestoneSealBadge, {backgroundColor: mcPalette.sealBg}]}>
+                <Text
+                  testID="magazine-cover-milestone-badge"
+                  maxFontSizeMultiplier={1.5}
+                  style={[styles.milestoneSealText, {color: mcPalette.sealInk}]}>
+                  {milestoneCover.badgeLabel}
+                </Text>
+              </View>
+              <Text
+                testID="magazine-cover-milestone-vertical"
+                maxFontSizeMultiplier={2.0}
+                style={[styles.milestoneVerticalText, {color: mcPalette.accentInk}]}>
+                {milestoneCover.verticalTitle}
+              </Text>
+            </View>
+            <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneIssueText, {color: mcPalette.accentInk}]}>
+              {page.issueLabel}
+            </Text>
+            <Text
+              testID="magazine-cover-milestone-title"
+              accessibilityRole="header"
+              maxFontSizeMultiplier={2.0}
+              style={[styles.milestoneTitleText, {color: mcPalette.titleInk}]}>
+              {page.title}
+            </Text>
+            <Text maxFontSizeMultiplier={2.0} style={[styles.milestoneSubtitleText, {color: mcPalette.bodyInk}]}>
+              {page.subtitle}
+            </Text>
+            <StageAPhoto
+              source={page.heroPhoto}
+              aspectRatio={4 / 3}
+              radius={10}
+              accessibilityLabel={page.heroPhotoAlt}
+            />
+            <View style={[styles.milestoneDedicationBox, {backgroundColor: mcPalette.innerMat}]}>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneDedicationLabel, {color: mcPalette.accentInk}]}>
+                가족의 헌사
+              </Text>
+              <Text
+                testID="magazine-cover-milestone-dedication"
+                maxFontSizeMultiplier={2.0}
+                style={[styles.milestoneDedicationText, {color: mcPalette.bodyInk}]}>
+                {milestoneCover.dedication}
+              </Text>
+            </View>
+            <View style={[styles.coverColophon, {backgroundColor: mcPalette.innerMat}]}>
+              <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneColophonText, {color: mcPalette.bodyInk}]}>
+                {`${milestoneCover.editorialToneNote} · ${page.paperSpecLabel}`}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {page.kind === 'cover' && !milestoneCover ? (
         <View style={styles.coverBody}>
           <StageAText role="childMeta" tone="pine">
             {page.issueLabel}
@@ -522,6 +616,87 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   coverBody: {gap: 12},
+  milestoneDivider: {
+    height: 2,
+    width: '100%',
+    borderRadius: 2,
+  },
+  milestoneFolioText: {
+    fontSize: 13,
+    lineHeight: 19,
+    ...hybridFontStyle('sansMedium'),
+  },
+  milestoneCoverWrap: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  milestoneSpineBar: {
+    width: 6,
+    borderRadius: 3,
+  },
+  coverBodyFlex: {
+    flex: 1,
+    gap: 12,
+  },
+  milestoneTopRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  milestoneSealBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  milestoneSealText: {
+    fontSize: 13,
+    lineHeight: 18,
+    ...hybridFontStyle('serifSemiBold'),
+  },
+  milestoneVerticalText: {
+    fontSize: 20,
+    lineHeight: 26,
+    letterSpacing: 1.2,
+    ...hybridFontStyle('serifSemiBold'),
+  },
+  milestoneIssueText: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    ...hybridFontStyle('sansSemiBold'),
+  },
+  milestoneTitleText: {
+    fontSize: 23,
+    lineHeight: 32,
+    letterSpacing: -0.45,
+    ...hybridFontStyle('serifBold'),
+  },
+  milestoneSubtitleText: {
+    fontSize: 16,
+    lineHeight: 24,
+    ...hybridFontStyle('sansRegular'),
+  },
+  milestoneDedicationBox: {
+    borderRadius: 10,
+    padding: 12,
+    gap: 6,
+  },
+  milestoneDedicationLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    ...hybridFontStyle('serifSemiBold'),
+  },
+  milestoneDedicationText: {
+    fontSize: 20,
+    lineHeight: 28,
+    ...hybridFontStyle('serifRegular'),
+  },
+  milestoneColophonText: {
+    fontSize: 13,
+    lineHeight: 19,
+    ...hybridFontStyle('sansMedium'),
+  },
   coverColophon: {
     backgroundColor: stageAColors.paperSoft,
     borderRadius: 10,

@@ -52,10 +52,36 @@ export interface MagazineSundayHighlightInput {
 
 export type MagazineSeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 
+export interface MagazineCoverPaletteMeta {
+  readonly surface: string;
+  readonly innerMat: string;
+  readonly titleInk: string;
+  readonly bodyInk: string;
+  readonly accentInk: string;
+  readonly sealBg: string;
+  readonly sealInk: string;
+  readonly spineAccent: string;
+  readonly ornamentStroke: string;
+  readonly ornamentAlpha: number;
+}
+
+export interface MagazineCoverThemeMeta {
+  readonly milestoneId: 'seollal' | 'parents_day' | 'chuseok' | 'birthday';
+  readonly badgeLabel: string;
+  readonly verticalTitle: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly dedication: string;
+  readonly editorialToneNote: string;
+  readonly paperSpecLabel: string;
+  readonly palette: MagazineCoverPaletteMeta;
+}
+
 export interface MonthlyMagazineInput {
   readonly familyName: string;
   readonly issueLabel: string;
   readonly seasonId?: MagazineSeasonId;
+  readonly milestoneCover?: MagazineCoverThemeMeta | null;
   readonly photos: readonly MagazinePhotoInput[];
   readonly sundayHighlight?: MagazineSundayHighlightInput | null;
   readonly participants?: readonly MagazineParticipantInput[];
@@ -83,6 +109,7 @@ export interface MagazineCoverPage {
   readonly heroPhoto: ImageSourcePropType;
   readonly heroPhotoAlt: string;
   readonly paperSpecLabel: string;
+  readonly milestoneCover?: MagazineCoverThemeMeta;
 }
 
 export interface MagazineTocPage {
@@ -233,17 +260,22 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     photoAlt: '가족이 함께 걷는 공원 사진',
   };
 
-  // p.1 표지 (인쇄소 기술 사양 비노출 · 어르신용 담백한 판권)
+  // p.1 표지 (인쇄소 기술 사양 비노출 · 어르신용 담백한 판권 · 4대 기념일 특별 표지 호환)
+  const milestoneCover = input.milestoneCover ?? undefined;
   const coverPage: MagazineCoverPage = {
     pageNumber: 1,
     kind: 'cover',
     issueLabel,
     familyName,
-    title: `${familyName} 월간 소식지`,
-    subtitle: '큰 글씨로 천천히 읽고, 목소리로 다시 듣는 우리 집 한 달',
+    title: milestoneCover?.title || `${familyName} 월간 소식지`,
+    subtitle:
+      milestoneCover?.subtitle ||
+      '큰 글씨로 천천히 읽고, 목소리로 다시 듣는 우리 집 한 달',
     heroPhoto: hero.photo,
     heroPhotoAlt: hero.photoAlt,
-    paperSpecLabel: '가화만사성 가족 아카이브 · 큰글씨 소식지',
+    paperSpecLabel:
+      milestoneCover?.paperSpecLabel || '가화만사성 가족 아카이브 · 큰글씨 소식지',
+    milestoneCover,
   };
 
   // p.2 차례 & 가족 참여자(최대 8명 — 빈 배열 명시 전달 시 허위 데모 참여자를 합성하지 않음)
