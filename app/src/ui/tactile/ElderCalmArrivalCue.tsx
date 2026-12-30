@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {
+  TACTILE_PALETTE,
   computeElderCalmArrivalSpec,
   type ElderCalmArrivalStage,
 } from '../../shared/tactileStaging';
@@ -29,7 +30,8 @@ export interface ElderCalmArrivalFrameProps {
 /**
  * 첫 10초 시니어 화면용 0-CLS 한지 안착 래퍼 (순수 비-상업 공용 UI).
  * - transform(translateY/scale)과 opacity만 GPU 합성(useNativeDriver: true)하여 레이아웃 점프 0을 보장한다.
- * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류한다.
+ * - OS 동작 줄이기(reduceMotion) 판정 완료 전(null) Frame-0 애니메이션 호출 0회를 보장하고,
+ *   판정 완료 시 transitionKey당 단일 안착 모션만 실행한다.
  */
 export function ElderCalmArrivalFrame({
   transitionKey,
@@ -50,6 +52,7 @@ export function ElderCalmArrivalFrame({
   const translateY = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;
   const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const playedKeyRef = useRef<string | number | null>(null);
 
   useEffect(() => {
     const stopActive = () => {
@@ -65,6 +68,14 @@ export function ElderCalmArrivalFrame({
       scale.setValue(1);
       return stopActive;
     }
+
+    if (playedKeyRef.current === transitionKey) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      scale.setValue(1);
+      return stopActive;
+    }
+    playedKeyRef.current = transitionKey;
 
     if (spec.reduceMotion) {
       translateY.setValue(0);
@@ -176,8 +187,10 @@ export interface ElderCalmArrivalCueProps {
 
 /**
  * 첫 10초 시니어 연결·도착 호박빛 호흡 및 단계 안착 카드 (순수 비-상업 공용 UI).
- * - 큰 글씨(20pt+ / 2.0x), 넉넉한 버튼(52dp+ / >=12dp 간격), 느린 호박빛 호흡 링(2600ms)을 결합한다.
- * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류해 플래시를 원천 차단한다.
+ * - 외부 컨테이너는 accessible={false}로 유지해 내부 안내와 확인 Pressable 버튼이
+ *   TalkBack·VoiceOver·스위치 접근성 트리에서 각각 독립적으로 포커스·활성화되도록 보장한다.
+ * - 하위 AmberBreathRing 및 ElderCalmArrivalFrame에 원본 reduceMotionOverride를 패스스루해
+ *   OS 판정 완료 전(null) Frame-0 애니메이션 플래시를 원천 차단한다.
  */
 export function ElderCalmArrivalCue({
   stage,
@@ -203,23 +216,21 @@ export function ElderCalmArrivalCue({
   const cardNode = (
     <View
       testID={testID}
-      accessible
-      accessibilityRole="text"
-      accessibilityLiveRegion="polite"
-      accessibilityLabel={spec.accessibilityLabel}
       style={[styles.card, compact ? styles.cardCompact : null, cardSurfaceStyle]}>
       <AmberBreathRing
         testID={`${testID}-ring`}
         mode={spec.breathMode}
         intensity={spec.breathIntensity}
-        reduceMotionOverride={effectiveReduce}
+        reduceMotionOverride={reduceMotionOverride}
         statusLabelOverride={spec.headline}
+        textColorOverride={spec.colors.title}
         elder
         embedded
       />
 
       <Text
         testID={`${testID}-guidance`}
+        accessibilityLiveRegion="polite"
         maxFontSizeMultiplier={spec.typography.maxFontSizeMultiplier}
         style={[styles.guidance, bodyColorStyle]}>
         {spec.guidance}
@@ -250,13 +261,26 @@ export function ElderCalmArrivalCue({
     <ElderCalmArrivalFrame
       testID={`${testID}-transition`}
       transitionKey={spec.stage}
-      reduceMotionOverride={effectiveReduce}>
+      reduceMotionOverride={reduceMotionOverride}>
       {cardNode}
     </ElderCalmArrivalFrame>
   );
 }
 
+/**
+ * 번호 확인 중 1줄 상태 표시용 경량 호박빛 점 (0-CLS, 6.06:1 SC 1.4.11).
+ */
+export function CheckingAmberDot({testID = 'connect-checking-amber-dot'}: {readonly testID?: string}) {
+  return <View testID={testID} accessible={false} style={styles.checkingAmberDot} />;
+}
+
 const styles = StyleSheet.create({
+  checkingAmberDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: TACTILE_PALETTE.amberCore,
+  },
   frameOuter: {
     width: '100%',
     flexShrink: 1,

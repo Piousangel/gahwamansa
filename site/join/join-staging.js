@@ -32,6 +32,14 @@
       el.classList.add(className);
     }
 
+    function scheduleNextFrame(fn) {
+      if (typeof win.requestAnimationFrame === 'function') {
+        win.requestAnimationFrame(fn);
+      } else {
+        fn();
+      }
+    }
+
     // 1) 한지 초대장 봉투 열림 이징 (No-JS 기본 완전 표시, JS + 일반 모션일 때만 부드럽게 펼침)
     var heroStage = doc.getElementById('join-hero-stage') || doc.querySelector('.hero-stage');
     if (heroStage) {
@@ -44,7 +52,7 @@
       }
     }
 
-    // 2) 3단계 체험 패널 전환 시 부드러운 한지 펼침 이징
+    // 2) 3단계 체험 패널 전환 시 부드러운 한지 펼침 이징 (클릭 · 키보드 · reset-preview 전 경로 지원)
     var stepPanels = doc.querySelectorAll('[data-step-panel]');
     function revealVisibleStepPanel() {
       for (var i = 0; i < stepPanels.length; i += 1) {
@@ -60,22 +68,47 @@
     var stepTriggers = doc.querySelectorAll('[data-step-tab]');
     for (var st = 0; st < stepTriggers.length; st += 1) {
       stepTriggers[st].addEventListener('click', function () {
-        if (typeof win.requestAnimationFrame === 'function') {
-          win.requestAnimationFrame(revealVisibleStepPanel);
-        } else {
-          revealVisibleStepPanel();
+        scheduleNextFrame(revealVisibleStepPanel);
+      });
+      stepTriggers[st].addEventListener('keydown', function (ev) {
+        if (
+          ev &&
+          (ev.key === 'ArrowRight' ||
+            ev.key === 'ArrowLeft' ||
+            ev.key === 'Home' ||
+            ev.key === 'End')
+        ) {
+          scheduleNextFrame(revealVisibleStepPanel);
         }
       });
     }
 
-    var extraTriggers = doc.querySelectorAll('[data-go-step], [data-action="start-reply"], [data-reply-mode]');
-    for (var et = 0; et < extraTriggers.length; et += 1) {
-      extraTriggers[et].addEventListener('click', function () {
-        if (typeof win.requestAnimationFrame === 'function') {
-          win.requestAnimationFrame(revealVisibleStepPanel);
+    var stepJumpTriggers = doc.querySelectorAll(
+      '[data-go-step], [data-action="start-reply"], [data-action="reset-preview"]',
+    );
+    for (var jt = 0; jt < stepJumpTriggers.length; jt += 1) {
+      stepJumpTriggers[jt].addEventListener('click', function () {
+        scheduleNextFrame(revealVisibleStepPanel);
+      });
+    }
+
+    // 2-b) 2단계 내부 reply-mode 전환 시 상단 정적 야간 시계는 고정하고 활성 .reply-pane 서브패널만 이징
+    var replyPanes = doc.querySelectorAll('.reply-pane');
+    function revealVisibleReplyPane() {
+      for (var rp = 0; rp < replyPanes.length; rp += 1) {
+        var pane = replyPanes[rp];
+        if (!pane.hidden) {
+          replayMotionClass(pane, 'panel-hanji-reveal');
         } else {
-          revealVisibleStepPanel();
+          pane.classList.remove('panel-hanji-reveal');
         }
+      }
+    }
+
+    var replyModeTriggers = doc.querySelectorAll('[data-reply-mode]');
+    for (var rm = 0; rm < replyModeTriggers.length; rm += 1) {
+      replyModeTriggers[rm].addEventListener('click', function () {
+        scheduleNextFrame(revealVisibleReplyPane);
       });
     }
 
@@ -151,40 +184,47 @@
       }
     }
 
-    // 4) 초대 링크 복사 및 약속 확인 시 따뜻한 매화 낙관 인장 체크 + 스프링 토스트 여운
-    var sealToast = doc.getElementById('join-seal-toast');
-    var sealToastText = doc.getElementById('join-seal-toast-text');
+    // 4) 실제 공유/복사 성공 시에만 단일 #share-status 에 매화 낙관 피드백 + 스프링 여운 적용 (M-02)
     var toastTimer = null;
 
-    function showSealToast(message) {
-      if (!sealToast || !sealToastText) {
+    function onShareResult(statusEl, isSuccess) {
+      var target = statusEl || doc.getElementById('share-status');
+      if (!target || !target.classList) {
         return;
       }
       if (toastTimer !== null) {
         win.clearTimeout(toastTimer);
         toastTimer = null;
       }
-      sealToastText.textContent = message;
-      sealToast.classList.remove('is-visible');
-      sealToast.setAttribute(
-        'data-seal-feedback',
-        prefersReducedMotion() ? 'active-reduced' : 'active',
-      );
-      if (!prefersReducedMotion()) {
-        void sealToast.offsetWidth;
+      target.classList.remove('is-seal-toast');
+      target.classList.remove('is-seal-spring');
+
+      if (!isSuccess) {
+        if (typeof target.setAttribute === 'function') {
+          target.setAttribute('data-seal-feedback', 'neutral');
+        }
+        return;
       }
-      sealToast.classList.add('is-visible');
+
+      if (!prefersReducedMotion()) {
+        void target.offsetWidth;
+        target.classList.add('is-seal-spring');
+      }
+      target.classList.add('is-seal-toast');
+      if (typeof target.setAttribute === 'function') {
+        target.setAttribute(
+          'data-seal-feedback',
+          prefersReducedMotion() ? 'active-reduced' : 'active',
+        );
+      }
+
       toastTimer = win.setTimeout(function () {
         toastTimer = null;
-        sealToast.setAttribute('data-seal-feedback', 'settled');
+        target.classList.remove('is-seal-spring');
+        if (typeof target.setAttribute === 'function') {
+          target.setAttribute('data-seal-feedback', 'settled');
+        }
       }, 3600);
-    }
-
-    var shareBtn = doc.getElementById('share-family-btn');
-    if (shareBtn) {
-      shareBtn.addEventListener('click', function () {
-        showSealToast('가족에게 보낼 초대 인장을 정갈하게 준비했어요.');
-      });
     }
 
     var promiseItems = doc.querySelectorAll('[data-promise-key]');
@@ -196,10 +236,12 @@
       })(promiseItems[pi]);
     }
 
-    return {
+    var api = {
       selectRoleTab: selectRoleTab,
-      showSealToast: showSealToast,
+      onShareResult: onShareResult,
     };
+    win.GahwaJoinStaging = api;
+    return api;
   }
 
   if (typeof module !== 'undefined' && module.exports) {

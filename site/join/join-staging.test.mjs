@@ -190,22 +190,18 @@ test('J2 (Wave 9B): 한지 초대장 봉투 열림 이징(0-CLS) · 자녀/부�
   assert.equal(reduced.rolePanels[1].classList.contains('panel-hanji-reveal'), false);
 });
 
-test('J3 (Wave 9B): 링크 복사/약속 확인 시 따뜻한 매화 낙관 인장 체크 + 스프링 토스트 여운 & WCAG AAA 대비', () => {
+test('J3 (Wave 9B): 링크 복사 성공/약속 확인 시 단일 #share-status 매화 낙관 인장 체크 + 스프링 여운 & WCAG AAA 대비', () => {
   const html = fs.readFileSync(JOIN_HTML_PATH, 'utf8');
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 
-  assert.match(html, /id="join-seal-toast"[^>]*role="status"[^>]*aria-live="polite"/);
-  assert.match(css, /\.join-seal-toast\.is-visible/);
+  assert.match(html, /id="share-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(css, /\.share-box \.share-status\.is-seal-toast/);
+  assert.match(css, /\.share-box \.share-status\.is-seal-spring/);
   // 매화 낙관 대비 검증 (#FAF6F0 on #762A18 >= 9.2:1, #682312 on #FAF6F0 >= 10.0:1)
   assert.ok(contrastRatio('#FAF6F0', '#762A18') >= 9.2);
   assert.ok(contrastRatio('#682312', '#FAF6F0') >= 10.0);
 
   const env = mountJoinStagingInVm({ prefersReducedMotion: false });
-  env.shareBtn.dispatch('click');
-  assert.equal(env.sealToast.classList.contains('is-visible'), true);
-  assert.equal(env.sealToast.getAttribute('data-seal-feedback'), 'active');
-  assert.ok(env.sealToastText.textContent.length >= 6);
-
   env.promiseItems[1].dispatch('click');
   assert.equal(env.promiseItems[1].classList.contains('seal-check-pop'), true);
 });
@@ -238,4 +234,178 @@ test('J4 (Wave 9B): render-site.mjs 정적 빌드 및 /tmp 심링크 CLI 실행 
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test('J5 (Wave 9B-R2 M-02): .share-box 단일 role=status + 취소(AbortError)/수동 폴백 시 축하 낙관 0건 + 성공 시만 리플로우 토스트', async () => {
+  const html = fs.readFileSync(JOIN_HTML_PATH, 'utf8');
+  const shareBoxHtml = html.match(/<div class="share-box">[\s\S]*?<\/div>/)?.[0] || '';
+  const statusMatches = shareBoxHtml.match(/role="status"/g) || [];
+  assert.equal(statusMatches.length, 1, '.share-box 내부 role=status 는 단일 #share-status 1개만 존재해야 함');
+  assert.equal(html.includes('id="join-seal-toast"'), false, '중복 #join-seal-toast 요소 제거 필요');
+
+  const previewSrc = fs.readFileSync(path.join(REPO_ROOT, 'site/js/join-preview.js'), 'utf8');
+  const stagingSrc = fs.readFileSync(JOIN_STAGING_PATH, 'utf8');
+
+  function mountCombined({ shareImpl, clipboardImpl, execCommandImpl = () => false, userAgent }) {
+    const els = {
+      'parent-demo': makeFakeElement('parent-demo'),
+      'share-family-btn': makeFakeElement('share-family-btn'),
+      'share-status': makeFakeElement('share-status'),
+    };
+    let reflowReads = 0;
+    Object.defineProperty(els['share-status'], 'offsetWidth', {
+      get() {
+        reflowReads += 1;
+        return 320;
+      },
+    });
+    els['parent-demo'].querySelectorAll = () => [];
+    els['parent-demo'].querySelector = () => null;
+
+    let timerId = 1;
+    const timers = new Map();
+    const doc = {
+      readyState: 'complete',
+      body: { appendChild() {}, removeChild() {} },
+      getElementById(id) { return els[id] || null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      createElement() { return makeFakeElement('textarea'); },
+      execCommand: execCommandImpl,
+      addEventListener() {},
+    };
+    const win = {
+      document: doc,
+      location: { href: 'https://gahwamansa.com/join?utm_source=kakao' },
+      navigator: {
+        userAgent,
+        ...(shareImpl ? { share: shareImpl } : {}),
+        ...(clipboardImpl ? { clipboard: { writeText: clipboardImpl } } : {}),
+      },
+      URL,
+      URLSearchParams,
+      Promise,
+      matchMedia: () => ({ matches: false }),
+      setTimeout(fn, ms) { const id = timerId++; timers.set(id, { fn, ms }); return id; },
+      clearTimeout(id) { timers.delete(id); },
+      requestAnimationFrame(fn) { fn(); return 1; },
+    };
+    win.window = win;
+    const ctx = vm.createContext({ ...win, console });
+    vm.runInContext(stagingSrc, ctx);
+    vm.runInContext(previewSrc, ctx);
+    return { els, timers, getReflowReads: () => reflowReads };
+  }
+
+  // 1) 모바일 Web Share 취소(AbortError) -> 축하 매화 낙관 미부여
+  const envCancel = mountCombined({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile',
+    shareImpl: async () => { const e = new Error('cancel'); e.name = 'AbortError'; throw e; },
+  });
+  envCancel.els['share-family-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.match(envCancel.els['share-status'].textContent, /공유 창을 닫았어요/);
+  assert.equal(envCancel.els['share-status'].classList.contains('is-seal-toast'), false);
+  assert.equal(envCancel.els['share-status'].getAttribute('data-seal-feedback'), 'neutral');
+
+  // 2) 클립보드 실패 + execCommand 실패(수동 폴백) -> 축하 매화 낙관 미부여
+  const envManual = mountCombined({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    clipboardImpl: async () => { throw new Error('blocked'); },
+    execCommandImpl: () => false,
+  });
+  envManual.els['share-family-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.match(envManual.els['share-status'].textContent, /길게 눌러 복사/);
+  assert.equal(envManual.els['share-status'].classList.contains('is-seal-toast'), false);
+  assert.equal(envManual.els['share-status'].getAttribute('data-seal-feedback'), 'neutral');
+
+  // 3) 클립보드 성공 -> 강제 리플로우 + .is-seal-toast 활성화 + 3600ms 후 settled 정리
+  const envOk = mountCombined({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    clipboardImpl: async () => {},
+  });
+  envOk.els['share-family-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(envOk.els['share-status'].classList.contains('is-seal-toast'), true);
+  assert.equal(envOk.els['share-status'].getAttribute('data-seal-feedback'), 'active');
+  assert.ok(envOk.getReflowReads() >= 1);
+  for (const { fn } of envOk.timers.values()) fn();
+  assert.equal(envOk.els['share-status'].getAttribute('data-seal-feedback'), 'settled');
+  assert.equal(envOk.els['share-status'].classList.contains('is-seal-spring'), false);
+});
+
+test('J6 (Wave 9B-R2 M-04): step-tab 키보드 전환 및 reset-preview 한지 이징 + reply-mode 서브패널 한정 이징(OLED 시계 무재실행)', () => {
+  const src = fs.readFileSync(JOIN_STAGING_PATH, 'utf8');
+  const stepTabs = [
+    makeFakeElement('tab-step-1', { 'data-step-tab': '1' }),
+    makeFakeElement('tab-step-2', { 'data-step-tab': '2' }),
+    makeFakeElement('tab-step-3', { 'data-step-tab': '3' }),
+  ];
+  const stepPanels = [
+    makeFakeElement('panel-step-1', { 'data-step-panel': '1' }),
+    makeFakeElement('panel-step-2', { 'data-step-panel': '2', hidden: true }),
+    makeFakeElement('panel-step-3', { 'data-step-panel': '3', hidden: true }),
+  ];
+  const resetBtn = makeFakeElement('reset-btn', { 'data-action': 'reset-preview' });
+  const modeBtns = [
+    makeFakeElement('mode-v1', { 'data-reply-mode': 'v1' }),
+    makeFakeElement('mode-upcoming', { 'data-reply-mode': 'upcoming' }),
+  ];
+  const replyPanes = [
+    makeFakeElement('reply-pane-v1', { class: 'reply-pane' }),
+    makeFakeElement('reply-pane-upcoming', { class: 'reply-pane', hidden: true }),
+  ];
+  const byId = {
+    'reply-pane-v1': replyPanes[0],
+    'reply-pane-upcoming': replyPanes[1],
+  };
+
+  const doc = {
+    readyState: 'complete',
+    getElementById(id) { return byId[id] || null; },
+    querySelector() { return null; },
+    querySelectorAll(sel) {
+      if (sel === '[data-step-tab]') return stepTabs;
+      if (sel === '[data-step-panel]') return stepPanels;
+      if (sel === '[data-reply-mode]') return modeBtns;
+      if (sel === '.reply-pane') return replyPanes;
+      if (sel.includes('reset-preview')) return [resetBtn];
+      return [];
+    },
+    addEventListener() {},
+  };
+  const win = {
+    document: doc,
+    matchMedia: () => ({ matches: false }),
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame(fn) { fn(); return 1; },
+  };
+  win.window = win;
+  const ctx = vm.createContext({ ...win, console });
+  vm.runInContext(src, ctx);
+
+  // 1) step-tab ArrowRight 키보드 전환 시 활성 패널에 panel-hanji-reveal 부여
+  stepPanels[0].hidden = true;
+  stepPanels[1].hidden = false;
+  stepTabs[0].dispatch('keydown', { key: 'ArrowRight' });
+  assert.equal(stepPanels[1].classList.contains('panel-hanji-reveal'), true, '키보드 ArrowRight 시 2단계 패널 한지 이징 필요');
+
+  // 2) reply-mode 전환 시 #panel-step-2 전체는 건드리지 않고 #reply-pane-upcoming 서브패널만 이징
+  stepPanels[1].classList.remove('panel-hanji-reveal');
+  replyPanes[0].hidden = true;
+  replyPanes[1].hidden = false;
+  modeBtns[1].dispatch('click');
+  assert.equal(stepPanels[1].classList.contains('panel-hanji-reveal'), false, 'reply-mode 전환 시 OLED 시계가 있는 #panel-step-2 전체 재애니메이션 금지');
+  assert.equal(replyPanes[1].classList.contains('panel-hanji-reveal'), true, 'reply-mode 전환 시 활성 .reply-pane 서브패널만 이징');
+
+  // 3) reset-preview 클릭 시 1단계 패널에 panel-hanji-reveal 부여
+  stepPanels[1].hidden = true;
+  stepPanels[0].hidden = false;
+  resetBtn.dispatch('click');
+  assert.equal(stepPanels[0].classList.contains('panel-hanji-reveal'), true, 'reset-preview 시 1단계 패널 한지 이징 필요');
 });

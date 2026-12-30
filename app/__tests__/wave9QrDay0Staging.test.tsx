@@ -155,9 +155,9 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
       const api = createFakeApi({parentTitle: '엄마', childFamily: true});
       const app = render(<AppRoot api={api} role="parent" />);
 
-      // 1) 번호 입력 화면: connect-first opacity 미변형 + 첫 10초 편안한 연결 가이드 실존
+      // 1) 번호 입력 화면: connect-first opacity 미변형 + 0단계 단일화면 폴드 보존(하단 대형 카드 미부착)
       expect(StyleSheet.flatten(app.getByTestId('connect-first').props.style).opacity).toBeUndefined();
-      expect(app.getByTestId('connect-entry-calm-arrival')).toBeTruthy();
+      expect(app.queryByTestId('connect-entry-calm-arrival')).toBeNull();
 
       // 2) 6자리 입력 -> ConfirmView 한지 펼침 + 편안한 연결 큐
       for (const d of '123456') {
@@ -241,6 +241,91 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
     expect(contrastRatio(spec.colors.body, spec.colors.surface)).toBeGreaterThanOrEqual(7.0);
     const effRing = compositeHex('#8C4718', hybridColors.pressedPaper, 0.72);
     expect(contrastRatio(effRing, hybridColors.pressedPaper)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  test('[W9-05][H-01] ElderCalmArrivalCue: 외부 컨테이너 accessible 제거 → 확인 Pressable 버튼이 TalkBack/VoiceOver 트리에서 독립 포커스 가능', () => {
+    const onAck = jest.fn();
+    const view = render(
+      <ElderCalmArrivalCue
+        testID="a11y-arrival"
+        stage="arrived"
+        reduceMotionOverride={true}
+        onAcknowledge={onAck}
+      />,
+    );
+
+    const card = view.getByTestId('a11y-arrival');
+    expect(card.props.accessible).not.toBe(true);
+    expect(card.props.accessibilityRole).not.toBe('text');
+
+    // 확인 버튼이 접근성 역할 쿼리(getByRole)로 실제 노출되며, Pressable 바깥 조상 노드에 accessible={true}가 없어야 함
+    const ackByRole = view.getByRole('button', {name: '편안히 둘러보기'});
+    expect(ackByRole).toBeTruthy();
+    fireEvent.press(ackByRole);
+    expect(onAck).toHaveBeenCalledTimes(1);
+
+    const ackBtn = view.getByTestId('a11y-arrival-ack');
+    let parent = ackBtn.parent;
+    while (parent && parent.props?.testID === 'a11y-arrival-ack') {
+      parent = parent.parent;
+    }
+    while (parent) {
+      expect(parent.props?.accessible).not.toBe(true);
+      parent = parent.parent;
+    }
+    view.unmount();
+  });
+
+  test('[W9-06][H-02] ElderCalmArrivalCue: OS reduceMotion 비동기 판정 전(pending) Frame-0 Animated.timing 호출 0회 & 해소 후 단일 모션', async () => {
+    let resolveReduce!: (val: boolean) => void;
+    const pending = new Promise<boolean>(r => {
+      resolveReduce = r;
+    });
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(pending);
+    jest.spyOn(AccessibilityInfo, 'addEventListener').mockReturnValue({remove: jest.fn()} as never);
+    const timingSpy = jest.spyOn(Animated, 'timing');
+
+    // reduceMotionOverride 미지정(실앱과 동일) 마운트
+    const view = render(<ElderCalmArrivalCue testID="frame0-arrival" stage="connecting" />);
+    expect(timingSpy).not.toHaveBeenCalled();
+
+    // OS가 reduceMotion=false 응답 시 비로소 단일 진입 모션 시작
+    await act(async () => {
+      resolveReduce(false);
+      await pending;
+    });
+    expect(timingSpy).toHaveBeenCalled();
+    view.unmount();
+  });
+
+  test('[W9-07][M-01][L-02] ConnectScreen 0단계 단일화면 보존 · ParentLivingFrameScreen 1st-fold 주 CTA 우선 및 재생 시 1회성 도착 카드 영구 종료 · 제목 색상 스펙 정합', async () => {
+    // 1) ParentLivingFrameScreen: 주 CTA(목소리 듣기)가 도착 안내 카드보다 트리 상 앞에 위치(390x844 1st-fold 보호)
+    const living = render(<ParentLivingFrameScreen />);
+    const orderedIds = living.root
+      .findAll(n => ['living-frame-listen-btn', 'living-frame-calm-arrival'].includes(n.props?.testID))
+      .map(n => n.props.testID);
+    const uniqueOrder = [...new Set(orderedIds)];
+    expect(uniqueOrder).toEqual(['living-frame-listen-btn', 'living-frame-calm-arrival']);
+
+    // 재생 시작 후 정지해도 첫 도착 카드는 1회성으로 영구 종료(반복 재등장 금지)
+    await act(async () => {
+      fireEvent.press(living.getByTestId('living-frame-listen-btn'));
+    });
+    expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
+    await act(async () => {
+      fireEvent.press(living.getByTestId('living-frame-listen-btn'));
+    });
+    expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
+    living.unmount();
+
+    // 2) L-02: ElderCalmArrivalCue 헤드라인 렌더 색상이 spec.colors.title(#682312)과 1:1 일치
+    const arrival = render(
+      <ElderCalmArrivalCue testID="color-sync" stage="arrived" reduceMotionOverride={true} />,
+    );
+    const spec = computeElderCalmArrivalSpec('arrived', true);
+    const statusText = arrival.getByTestId('color-sync-ring-status');
+    expect(flatStyle(statusText.props.style).color).toBe(spec.colors.title);
+    arrival.unmount();
   });
 });
 

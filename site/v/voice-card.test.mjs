@@ -83,6 +83,11 @@ function mountVoiceUiInVm({
       preservesPitch: false,
       mozPreservesPitch: false,
       webkitPreservesPitch: false,
+      _reflowReads: 0,
+      get offsetWidth() {
+        this._reflowReads += 1;
+        return 320;
+      },
       classList: {
         add(c) { classes.add(c); },
         remove(c) { classes.delete(c); },
@@ -767,4 +772,69 @@ test('T15 (Wave 9B): site/v/ 공유 완료 따뜻한 매화 낙관 체크 토스
   assert.equal(env.elements['share-status'].classList.contains('is-seal-toast'), true);
   assert.equal(env.elements['share-status'].getAttribute('data-seal-toast'), 'visible');
   assert.match(env.elements['share-status'].textContent, /복사했어요/);
+});
+
+test('T16 (Wave 9B-R2 M-03): 반복 공유 시 강제 리플로우(offsetWidth) 재트리거 + 취소(AbortError)·수동 폴백 시 축하 낙관 미부여', async () => {
+  // 1) 반복 성공 클릭 시 강제 리플로우 수행
+  const envRepeat = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    navigatorExtra: {
+      clipboard: { writeText: async () => {} },
+    },
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: false,
+  });
+  envRepeat.elements['share-postcard-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  const readsAfterFirst = envRepeat.elements['share-status']._reflowReads;
+  assert.ok(readsAfterFirst >= 1, '첫 성공 공유에서 강제 리플로우(offsetWidth) 읽기 필요');
+
+  envRepeat.elements['share-postcard-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.ok(
+    envRepeat.elements['share-status']._reflowReads > readsAfterFirst,
+    '재클릭 시에도 강제 리플로우로 seal-toast-settle 애니메이션이 재트리거되어야 함',
+  );
+
+  // 2) 모바일 공유 취소(AbortError) -> 축하 매화 낙관(.is-seal-toast) 미부여
+  const envCancel = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile',
+    navigatorExtra: {
+      share: async () => {
+        const e = new Error('cancelled');
+        e.name = 'AbortError';
+        throw e;
+      },
+    },
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: false,
+  });
+  envCancel.elements['share-postcard-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.match(envCancel.elements['share-status'].textContent, /공유 창을 닫았어요/);
+  assert.equal(envCancel.elements['share-status'].classList.contains('is-seal-toast'), false, '공유 취소 시 축하 매화 낙관 금지');
+  assert.equal(envCancel.elements['share-status'].getAttribute('data-seal-toast'), 'neutral');
+
+  // 3) 클립보드·execCommand 모두 실패(수동 URL 폴백) -> 축하 매화 낙관 미부여
+  const envManual = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    navigatorExtra: {
+      clipboard: { writeText: async () => { throw new Error('blocked'); } },
+    },
+    execCommandImpl: () => false,
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: false,
+  });
+  envManual.elements['share-postcard-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.match(envManual.elements['share-status'].textContent, /^주소:/);
+  assert.equal(envManual.elements['share-status'].classList.contains('is-seal-toast'), false, '수동 폴백 시 축하 매화 낙관 금지');
+  assert.equal(envManual.elements['share-status'].getAttribute('data-seal-toast'), 'neutral');
 });

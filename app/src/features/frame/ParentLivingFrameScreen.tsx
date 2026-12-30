@@ -150,6 +150,7 @@ export function ParentLivingFrameScreen({
       return;
     }
     const rate: 0.85 | 1.0 = slowClarity ? 0.85 : 1.0;
+    setArrivalDismissed(true);
     setPlaying(true);
     const clarityStatus = await clarityRef.current?.play(entry.voiceUri, {
       playbackRate: rate,
@@ -218,15 +219,6 @@ export function ParentLivingFrameScreen({
               {`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel} · ${index + 1} / ${safeList.length}`}
             </HybridText>
           </View>
-
-          {!playing && !arrivalDismissed ? (
-            <ElderCalmArrivalCue
-              testID="living-frame-calm-arrival"
-              stage="arrived"
-              compact
-              onAcknowledge={() => setArrivalDismissed(true)}
-            />
-          ) : null}
 
           {playing ? (
             <HybridToneSurface testID="living-frame-playing" padding={12} gap={12}>
@@ -324,6 +316,15 @@ export function ParentLivingFrameScreen({
 
       {/* 첫 화면 아래 무테두리 톤 리프트 확장 영역 */}
       <View style={styles.belowFold}>
+        {!playing && !arrivalDismissed ? (
+          <ElderCalmArrivalCue
+            testID="living-frame-calm-arrival"
+            stage="arrived"
+            compact
+            onAcknowledge={() => setArrivalDismissed(true)}
+          />
+        ) : null}
+
         <HybridCapsule
           testID="living-frame-prev"
           variant="pressed"

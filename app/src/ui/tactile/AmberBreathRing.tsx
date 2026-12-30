@@ -14,6 +14,7 @@ export interface AmberBreathRingProps {
   readonly intensity?: number;
   readonly reduceMotionOverride?: boolean;
   readonly statusLabelOverride?: string;
+  readonly textColorOverride?: string;
   readonly elder?: boolean;
   readonly embedded?: boolean;
   readonly testID?: string;
@@ -30,6 +31,7 @@ export function AmberBreathRing({
   intensity,
   reduceMotionOverride,
   statusLabelOverride,
+  textColorOverride,
   elder = true,
   embedded = false,
   testID = 'amber-breath-ring',
@@ -122,7 +124,10 @@ export function AmberBreathRing({
     () => (embedded ? styles.embeddedSurface : {backgroundColor: spec.surfaceColor}),
     [embedded, spec.surfaceColor],
   );
-  const statusColorStyle = useMemo(() => ({color: spec.textColor}), [spec.textColor]);
+  const statusColorStyle = useMemo(
+    () => ({color: textColorOverride ?? spec.textColor}),
+    [textColorOverride, spec.textColor],
+  );
   const coreColorStyle = useMemo(
     () => ({backgroundColor: spec.rings[0]?.color ?? '#8C4718'}),
     [spec.rings],

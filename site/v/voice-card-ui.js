@@ -416,7 +416,7 @@
       }
     }
 
-    // M-05: Clipboard API → textarea → 수동 URL 3단 폴백 + shareReqId 경합 방어
+    // M-05: Clipboard API → textarea → 수동 URL 3단 폴백 + shareReqId 경합 방어 + 성공/중립 분리(M-03)
     function tryCopyPayload(payload) {
       var nav = win.navigator || {};
       if (nav.clipboard && typeof nav.clipboard.writeText === 'function') {
@@ -425,18 +425,33 @@
             return nav.clipboard.writeText(payload.clipboardText);
           })
           .then(function () {
-            return '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.';
+            return {
+              message: '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.',
+              isSuccess: true,
+            };
           })
           .catch(function () {
             return copyWithTextarea(payload.clipboardText)
-              ? '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.'
-              : '주소: ' + payload.url;
+              ? {
+                  message: '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.',
+                  isSuccess: true,
+                }
+              : {
+                  message: '주소: ' + payload.url,
+                  isSuccess: false,
+                };
           });
       }
       return win.Promise.resolve(
         copyWithTextarea(payload.clipboardText)
-          ? '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.'
-          : '주소: ' + payload.url,
+          ? {
+              message: '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.',
+              isSuccess: true,
+            }
+          : {
+              message: '주소: ' + payload.url,
+              isSuccess: false,
+            },
       );
     }
 
@@ -467,11 +482,17 @@
               return nav.share({ title: payload.title, text: payload.text, url: payload.url });
             })
             .then(function () {
-              return '가족에게 엽서 주소를 나누었어요.';
+              return {
+                message: '가족에게 엽서 주소를 나누었어요.',
+                isSuccess: true,
+              };
             })
             .catch(function (err) {
               if (err && err.name === 'AbortError') {
-                return '공유 창을 닫았어요. 필요할 때 다시 나눌 수 있어요.';
+                return {
+                  message: '공유 창을 닫았어요. 필요할 때 다시 나눌 수 있어요.',
+                  isSuccess: false,
+                };
               }
               return tryCopyPayload(payload);
             });
@@ -479,21 +500,26 @@
           resultPromise = tryCopyPayload(payload);
         }
 
-        resultPromise.then(function (msg) {
+        resultPromise.then(function (outcome) {
           if (reqId !== shareReqId) {
             return;
           }
           if (shareStatusEl) {
+            var msg = outcome && outcome.message ? outcome.message : '';
+            var isSuccess = Boolean(outcome && outcome.isSuccess);
             shareStatusEl.textContent = msg;
             shareStatusEl.classList.remove('is-seal-toast');
-            if (msg) {
+            if (isSuccess && msg) {
+              if (!isReducedMotionPreferred()) {
+                void shareStatusEl.offsetWidth;
+              }
               shareStatusEl.classList.add('is-seal-toast');
               shareStatusEl.setAttribute(
                 'data-seal-toast',
                 isReducedMotionPreferred() ? 'visible-reduced' : 'visible',
               );
             } else {
-              shareStatusEl.setAttribute('data-seal-toast', 'idle');
+              shareStatusEl.setAttribute('data-seal-toast', msg ? 'neutral' : 'idle');
             }
           }
         });
