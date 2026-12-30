@@ -8,7 +8,7 @@ import {
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
-import {createDefaultMonthlyMagazine} from '../../shared/magazineLayoutCore';
+import {buildSundayChapterBookPreview} from '../../shared/sundayStoryEngine';
 import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {
   HybridCapsule,
@@ -75,20 +75,21 @@ export function ChildPrintStoreScreen({
   const [bookCopies, setBookCopies] = useState(2);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
-  const [latestSundayText, setLatestSundayText] = useState(
-    () => adapter.getSnapshot().sundayArchive[0]?.editedTranscript,
-  );
+  const [spreadStartIndex, setSpreadStartIndex] = useState(1);
+  const [sundayArchive, setSundayArchive] = useState(() => adapter.getSnapshot().sundayArchive);
 
   useEffect(() => {
+    setSundayArchive(adapter.getSnapshot().sundayArchive);
     return adapter.subscribe(snap => {
-      setLatestSundayText(snap.sundayArchive[0]?.editedTranscript);
+      setSundayArchive(snap.sundayArchive);
     });
   }, [adapter]);
 
-  const magazineDoc = useMemo(
-    () => createDefaultMonthlyMagazine({sundayTranscript: latestSundayText}),
-    [latestSundayText],
+  const sundayBookPreview = useMemo(
+    () => buildSundayChapterBookPreview(sundayArchive),
+    [sundayArchive],
   );
+  const magazineDoc = sundayBookPreview.magazineDocument;
 
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
@@ -187,7 +188,10 @@ export function ChildPrintStoreScreen({
               variant="espresso"
               icon="book"
               label="16쪽 펼침면 미리보기"
-              onPress={() => setSpreadPreviewOpen(true)}
+              onPress={() => {
+                setSpreadStartIndex(1);
+                setSpreadPreviewOpen(true);
+              }}
             />
             <HybridText variant="b3Notice" style={styles.noticePad}>
               원하실 때 한 권씩 인쇄해 우편으로 보내드리는 순수 실물 책자입니다
@@ -195,8 +199,28 @@ export function ChildPrintStoreScreen({
           </View>
         </View>
 
-        {/* 아래 스크롤 영역: 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
+        {/* 아래 스크롤 영역: 15쪽 일요일 구술 챕터 미리보기 + 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
         <View style={styles.belowFold}>
+          <HybridToneSurface testID="print-sunday-chapter-summary" padding={18} gap={10}>
+            <HybridText variant="eyebrow">
+              {`16쪽 한지 책자 15쪽 · ${sundayBookPreview.bookletChapterTitle} · ${sundayBookPreview.holidayTag}`}
+            </HybridText>
+            <HybridText variant="sectionHeading">{sundayBookPreview.question}</HybridText>
+            <HybridText variant="cardBody">{`“${sundayBookPreview.largePrintSummary}”`}</HybridText>
+            <HybridText variant="cardMeta">{sundayBookPreview.voiceQrLabel}</HybridText>
+            <HybridText variant="cardMeta">{sundayBookPreview.singleCopyOrderNotice}</HybridText>
+            <HybridCapsule
+              testID="print-open-sunday-p15-preview"
+              variant="espresso"
+              icon="book"
+              label="15쪽 일요일 구술 미리보기"
+              onPress={() => {
+                setSpreadStartIndex(7);
+                setSpreadPreviewOpen(true);
+              }}
+            />
+          </HybridToneSurface>
+
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
               <HybridText variant="sectionHeading">16쪽 코튼 한지 책자</HybridText>
@@ -355,7 +379,7 @@ export function ChildPrintStoreScreen({
       <MagazineSpreadModal
         visible={spreadPreviewOpen}
         document={magazineDoc}
-        initialSpreadIndex={1}
+        initialSpreadIndex={spreadStartIndex}
         onClose={() => setSpreadPreviewOpen(false)}
       />
     </View>

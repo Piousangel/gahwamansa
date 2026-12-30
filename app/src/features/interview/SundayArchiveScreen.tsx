@@ -1,7 +1,8 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_SUNDAY_ARCHIVE, type SundayInterviewArchiveItem} from '../../data/stageADemoData';
+import {LIFE_STORY_CHAPTERS, type LifeStoryChapterId} from '../../data/sundayLifeQuestions52';
 import {
   createSafeStageAPlayer,
   playStageAVoice,
@@ -9,10 +10,15 @@ import {
   stopStageAVoice,
 } from '../../shared/stageAMedia';
 import {
+  getSundayStoryMeta,
+  summarizeSundayShelfProgress,
+} from '../../shared/sundayStoryEngine';
+import {
   StageAButton,
   StageACard,
   StageAScreen,
   StageAText,
+  StageATouchChip,
   StageAWaveform,
 } from '../../ui/stageA/Primitives';
 
@@ -23,9 +29,9 @@ export interface SundayArchiveScreenProps {
 }
 
 /**
- * 어르신 일요일 인생 이야기 지난 기록 목록 (Stage A).
- * - 전 텍스트 >= 20px, 52~60px 터치 타깃, WCAG AAA >= 8.77:1.
- * - 저장된 목소리를 언제든 다시 들을 수 있으며, 결제·광고·도장 요소 0건.
+ * 어르신 일요일 인생 이야기 지난 기록 목록 (Stage A + Wave 6B-2).
+ * - 전 텍스트 >= 20px, 200% 큰글씨 허용, 52~60px 터치 타깃, gap >= 12dp, WCAG AAA.
+ * - 4계절 자유 탐색과 무죄책감 책장 요약을 제공하며, 결제·광고·도장 요소 0건.
  */
 export function SundayArchiveScreen({
   items = STAGE_A_SUNDAY_ARCHIVE,
@@ -33,6 +39,7 @@ export function SundayArchiveScreen({
   onOpenWeek,
 }: SundayArchiveScreenProps) {
   const [playingWeek, setPlayingWeek] = useState<number | null>(null);
+  const [selectedChapter, setSelectedChapter] = useState<LifeStoryChapterId | null>(null);
   const playerRef = useRef<VoicePlayer | null>(null);
 
   useEffect(() => {
@@ -42,6 +49,14 @@ export function SundayArchiveScreen({
       playerRef.current = null;
     };
   }, []);
+
+  const shelfSummary = useMemo(() => summarizeSundayShelfProgress(items), [items]);
+  const visibleItems = useMemo(() => {
+    if (selectedChapter === null) {
+      return items;
+    }
+    return items.filter(item => getSundayStoryMeta(item.week).chapterId === selectedChapter);
+  }, [items, selectedChapter]);
 
   const handleTogglePlay = async (item: SundayInterviewArchiveItem) => {
     if (playingWeek === item.week) {
@@ -73,15 +88,56 @@ export function SundayArchiveScreen({
 
   return (
     <StageAScreen testID="parent-sunday-archive" header={header} contentPadding={18} gap={14}>
-      <StageAText role="elderBody" tone="muted">
-        남겨 두신 목소리는 가족 모두가 언제든 다시 들을 수 있어요
-      </StageAText>
+      <StageACard tone="sage" padding={18} gap={10} testID="sunday-archive-summary-card">
+        <StageAText role="elderLabel" tone="pine" testID="sunday-archive-summary">
+          {shelfSummary.headline}
+        </StageAText>
+        <StageAText role="elderBody" tone="muted">
+          남겨 두신 목소리는 가족 모두가 언제든 다시 들을 수 있어요
+        </StageAText>
+      </StageACard>
 
-      {items.map(item => {
+      <View style={styles.filterRow} testID="sunday-archive-season-filters">
+        <StageATouchChip
+          testID="sunday-archive-filter-all"
+          label="전체"
+          selected={selectedChapter === null}
+          minHeight={52}
+          elder
+          onPress={() => setSelectedChapter(null)}
+          style={styles.filterChip}
+        />
+        {LIFE_STORY_CHAPTERS.map(ch => (
+          <StageATouchChip
+            key={ch.id}
+            testID={`sunday-archive-filter-${ch.id}`}
+            label={ch.seasonLabel}
+            selected={selectedChapter === ch.id}
+            minHeight={52}
+            elder
+            onPress={() => setSelectedChapter(ch.id)}
+            style={styles.filterChip}
+          />
+        ))}
+      </View>
+
+      {visibleItems.length === 0 ? (
+        <StageACard tone="white" padding={18} gap={10} testID="sunday-archive-empty-season">
+          <StageAText role="elderBody" tone="muted">
+            이 계절의 이야기는 편하신 일요일에 천천히 남겨 보셔도 좋아요
+          </StageAText>
+        </StageACard>
+      ) : null}
+
+      {visibleItems.map(item => {
         const isPlaying = playingWeek === item.week;
+        const meta = getSundayStoryMeta(item.week);
         return (
           <StageACard key={item.week} tone="white" padding={18} gap={12} testID={`sunday-archive-item-${item.week}`}>
-            <StageAText role="elderBody" tone="pine">
+            <StageAText role="elderLabel" tone="pine" testID={`sunday-archive-badge-${item.week}`}>
+              {`${meta.seasonLabel} · ${meta.holidayTag} · ${item.week}주차`}
+            </StageAText>
+            <StageAText role="elderBody" tone="walnut">
               {`${item.chapterTitle} · ${item.recordedDate}`}
             </StageAText>
             <StageAText role="elderCaption" tone="primary">
@@ -131,6 +187,15 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   backBtn: {paddingHorizontal: 14},
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  filterChip: {
+    flexGrow: 1,
+    minWidth: 110,
+  },
   actionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -63,7 +63,9 @@ function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'Li
       onOpenConnect={() => navigation.push('Connect', {from: 'course', ...(prefill ? {prefill} : {})})}
       onOpenStandBy={(_entry, index) => navigation.navigate('StandByFrame', {initialIndex: index})}
       onOpenVoiceReply={entry => navigation.navigate('VoiceReply', {entry})}
-      onOpenSundayInterview={() => navigation.navigate('SundayInterview')}
+      onOpenSundayInterview={week =>
+        navigation.navigate('SundayInterview', week !== undefined ? {week} : undefined)
+      }
       onOpenSettings={() => navigation.navigate('Settings')}
     />
   );
@@ -93,7 +95,7 @@ function VoiceReplyRoute({navigation, route}: NativeStackScreenProps<ParentParam
 function SundayInterviewRoute({navigation, route}: NativeStackScreenProps<ParentParams, 'SundayInterview'>) {
   return (
     <SundayInterviewScreen
-      initialWeek={route.params?.week ?? 1}
+      initialWeek={route.params?.week}
       onBack={() => navigation.goBack()}
       onOpenArchive={() => navigation.navigate('SundayArchive')}
     />

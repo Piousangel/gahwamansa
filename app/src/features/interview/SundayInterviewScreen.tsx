@@ -3,13 +3,17 @@ import {StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {
-  getQuestionByWeek,
   LIFE_STORY_CHAPTERS,
   SUNDAY_LIFE_QUESTIONS_52,
   type LifeStoryChapterId,
 } from '../../data/sundayLifeQuestions52';
 import {kstDateLine} from '../../lib/kstDate';
 import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
+import {
+  getSundayStoryMeta,
+  resolveNextSundayStoryWeek,
+  selectSundayStoryWeek,
+} from '../../shared/sundayStoryEngine';
 import {
   cancelStageARecording,
   createSafeStageAPlayer,
@@ -53,13 +57,17 @@ function formatDuration(sec: number): string {
  * - 부모 화면 타자 부담 0%: "자녀가 오타를 다듬어 드려요 · 영구 보관".
  */
 export function SundayInterviewScreen({
-  initialWeek = 1,
+  initialWeek,
   initialRecordState = 'idle',
   initialDurationSec = 0,
   onBack,
   onOpenArchive,
 }: SundayInterviewProps) {
-  const [week, setWeek] = useState(Math.max(1, Math.min(SUNDAY_LIFE_QUESTIONS_52.length, initialWeek)));
+  const [week, setWeek] = useState(() =>
+    initialWeek === undefined
+      ? selectSundayStoryWeek().week
+      : getSundayStoryMeta(initialWeek).week,
+  );
   const [recordState, setRecordState] = useState<InterviewRecordState>(initialRecordState);
   const [durationSec, setDurationSec] = useState(initialDurationSec);
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
@@ -94,7 +102,7 @@ export function SundayInterviewScreen({
     return () => clearInterval(timer);
   }, [recordState]);
 
-  const currentQuestion = getQuestionByWeek(week);
+  const currentStory = getSundayStoryMeta(week);
 
   const handleSelectChapter = (chapterId: LifeStoryChapterId) => {
     const chapter = LIFE_STORY_CHAPTERS.find(ch => ch.id === chapterId);
@@ -108,13 +116,13 @@ export function SundayInterviewScreen({
   const handlePrevWeek = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
-    setWeek(w => (w <= 1 ? SUNDAY_LIFE_QUESTIONS_52.length : w - 1));
+    setWeek(w => resolveNextSundayStoryWeek(w, 'prev').week);
   };
 
   const handleNextWeek = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
-    setWeek(w => (w >= SUNDAY_LIFE_QUESTIONS_52.length ? 1 : w + 1));
+    setWeek(w => resolveNextSundayStoryWeek(w, 'skip').week);
   };
 
   const handleStartRecord = async () => {
@@ -188,7 +196,7 @@ export function SundayInterviewScreen({
               key={ch.id}
               testID={`sunday-chapter-${ch.id}`}
               label={ch.seasonLabel}
-              selected={currentQuestion.chapterId === ch.id}
+              selected={currentStory.chapterId === ch.id}
               minHeight={52}
               elder
               onPress={() => handleSelectChapter(ch.id)}
@@ -206,14 +214,20 @@ export function SundayInterviewScreen({
       />
 
       <StageACard tone="white" padding={18} gap={12} testID="sunday-question-card">
-        <StageAText role="elderBody" tone="pine">
-          {currentQuestion.chapter}
+        <StageAText role="elderLabel" tone="pine" testID="sunday-season-holiday-badge">
+          {`${currentStory.seasonLabel} · ${currentStory.holidayTag}`}
+        </StageAText>
+        <StageAText role="elderBody" tone="walnut">
+          {currentStory.chapterTitle}
         </StageAText>
         <StageAText role="elderQuestion" tone="primary" testID="sunday-question-text">
-          {currentQuestion.parentQuestion}
+          {currentStory.parentQuestion}
         </StageAText>
         <StageAText role="elderBody" tone="muted" testID="sunday-question-hint">
-          {`떠올려 보기 · ${currentQuestion.hint}`}
+          {`떠올려 보기 · ${currentStory.hint}`}
+        </StageAText>
+        <StageAText role="elderBody" tone="muted" testID="sunday-guilt-free-note">
+          어느 질문이든 건너뛰고 편한 계절부터 들려주세요
         </StageAText>
         <View style={styles.weekNavRow}>
           <StageAButton
@@ -338,14 +352,14 @@ export function SundayInterviewScreen({
                 const recordedAtMs = recordedAtMsRef.current || Date.now();
                 getSharedFamilySyncAdapter()
                   .saveSundayInterview({
-                    idempotencyKey: `sunday-w${currentQuestion.week}-${seq}-${recordedAtMs}`,
+                    idempotencyKey: `sunday-w${currentStory.week}-${seq}-${recordedAtMs}`,
                     familyId: 'family-gahwa-1',
-                    week: currentQuestion.week,
-                    chapterTitle: currentQuestion.chapter,
-                    question: currentQuestion.parentQuestion,
+                    week: currentStory.week,
+                    chapterTitle: currentStory.chapterTitle,
+                    question: currentStory.parentQuestion,
                     recordedDate: kstDateLine(),
                     durationSec: Math.max(1, durationSec),
-                    rawTranscript: `${currentQuestion.parentQuestion} (${currentQuestion.hint})`,
+                    rawTranscript: `${currentStory.parentQuestion} (${currentStory.hint})`,
                   })
                   .catch(() => {});
               }}

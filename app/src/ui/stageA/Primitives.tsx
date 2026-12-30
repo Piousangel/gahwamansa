@@ -82,6 +82,17 @@ const TONE_COLOR: Record<StageATextTone, string> = {
   record: stageAColors.record,
 };
 
+const ELDER_STAGE_A_ROLES = new Set<StageATextRole>([
+  'elderBrand',
+  'elderQuestion',
+  'elderCaption',
+  'elderSubtitle',
+  'elderBody',
+  'elderLabel',
+  'elderButton',
+  'elderCounter',
+]);
+
 export function StageAText({
   role,
   tone = 'primary',
@@ -105,6 +116,7 @@ export function StageAText({
     <RNText
       testID={testID}
       accessibilityRole={accessibilityRole}
+      maxFontSizeMultiplier={ELDER_STAGE_A_ROLES.has(role) ? 2.0 : 1.5}
       style={[
         ROLE_STYLES[role],
         {color: TONE_COLOR[tone]},
@@ -416,7 +428,6 @@ export function StageAPhoto({
         {
           ...(height !== undefined ? {height} : {aspectRatio: aspectRatio ?? 4 / 3}),
           borderRadius: radius,
-          borderWidth: 0,
           backgroundColor: dark ? hybridColors.oledSurface : hybridColors.pressedPaper,
         },
         style,
@@ -560,8 +571,8 @@ export function StageAScreen({
   );
 }
 
-export function StageADivider({dark = false}: {dark?: boolean}) {
-  return <View style={[styles.divider, {backgroundColor: dark ? 'transparent' : 'transparent'}]} />;
+export function StageADivider({dark: _dark = false}: {dark?: boolean}) {
+  return <View style={styles.divider} />;
 }
 
 export function StageAChipRow({
@@ -802,7 +813,7 @@ const styles = StyleSheet.create({
     minHeight: 112,
     textAlignVertical: 'top',
   },
-  divider: {height: 2, width: '100%'},
+  divider: {height: 2, width: '100%', backgroundColor: 'transparent'},
   chipRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center'},
   chipBase: {
     minWidth: 48,

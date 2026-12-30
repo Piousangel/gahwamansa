@@ -193,8 +193,8 @@ export const STAGE_A_SUNDAY_ARCHIVE: readonly SundayInterviewArchiveItem[] = [
     recordedDate: '12월 22일 일요일',
     durationLabel: '1분 24초',
     voiceDurationSec: 84,
-    rawTranscript: '우리 어릴 적엔 흙길 골목 끝 구멍 가계 앞에 해 질 녘까지 모여서 고무줄 놀이 했지. 영천장 날이면 어머니가 사 오신 엿을 나눠 먹던 기억이 아직도 선명하단다.',
-    editedTranscript: '우리 어릴 적엔 흙길 골목 끝 구멍가게 앞에 해 질 녘까지 모여서 고무줄을 했지. 영천 장날이면 어머니가 사 오신 엿을 나눠 먹던 기억이 아직도 선명하단다.',
+    rawTranscript: '우리 어릴 적엔 흙길 골목 끝 구멍 가계 앞에 해 질 녘까지 모여서 고무줄 놀이 했지. 영천장 날이면 어머니가 사 오신 엿을 나눠 먹던 기억이 지금도 선명하단다.',
+    editedTranscript: '우리 어릴 적엔 흙길 골목 끝 구멍가게 앞에 해 질 녘까지 모여서 고무줄을 했지. 영천 장날이면 어머니가 사 오신 엿을 나눠 먹던 기억이 지금도 선명하단다.',
     reviewedByChild: false,
   },
   {
