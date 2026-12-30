@@ -114,11 +114,11 @@ const MIN_SAFE_EPOCH_MS = 0; // 1970-01-01T00:00:00Z
 const MAX_SAFE_EPOCH_MS = 4_102_444_800_000; // 2100-01-01T00:00:00Z
 const FALLBACK_DEFAULT_YEAR = 2026;
 
-// H-2: PII 및 외부 링크 전면 차단 패턴 (ASCII 접두어 부착·무하이픈·외국인 5~8·+82 국제전화·공백/무구분 계좌·카드·이메일·Bare URL 포함)
+// H-2 & L-2: PII 및 외부 링크 전면 차단 패턴 (ASCII 접두어·콜론·한글 직결·무하이픈·외국인 5~8·+82 국제전화·공백/무구분 계좌·카드·이메일·Bare URL 포함)
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+/g;
 const PROTOCOL_OR_WWW_URL_RE = /(?:https?:\/\/|www\.)[^\s<>"')]+/gi;
 const BARE_DOMAIN_PATH_URL_RE =
-  /(^|[\s([{"'])(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|kr|co\.kr|io|ly|me|app|dev|xyz|shop|site|link|info|biz)(?:\/[^\s<>"')]*)?(?=$|[\s.,;:)\]}"'])/gi;
+  /(^|[^a-zA-Z0-9._%+-])(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|kr|co\.kr|io|ly|me|app|dev|xyz|shop|site|link|info|biz)(?:\/[^\s<>"')]*)?(?=$|[\s.,;:)\]}"'])/gi;
 const RRN_HYPHEN_RE = /(^|[^0-9])(\d{6}\s*-\s*[1-8]\d{6})(?![0-9])/g;
 const RRN_COMPACT_RE = /(^|[^0-9])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[1-8]\d{6})(?![0-9])/g;
 const INTL_KR_PHONE_RE =
@@ -298,8 +298,11 @@ export interface MonthlyBookletCuration {
   readonly backCoverNote: string;
   readonly clampedMonthFallback: boolean;
   readonly slots: readonly BookletCurationSlot[];
+  readonly voiceCount: number;
+  readonly warmSummary: string;
   readonly sourcePhotos: readonly NormalizedCalendarPhoto[];
   readonly sourceVoiceLetters: readonly NormalizedCalendarVoiceLetter[];
+  readonly sourceSundayStories: readonly NormalizedCalendarSundayStory[];
   readonly sourceSundayStory?: NormalizedCalendarSundayStory;
 }
 
@@ -921,7 +924,9 @@ export function buildFamilySeasonalCalendar(
     });
   });
 
-  // referenceYear 기준으로 월별 집계 (다연도 기록이 단일 월에 혼입되지 않도록 연도 분리)
+  // M-2-R2: 겨울(12·1·2월)은 단일 진행 겨울 스팬(winterStartYear 12월 + winterStartYear+1 1~2월)으로 집계해
+  // 상단 activeSeason 메트릭과 하단 15쪽 겨울 전체 큐레이션이 12월·1월·2월 전 시점에서 100% 일치한다.
+  const winterStartYear = resolveDefaultWinterStartYear(referenceYear, referenceMonth);
   const monthsByNumber: Record<number, FamilyCalendarMonthSummary> = {};
   let totalPhotoCount = 0;
   let totalVoiceCount = 0;
@@ -931,9 +936,11 @@ export function buildFamilySeasonalCalendar(
 
   for (let m = 1; m <= 12; m += 1) {
     const season = getSeasonForMonth(m);
-    const mPhotos = allPhotos.filter(p => p.year === referenceYear && p.month === m);
-    const mVoices = allVoiceLetters.filter(v => v.year === referenceYear && v.month === m);
-    const mSundays = allSundayStories.filter(s => s.year === referenceYear && s.month === m);
+    const monthYear =
+      m === 12 ? winterStartYear : m === 1 || m === 2 ? winterStartYear + 1 : referenceYear;
+    const mPhotos = allPhotos.filter(p => p.year === monthYear && p.month === m);
+    const mVoices = allVoiceLetters.filter(v => v.year === monthYear && v.month === m);
+    const mSundays = allSundayStories.filter(s => s.year === monthYear && s.month === m);
 
     const photoCount = mPhotos.length;
     const voiceCount = mPhotos.filter(p => p.hasVoice).length + mVoices.length;
@@ -952,7 +959,7 @@ export function buildFamilySeasonalCalendar(
       mPhotos[0]?.caption ?? mSundays[0]?.editedTranscript ?? mVoices[0]?.transcript;
 
     monthsByNumber[m] = {
-      year: referenceYear,
+      year: monthYear,
       month: m,
       monthLabel: `${m}월`,
       seasonId: season.id,
@@ -1041,6 +1048,10 @@ function resolveReadiness(curatedCount: number): {
   };
 }
 
+function resolveDefaultWinterStartYear(referenceYear: number, referenceMonth: number): number {
+  return referenceMonth <= 2 ? referenceYear - 1 : referenceYear;
+}
+
 function matchesWinterSpan(year: number, month: number, winterStartYear: number): boolean {
   if (month === 12) {
     return year === winterStartYear;
@@ -1108,9 +1119,7 @@ export function buildMonthlyBookletCuration(
   const winterStartYear = isWinterSeason
     ? explicitYear !== undefined
       ? explicitYear
-      : calendar.referenceMonth === 12
-        ? baseYear
-        : baseYear - 1
+      : resolveDefaultWinterStartYear(baseYear, calendar.referenceMonth)
     : baseYear;
 
   const filterItem = <T extends {readonly year: number; readonly month: number}>(
@@ -1336,6 +1345,11 @@ export function buildMonthlyBookletCuration(
   const curatedCount = slots.filter(s => s.status === 'curated').length;
   const editorialRestCount = BOOKLET_CURATED_SLOT_COUNT - curatedCount;
   const readiness = resolveReadiness(curatedCount);
+  const voiceCount = photos.filter(p => p.hasVoice).length + voiceLetters.length;
+  const warmSummary =
+    scope === 'season'
+      ? buildSeasonWarmSummary(seasonSpec.label, photos.length, voiceCount, sundayStories.length)
+      : buildMonthWarmSummary(photos.length, voiceCount, sundayStories.length);
 
   return {
     scope,
@@ -1357,8 +1371,11 @@ export function buildMonthlyBookletCuration(
     backCoverNote: '16쪽 뒤표지에는 3대 영구 가족 약속과 판권이 단정하게 마감돼요',
     clampedMonthFallback,
     slots,
+    voiceCount,
+    warmSummary,
     sourcePhotos: photos,
     sourceVoiceLetters: voiceLetters,
+    sourceSundayStories: sundayStories,
     sourceSundayStory: primarySunday,
   };
 }

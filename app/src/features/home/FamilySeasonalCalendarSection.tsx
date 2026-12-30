@@ -72,6 +72,9 @@ export function FamilySeasonalCalendarSection({
   const [curationScope, setCurationScope] = useState<BookletCurationScope>(
     initialSelection?.scope ?? 'month',
   );
+  const [selectionYearOverride, setSelectionYearOverride] = useState<number | undefined>(
+    initialSelection?.year,
+  );
 
   useEffect(() => {
     if (!initialSelection) {
@@ -80,6 +83,7 @@ export function FamilySeasonalCalendarSection({
     setSelectedSeasonId(initialSelection.seasonId);
     setSelectedMonth(initialSelection.month);
     setCurationScope(initialSelection.scope);
+    setSelectionYearOverride(initialSelection.year);
   }, [initialSelection]);
 
   const activeSeason = useMemo(
@@ -98,13 +102,14 @@ export function FamilySeasonalCalendarSection({
         scope: curationScope,
         month: activeMonthSummary.month,
         seasonId: activeSeason.id,
-        year: initialSelection?.year ?? calendar.referenceYear,
+        year: curationScope === 'season' ? selectionYearOverride : selectionYearOverride ?? activeMonthSummary.year,
       }),
-    [calendar, curationScope, activeMonthSummary.month, activeSeason.id, initialSelection?.year],
+    [calendar, curationScope, activeMonthSummary.month, activeMonthSummary.year, activeSeason.id, selectionYearOverride],
   );
 
   const handleSelectSeason = (seasonId: CalendarSeasonId) => {
     setSelectedSeasonId(seasonId);
+    setSelectionYearOverride(undefined);
     const targetSeason = calendar.seasons.find(s => s.id === seasonId);
     if (targetSeason) {
       const preferred =
@@ -116,6 +121,7 @@ export function FamilySeasonalCalendarSection({
   const handleSelectMonth = (month: number) => {
     setSelectedMonth(month);
     setCurationScope('month');
+    setSelectionYearOverride(undefined);
   };
 
   const handlePrimaryAction = () => {
@@ -214,7 +220,10 @@ export function FamilySeasonalCalendarSection({
           variant={curationScope === 'season' ? 'waxMini' : 'hanjiPill'}
           selected={curationScope === 'season'}
           label={`${activeSeason.label} 전체`}
-          onPress={() => setCurationScope('season')}
+          onPress={() => {
+            setCurationScope('season');
+            setSelectionYearOverride(undefined);
+          }}
           style={styles.monthTabBtn}
         />
       </View>
@@ -238,7 +247,7 @@ export function FamilySeasonalCalendarSection({
               variant="cardMeta"
               colorOverride={hybridColors.espresso}
               testID="seasonal-calendar-metric-photo">
-              {`사진 ${curationScope === 'season' ? activeSeason.photoCount : activeMonthSummary.photoCount}장`}
+              {`사진 ${curation.sourcePhotos.length}장`}
             </HybridText>
           </View>
           <View style={styles.metricPill}>
@@ -247,7 +256,7 @@ export function FamilySeasonalCalendarSection({
               variant="cardMeta"
               colorOverride={hybridColors.espresso}
               testID="seasonal-calendar-metric-voice">
-              {`목소리 ${curationScope === 'season' ? activeSeason.voiceCount : activeMonthSummary.voiceCount}편`}
+              {`목소리 ${curation.voiceCount}편`}
             </HybridText>
           </View>
           <View style={styles.metricPill}>
@@ -256,13 +265,13 @@ export function FamilySeasonalCalendarSection({
               variant="cardMeta"
               colorOverride={hybridColors.espresso}
               testID="seasonal-calendar-metric-sunday">
-              {`일요 구술 ${curationScope === 'season' ? activeSeason.sundayStoryCount : activeMonthSummary.sundayStoryCount}편`}
+              {`일요 구술 ${curation.sourceSundayStories.length}편`}
             </HybridText>
           </View>
         </View>
 
         <HybridText variant="cardBody" testID="seasonal-calendar-warm-summary">
-          {curationScope === 'season' ? activeSeason.warmSummary : activeMonthSummary.warmSummary}
+          {curation.warmSummary}
         </HybridText>
 
         {activeMonthSummary.highlightCaption && curationScope === 'month' ? (

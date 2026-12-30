@@ -925,4 +925,152 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     const restHex = hybridColors[tokenMatch![1] as keyof typeof hybridColors];
     expect(contrastRatio(restHex, hybridColors.cottonHanji)).toBeGreaterThanOrEqual(3.0);
   });
+
+  test('[W7-14][M-2-R2] 1~2월 실앱 "겨울 전체" 큐레이션(2025-12 + 2026-01/02) 보존 및 상단 메트릭↔하단 큐레이션 100% 일치', async () => {
+    const jan2026Ms = Date.UTC(2026, 0, 15, 3, 0, 0); // 2026년 1월 15일 KST
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+
+    // 2025년 12월 + 2026년 1월 + 2026년 2월 기록이 공존하는 겨울 데이터 준비
+    const multiWinterPhotos = [
+      {
+        id: 'mw-2025-12',
+        senderName: '수진',
+        senderRoleLabel: '큰딸',
+        createdAt: '2025-12-25T03:00:00Z',
+        dateLabel: '2025년 12월 25일',
+        caption: '2025년 성탄절 가족 모임 사진',
+        photo: STAGE_A_PHOTOS.ginkgoPark,
+        photoAlt: '겨울 모임 사진',
+        voiceDurationSec: 18,
+      },
+      {
+        id: 'mw-2026-01',
+        senderName: '민수',
+        senderRoleLabel: '아들',
+        createdAt: '2026-01-05T03:00:00Z',
+        dateLabel: '2026년 1월 5일',
+        caption: '2026년 새해 떡국 식탁',
+        photo: STAGE_A_PHOTOS.homemadeLunch,
+        photoAlt: '새해 식탁 사진',
+        voiceDurationSec: 15,
+      },
+      {
+        id: 'mw-2026-02',
+        senderName: '지은',
+        senderRoleLabel: '막내',
+        createdAt: '2026-02-10T03:00:00Z',
+        dateLabel: '2026년 2월 10일',
+        caption: '2026년 입춘 가족 산책',
+        photo: STAGE_A_PHOTOS.ginkgoPark,
+        photoAlt: '입춘 산책 사진',
+        voiceDurationSec: 12,
+      },
+      {
+        id: 'mw-2026-12',
+        senderName: '현우',
+        senderRoleLabel: '사위',
+        createdAt: '2026-12-25T03:00:00Z',
+        dateLabel: '2026년 12월 25일',
+        caption: '다음 해 2026년 12월 기록',
+        photo: STAGE_A_PHOTOS.ginkgoPark,
+        photoAlt: '다음 해 겨울 사진',
+        voiceDurationSec: 14,
+      },
+    ];
+
+    // 1) 엔진: 2026-01-15 기준 active winter season과 겨울 전체 큐레이션이 2025-12 + 2026-01 + 2026-02 3건으로 100% 일치
+    const janCal = buildFamilySeasonalCalendar({
+      photos: multiWinterPhotos,
+      sundayStories: [],
+      referenceNowMs: jan2026Ms,
+    });
+    const winterSeason = janCal.seasons.find(s => s.id === 'winter')!;
+    const winterCur = buildMonthlyBookletCuration(janCal, {scope: 'season', seasonId: 'winter'});
+    expect(winterCur.issueLabel).toBe('2025–2026년 겨울호');
+    expect(winterCur.sourcePhotos.map(p => p.id).sort()).toEqual([
+      'mw-2025-12',
+      'mw-2026-01',
+      'mw-2026-02',
+    ]);
+    expect(winterSeason.photoCount).toBe(winterCur.sourcePhotos.length);
+
+    // 2) UI: 2026-01-15 기준 FamilySeasonalCalendarSection에서 "겨울 전체" 클릭 시 2025-12 + 2026-01 기록이 증발하지 않고 상단 메트릭과 하단 큐레이션이 일치
+    const customAdapter = {
+      ...adapter,
+      getSnapshot: () => ({
+        ...adapter.getSnapshot(),
+        letters: multiWinterPhotos.map(p => ({
+          id: p.id,
+          senderName: p.senderName,
+          senderRoleLabel: p.senderRoleLabel,
+          relation: 'daughter' as const,
+          dateLabel: p.dateLabel,
+          caption: p.caption,
+          voiceTranscript: p.caption,
+          voiceDurationSec: p.voiceDurationSec,
+          thumbLabel: '겨울',
+          photo: p.photo,
+          photoAlt: p.photoAlt,
+        })),
+        sundayArchive: [],
+      }),
+      subscribe: () => () => {},
+    };
+
+    const captured: unknown[] = [];
+    const view = render(
+      <FamilySeasonalCalendarSection
+        syncAdapter={customAdapter}
+        referenceNowMs={jan2026Ms}
+        onOpenPrintStore={sel => captured.push(sel)}
+      />,
+    );
+
+    fireEvent.press(view.getByTestId('seasonal-calendar-scope-season'));
+    expect(view.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 3장');
+    expect(view.getByTestId('seasonal-calendar-metric-voice').props.children).toBe('목소리 3편');
+    expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('5 / 15쪽 구성됨');
+
+    fireEvent.press(view.getByTestId('seasonal-calendar-open-print-btn'));
+    expect(captured[0]).toMatchObject({
+      scope: 'season',
+      seasonId: 'winter',
+      year: 2025,
+    });
+
+    // 3) 12월 기준(2026-12-30)에서도 activeSeason 메트릭과 겨울 전체 큐레이션이 2026-12 기준(1장)으로 100% 일치
+    const decView = render(
+      <FamilySeasonalCalendarSection
+        syncAdapter={customAdapter}
+        referenceNowMs={DEC_2026_KST_MS}
+      />,
+    );
+    fireEvent.press(decView.getByTestId('seasonal-calendar-scope-season'));
+    expect(decView.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 1장');
+    expect(decView.getByTestId('seasonal-calendar-curated-count').props.children).toBe('3 / 15쪽 구성됨');
+  });
+
+  test('[W7-15][L-2] 콜론·한글 직결 bare domain PII/외부 링크 차단(링크:evil.com/path · 문의:foo.kr/a · 주소:example.com/x)', () => {
+    const colonSamples: readonly {readonly raw: string; readonly forbidden: string}[] = [
+      {raw: '링크:evil.com/path 확인해 주세요', forbidden: 'evil.com/path'},
+      {raw: '문의:foo.kr/a 여기로', forbidden: 'foo.kr/a'},
+      {raw: '주소:example.com/x 참고', forbidden: 'example.com/x'},
+      {raw: '참고사이트:bit.ly/abc123', forbidden: 'bit.ly/abc123'},
+    ];
+
+    for (const s of colonSamples) {
+      expect({raw: s.raw, passed: auditFamilyCalendarCopy(s.raw).passed}).toEqual({
+        raw: s.raw,
+        passed: false,
+      });
+      const cleaned = sanitizeCalendarText(s.raw, '가족 기록', MAX_CALENDAR_CAPTION_CHARS);
+      expect(cleaned).not.toContain(s.forbidden);
+      expect(auditFamilyCalendarCopy(cleaned).passed).toBe(true);
+    }
+
+    // 정상 한국어·날짜·가격 오탐 0건 재확인
+    const benign = '2026년 1월 15일 가족 사진책 1권 ₩11,900 · 0.85x 또렷 듣기';
+    expect(auditFamilyCalendarCopy(benign).passed).toBe(true);
+    expect(sanitizeCalendarText(benign, '가족 기록', 180)).toBe(benign);
+  });
 });
