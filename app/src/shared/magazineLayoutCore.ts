@@ -69,6 +69,7 @@ export interface MagazineCoverThemeMeta {
   readonly milestoneId: 'seollal' | 'parents_day' | 'chuseok' | 'birthday';
   readonly badgeLabel: string;
   readonly verticalTitle: string;
+  readonly sealStamp?: string;
   readonly title: string;
   readonly subtitle: string;
   readonly dedication: string;

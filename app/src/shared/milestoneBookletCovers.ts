@@ -21,7 +21,7 @@ export interface MilestoneCoverTypographySpec {
   readonly titleFontFamily: string;
   readonly verticalFontFamily: string;
   readonly bodyFontFamily: string;
-  readonly orientation: 'vertical-editorial';
+  readonly orientation: 'editorial-large-print-with-vertical-seal';
 }
 
 export interface MilestoneBookletCoverTheme {
@@ -30,6 +30,7 @@ export interface MilestoneBookletCoverTheme {
   readonly shortBadge: string;
   readonly seasonId: MagazineSeasonId;
   readonly verticalTitle: string;
+  readonly sealStamp: string;
   readonly defaultTitle: string;
   readonly defaultSubtitle: string;
   readonly defaultDedication: string;
@@ -47,6 +48,7 @@ export interface MilestoneRecommendationOptions {
   readonly tzOffsetMin?: number;
   readonly birthdayMonth?: number;
   readonly birthdayDay?: number;
+  readonly now?: Date | number;
 }
 
 export interface MilestoneRecommendation {
@@ -70,6 +72,7 @@ export interface MilestoneBookletCoverOptions {
   readonly heroPhoto?: ImageSourcePropType;
   readonly heroPhotoAlt?: unknown;
   readonly tzOffsetMin?: number;
+  readonly now?: Date | number;
 }
 
 export interface MilestonePodPrintMeta {
@@ -90,6 +93,7 @@ export interface MilestoneBookletCoverSpec {
   readonly familyName: string;
   readonly issueLabel: string;
   readonly verticalTitle: string;
+  readonly sealStamp: string;
   readonly title: string;
   readonly subtitle: string;
   readonly dedication: string;
@@ -113,7 +117,6 @@ const MIN_SAFE_EPOCH_MS = 0; // 1970-01-01T00:00:00Z
 const MAX_SAFE_EPOCH_MS = 4_102_444_800_000; // 2100-01-01T00:00:00Z
 const MIN_SAFE_YEAR = 1970;
 const MAX_SAFE_YEAR = 2100;
-const FALLBACK_SAFE_DATE = {year: 2026, month: 1, day: 15} as const;
 
 const MAX_FAMILY_NAME_CHARS = 32;
 const MAX_TITLE_CHARS = 48;
@@ -160,19 +163,26 @@ const CHUSEOK_SOLAR_DATES: Readonly<Record<number, readonly [number, number]>> =
   2035: [9, 16],
 };
 
-// PII · 외부 링크(프로토콜 · www · bare URL · 콜론 결합 도메인 포함) 전면 차단 정규식
+// PII · 외부 링크(프로토콜 · www · bare/콜론 도메인 · 쿼리 · 구두점/이모지 후속 · 단축 TLD · 공백/유니코드 대시 구분 포함) 전면 차단 정규식
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+/g;
-const PROTOCOL_OR_WWW_URL_RE = /(?:https?:\/\/|www\.)[^\s<>"')]+/gi;
+const PROTOCOL_OR_WWW_URL_RE = /(?:https?:\/\/|www\.)[^\s<>"')\u0021\uFF01\uD800-\uDFFF가-힣]+/gi;
 const BARE_OR_COLON_DOMAIN_URL_RE =
-  /(^|[^a-zA-Z0-9._%+-])(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|kr|co\.kr|go\.kr|or\.kr|io|ly|me|app|dev|xyz|shop|site|link|info|biz)(?:\/[^\s<>"')]*)?(?=$|[\s.,;:)\]}"'가-힣])/gi;
-const RRN_HYPHEN_RE = /(^|[^0-9])(\d{6}\s*-\s*[1-8]\d{6})(?![0-9])/g;
-const RRN_COMPACT_RE = /(^|[^0-9])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[1-8]\d{6})(?![0-9])/g;
+  /(^|[^a-zA-Z0-9._%+-])(?:[a-zA-Z0-9-]+\.)+(?:com|net|org|kr|co\.kr|go\.kr|or\.kr|io|ly|me|app|dev|xyz|shop|site|link|info|biz|co|be|ai|gg|tv|to|gl|cc|us|uk|jp|cn|edu|gov)(?:(?:\/|\?|#)[^\s<>"')\u0021\uFF01\uD800-\uDFFF가-힣]*)?(?=$|[^a-zA-Z0-9-])/gi;
+const RRN_DASH_RE = /(^|[^0-9])(\d{6}\s*[-\u2010-\u2015\u2212]\s*[1-8]\d{6})(?![0-9])/g;
+const RRN_SPACE_RE =
+  /(^|[^0-9])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\s+[1-8]\d{6})(?![0-9])/g;
+const RRN_COMPACT_RE =
+  /(^|[^0-9])(\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[1-8]\d{6})(?![0-9])/g;
 const INTL_KR_PHONE_RE =
-  /(^|[^0-9+])(?:\+|00)82[-\s.]?(?:0)?(?:1[016789]|2|[3-6]\d)[-\s.]?\d{3,4}[-\s.]?\d{4}(?![0-9])/g;
-const KOREAN_MOBILE_RE = /(^|[^0-9])(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})(?![0-9])/g;
-const KOREAN_LANDLINE_RE = /(^|[^0-9])(0(?:2|[3-6]\d)[-\s.]?\d{3,4}[-\s.]?\d{4})(?![0-9])/g;
-const CARD_NUMBER_RE = /(^|[^0-9])(\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4})(?![0-9])/g;
-const BANK_DELIMITED_RE = /(^|[^0-9])(\d{3,4}[-\s]\d{2,6}[-\s]\d{4,7}(?:[-\s]\d{1,3})?)(?![0-9])/g;
+  /(^|[^0-9+])(?:\+|00)82[\s.\-\u2010-\u2015\u2212]*(?:\(0\)|0)?[\s.\-\u2010-\u2015\u2212]*(?:1[016789]|2|[3-6]\d)(?:\s*[-\u2010-\u2015\u2212.]\s*|\s+)?\d{3,4}(?:\s*[-\u2010-\u2015\u2212.]\s*|\s+)?\d{4}(?![0-9])/g;
+const KOREAN_MOBILE_RE =
+  /(^|[^0-9])(01[016789](?:\s*[-\u2010-\u2015\u2212.]\s*|\s+)?\d{3,4}(?:\s*[-\u2010-\u2015\u2212.]\s*|\s+)?\d{4})(?![0-9])/g;
+const KOREAN_LANDLINE_RE =
+  /(^|[^0-9])(0(?:2|[3-6]\d)(?:\s*[-\u2010-\u2015\u2212.]\s*|\s+)?\d{3,4}(?:\s*[-\u2010-\u2015\u2212.]\s*|\s+)?\d{4})(?![0-9])/g;
+const CARD_NUMBER_RE =
+  /(^|[^0-9])(\d{4}(?:\s*[-\u2010-\u2015\u2212]\s*|\s+)\d{4}(?:\s*[-\u2010-\u2015\u2212]\s*|\s+)\d{4}(?:\s*[-\u2010-\u2015\u2212]\s*|\s+)\d{4})(?![0-9])/g;
+const BANK_DELIMITED_RE =
+  /(^|[^0-9])(\d{3,4}(?:\s*[-\u2010-\u2015\u2212]\s*|\s+)\d{2,6}(?:\s*[-\u2010-\u2015\u2212]\s*|\s+)\d{4,7}(?:(?:\s*[-\u2010-\u2015\u2212]\s*|\s+)\d{1,3})?)(?![0-9])/g;
 const BANK_OR_CARD_COMPACT_RE = /(^|[^0-9])(\d{10,16})(?![0-9])/g;
 
 const ALL_FORBIDDEN_TOKENS: readonly string[] = [
@@ -184,11 +194,12 @@ const EDITORIAL_TYPOGRAPHY: MilestoneCoverTypographySpec = {
   titleFontFamily: HYBRID_FONT_FAMILIES.serifBold,
   verticalFontFamily: HYBRID_FONT_FAMILIES.serifSemiBold,
   bodyFontFamily: HYBRID_FONT_FAMILIES.sansRegular,
-  orientation: 'vertical-editorial',
+  orientation: 'editorial-large-print-with-vertical-seal',
 };
 
 /**
  * 한국 가족 4대 기념일(설날 · 어버이날 · 추석 · 생신) 특별 16쪽 한지 표지 정본 테마.
+ * - 2.0x 시니어 가독성을 위해 본문·표지 제호는 가로 큰글씨로 배치하고, 2글자 세로 낙관 인장(sealStamp)을 결합한다.
  * - 전 텍스트 조합 >= 8.36:1, 전 비텍스트 UI(알파 합성 포함) >= 4.19:1 보장.
  */
 export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
@@ -198,6 +209,7 @@ export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
     shortBadge: '설날 특별판',
     seasonId: 'winter',
     verticalTitle: '새해 첫 장',
+    sealStamp: '설\n날',
     defaultTitle: '새해의 첫 장, 우리 집 이야기',
     defaultSubtitle: '정갈한 한지 위에 온 식구의 새해 인사와 웃음을 엮은 16쪽 소책자',
     defaultDedication: '새해에도 건강하고 평안한 나날을 기원하며 온 가족의 마음을 한 권에 담았습니다',
@@ -231,6 +243,7 @@ export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
     shortBadge: '어버이날 특별판',
     seasonId: 'spring',
     verticalTitle: '감사의 한 권',
+    sealStamp: '감\n사',
     defaultTitle: '고마운 마음을 한 권에 담아',
     defaultSubtitle: '오월의 따스한 빛과 가족의 목소리를 큰 글씨 면지에 정성껏 엮었습니다',
     defaultDedication: '늘 곁에서 든든한 버팀목이 되어 주신 부모님께 감사의 마음을 전합니다',
@@ -264,6 +277,7 @@ export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
     shortBadge: '추석 특별판',
     seasonId: 'autumn',
     verticalTitle: '한가위 달빛',
+    sealStamp: '추\n석',
     defaultTitle: '보름달 아래 모인 우리 가족의 계절',
     defaultSubtitle: '깊은 린넨 표지 위에 넉넉한 가을 식탁과 반가운 얼굴을 차분히 엮었습니다',
     defaultDedication: '보름달처럼 넉넉하고 따뜻한 한가위, 멀리서도 마음만은 한 상에 모여 있습니다',
@@ -297,6 +311,7 @@ export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
     shortBadge: '생신 특별판',
     seasonId: 'spring',
     verticalTitle: '생신의 기록',
+    sealStamp: '생\n신',
     defaultTitle: '당신의 한 해를 기록한 특별한 한 권',
     defaultSubtitle: '솔잎의 단정함과 금사 온기 한지 위에 소중한 한 해의 장면을 모았습니다',
     defaultDedication: '태어나 주셔서 고맙습니다. 올 한 해도 웃음이 머무는 날들로 가득하시길 바랍니다',
@@ -336,29 +351,67 @@ export function getMilestoneCoverTheme(id: unknown): MilestoneBookletCoverTheme 
   return MILESTONE_BOOKLET_COVERS[0];
 }
 
-function isBidiOrControlCode(code: number): boolean {
+function isWhitespaceControlCode(code: number): boolean {
+  return code === 0x09 || code === 0x0a || code === 0x0d || code === 0x2028 || code === 0x2029;
+}
+
+function isInvisibleOrControlCode(code: number): boolean {
   if ((code >= 0x00 && code <= 0x1f) || (code >= 0x7f && code <= 0x9f)) {
     return true;
   }
   if (
+    code === 0x00ad ||
+    code === 0x034f ||
     code === 0x061c ||
+    code === 0x180e ||
+    code === 0x200b ||
+    code === 0x200c ||
     code === 0x200e ||
     code === 0x200f ||
-    code === 0xfeff ||
+    code === 0x2028 ||
+    code === 0x2029 ||
     (code >= 0x202a && code <= 0x202e) ||
-    (code >= 0x2066 && code <= 0x2069)
+    (code >= 0x2060 && code <= 0x2064) ||
+    (code >= 0x2066 && code <= 0x2069) ||
+    code === 0xfeff
   ) {
     return true;
   }
   return false;
 }
 
-function stripControlBidiAndLoneSurrogates(input: string): string {
+function isEmojiAdjacentCode(code: number): boolean {
+  return (
+    (code >= 0xd800 && code <= 0xdfff) ||
+    code === 0xfe0f ||
+    (code >= 0x2600 && code <= 0x27bf)
+  );
+}
+
+/**
+ * 제로폭·BiDi·제어문자 및 단독 서로게이트를 정화한다.
+ * - 제로폭·BiDi·널 제어문자는 빈 문자열('')로 제거해 숫자/금지어 분절 우회를 원천 차단한다.
+ * - 복합 이모지 내부의 ZWJ(\u200D)만 보존하고, 텍스트/숫자 경계의 ZWJ는 제거한다.
+ */
+function stripControlBidiAndLoneSurrogates(input: string, stripAllZwj = false): string {
   let out = '';
   for (let i = 0; i < input.length; i += 1) {
     const code = input.charCodeAt(i);
-    if (isBidiOrControlCode(code)) {
+    if (code === 0x200d) {
+      if (!stripAllZwj) {
+        const prev = i > 0 ? input.charCodeAt(i - 1) : 0;
+        const next = i + 1 < input.length ? input.charCodeAt(i + 1) : 0;
+        if (isEmojiAdjacentCode(prev) && isEmojiAdjacentCode(next)) {
+          out += input[i];
+        }
+      }
+      continue;
+    }
+    if (isWhitespaceControlCode(code)) {
       out += ' ';
+      continue;
+    }
+    if (isInvisibleOrControlCode(code)) {
       continue;
     }
     if (code >= 0xd800 && code <= 0xdbff) {
@@ -366,13 +419,10 @@ function stripControlBidiAndLoneSurrogates(input: string): string {
       if (next >= 0xdc00 && next <= 0xdfff) {
         out += input[i] + input[i + 1];
         i += 1;
-      } else {
-        out += ' ';
       }
       continue;
     }
     if (code >= 0xdc00 && code <= 0xdfff) {
-      out += ' ';
       continue;
     }
     out += input[i];
@@ -402,7 +452,8 @@ function maskMilestonePii(input: string): string {
     .replace(EMAIL_RE, '[이메일 보호]')
     .replace(PROTOCOL_OR_WWW_URL_RE, '[외부 링크 보호]')
     .replace(BARE_OR_COLON_DOMAIN_URL_RE, '$1[외부 링크 보호]')
-    .replace(RRN_HYPHEN_RE, '$1[개인정보 보호]')
+    .replace(RRN_DASH_RE, '$1[개인정보 보호]')
+    .replace(RRN_SPACE_RE, '$1[개인정보 보호]')
     .replace(RRN_COMPACT_RE, '$1[개인정보 보호]')
     .replace(INTL_KR_PHONE_RE, '$1[연락처 보호]')
     .replace(KOREAN_MOBILE_RE, '$1[연락처 보호]')
@@ -422,23 +473,40 @@ function scrubForbiddenTokens(input: string): string {
   return cleaned;
 }
 
-function sanitizeCoverText(raw: unknown, fallback: string, maxUnits: number): string {
-  const safeFallback = scrubForbiddenTokens(
-    maskMilestonePii(stripControlBidiAndLoneSurrogates(fallback)),
-  )
+function runSanitizePipeline(input: string): string {
+  let current = stripControlBidiAndLoneSurrogates(input, false)
+    .replace(/[\u0021\uFF01]+/g, '.')
     .replace(/\s+/g, ' ')
     .trim();
 
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = scrubForbiddenTokens(maskMilestonePii(current))
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (next === current) {
+      break;
+    }
+    current = next;
+  }
+  return current;
+}
+
+function sanitizeCoverText(raw: unknown, fallback: string, maxUnits: number): string {
+  const safeFallback = runSanitizePipeline(fallback);
   if (typeof raw !== 'string' || raw.trim().length === 0) {
     return truncateCodePointSafe(safeFallback, maxUnits);
   }
 
-  const cleaned = scrubForbiddenTokens(maskMilestonePii(stripControlBidiAndLoneSurrogates(raw)))
-    .replace(/\s+/g, ' ')
-    .trim();
-
+  const cleaned = runSanitizePipeline(raw);
   const resolved = cleaned.length > 0 ? cleaned : safeFallback;
-  return truncateCodePointSafe(resolved, maxUnits);
+  const truncated = truncateCodePointSafe(resolved, maxUnits);
+
+  // 절단 직후에도 감사기와 100% 수렴 보장
+  if (auditSingleText(truncated).length > 0) {
+    const repaired = runSanitizePipeline(truncated);
+    return truncateCodePointSafe(repaired.length > 0 ? repaired : safeFallback, maxUnits);
+  }
+  return truncated;
 }
 
 function resolveSafeTzOffset(tzOffsetMin?: number): number {
@@ -499,9 +567,41 @@ function epochMsToYmd(
   return {year, month, day};
 }
 
+/**
+ * 하드코딩 연도 없이 동적 시계(선택적 now 주입 또는 Date.now())로 안전한 기준 날짜를 산출한다.
+ */
+function resolveDynamicFallbackDate(
+  tzOffsetMin: number,
+  nowOverride?: Date | number,
+): {readonly year: number; readonly month: number; readonly day: number} {
+  if (nowOverride instanceof Date) {
+    const fromOverride = epochMsToYmd(nowOverride.getTime(), tzOffsetMin);
+    if (fromOverride) {
+      return fromOverride;
+    }
+  } else if (typeof nowOverride === 'number') {
+    const fromOverride = epochMsToYmd(nowOverride, tzOffsetMin);
+    if (fromOverride) {
+      return fromOverride;
+    }
+  }
+
+  const fromClock = epochMsToYmd(Date.now(), tzOffsetMin);
+  if (fromClock) {
+    return fromClock;
+  }
+
+  const clampedNow = Math.max(
+    MIN_SAFE_EPOCH_MS,
+    Math.min(MAX_SAFE_EPOCH_MS, Number.isFinite(Date.now()) ? Date.now() : MIN_SAFE_EPOCH_MS),
+  );
+  return epochMsToYmd(clampedNow, tzOffsetMin) ?? {year: MIN_SAFE_YEAR, month: 1, day: 1};
+}
+
 function parseReferenceDateSafe(
   referenceDate: Date | number | string | null | undefined,
   tzOffsetMin: number,
+  nowOverride?: Date | number,
 ): {
   readonly year: number;
   readonly month: number;
@@ -509,15 +609,11 @@ function parseReferenceDateSafe(
   readonly usedFallbackDate: boolean;
 } {
   if (referenceDate === undefined) {
-    const nowYmd = epochMsToYmd(Date.now(), tzOffsetMin);
-    if (nowYmd) {
-      return {...nowYmd, usedFallbackDate: false};
-    }
-    return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+    return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: false};
   }
 
   if (referenceDate === null) {
-    return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+    return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
   }
 
   if (referenceDate instanceof Date) {
@@ -525,7 +621,7 @@ function parseReferenceDateSafe(
     if (ymd) {
       return {...ymd, usedFallbackDate: false};
     }
-    return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+    return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
   }
 
   if (typeof referenceDate === 'number') {
@@ -533,23 +629,23 @@ function parseReferenceDateSafe(
     if (ymd) {
       return {...ymd, usedFallbackDate: false};
     }
-    return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+    return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
   }
 
   if (typeof referenceDate === 'string') {
-    const cleaned = stripControlBidiAndLoneSurrogates(referenceDate).trim();
+    const cleaned = stripControlBidiAndLoneSurrogates(referenceDate, true).trim();
     if (!cleaned) {
-      return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+      return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
     }
     const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:([T\s])(.+))?$/.exec(cleaned);
     if (!isoMatch) {
-      return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+      return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
     }
     const year = Number(isoMatch[1]);
     const month = Number(isoMatch[2]);
     const day = Number(isoMatch[3]);
     if (!isValidCalendarYmd(year, month, day)) {
-      return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+      return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
     }
     if (!isoMatch[5]) {
       return {year, month, day, usedFallbackDate: false};
@@ -559,10 +655,10 @@ function parseReferenceDateSafe(
     if (ymd) {
       return {...ymd, usedFallbackDate: false};
     }
-    return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+    return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
   }
 
-  return {...FALLBACK_SAFE_DATE, usedFallbackDate: true};
+  return {...resolveDynamicFallbackDate(tzOffsetMin, nowOverride), usedFallbackDate: true};
 }
 
 function compareMonthDay(m1: number, d1: number, m2: number, d2: number): number {
@@ -629,15 +725,65 @@ function resolveBirthdayDaysAhead(
 }
 
 /**
+ * 기준 날짜 시점에서 특정 기념일의 차기 선물 대상 연도를 일관되게 계산한다.
+ * - 해당 연도 기념일이 이미 지났으면 차기 연도(year + 1), 아직 다가오지 않았으면 당해 연도를 반환한다.
+ * - 12월에는 4대 기념일 모두 차기 연도로 일관 정렬되어 연말 선물 준비 흐름에 혼선이 없다.
+ */
+export function resolveTargetYearForMilestone(
+  milestoneId: MilestoneBookletId | unknown,
+  referenceDate?: Date | number | string | null,
+  options?: MilestoneRecommendationOptions,
+): number {
+  const safeTz = resolveSafeTzOffset(options?.tzOffsetMin);
+  const {year, month, day} = parseReferenceDateSafe(referenceDate, safeTz, options?.now);
+  const theme = getMilestoneCoverTheme(milestoneId);
+  const nextYear = Math.min(MAX_SAFE_YEAR, year + 1);
+
+  if (theme.id === 'seollal') {
+    if (month === 12) {
+      return nextYear;
+    }
+    const [seolM, seolD] = getSeollalMonthDay(year);
+    return compareMonthDay(month, day, seolM, seolD) <= 0 ? year : nextYear;
+  }
+
+  if (theme.id === 'parents_day') {
+    return compareMonthDay(month, day, 5, 8) <= 0 ? year : nextYear;
+  }
+
+  if (theme.id === 'chuseok') {
+    const [chuM, chuD] = getChuseokMonthDay(year);
+    return compareMonthDay(month, day, chuM, chuD) <= 0 ? year : nextYear;
+  }
+
+  // birthday: 명시적 생신일이 있으면 해당 차기 연도, 미지정 시 12월은 차기 연도·1~11월은 당해 연도
+  const birthdayAhead = resolveBirthdayDaysAhead(
+    year,
+    month,
+    day,
+    options?.birthdayMonth,
+    options?.birthdayDay,
+  );
+  if (birthdayAhead) {
+    return birthdayAhead.targetYear;
+  }
+  return month === 12 ? nextYear : year;
+}
+
+/**
  * 기준 날짜를 바탕으로 다가오는 한국 가족 4대 기념일(설날 · 어버이날 · 추석 · 생신)을 추천한다.
- * - 윤년/비윤년, 1e16, 음수, NaN, 무효 문자열 등 적대적 날짜 입력에도 안전하게 동작한다.
+ * - 윤년/비윤년, 1e16, 음수, NaN, 무효 문자열 등 적대적 날짜 입력에도 동적 시계 폴백으로 안전하게 동작한다.
  */
 export function recommendUpcomingMilestone(
   referenceDate?: Date | number | string | null,
   options?: MilestoneRecommendationOptions,
 ): MilestoneRecommendation {
   const safeTz = resolveSafeTzOffset(options?.tzOffsetMin);
-  const {year, month, day, usedFallbackDate} = parseReferenceDateSafe(referenceDate, safeTz);
+  const {year, month, day, usedFallbackDate} = parseReferenceDateSafe(
+    referenceDate,
+    safeTz,
+    options?.now,
+  );
 
   // 명시적 부모님 생신이 35일 이내로 다가온 경우 생신 특별판 우선 추천
   const birthdayAhead = resolveBirthdayDaysAhead(
@@ -741,6 +887,7 @@ function resolveSafeYear(
   rawYear: unknown,
   referenceDate: Date | number | string | null | undefined,
   tzOffsetMin: number,
+  nowOverride?: Date | number,
 ): number {
   if (
     typeof rawYear === 'number' &&
@@ -751,13 +898,13 @@ function resolveSafeYear(
   ) {
     return rawYear;
   }
-  const parsed = parseReferenceDateSafe(referenceDate, tzOffsetMin);
+  const parsed = parseReferenceDateSafe(referenceDate, tzOffsetMin, nowOverride);
   return parsed.year;
 }
 
 /**
  * 4대 기념일 16쪽 A5 면지 소책자 표지 스펙 빌더.
- * - 가족 호칭, 동적 연도, 따뜻한 헌사 1줄의 PII·금지어·BiDi·이모지 서로게이트를 전수 정화한다.
+ * - 가족 호칭, 동적 연도, 따뜻한 헌사 1줄의 PII·금지어·제로폭·BiDi·이모지 서로게이트를 전수 정화한다.
  * - `podPdfCore.ts` 및 `magazineLayoutCore.ts`와 1:1 호환된다.
  */
 export function buildMilestoneBookletCoverSpec(
@@ -766,7 +913,7 @@ export function buildMilestoneBookletCoverSpec(
 ): MilestoneBookletCoverSpec {
   const theme = getMilestoneCoverTheme(milestoneId);
   const safeTz = resolveSafeTzOffset(options?.tzOffsetMin);
-  const year = resolveSafeYear(options?.year, options?.referenceDate, safeTz);
+  const year = resolveSafeYear(options?.year, options?.referenceDate, safeTz, options?.now);
   const familyName = sanitizeCoverText(options?.familyName, '우리 집', MAX_FAMILY_NAME_CHARS);
   const title = sanitizeCoverText(options?.title, theme.defaultTitle, MAX_TITLE_CHARS);
   const subtitle = sanitizeCoverText(options?.subtitle, theme.defaultSubtitle, MAX_SUBTITLE_CHARS);
@@ -786,6 +933,7 @@ export function buildMilestoneBookletCoverSpec(
     milestoneId: theme.id,
     badgeLabel: theme.shortBadge,
     verticalTitle: theme.verticalTitle,
+    sealStamp: theme.sealStamp,
     title,
     subtitle,
     dedication,
@@ -801,6 +949,7 @@ export function buildMilestoneBookletCoverSpec(
     familyName,
     issueLabel,
     verticalTitle: theme.verticalTitle,
+    sealStamp: theme.sealStamp,
     title,
     subtitle,
     dedication,
@@ -857,40 +1006,48 @@ export function applyMilestoneCoverToMagazine(
 }
 
 function auditSingleText(text: string): string[] {
-  const baseAudit = auditSundayStoryCopy(text);
-  const hits: string[] = [...baseAudit.hits];
+  // 제로폭·BiDi 제거본을 병행 검사하여 비가시 문자 삽입 우회를 100% 탐지한다.
+  const normalized = stripControlBidiAndLoneSurrogates(text, true).replace(/\s+/g, ' ');
+  const baseAuditRaw = auditSundayStoryCopy(text);
+  const baseAuditNorm = auditSundayStoryCopy(normalized);
+  const hits: string[] = [...baseAuditRaw.hits, ...baseAuditNorm.hits];
 
-  if (new RegExp(EMAIL_RE.source).test(text)) {
+  const candidates = [text, normalized];
+  const anyMatch = (re: RegExp, flags = ''): boolean =>
+    candidates.some(c => new RegExp(re.source, flags).test(c));
+
+  if (anyMatch(EMAIL_RE)) {
     hits.push('pii:email');
   }
-  if (
-    new RegExp(PROTOCOL_OR_WWW_URL_RE.source, 'i').test(text) ||
-    new RegExp(BARE_OR_COLON_DOMAIN_URL_RE.source, 'i').test(text)
-  ) {
+  if (anyMatch(PROTOCOL_OR_WWW_URL_RE, 'i') || anyMatch(BARE_OR_COLON_DOMAIN_URL_RE, 'i')) {
     hits.push('pii:url');
   }
-  if (new RegExp(RRN_HYPHEN_RE.source).test(text) || new RegExp(RRN_COMPACT_RE.source).test(text)) {
+  if (anyMatch(RRN_DASH_RE) || anyMatch(RRN_SPACE_RE) || anyMatch(RRN_COMPACT_RE)) {
     hits.push('pii:rrn');
   }
-  if (
-    new RegExp(INTL_KR_PHONE_RE.source).test(text) ||
-    new RegExp(KOREAN_MOBILE_RE.source).test(text) ||
-    new RegExp(KOREAN_LANDLINE_RE.source).test(text)
-  ) {
+  if (anyMatch(INTL_KR_PHONE_RE) || anyMatch(KOREAN_MOBILE_RE) || anyMatch(KOREAN_LANDLINE_RE)) {
     hits.push('pii:phone');
   }
   if (
-    new RegExp(CARD_NUMBER_RE.source).test(text) ||
-    new RegExp(BANK_DELIMITED_RE.source).test(text) ||
-    new RegExp(BANK_OR_CARD_COMPACT_RE.source).test(text)
+    anyMatch(CARD_NUMBER_RE) ||
+    anyMatch(BANK_DELIMITED_RE) ||
+    anyMatch(BANK_OR_CARD_COMPACT_RE)
   ) {
     hits.push('pii:bank_account');
   }
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
-    if (isBidiOrControlCode(code)) {
+    if (isInvisibleOrControlCode(code)) {
       hits.push('control_or_bidi');
       break;
+    }
+    if (code === 0x200d) {
+      const prev = i > 0 ? text.charCodeAt(i - 1) : 0;
+      const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0;
+      if (!isEmojiAdjacentCode(prev) || !isEmojiAdjacentCode(next)) {
+        hits.push('control_or_bidi');
+        break;
+      }
     }
     if (code >= 0xd800 && code <= 0xdbff) {
       const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0;
@@ -904,11 +1061,11 @@ function auditSingleText(text: string): string[] {
       break;
     }
   }
-  return hits;
+  return Array.from(new Set(hits));
 }
 
 /**
- * 4대 기념일 표지 스펙 또는 문자열 전수 카피·PII·BiDi·서로게이트 감사기.
+ * 4대 기념일 표지 스펙 또는 문자열 전수 카피·PII·제로폭·BiDi·서로게이트 감사기.
  */
 export function auditMilestoneCoverCopy(
   specOrText: MilestoneBookletCoverSpec | string,

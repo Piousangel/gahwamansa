@@ -4,6 +4,7 @@ import {
   MILESTONE_BOOKLET_COVERS,
   buildMilestoneBookletCoverSpec,
   recommendUpcomingMilestone,
+  resolveTargetYearForMilestone,
   type MilestoneBookletCoverSpec,
   type MilestoneBookletId,
 } from '../../shared/milestoneBookletCovers';
@@ -34,7 +35,7 @@ const MILESTONE_ORDER: readonly MilestoneBookletId[] = [
  * 한국 가족 4대 기념일(설날 · 어버이날 · 추석 · 생신) 특별 16쪽 한지 표지 선택 및 펼침 미리보기 연출 (자녀 전용).
  * - 4대 기념일 선택 칩(48dp+, >= 12dp 간격, 360dp flexWrap 안전, TalkBack 독립 포커스).
  * - 칩 전환 시 HanjiSpreadTransitionView 동적 방향 전환으로 A5 면지 표지 카드가 책장처럼 펼쳐진다.
- * - 단권 제작 정체성을 지키며 선택한 표지 테마·헌사·타이포를 16쪽 소책자 모달 1쪽에 그대로 연결한다.
+ * - 2.0x 시니어 가독성을 위해 제호·제목·헌사는 가로 큰글씨로 배치하고 2글자 세로 낙관 인장을 결합한다.
  */
 export function MilestoneCoverShowcase({
   familyName = '박영자 어머니 가족',
@@ -61,20 +62,10 @@ export function MilestoneCoverShowcase({
     () =>
       buildMilestoneBookletCoverSpec(selectedId, {
         familyName,
-        year:
-          selectedId === recommendation.milestoneId
-            ? recommendation.targetYear
-            : recommendation.referenceYear,
+        year: resolveTargetYearForMilestone(selectedId, referenceDate),
         referenceDate,
       }),
-    [
-      selectedId,
-      familyName,
-      recommendation.milestoneId,
-      recommendation.targetYear,
-      recommendation.referenceYear,
-      referenceDate,
-    ],
+    [selectedId, familyName, referenceDate],
   );
 
   const handleSelectChip = (nextId: MilestoneBookletId) => {
@@ -84,10 +75,7 @@ export function MilestoneCoverShowcase({
     setSelectedId(nextId);
     const nextSpec = buildMilestoneBookletCoverSpec(nextId, {
       familyName,
-      year:
-        nextId === recommendation.milestoneId
-          ? recommendation.targetYear
-          : recommendation.referenceYear,
+      year: resolveTargetYearForMilestone(nextId, referenceDate),
       referenceDate,
     });
     onSelectMilestone?.(nextSpec);
@@ -154,13 +142,27 @@ export function MilestoneCoverShowcase({
 
           <View style={styles.coverContent}>
             <View style={styles.coverTopRow}>
-              <View style={[styles.sealBadge, {backgroundColor: palette.sealBg}]}>
-                <HybridText
-                  variant="eyebrow"
-                  testID="milestone-cover-card-badge"
-                  colorOverride={palette.sealInk}>
-                  {coverSpec.theme.shortBadge}
-                </HybridText>
+              <View style={styles.badgeSealGroup}>
+                {/* 2글자 세로 낙관 인장 (장식용, TalkBack 분절 방지) */}
+                <View
+                  testID="milestone-cover-vertical-seal"
+                  accessible={false}
+                  style={[styles.verticalSealBox, {backgroundColor: palette.sealBg}]}>
+                  <HybridText
+                    variant="eyebrow"
+                    align="center"
+                    colorOverride={palette.sealInk}>
+                    {coverSpec.sealStamp}
+                  </HybridText>
+                </View>
+                <View style={[styles.sealBadge, {backgroundColor: palette.sealBg}]}>
+                  <HybridText
+                    variant="eyebrow"
+                    testID="milestone-cover-card-badge"
+                    colorOverride={palette.sealInk}>
+                    {coverSpec.theme.shortBadge}
+                  </HybridText>
+                </View>
               </View>
               <HybridText
                 variant="sectionHeading"
@@ -182,7 +184,10 @@ export function MilestoneCoverShowcase({
               ]}
             />
 
-            <HybridText variant="b3Eyebrow" colorOverride={palette.accentInk}>
+            <HybridText
+              variant="b3Eyebrow"
+              testID="milestone-cover-issue-line"
+              colorOverride={palette.accentInk}>
               {`${coverSpec.year}년 · ${coverSpec.familyName}`}
             </HybridText>
 
@@ -280,6 +285,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  badgeSealGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    flexShrink: 1,
+  },
+  verticalSealBox: {
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    minWidth: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sealBadge: {
     borderRadius: hybridRadii.capsule,
     paddingHorizontal: 12,
@@ -287,6 +307,7 @@ const styles = StyleSheet.create({
   },
   verticalTitleSpacing: {
     letterSpacing: 1.4,
+    flexShrink: 1,
   },
   ornamentBar: {
     minHeight: 2,

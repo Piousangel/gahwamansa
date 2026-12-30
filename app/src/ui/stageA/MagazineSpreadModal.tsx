@@ -42,22 +42,36 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
         mcPalette ? {backgroundColor: mcPalette.surface} : null,
       ]}
       testID={`magazine-page-${page.pageNumber}`}>
-      <View style={styles.folioTop}>
+      <View style={styles.folioTop} testID={`magazine-folio-top-${page.pageNumber}`}>
         {mcPalette ? (
           <>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneFolioText, {color: mcPalette.accentInk}]}>
+            <Text
+              testID={`magazine-folio-label-${page.pageNumber}`}
+              maxFontSizeMultiplier={1.5}
+              style={[styles.milestoneFolioText, {color: mcPalette.accentInk}]}>
               가화만사성 특별판 소책자
             </Text>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneFolioText, {color: mcPalette.bodyInk}]}>
+            <Text
+              testID={`magazine-folio-page-${page.pageNumber}`}
+              maxFontSizeMultiplier={1.5}
+              style={[styles.milestoneFolioText, {color: mcPalette.bodyInk}]}>
               {`${page.pageNumber} / 16쪽`}
             </Text>
           </>
         ) : (
           <>
-            <StageAText role="childMeta" tone="muted">
+            <StageAText
+              testID={`magazine-folio-label-${page.pageNumber}`}
+              role="childMeta"
+              tone="muted"
+              style={styles.folioTextShrink}>
               가화만사성 월간 소식지
             </StageAText>
-            <StageAText role="childMeta" tone="walnut">
+            <StageAText
+              testID={`magazine-folio-page-${page.pageNumber}`}
+              role="childMeta"
+              tone="walnut"
+              style={styles.folioTextShrink}>
               {`${page.pageNumber} / 16쪽`}
             </StageAText>
           </>
@@ -84,13 +98,27 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
           />
           <View style={styles.coverBodyFlex}>
             <View style={styles.milestoneTopRow}>
-              <View style={[styles.milestoneSealBadge, {backgroundColor: mcPalette.sealBg}]}>
-                <Text
-                  testID="magazine-cover-milestone-badge"
-                  maxFontSizeMultiplier={1.5}
-                  style={[styles.milestoneSealText, {color: mcPalette.sealInk}]}>
-                  {milestoneCover.badgeLabel}
-                </Text>
+              <View style={styles.milestoneBadgeGroup}>
+                {milestoneCover.sealStamp ? (
+                  <View
+                    testID="magazine-cover-milestone-seal"
+                    accessible={false}
+                    style={[styles.milestoneVerticalSeal, {backgroundColor: mcPalette.sealBg}]}>
+                    <Text
+                      maxFontSizeMultiplier={1.5}
+                      style={[styles.milestoneVerticalSealText, {color: mcPalette.sealInk}]}>
+                      {milestoneCover.sealStamp}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={[styles.milestoneSealBadge, {backgroundColor: mcPalette.sealBg}]}>
+                  <Text
+                    testID="magazine-cover-milestone-badge"
+                    maxFontSizeMultiplier={1.5}
+                    style={[styles.milestoneSealText, {color: mcPalette.sealInk}]}>
+                    {milestoneCover.badgeLabel}
+                  </Text>
+                </View>
               </View>
               <Text
                 testID="magazine-cover-milestone-vertical"
@@ -611,9 +639,13 @@ const styles = StyleSheet.create({
   },
   folioTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  folioTextShrink: {
+    flexShrink: 1,
   },
   coverBody: {gap: 12},
   milestoneDivider: {
@@ -624,6 +656,7 @@ const styles = StyleSheet.create({
   milestoneFolioText: {
     fontSize: 13,
     lineHeight: 19,
+    flexShrink: 1,
     ...hybridFontStyle('sansMedium'),
   },
   milestoneCoverWrap: {
@@ -645,6 +678,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  milestoneBadgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    flexShrink: 1,
+  },
+  milestoneVerticalSeal: {
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    minWidth: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  milestoneVerticalSealText: {
+    fontSize: 12,
+    lineHeight: 15,
+    textAlign: 'center',
+    ...hybridFontStyle('serifSemiBold'),
+  },
   milestoneSealBadge: {
     borderRadius: 999,
     paddingHorizontal: 12,
@@ -653,12 +707,14 @@ const styles = StyleSheet.create({
   milestoneSealText: {
     fontSize: 13,
     lineHeight: 18,
+    flexShrink: 1,
     ...hybridFontStyle('serifSemiBold'),
   },
   milestoneVerticalText: {
     fontSize: 20,
     lineHeight: 26,
     letterSpacing: 1.2,
+    flexShrink: 1,
     ...hybridFontStyle('serifSemiBold'),
   },
   milestoneIssueText: {

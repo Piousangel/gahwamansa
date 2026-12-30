@@ -8,6 +8,7 @@ import {
   buildMilestoneBookletCoverSpec,
   getMilestoneCoverTheme,
   recommendUpcomingMilestone,
+  resolveTargetYearForMilestone,
   type MilestoneBookletId,
 } from '../src/shared/milestoneBookletCovers';
 import {MilestoneCoverShowcase} from '../src/features/home/MilestoneCoverShowcase';
@@ -519,6 +520,155 @@ describe('Wave 10B-2 — 한국 가족 4대 기념일 특별 16쪽 한지 표지
         });
       }
     }
+  });
+
+  test('[W10-08][H-1] 적대적 PII·제로폭·BOM·다중공백·엔대시·구두점/쿼리/이모지 URL·금지어 19종 우회 전수 차단 & sanitizer->audit 100% 수렴', () => {
+    const bypassProbes: readonly {readonly label: string; readonly input: string; readonly mustNotContain: RegExp}[] = [
+      {label: '공백 구분 주민번호', input: '주민 900101 1234567 입니다', mustNotContain: /900101\s*1234567/},
+      {label: '공백 구분 외국인번호', input: '외국인 900101 5234567 입니다', mustNotContain: /900101\s*5234567/},
+      {label: '엔대시 구분 주민번호', input: '주민 900101\u20131234567 입니다', mustNotContain: /900101.*1234567/},
+      {label: 'ZWSP 삽입 전화번호', input: '전화 010\u200B1234\u200B5678', mustNotContain: /010.*1234.*5678/},
+      {label: 'ZWSP 삽입 주민번호', input: '주민 900101\u200B-1234567 입니다', mustNotContain: /900101.*1234567/},
+      {label: 'ZWSP 삽입 이메일', input: '메일 mom@naver\u200B.com', mustNotContain: /mom@naver/i},
+      {label: 'ZWSP 삽입 금지어', input: '정기 구\u200B독 매\u200B월 양\u200B장본 프\u2060리뷰', mustNotContain: /구\u200B?독|매\u200B?월|양\u200B?장본|프\u2060?리뷰/},
+      {label: 'ZWNJ/SoftHyphen 삽입 금지어', input: '안내 구\u200C독 매\u00AD월', mustNotContain: /구.*독|매.*월/},
+      {label: 'BOM 삽입 전화번호', input: '전화 0\uFEFF10-1234-5678', mustNotContain: /0\s*10.*1234.*5678/},
+      {label: '다중 공백 전화번호', input: '전화 010  1234  5678', mustNotContain: /010\s+1234\s+5678/},
+      {label: '공백+하이픈 전화번호', input: '전화 010 - 1234 - 5678', mustNotContain: /010.*1234.*5678/},
+      {label: '괄호 국제전화 +82(0)10', input: '전화 +82(0)10-1234-5678', mustNotContain: /82.*10.*1234.*5678/},
+      {label: '다중 공백 카드번호', input: '카드 1234  5678  9012  3456', mustNotContain: /1234\s+5678\s+9012\s+3456/},
+      {label: '느낌표 후속 콜론 도메인', input: '링크:foo.kr!', mustNotContain: /foo\.kr/i},
+      {label: '쿼리 포함 bare 도메인', input: '확인 evil.com?a=1', mustNotContain: /evil\.com/i},
+      {label: '이모지 후속 bare 도메인', input: '확인 evil.com🌸', mustNotContain: /evil\.com/i},
+      {label: '단축 t.co 도메인', input: '단축 t.co/abc123', mustNotContain: /t\.co/i},
+      {label: 'youtu.be 도메인', input: '영상 youtu.be/abc123', mustNotContain: /youtu\.be/i},
+      {label: 'evil.ai 도메인', input: '방문 evil.ai/path', mustNotContain: /evil\.ai/i},
+    ];
+
+    for (const probe of bypassProbes) {
+      // 1) 감사기가 원본 적대 입력을 반드시 탐지해야 함
+      const rawAudit = auditMilestoneCoverCopy(probe.input);
+      expect({label: probe.label, rawPassed: rawAudit.passed}).toEqual({
+        label: probe.label,
+        rawPassed: false,
+      });
+
+      // 2) 빌더가 정화한 출력은 원본 누출 패턴 0건 + 자체 감사기 100% PASS
+      const spec = buildMilestoneBookletCoverSpec('seollal', {
+        familyName: '김씨네 가족',
+        dedication: probe.input,
+        year: 2027,
+      });
+      expect({label: probe.label, leaked: probe.mustNotContain.test(spec.dedication), out: spec.dedication}).toEqual({
+        label: probe.label,
+        leaked: false,
+        out: expect.any(String),
+      });
+      expect({label: probe.label, audit: auditMilestoneCoverCopy(spec)}).toEqual({
+        label: probe.label,
+        audit: {passed: true, hits: []},
+      });
+    }
+
+    // 복합 이모지(ZWJ 가족 이모지) 정상 보존 확인
+    const emojiSpec = buildMilestoneBookletCoverSpec('birthday', {
+      dedication: '우리 가족 👨‍👩‍👧‍👦 건강하세요',
+      year: 2027,
+    });
+    expect(emojiSpec.dedication).toContain('👨‍👩‍👧‍👦');
+    expect(auditMilestoneCoverCopy(emojiSpec)).toEqual({passed: true, hits: []});
+  });
+
+  test('[W10-09][M-1] FALLBACK_SAFE_DATE 하드코딩 2026 제거: 2028년 동적 시계 기준 null/무효 날짜 폴백이 2028년 반환', () => {
+    const mockNow2028 = Date.UTC(2028, 6, 15, 3, 0, 0); // 2028-07-15 KST
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(mockNow2028);
+    try {
+      const recNull = recommendUpcomingMilestone(null);
+      expect(recNull.usedFallbackDate).toBe(true);
+      expect(recNull.referenceYear).toBe(2028);
+      expect(recNull.referenceMonth).toBe(7);
+      expect(recNull.targetYear).toBe(2028);
+      expect(recNull.milestoneId).toBe('chuseok');
+
+      const recInvalid = recommendUpcomingMilestone('invalid-date');
+      expect(recInvalid.usedFallbackDate).toBe(true);
+      expect(recInvalid.referenceYear).toBe(2028);
+
+      const recHuge = recommendUpcomingMilestone(1e16);
+      expect(recHuge.usedFallbackDate).toBe(true);
+      expect(recHuge.referenceYear).toBe(2028);
+
+      const specNull = buildMilestoneBookletCoverSpec('seollal', {referenceDate: null});
+      expect(specNull.year).toBe(2028);
+
+      // 선택적 now 주입으로도 동적 기준 시계 지정 가능
+      const recInjected = recommendUpcomingMilestone('2026-02-29', {
+        now: Date.UTC(2029, 3, 10, 3, 0, 0),
+      });
+      expect(recInjected.usedFallbackDate).toBe(true);
+      expect(recInjected.referenceYear).toBe(2029);
+      expect(recInjected.milestoneId).toBe('parents_day');
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    // 소스 내 하드코딩된 FALLBACK_SAFE_DATE 2026 제거 확인
+    const engineSrc = fs.readFileSync(path.join(SRC_ROOT, 'shared/milestoneBookletCovers.ts'), 'utf8');
+    expect(engineSrc).not.toMatch(/FALLBACK_SAFE_DATE\s*=\s*\{\s*year:\s*2026/);
+  });
+
+  test('[W10-10][M-2] MagazineSpreadModal 1쪽 표지 folioTop: flexWrap: wrap 및 자식 텍스트 flexShrink: 1로 360dp/1.5x 가로 오버플로우 0건', () => {
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
+
+    fireEvent.press(printStore.getByTestId('milestone-chip-chuseok'));
+    fireEvent.press(printStore.getByTestId('milestone-open-booklet-btn'));
+
+    const folioTop = printStore.getByTestId('magazine-folio-top-1');
+    expect(flatStyle(folioTop.props.style).flexWrap).toBe('wrap');
+
+    const folioLabel = printStore.getByTestId('magazine-folio-label-1');
+    const folioPage = printStore.getByTestId('magazine-folio-page-1');
+    expect(flatStyle(folioLabel.props.style).flexShrink).toBe(1);
+    expect(flatStyle(folioPage.props.style).flexShrink).toBe(1);
+
+    printStore.unmount();
+  });
+
+  test('[W10-11][L-1][L-2] 세로 낙관 인장(sealStamp)·정직한 타이포 orientation & 12월 기준 전 4대 기념일 차기 연도 일관성', () => {
+    // L-1: 모든 테마가 2글자 세로 낙관(sealStamp)과 정직한 horizontal large-print orientation 정의
+    for (const theme of MILESTONE_BOOKLET_COVERS) {
+      expect(theme.typography.orientation).toBe('editorial-large-print-with-vertical-seal');
+      expect(theme.sealStamp.split('\n')).toHaveLength(2);
+    }
+
+    // L-2: 2026-12-30 기준 이미 지난 설날·어버이날·추석 및 연말 생신 모두 차기 2027년으로 일관 표시
+    expect(resolveTargetYearForMilestone('seollal', '2026-12-30')).toBe(2027);
+    expect(resolveTargetYearForMilestone('parents_day', '2026-12-30')).toBe(2027);
+    expect(resolveTargetYearForMilestone('chuseok', '2026-12-30')).toBe(2027);
+    expect(resolveTargetYearForMilestone('birthday', '2026-12-30')).toBe(2027);
+
+    // 2026-06-15 기준 이미 지난 설날·어버이날은 2027년, 다가올 추석·생신은 2026년
+    expect(resolveTargetYearForMilestone('seollal', '2026-06-15')).toBe(2027);
+    expect(resolveTargetYearForMilestone('parents_day', '2026-06-15')).toBe(2027);
+    expect(resolveTargetYearForMilestone('chuseok', '2026-06-15')).toBe(2026);
+    expect(resolveTargetYearForMilestone('birthday', '2026-06-15')).toBe(2026);
+
+    // MilestoneCoverShowcase UI에서 12월 기준 4대 기념일 전환 시 모두 2027년으로 일관 렌더링 + 세로 낙관 렌더 확인
+    const view = render(
+      <MilestoneCoverShowcase
+        familyName="김씨네 가족"
+        referenceDate="2026-12-30"
+        reduceMotionOverride={true}
+        onOpenMilestoneBooklet={() => {}}
+      />,
+    );
+    expect(view.getByTestId('milestone-cover-vertical-seal')).toBeTruthy();
+    for (const id of ['seollal', 'parents_day', 'chuseok', 'birthday'] as const) {
+      fireEvent.press(view.getByTestId(`milestone-chip-${id}`));
+      expect(view.getByTestId('milestone-cover-issue-line').props.children).toContain('2027년');
+    }
+    view.unmount();
   });
 });
 
