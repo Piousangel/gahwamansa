@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; base-uri 'none'; form-action 'none'" />
   <link rel="icon" href="data:," />
   <meta name="theme-color" content="#F5EFE6" />
   <title>가화만사성 · 가족 음성 엽서</title>
@@ -37,7 +38,7 @@
         --meta: #E6AD8E;
         --meta-soft: #E6AD8E;
         --wax-cta: #E89872;
-        --wax-cta-pressed: #D9825A;
+        --wax-cta-pressed: #F0A682;
         --wax-ink: #F5B896;
         --on-cta: #1B0F0A;
         --olive: #8F9E84;
@@ -168,6 +169,7 @@
       font-size: 1.25rem;
       line-height: 1.5;
       font-weight: 600;
+      margin-bottom: 14px;
     }
 
     .fallback-notice[hidden] {
@@ -211,6 +213,7 @@
       border: 0;
       background: var(--pressed);
       box-shadow: 0 10px 28px -12px rgba(35, 29, 25, 0.24);
+      margin-top: 18px;
     }
 
     .photo-frame img {
@@ -226,6 +229,7 @@
       line-height: 1.5;
       color: var(--meta);
       padding: 0 2px;
+      margin-top: 12px;
     }
 
     .player-sheet {
@@ -235,6 +239,7 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      margin-top: 22px;
     }
 
     .player-header {
@@ -396,6 +401,7 @@
       flex-direction: column;
       gap: 14px;
       padding-top: 6px;
+      margin-top: 22px;
     }
 
     .btn-share {
@@ -424,6 +430,7 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
+      margin-top: 22px;
     }
 
     .connect-desc {
@@ -487,6 +494,7 @@
   </style>
 </head>
 <body>
+  <!-- 12월호 가족 엽서 로컬 사진 자산: img/photo-seochon-film.jpg, img/ginkgo-park.jpg 등 7종(외부 CDN 0건) -->
   <a class="skip" href="#main-content">본문으로 바로 가기</a>
   <div class="page">
     <header class="topbar">
@@ -498,7 +506,7 @@
         </svg>
         <div class="brand">가화만사성</div>
       </div>
-      <div class="sender-tag" id="sender-tag">큰딸 수진</div>
+      <div class="sender-tag" id="sender-tag">막내 지은</div>
     </header>
 
     <div class="folio-rule" aria-hidden="true"></div>
@@ -508,16 +516,16 @@
 
       <section class="headline">
         <p class="issue-folio" id="issue-folio">2026년 12월호 · 3쪽</p>
-        <h1 id="postcard-heading">수진이가 사진과 목소리를 보냈어요</h1>
+        <h1 id="postcard-heading">지은이가 서촌 사진과 목소리를 보냈어요</h1>
         <p class="date-line" id="postcard-date">12월 2일 수요일</p>
       </section>
 
-      <figure class="photo-frame" style="margin-top: 18px;">
-        <img id="postcard-photo" src="img/ginkgo-park.jpg" alt="은행나무 공원에서 조부모와 손자가 함께 걷는 가족 사진" />
+      <figure class="photo-frame">
+        <img id="postcard-photo" src="img/photo-seochon-film.jpg" width="864" height="1152" decoding="async" alt="서촌 한옥 돌담길을 어머니와 딸이 팔짱을 끼고 나란히 걷는 가족 사진" />
       </figure>
-      <p class="photo-caption" id="postcard-caption" style="margin-top: 12px;">서촌 돌담길, 어머니와 나란히 걸은 오후</p>
+      <p class="photo-caption" id="postcard-caption">서촌 돌담길, 어머니와 나란히 걸은 오후</p>
 
-      <section class="player-sheet" style="margin-top: 22px;" aria-label="가족 목소리 재생기">
+      <section class="player-sheet" aria-label="가족 목소리 재생기">
         <div class="player-header">
           <div class="subtitle-label" id="audio-status" aria-live="polite">큰글씨 자막과 함께 듣기</div>
           <div class="time-readout" id="time-readout">0:00 / 0:18</div>
@@ -569,12 +577,12 @@
         <div class="transcript-panel" id="voice-subtitle-panel">
           <div class="transcript-rule" aria-hidden="true"></div>
           <p class="subtitle-text" id="voice-subtitle">
-            엄마, 주말에 공원 다녀왔어요. 서준이가 노란 은행잎을 주워서 할머니 드린다고 주머니에 넣었어요. 그날 햇살이 참 포근해서 오래 기억에 남아요.
+            엄마, 서촌 돌담길 걸으며 찍은 사진이에요. 그날 햇살이 참 포근해서 오래 기억에 남아요.
           </p>
         </div>
       </section>
 
-      <section class="family-actions" style="margin-top: 22px;" aria-label="가족과 나누기">
+      <section class="family-actions" aria-label="가족과 나누기">
         <button type="button" class="btn-share" id="share-postcard-btn">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3v12"></path>
@@ -586,7 +594,7 @@
         <p class="share-status" id="share-status" role="status" aria-live="polite"></p>
       </section>
 
-      <section class="editorial-bridge" style="margin-top: 22px;" aria-label="우리 집 액자와 한지 책자">
+      <section class="editorial-bridge" aria-label="우리 집 액자와 한지 책자">
         <p class="connect-desc">
           가족이 사진과 목소리를 보낼 때마다 부모님 거실 액자에 큰 글씨로 조용히 열리고, 한 달 이야기는 16쪽 한지 사진책으로 남아요.
         </p>
@@ -600,317 +608,7 @@
     </footer>
   </div>
 
-  <script src="voice-card-core.js"></script>
-  <script>
-    (function () {
-      var core = window.GahwaVoiceCard;
-      var listenBtn = document.getElementById('listen-btn');
-      var listenLabel = document.getElementById('listen-label');
-      var slowBtn = document.getElementById('slow-btn');
-      var slowLabel = document.getElementById('slow-label');
-      var transcriptBtn = document.getElementById('transcript-btn');
-      var transcriptBtnLabel = document.getElementById('transcript-btn-label');
-      var transcriptPanel = document.getElementById('voice-subtitle-panel');
-      var statusEl = document.getElementById('audio-status');
-      var timeReadoutEl = document.getElementById('time-readout');
-      var progressEl = document.getElementById('audio-progress');
-      var progressFillEl = document.getElementById('progress-fill');
-      var waveEl = document.getElementById('wave-bars');
-      var connectBtn = document.getElementById('connect-btn');
-      var shareBtn = document.getElementById('share-postcard-btn');
-      var shareStatusEl = document.getElementById('share-status');
-      var voiceAudio = document.getElementById('voice-audio');
-      var senderTag = document.getElementById('sender-tag');
-      var issueFolioEl = document.getElementById('issue-folio');
-      var headingEl = document.getElementById('postcard-heading');
-      var dateEl = document.getElementById('postcard-date');
-      var photoEl = document.getElementById('postcard-photo');
-      var captionEl = document.getElementById('postcard-caption');
-      var subtitleEl = document.getElementById('voice-subtitle');
-      var fallbackNoticeEl = document.getElementById('fallback-notice');
-
-      var params = new URLSearchParams(window.location.search || '');
-      var resolved = core
-        ? core.resolvePostcard(window.location)
-        : {
-            token: 'ginkgo2612a',
-            isFallback: false,
-            fallbackNotice: '',
-            card: {
-              token: 'ginkgo2612a',
-              issueLabel: '2026년 12월호 · 3쪽',
-              senderRole: '큰딸',
-              senderName: '수진',
-              dateLabel: '12월 2일 수요일',
-              heading: '수진이가 사진과 목소리를 보냈어요',
-              caption: '서촌 돌담길, 어머니와 나란히 걸은 오후',
-              transcript: subtitleEl.textContent.trim(),
-              durationSec: 18,
-              photo: 'img/ginkgo-park.jpg',
-              photoAlt: photoEl.alt,
-              audio: 'audio/demo-voice-greeting.m4a',
-            },
-          };
-
-      var card = resolved.card;
-      var totalDurationSec = card.durationSec || 18;
-      var formatTime = core ? core.formatTime : function (s) {
-        var n = Math.max(0, Math.floor(s || 0));
-        var m = Math.floor(n / 60);
-        var r = n % 60;
-        return m + ':' + (r < 10 ? '0' + r : String(r));
-      };
-
-      var senderParam = (params.get('sender') || '').trim();
-      var roleParam = (params.get('role') || '').trim();
-      var displaySender = senderParam
-        ? (roleParam ? (roleParam + ' ' + senderParam) : senderParam)
-        : (card.senderRole ? (card.senderRole + ' ' + card.senderName) : card.senderName);
-
-      senderTag.textContent = displaySender;
-      issueFolioEl.textContent = card.issueLabel;
-      headingEl.textContent = senderParam ? (senderParam + '이 보낸 사진과 목소리예요') : card.heading;
-      dateEl.textContent = card.dateLabel;
-      photoEl.setAttribute('src', card.photo);
-      photoEl.setAttribute('alt', card.photoAlt);
-      captionEl.textContent = card.caption;
-      subtitleEl.textContent = card.transcript;
-      document.title = '가화만사성 · ' + displaySender + '의 가족 엽서';
-
-      if (resolved.isFallback && resolved.fallbackNotice) {
-        fallbackNoticeEl.textContent = resolved.fallbackNotice;
-        fallbackNoticeEl.hidden = false;
-      }
-
-      var rawCode = (params.get('code') || '').replace(/[^0-9A-Za-z_-]/g, '');
-      connectBtn.setAttribute('href', rawCode ? ('/c#' + encodeURIComponent(rawCode)) : '/c#');
-
-      var audioParam = (params.get('audio') || '').trim();
-      var safeAudioSrc = /^(\/|audio\/)[A-Za-z0-9._\/-]+$/.test(audioParam) ? audioParam : card.audio;
-      voiceAudio.setAttribute('src', safeAudioSrc);
-
-      var slowMode = true;
-      var playing = false;
-      var audioCtx = null;
-      var stopTimer = null;
-      var progressTimer = null;
-      var fallbackStartedAt = 0;
-      var fallbackTotalMs = 3200;
-
-      function updateProgress(elapsedSec, durationSec) {
-        var dur = durationSec > 0 ? durationSec : totalDurationSec;
-        var clamped = Math.max(0, Math.min(dur, elapsedSec));
-        var pct = dur > 0 ? Math.round((clamped / dur) * 100) : 0;
-        progressFillEl.style.width = pct + '%';
-        progressEl.setAttribute('aria-valuenow', String(pct));
-        timeReadoutEl.textContent = formatTime(clamped) + ' / ' + formatTime(dur);
-      }
-
-      function applyPlaybackSpeed() {
-        try {
-          voiceAudio.preservesPitch = true;
-          voiceAudio.mozPreservesPitch = true;
-          voiceAudio.webkitPreservesPitch = true;
-        } catch (e) {}
-        voiceAudio.playbackRate = slowMode ? 0.85 : 1.0;
-      }
-
-      updateProgress(0, totalDurationSec);
-      listenLabel.textContent = '목소리 듣기 (' + formatTime(totalDurationSec) + ')';
-
-      function stopAudio() {
-        playing = false;
-        if (stopTimer) {
-          clearTimeout(stopTimer);
-          stopTimer = null;
-        }
-        if (progressTimer) {
-          clearInterval(progressTimer);
-          progressTimer = null;
-        }
-        try {
-          voiceAudio.pause();
-          voiceAudio.currentTime = 0;
-        } catch (e) {}
-        if (audioCtx && audioCtx.state !== 'closed') {
-          try { audioCtx.close(); } catch (e) {}
-          audioCtx = null;
-        }
-        listenBtn.setAttribute('aria-pressed', 'false');
-        listenLabel.textContent = '목소리 듣기 (' + formatTime(totalDurationSec) + ')';
-        statusEl.textContent = slowMode ? '큰글씨 자막과 함께 듣기 · 0.85x' : '큰글씨 자막과 함께 듣기';
-        waveEl.classList.remove('playing');
-        updateProgress(0, totalDurationSec);
-      }
-
-      function playWarmFallbackTone() {
-        fallbackTotalMs = slowMode ? 3400 : 2600;
-        fallbackStartedAt = Date.now();
-        progressTimer = setInterval(function () {
-          var elapsedMs = Date.now() - fallbackStartedAt;
-          var ratio = Math.min(1, elapsedMs / fallbackTotalMs);
-          updateProgress(ratio * totalDurationSec, totalDurationSec);
-        }, 120);
-
-        var AudioCtor = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtor) {
-          try {
-            audioCtx = new AudioCtor();
-            var clarityFilter = audioCtx.createBiquadFilter();
-            clarityFilter.type = 'peaking';
-            clarityFilter.frequency.value = 3000;
-            clarityFilter.Q.value = 1.1;
-            clarityFilter.gain.value = slowMode ? 4 : 0;
-            clarityFilter.connect(audioCtx.destination);
-            var notes = [293.66, 329.63, 392.0, 329.63, 293.66];
-            var step = slowMode ? 0.56 : 0.44;
-            var now = audioCtx.currentTime;
-            notes.forEach(function (freq, idx) {
-              var osc = audioCtx.createOscillator();
-              var gain = audioCtx.createGain();
-              osc.type = 'sine';
-              osc.frequency.setValueAtTime(freq, now + idx * step);
-              gain.gain.setValueAtTime(0.001, now + idx * step);
-              gain.gain.exponentialRampToValueAtTime(0.07, now + idx * step + 0.08);
-              gain.gain.exponentialRampToValueAtTime(0.001, now + (idx + 1) * step - 0.04);
-              osc.connect(gain);
-              gain.connect(clarityFilter);
-              osc.start(now + idx * step);
-              osc.stop(now + (idx + 1) * step);
-            });
-          } catch (e) {}
-        }
-        stopTimer = setTimeout(stopAudio, fallbackTotalMs);
-      }
-
-      voiceAudio.addEventListener('timeupdate', function () {
-        if (!playing) {
-          return;
-        }
-        var dur = Number.isFinite(voiceAudio.duration) && voiceAudio.duration > 0 ? voiceAudio.duration : totalDurationSec;
-        updateProgress(voiceAudio.currentTime || 0, dur);
-      });
-
-      voiceAudio.addEventListener('ended', stopAudio);
-
-      listenBtn.addEventListener('click', function () {
-        if (playing) {
-          stopAudio();
-          return;
-        }
-        playing = true;
-        listenBtn.setAttribute('aria-pressed', 'true');
-        listenLabel.textContent = '잠시 멈추기';
-        statusEl.textContent = slowMode ? '0.85x 또렷 듣기 재생 중' : '보통 속도로 재생 중';
-        waveEl.classList.add('playing');
-
-        if (voiceAudio.getAttribute('src')) {
-          try {
-            applyPlaybackSpeed();
-            var playPromise = voiceAudio.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-              playPromise.catch(function () {
-                if (playing) {
-                  playWarmFallbackTone();
-                }
-              });
-            }
-            return;
-          } catch (e) {}
-        }
-        playWarmFallbackTone();
-      });
-
-      slowBtn.addEventListener('click', function () {
-        slowMode = !slowMode;
-        applyPlaybackSpeed();
-        slowBtn.setAttribute('aria-pressed', slowMode ? 'true' : 'false');
-        slowLabel.textContent = slowMode ? '0.85x 또렷 듣기 켜짐' : '1.0x 보통 속도로 듣기';
-        if (playing) {
-          statusEl.textContent = slowMode ? '0.85x 또렷 듣기 재생 중' : '보통 속도로 재생 중';
-        } else {
-          statusEl.textContent = slowMode ? '큰글씨 자막과 함께 듣기 · 0.85x' : '큰글씨 자막과 함께 듣기';
-        }
-      });
-
-      transcriptBtn.addEventListener('click', function () {
-        var isExpanded = transcriptBtn.getAttribute('aria-expanded') === 'true';
-        var next = !isExpanded;
-        transcriptBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
-        transcriptPanel.hidden = !next;
-        transcriptBtnLabel.textContent = next ? '큰글씨 자막 접기' : '큰글씨 자막 펼치기';
-      });
-
-      function copyFallback(text) {
-        try {
-          var ta = document.createElement('textarea');
-          ta.value = text;
-          ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed';
-          ta.style.left = '-9999px';
-          document.body.appendChild(ta);
-          ta.focus();
-          ta.select();
-          var ok = Boolean(document.execCommand && document.execCommand('copy'));
-          document.body.removeChild(ta);
-          return ok;
-        } catch (e) {
-          return false;
-        }
-      }
-
-      shareBtn.addEventListener('click', function () {
-        var payload = core
-          ? core.buildSharePayload(window.location.href, card)
-          : {
-              title: document.title,
-              text: displaySender + '의 가족 엽서를 함께 들어 보세요.',
-              url: 'https://gahwamansa.com/v/?id=' + encodeURIComponent(card.token),
-              clipboardText: displaySender + '의 가족 엽서를 함께 들어 보세요.\nhttps://gahwamansa.com/v/?id=' + encodeURIComponent(card.token),
-            };
-
-        var isTouchMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-        if (isTouchMobile && navigator.share) {
-          navigator.share({ title: payload.title, text: payload.text, url: payload.url })
-            .then(function () {
-              shareStatusEl.textContent = '가족에게 엽서 주소를 나누었어요.';
-            })
-            .catch(function (err) {
-              if (err && err.name === 'AbortError') {
-                shareStatusEl.textContent = '공유 창을 닫았어요. 필요할 때 다시 나눌 수 있어요.';
-                return;
-              }
-              if (copyFallback(payload.clipboardText)) {
-                shareStatusEl.textContent = '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.';
-              } else {
-                shareStatusEl.textContent = '주소: ' + payload.url;
-              }
-            });
-          return;
-        }
-
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(payload.clipboardText)
-            .then(function () {
-              shareStatusEl.textContent = '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.';
-            })
-            .catch(function () {
-              if (copyFallback(payload.clipboardText)) {
-                shareStatusEl.textContent = '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.';
-              } else {
-                shareStatusEl.textContent = '주소: ' + payload.url;
-              }
-            });
-          return;
-        }
-
-        if (copyFallback(payload.clipboardText)) {
-          shareStatusEl.textContent = '엽서 주소를 복사했어요. 가족 대화방에 붙여 넣어 보세요.';
-        } else {
-          shareStatusEl.textContent = '주소: ' + payload.url;
-        }
-      });
-    })();
-  </script>
+  <script src="voice-card-core.js" defer></script>
+  <script src="voice-card-ui.js" defer></script>
 </body>
 </html>

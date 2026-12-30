@@ -127,6 +127,7 @@ const PUBLISHED_STATIC_FILES = new Set([
   'join/index.html',
   'v/index.html',
   'v/voice-card-core.js',
+  'v/voice-card-ui.js',
   'img/og-join.png',
   'img/parent-preview.png',
   'img/step1-nostalgia-day01.jpg',

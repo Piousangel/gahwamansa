@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { BANNED_WORDS, contrastRatio } from '../../scripts/day0-play-preflight.mjs';
@@ -10,9 +11,11 @@ import { CORE_BANNED_PATTERNS } from '../../scripts/check-play-dday-kit.mjs';
 const require = createRequire(import.meta.url);
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(THIS_DIR, '..');
+const REPO_ROOT = path.resolve(SITE_DIR, '..');
 
 const VOICE_HTML_PATH = path.join(THIS_DIR, 'index.html');
 const VOICE_CORE_PATH = path.join(THIS_DIR, 'voice-card-core.js');
+const VOICE_UI_PATH = path.join(THIS_DIR, 'voice-card-ui.js');
 const DEMO_AUDIO_PATH = path.join(THIS_DIR, 'audio/demo-voice-greeting.m4a');
 const NOT_FOUND_HTML_PATH = path.join(SITE_DIR, '404.html');
 
@@ -38,21 +41,201 @@ function extractCssTokens(block) {
   );
 }
 
-function stripNonVisible(html) {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<style[\s\S]*?<\/style>/g, '')
-    .replace(/<script[\s\S]*?<\/script>/g, '')
-    .replace(/<[^>]+>/g, '\n');
+function stripStyleAndTagsKeepScripts(html) {
+  const noComments = html.replace(/<!--[\s\S]*?-->/g, '');
+  const noStyle = noComments.replace(/<style[\s\S]*?<\/style>/g, '');
+  const scripts = [...noStyle.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join('\n');
+  const visible = noStyle.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '\n');
+  return `${visible}\n${scripts}`;
 }
 
-test('T1: site/v/ 및 site/404.html 외부 CDN·폰트·트래커·네트워크·스토리지·innerHTML 0건', () => {
+// Node vm에서 site/v/voice-card-ui.js 런타임 동작을 직접 실행하는 경량 가짜 DOM 하네스
+function mountVoiceUiInVm({
+  search = '',
+  hash = '',
+  pathname = '/v/',
+  href = '',
+  userAgent = 'Mozilla/5.0 (Linux; Android 14)',
+  playImpl = null,
+  navigatorExtra = {},
+  execCommandImpl = () => true,
+} = {}) {
+  const coreSrc = fs.readFileSync(VOICE_CORE_PATH, 'utf8');
+  const uiSrc = fs.readFileSync(VOICE_UI_PATH, 'utf8');
+
+  const elements = Object.create(null);
+  function makeEl(id, initial = {}) {
+    const attrs = { ...(initial.attrs || {}) };
+    const listeners = Object.create(null);
+    const classes = new Set();
+    const el = {
+      id,
+      textContent: initial.textContent || '',
+      hidden: Boolean(initial.hidden),
+      style: {},
+      alt: '',
+      value: '',
+      currentTime: 0,
+      duration: initial.duration ?? 6.79,
+      playbackRate: 1.0,
+      preservesPitch: false,
+      mozPreservesPitch: false,
+      webkitPreservesPitch: false,
+      classList: {
+        add(c) { classes.add(c); },
+        remove(c) { classes.delete(c); },
+        contains(c) { return classes.has(c); },
+      },
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+        if (k === 'alt') this.alt = String(v);
+      },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+      },
+      addEventListener(type, fn) {
+        (listeners[type] ||= []).push(fn);
+      },
+      dispatch(type, ev = {}) {
+        for (const fn of listeners[type] || []) fn(ev);
+      },
+      pause() {
+        this._pauseCount = (this._pauseCount || 0) + 1;
+      },
+      play() {
+        this._playCount = (this._playCount || 0) + 1;
+        if (playImpl) return playImpl(this);
+        return Promise.resolve();
+      },
+      focus() {},
+      select() {},
+      _attrs: attrs,
+      _listeners: listeners,
+      _playCount: 0,
+      _pauseCount: 0,
+    };
+    return el;
+  }
+
+  const ids = [
+    'listen-btn', 'listen-label', 'slow-btn', 'slow-label',
+    'transcript-btn', 'transcript-btn-label', 'voice-subtitle-panel',
+    'audio-status', 'time-readout', 'audio-progress', 'progress-fill',
+    'wave-bars', 'connect-btn', 'share-postcard-btn', 'share-status',
+    'voice-audio', 'sender-tag', 'issue-folio', 'postcard-heading',
+    'postcard-date', 'postcard-photo', 'postcard-caption', 'voice-subtitle',
+    'fallback-notice',
+  ];
+  for (const id of ids) {
+    elements[id] = makeEl(id, {
+      hidden: id === 'fallback-notice',
+      attrs: id === 'transcript-btn' ? { 'aria-expanded': 'true' } : id === 'slow-btn' ? { 'aria-pressed': 'true' } : {},
+    });
+  }
+
+  const createdContexts = [];
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'running';
+      this.currentTime = 0;
+      this.destination = {};
+      createdContexts.push(this);
+    }
+    createBiquadFilter() {
+      return { type: '', frequency: { value: 0 }, Q: { value: 0 }, gain: { value: 0 }, connect() {} };
+    }
+    createOscillator() {
+      return { type: '', frequency: { setValueAtTime() {} }, connect() {}, start() {}, stop() {} };
+    }
+    createGain() {
+      return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+    }
+    close() {
+      this.state = 'closed';
+    }
+  }
+
+  let nextTimerId = 1;
+  const activeTimeouts = new Map();
+  const activeIntervals = new Map();
+
+  const fullHref = href || `https://gahwamansa.com${pathname}${search}${hash}`;
+  const document = {
+    title: '',
+    readyState: 'complete',
+    body: {
+      appendChild(n) { n.parentNode = this; },
+      removeChild(n) { n.parentNode = null; },
+    },
+    getElementById(id) {
+      return elements[id] || null;
+    },
+    createElement(tag) {
+      return makeEl(`created-${tag}`);
+    },
+    execCommand: execCommandImpl,
+    addEventListener() {},
+  };
+
+  const windowObj = {
+    location: { search, hash, pathname, href: fullHref },
+    navigator: { userAgent, ...navigatorExtra },
+    document,
+    AudioContext: FakeAudioContext,
+    URLSearchParams,
+    URL,
+    Date,
+    Number,
+    Math,
+    Promise,
+    setTimeout(fn, ms) {
+      const id = nextTimerId++;
+      activeTimeouts.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout(id) {
+      activeTimeouts.delete(id);
+    },
+    setInterval(fn, ms) {
+      const id = nextTimerId++;
+      activeIntervals.set(id, { fn, ms });
+      return id;
+    },
+    clearInterval(id) {
+      activeIntervals.delete(id);
+    },
+  };
+  windowObj.window = windowObj;
+
+  const ctx = vm.createContext({
+    ...windowObj,
+    console,
+  });
+  vm.runInContext(coreSrc, ctx);
+  vm.runInContext(uiSrc, ctx);
+
+  return {
+    elements,
+    document,
+    window: windowObj,
+    createdContexts,
+    activeTimeouts,
+    activeIntervals,
+    getLeakedAudioCtxCount() {
+      return createdContexts.filter((c) => c.state !== 'closed').length;
+    },
+  };
+}
+
+test('T1: site/v/ 및 site/404.html 외부 CDN·폰트·트래커·네트워크·스토리지·innerHTML 0건 + 엄격 CSP script-src self + noindex (L-02)', () => {
   assert.ok(fs.existsSync(VOICE_CORE_PATH), 'site/v/voice-card-core.js 파일이 존재해야 함');
+  assert.ok(fs.existsSync(VOICE_UI_PATH), 'site/v/voice-card-ui.js 외부 스크립트 파일이 존재해야 함 (L-02)');
   assert.ok(fs.existsSync(NOT_FOUND_HTML_PATH), 'site/404.html 파일이 존재해야 함');
   assert.ok(fs.existsSync(DEMO_AUDIO_PATH), 'site/v/audio/demo-voice-greeting.m4a 로컬 데모 오디오가 존재해야 함');
 
   const voiceHtml = fs.readFileSync(VOICE_HTML_PATH, 'utf8');
   const voiceCore = fs.readFileSync(VOICE_CORE_PATH, 'utf8');
+  const voiceUi = fs.readFileSync(VOICE_UI_PATH, 'utf8');
   const notFoundHtml = fs.readFileSync(NOT_FOUND_HTML_PATH, 'utf8');
 
   const tagAttr = /<(?!a[\s>])[a-z][^>]*?\b(?:src|srcset|href|action|poster|data|formaction)\s*=\s*["']?\s*(?:https?:)?\/\/[^\s"'>]*/gi;
@@ -62,6 +245,7 @@ test('T1: site/v/ 및 site/404.html 외부 CDN·폰트·트래커·네트워크�
   for (const [name, src] of [
     ['site/v/index.html', voiceHtml],
     ['site/v/voice-card-core.js', voiceCore],
+    ['site/v/voice-card-ui.js', voiceUi],
     ['site/404.html', notFoundHtml],
   ]) {
     assert.deepEqual(src.match(tagAttr) || [], [], `${name}: 외부 태그 자원 0건`);
@@ -70,52 +254,63 @@ test('T1: site/v/ 및 site/404.html 외부 CDN·폰트·트래커·네트워크�
     assert.doesNotMatch(src, /fonts\.googleapis\.com|gtag|analytics|pixel/i, `${name}: 트래커/웹폰트 0건`);
   }
 
-  assert.match(voiceHtml, /<meta\s+http-equiv="Content-Security-Policy"\s+content="default-src 'none';/i);
+  // L-02: noindex + strict CSP script-src 'self' (no 'unsafe-inline') + 인라인 스크립트/이벤트 0건
+  assert.match(voiceHtml, /<meta\s+name="robots"\s+content="noindex,\s*nofollow"/i, '사적 가족 엽서 noindex, nofollow 메타 필요');
+  assert.match(
+    voiceHtml,
+    /<meta\s+http-equiv="Content-Security-Policy"\s+content="default-src 'none';\s*script-src 'self';/i,
+    '엄격 CSP script-src self (unsafe-inline 금지)',
+  );
   assert.match(voiceHtml, /<meta\s+name="referrer"\s+content="no-referrer"/i);
+  assert.deepEqual(voiceHtml.match(/\son[a-z]+\s*=/gi) || [], [], '인라인 이벤트 핸들러 0건');
+  const scriptTags = [...voiceHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  assert.equal(scriptTags.length, 2, '외부 defer 스크립트 2개(voice-card-core.js, voice-card-ui.js)만 허용');
+  for (const [, attrs, body] of scriptTags) {
+    assert.ok(/\bdefer\b/.test(attrs), '모든 스크립트는 defer여야 함');
+    assert.equal(body.trim(), '', '인라인 스크립트 본문 0건');
+  }
   assert.match(notFoundHtml, /<meta\s+http-equiv="Content-Security-Policy"\s+content="default-src 'none';/i);
 });
 
-test('T2: site/v/ 및 site/404.html 금지어 38종·"구독"·감탄부호(!)·개발 크롬 0건', () => {
+test('T2: site/v/(HTML·JS) 및 site/404.html(인라인 스크립트 포함) 금지어 38종·"구독"·감탄부호(!)·개발 크롬 0건 (M-01)', () => {
   const voiceHtml = fs.readFileSync(VOICE_HTML_PATH, 'utf8');
   const voiceCore = fs.readFileSync(VOICE_CORE_PATH, 'utf8');
+  const voiceUi = fs.readFileSync(VOICE_UI_PATH, 'utf8');
   const notFoundHtml = fs.readFileSync(NOT_FOUND_HTML_PATH, 'utf8');
 
+  // M-01: <script> 문자열까지 포함하여 전수 금지어 스캔
   const surfaces = [
-    ['site/v/index.html (visible)', stripNonVisible(voiceHtml)],
-    ['site/v/index.html (raw)', voiceHtml],
+    ['site/v/index.html (visible+scripts)', stripStyleAndTagsKeepScripts(voiceHtml)],
     ['site/v/voice-card-core.js', voiceCore],
-    ['site/404.html (visible)', stripNonVisible(notFoundHtml)],
+    ['site/v/voice-card-ui.js', voiceUi],
+    ['site/404.html (visible+scripts)', stripStyleAndTagsKeepScripts(notFoundHtml)],
   ];
 
   const extraForbidden = ['구독', '테스트', '수고했어요', '응원해요', '어르신'];
   const devChromeRe = /\b(?:Wave\s*[0-9]+|WCAG|fontScale|DEV)\b|파일럿|프리뷰/i;
 
   for (const [label, text] of surfaces) {
-    if (!label.includes('(raw)')) {
-      for (const word of [...BANNED_WORDS, ...extraForbidden]) {
-        assert.equal(text.includes(word), false, `${label}: 금지어 '${word}' 검출`);
-      }
-      for (const { label: patLabel, re } of CORE_BANNED_PATTERNS) {
-        assert.equal(re.test(text), false, `${label}: ${patLabel} 검출`);
-      }
-      assert.equal(devChromeRe.test(text), false, `${label}: 개발 크롬 노출 금지`);
+    for (const word of [...BANNED_WORDS, ...extraForbidden]) {
+      assert.equal(text.includes(word), false, `${label}: 금지어 '${word}' 검출`);
     }
+    for (const { label: patLabel, re } of CORE_BANNED_PATTERNS) {
+      assert.equal(re.test(text), false, `${label}: ${patLabel} 검출`);
+    }
+    assert.equal(devChromeRe.test(text), false, `${label}: 개발 크롬 노출 금지`);
     assert.doesNotMatch(text, /[가-힣][^'"`\n<>]*!/, `${label}: 한글 감탄부호(!) 0건`);
   }
 });
 
-test('T3: 킨포크·코튼 한지 팔레트 1:1 정합 및 라이트·다크 전 텍스트 WCAG 2.1 AAA(>=7.0:1, 주CTA >=9.2:1) 수학 검증', () => {
+test('T3: 킨포크·코튼 한지 팔레트 1:1 정합 및 라이트·다크(눌림 상태 포함) 전 텍스트 WCAG 2.1 AAA(>=7.0:1) 수학 검증 (M-04)', () => {
   const html = fs.readFileSync(VOICE_HTML_PATH, 'utf8');
   const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
   assert.ok(styleMatch, '내부 style 블록 존재');
   const css = styleMatch[1];
 
-  // 확정 하이브리드 킨포크·코튼 한지 팔레트 7색 포함 검증
   for (const hex of ['#F5EFE6', '#EBE2D5', '#231D19', '#433931', '#762A18', '#682312', '#56614E']) {
     assert.ok(css.toUpperCase().includes(hex), `확정 킨포크 토큰 ${hex} 포함 필요`);
   }
 
-  // 조각형 캡슐 CTA(border-radius: 999px) 및 사진 프레임 무테두리(border: 0 / none) 검증
   assert.match(css, /\.btn-listen\s*\{[^}]*border-radius\s*:\s*999px/, '메인 재생 버튼은 조각형 캡슐(999px)이어야 함');
   assert.doesNotMatch(css, /\.photo-frame\s*\{[^}]*border\s*:\s*[1-9]/, '사진 매트는 1px+ 테두리 없는 무테두리여야 함');
 
@@ -127,20 +322,21 @@ test('T3: 킨포크·코튼 한지 팔레트 1:1 정합 및 라이트·다크 �
   const light = extractCssTokens(rootLightMatch[1]);
   const dark = extractCssTokens(rootDarkMatch[1]);
 
-  // 라이트 모드 핵심 대비 수학 검증
-  assert.ok(contrastRatio(light.ink, light.hanji) >= 14.5, `ink/hanji >= 14.5:1 (실측 ${contrastRatio(light.ink, light.hanji).toFixed(2)})`);
-  assert.ok(contrastRatio(light.meta, light.hanji) >= 9.5, `meta/hanji >= 9.5:1 (실측 ${contrastRatio(light.meta, light.hanji).toFixed(2)})`);
+  assert.ok(contrastRatio(light.ink, light.hanji) >= 14.5, `ink/hanji >= 14.5:1`);
+  assert.ok(contrastRatio(light.meta, light.hanji) >= 9.5, `meta/hanji >= 9.5:1`);
   assert.ok(contrastRatio(light['meta-soft'], light.pressed) >= 9.0, `meta-soft/pressed >= 9.0:1`);
-  assert.ok(contrastRatio(light['on-cta'], light['wax-cta']) >= 9.2, `on-cta/wax-cta >= 9.2:1 (실측 ${contrastRatio(light['on-cta'], light['wax-cta']).toFixed(2)})`);
+  assert.ok(contrastRatio(light['on-cta'], light['wax-cta']) >= 9.2, `on-cta/wax-cta >= 9.2:1`);
+  assert.ok(contrastRatio(light['on-cta'], light['wax-cta-pressed']) >= 7.0, `light on-cta/wax-cta-pressed >= 7.0:1`);
   assert.ok(contrastRatio(light['wax-ink'], light.hanji) >= 9.5, `wax-ink/hanji >= 9.5:1`);
   assert.ok(contrastRatio(light['wax-ink'], light.pressed) >= 8.5, `wax-ink/pressed >= 8.5:1`);
 
-  // 다크 OLED 모드 핵심 대비 수학 검증
+  // M-04: 다크 모드 wax-cta-pressed 눌림 상태 포함 전 쌍 WCAG AAA (>= 7.0:1)
   for (const [fg, bg] of [
     ['ink', 'hanji'],
     ['meta', 'hanji'],
     ['meta-soft', 'pressed'],
     ['on-cta', 'wax-cta'],
+    ['on-cta', 'wax-cta-pressed'],
     ['wax-ink', 'hanji'],
     ['wax-ink', 'pressed'],
   ]) {
@@ -150,32 +346,31 @@ test('T3: 킨포크·코튼 한지 팔레트 1:1 정합 및 라이트·다크 �
   }
 });
 
-test('T4: 20pt+(>=20px / >=1.25rem) 본문 · 56px+ 버튼 · >=12px 간격 · 200% 가로 넘침 0px · reduced-motion · ARIA 완비', () => {
+test('T4: 20pt+(>=1.25rem) 본문 · 56px+ 버튼 · >=12px 간격 · 200% 가로 넘침 0px · reduced-motion · ARIA · 이미지 CLS 방어', () => {
   const html = fs.readFileSync(VOICE_HTML_PATH, 'utf8');
+  const uiSrc = fs.readFileSync(VOICE_UI_PATH, 'utf8');
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
 
-  // 본문 >= 1.25rem (20px at 100%, 40px at 200%) 및 가로 넘침 방지
-  assert.match(css, /body\s*\{[^}]*font-size\s*:\s*1\.25rem/, 'body 본문은 1.25rem(20px+) rem 단위여야 함');
+  assert.match(css, /body\s*\{[^}]*font-size\s*:\s*1\.25rem/);
   assert.match(css, /word-break\s*:\s*keep-all/);
   assert.match(css, /overflow-wrap\s*:\s*anywhere/);
   assert.match(css, /overflow-x\s*:\s*hidden/);
   assert.match(css, /prefers-reduced-motion\s*:\s*reduce/);
   assert.match(css, /:focus-visible/);
 
-  // 주요 버튼 min-height >= 56px, 인접 버튼 gap >= 12px
   assert.match(css, /\.btn-listen\s*\{[^}]*min-height\s*:\s*(?:5[6-9]|[6-9][0-9])px/);
   assert.match(css, /\.btn-slow\s*\{[^}]*min-height\s*:\s*(?:5[6-9]|[6-9][0-9])px/);
   assert.match(css, /\.btn-share\s*\{[^}]*min-height\s*:\s*(?:5[6-9]|[6-9][0-9])px/);
   assert.match(css, /\.controls\s*\{[^}]*gap\s*:\s*(?:1[2-9]|[2-9][0-9])px/);
 
-  // 시맨틱 ARIA 및 스킵 링크
   assert.match(html, /<a\s+class="skip"\s+href="#main-content"/);
   assert.match(html, /<main\s+id="main-content"/);
   assert.match(html, /aria-live="polite"/);
   assert.match(html, /aria-pressed=/);
   assert.match(html, /aria-expanded=/);
   assert.match(html, /role="progressbar"/);
-  assert.match(html, /preservesPitch\s*=\s*true/);
+  assert.match(html, /<img\s+id="postcard-photo"[^>]*\bwidth="\d+"[^>]*\bheight="\d+"[^>]*\bdecoding="async"/);
+  assert.match(uiSrc, /preservesPitch\s*=\s*true/);
 });
 
 test('T5: 12월호 시드 13개 토큰 전수 파싱(?id/#token//v/token) · 에셋 실존 · 미지 토큰 안전 폴백 검증', () => {
@@ -186,20 +381,18 @@ test('T5: 12월호 시드 13개 토큰 전수 파싱(?id/#token//v/token) · 에
     const resolved = core.resolvePostcard({ search: `?id=${token}`, hash: '', pathname: '/v/' });
     assert.equal(resolved.isFallback, false, `${token}: 시드 매칭 성공`);
     assert.equal(resolved.token, token);
-    assert.ok(resolved.card.senderName.length >= 2, `${token}: 화자 이름`);
-    assert.ok(resolved.card.dateLabel.length >= 4, `${token}: 날짜`);
-    assert.ok(resolved.card.transcript.length >= 15, `${token}: 큰 글씨 자막`);
-    assert.ok(resolved.card.durationSec >= 10, `${token}: 재생 길이`);
+    assert.ok(resolved.card.senderName.length >= 2);
+    assert.ok(resolved.card.dateLabel.length >= 4);
+    assert.ok(resolved.card.transcript.length >= 15);
+    assert.ok(resolved.card.durationSec >= 10);
     assert.ok(fs.existsSync(path.join(THIS_DIR, resolved.card.photo)), `${token}: 사진 실존 (${resolved.card.photo})`);
     assert.ok(fs.existsSync(path.join(THIS_DIR, resolved.card.audio)), `${token}: 오디오 실존 (${resolved.card.audio})`);
 
-    // #token, /v/<token>, /v/<token>/ 라우팅 모두 동일하게 파싱
     assert.equal(core.extractTokenFromLocation({ search: '', hash: `#${token}`, pathname: '/v/' }), token);
     assert.equal(core.extractTokenFromLocation({ search: '', hash: '', pathname: `/v/${token}` }), token);
     assert.equal(core.extractTokenFromLocation({ search: '', hash: '', pathname: `/v/${token}/` }), token);
   }
 
-  // 알 수 없는 토큰 및 XSS 시도 시 안전 대표 엽서 폴백 + 안내 문구
   const unknown = core.resolvePostcard({ search: '?id=unknown-xyz-999', hash: '', pathname: '/v/' });
   assert.equal(unknown.isFallback, true);
   assert.equal(unknown.requestedToken, 'unknown-xyz-999');
@@ -218,7 +411,6 @@ test('T6: 음성 공유 CTA(추적 파라미터 0건) 및 /join/ 책자 만들�
   assert.match(html, /우리 집도 16쪽 한지 사진책 만들기/);
   assert.match(html, /href="\/join\/"/);
 
-  // 공유 URL은 utm/fbclid 등 추적 파라미터를 0건으로 제거한다
   const cleanUrl = core.buildCleanShareUrl(
     'https://gahwamansa.com/v/?id=tangerine12c&utm_source=kakao&fbclid=abc123&evil=1',
     'tangerine12c',
@@ -237,4 +429,229 @@ test('T7: site/404.html 정적 호스팅 /v/<token> 안전 리다이렉트 및 W
   const light = extractCssTokens(css.match(/:root\s*\{([^}]+)\}/)[1]);
   assert.ok(contrastRatio(light.ink, light.hanji) >= 14.0);
   assert.ok(contrastRatio(light['on-cta'], light['wax-cta']) >= 9.0);
+});
+
+test('T8 (H-01): ?audio= 프로토콜 상대(//evil.com) 및 Path Traversal(../) 전면 차단 VM 회귀 테스트', () => {
+  const core = require(VOICE_CORE_PATH);
+  assert.equal(typeof core.resolveSafeAudioSrc, 'function', 'resolveSafeAudioSrc 헬퍼가 존재해야 함');
+  assert.equal(core.resolveSafeAudioSrc('//evil.com/pwn.m4a'), 'audio/demo-voice-greeting.m4a');
+  assert.equal(core.resolveSafeAudioSrc('/../../etc/passwd'), 'audio/demo-voice-greeting.m4a');
+  assert.equal(core.resolveSafeAudioSrc('audio/../../c/index.html'), 'audio/demo-voice-greeting.m4a');
+  assert.equal(core.resolveSafeAudioSrc('https://evil.com/a.m4a'), 'audio/demo-voice-greeting.m4a');
+  assert.equal(core.resolveSafeAudioSrc('audio/demo-voice-greeting.m4a'), 'audio/demo-voice-greeting.m4a');
+
+  const attacks = [
+    '?id=ginkgo2612a&audio=//evil.com/pwn.m4a',
+    '?id=ginkgo2612a&audio=/../../etc/passwd',
+    '?id=ginkgo2612a&audio=audio/../../c/index.html',
+    '?id=ginkgo2612a&audio=https://evil.com/x.m4a',
+  ];
+  for (const q of attacks) {
+    const { elements } = mountVoiceUiInVm({ search: q });
+    assert.equal(
+      elements['voice-audio'].getAttribute('src'),
+      'audio/demo-voice-greeting.m4a',
+      `공격 벡터 ${q} 가 audio src를 변조하지 않아야 함`,
+    );
+  }
+});
+
+test('T9 (H-02): 빠른 연속 클릭(재생→멈춤→재생) 이중 재생 0건 및 AudioContext/타이머 누수 0건 VM 경합 테스트', async () => {
+  // 시나리오 A: 재생 #1 → 멈춤(AbortError 거부 예약) → 재생 #2 정상 재생 중 #1 reject 도착 → 이중 재생 0건
+  const pendingRejects = [];
+  let playAttempt = 0;
+  const envA = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    playImpl() {
+      playAttempt += 1;
+      if (playAttempt === 1) {
+        return new Promise((_res, rej) => {
+          pendingRejects.push(rej);
+        });
+      }
+      return Promise.resolve();
+    },
+  });
+
+  envA.elements['listen-btn'].dispatch('click'); // 재생 #1
+  envA.elements['listen-btn'].dispatch('click'); // 멈춤
+  envA.elements['listen-btn'].dispatch('click'); // 재생 #2 (성공)
+
+  const abortErr = new Error('The play() request was interrupted');
+  abortErr.name = 'AbortError';
+  pendingRejects[0](abortErr);
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(envA.createdContexts.length, 0, 'AbortError 및 이전 세션 거부로 폴백 AudioContext가 생성되면 안 됨(이중 재생 0건)');
+  assert.equal(envA.elements['listen-btn'].getAttribute('aria-pressed'), 'true', '재생 #2 상태가 유지되어야 함');
+  assert.equal(envA.elements['listen-label'].textContent, '듣기 멈추기', 'L-03: 재생 중 라벨이 실제 정지 동작과 정합해야 함');
+
+  // 시나리오 B: 연속 실패(NotAllowedError) 클릭 후 정지 시 AudioContext 0 / interval 0 / timeout 0 누수 검증
+  const rejectors = [];
+  const envB = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    playImpl() {
+      return new Promise((_res, rej) => {
+        rejectors.push(rej);
+      });
+    },
+  });
+
+  envB.elements['listen-btn'].dispatch('click'); // 1차 시도
+  envB.elements['listen-btn'].dispatch('click'); // 정지
+  envB.elements['listen-btn'].dispatch('click'); // 2차 시도
+  // 1차(구세션)와 2차(현세션) 모두 NotAllowedError로 실패
+  const err1 = new Error('NotAllowedError');
+  err1.name = 'NotAllowedError';
+  const err2 = new Error('NotAllowedError');
+  err2.name = 'NotAllowedError';
+  rejectors[0](err1);
+  rejectors[1](err2);
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(envB.createdContexts.length, 1, '구세션 실패는 무시하고 현재 세션 폴백 1개만 생성해야 함');
+  envB.elements['listen-btn'].dispatch('click'); // 최종 정지
+  assert.equal(envB.getLeakedAudioCtxCount(), 0, '정지 후 미닫힘 AudioContext 0건');
+  assert.equal(envB.activeIntervals.size, 0, '정지 후 잔존 setInterval 0건');
+  assert.equal(envB.activeTimeouts.size, 0, '정지 후 잔존 setTimeout 0건');
+});
+
+test('T10 (M-02): ?sender=/?role= 발신자 스푸핑 차단, ?code= 엽서 토큰 충돌 해소 및 16자 상한 VM 테스트', () => {
+  const core = require(VOICE_CORE_PATH);
+
+  // ?code=123456 은 엽서 토큰이 아니라 초대 코드 전용이어야 함
+  assert.equal(core.extractTokenFromLocation({ search: '?code=123456', hash: '', pathname: '/v/' }), '');
+  const codeOnly = mountVoiceUiInVm({ search: '?code=123456' });
+  assert.equal(codeOnly.elements['fallback-notice'].hidden, true, '?code=123456 단독 접근 시 폴백 오류 배너가 노출되지 않아야 함');
+  assert.equal(codeOnly.elements['connect-btn'].getAttribute('href'), '/c#123456');
+
+  // 5,000자 초대 코드 16자 상한 절단
+  const longCode = mountVoiceUiInVm({ search: `?code=${'A'.repeat(5000)}` });
+  assert.equal(longCode.elements['connect-btn'].getAttribute('href'), `/c#${'A'.repeat(16)}`);
+
+  // ?sender=/?role= 사칭 및 5,000자 DoS 전면 차단
+  const spoofed = mountVoiceUiInVm({ search: '?id=ginkgo2612a&sender=국민은행보안팀&role=긴급공지' });
+  assert.equal(spoofed.elements['sender-tag'].textContent, '막내 지은');
+  assert.ok(!spoofed.elements['postcard-heading'].textContent.includes('국민은행보안팀'));
+  assert.ok(!spoofed.document.title.includes('국민은행보안팀'));
+
+  const flood = mountVoiceUiInVm({ search: `?sender=${'가'.repeat(5000)}&role=${'나'.repeat(5000)}` });
+  assert.ok(flood.elements['sender-tag'].textContent.length <= 20);
+});
+
+test('T11 (M-03 & L-01): 12월호 시드 13토큰 앱↔웹 1:1 교차 정합 및 한국어 받침 조사(이/가) 검증', () => {
+  const core = require(VOICE_CORE_PATH);
+  const magSrc = fs.readFileSync(path.join(REPO_ROOT, 'app/src/shared/magazineLayoutCore.ts'), 'utf8');
+  const demoSrc = fs.readFileSync(path.join(REPO_ROOT, 'app/src/data/stageADemoData.ts'), 'utf8');
+
+  // M-03: ginkgo2612a(3쪽)은 앱 magazineLayoutCore baseEntries[0](막내 지은, 서촌 돌담길, photoSeochonFilm)과 1:1 일치
+  assert.match(demoSrc, /senderName:\s*'지은'[\s\S]*?senderRoleLabel:\s*'막내'[\s\S]*?서촌 돌담길/);
+  const first = core.VOICE_POSTCARDS.ginkgo2612a;
+  assert.equal(first.senderRole, '막내');
+  assert.equal(first.senderName, '지은');
+  assert.equal(first.photo, 'img/photo-seochon-film.jpg');
+  assert.ok(first.caption.includes('서촌 돌담길'));
+  assert.ok(first.transcript.includes('서촌 돌담길'));
+  assert.ok(fs.existsSync(path.join(THIS_DIR, first.photo)), 'site/v/img/photo-seochon-film.jpg 에셋 실존');
+
+  // 앱 magazineLayoutCore.ts 에 정의된 13개 토큰 전수가 웹 카탈로그에 1:1 존재하는지 교차 검증
+  const appTokens = [...magSrc.matchAll(/voiceToken:\s*'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(appTokens, EXPECTED_SEED_TOKENS, '앱 12월호 13토큰 목록이 웹 13토큰과 순서·키 100% 일치');
+  for (const token of appTokens) {
+    assert.ok(core.VOICE_POSTCARDS[token], `웹 카탈로그에 앱 토큰 ${token} 존재`);
+  }
+
+  // L-01: 한국어 받침 종성 기반 주격 조사 이/가 자연 결합 (13토큰 전수 비문 0건)
+  assert.equal(core.withSubjectParticle('사위 현우'), '사위 현우가');
+  assert.equal(core.withSubjectParticle('아들 민수'), '아들 민수가');
+  assert.equal(core.withSubjectParticle('어머니 박영자'), '어머니 박영자가');
+  assert.equal(core.withSubjectParticle('막내 지은'), '막내 지은이');
+  assert.equal(core.withSubjectParticle('큰딸 수진'), '큰딸 수진이');
+  assert.equal(core.withSubjectParticle('손자 서준'), '손자 서준이');
+
+  for (const card of Object.values(core.VOICE_POSTCARDS)) {
+    const payload = core.buildSharePayload('https://gahwamansa.com/v/', card);
+    assert.doesNotMatch(payload.text, /(?:현우|민수|박영자)이\s/, `${card.token}: 받침 없는 이름 뒤 오조사 '이' 금지`);
+  }
+});
+
+test('T12 (M-05 & L-03): 모바일 공유 실패 시 clipboard 3단 폴백 + shareReqId 경합 방어 + loadedmetadata 배속 재적용 및 error 폴백', async () => {
+  // 1) 모바일 navigator.share 가 NotAllowedError 거부 시 navigator.clipboard.writeText() 우선 폴백
+  let clipWritten = '';
+  let execCalled = false;
+  const envShare = mountVoiceUiInVm({
+    search: '?id=tangerine12c',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile',
+    navigatorExtra: {
+      share: async () => {
+        const e = new Error('Permission denied');
+        e.name = 'NotAllowedError';
+        throw e;
+      },
+      clipboard: {
+        writeText: async (text) => {
+          clipWritten = text;
+        },
+      },
+    },
+    execCommandImpl() {
+      execCalled = true;
+      return true;
+    },
+  });
+
+  envShare.elements['share-postcard-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.ok(clipWritten.includes('https://gahwamansa.com/v/?id=tangerine12c'), 'clipboard.writeText() 로 2단 폴백해야 함');
+  assert.equal(execCalled, false, 'clipboard 성공 시 execCommand 폴백 불필요');
+  assert.match(envShare.elements['share-status'].textContent, /복사했어요/);
+
+  // 2) 공유 버튼 연속 클릭 경합: 1차 요청이 2차 성공 이후 늦게 실패해도 최신 성공 문구 보존
+  const clipResolvers = [];
+  const envRace = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    navigatorExtra: {
+      clipboard: {
+        writeText() {
+          return new Promise((resolve, reject) => {
+            clipResolvers.push({ resolve, reject });
+          });
+        },
+      },
+    },
+    execCommandImpl() {
+      return false;
+    },
+  });
+
+  envRace.elements['share-postcard-btn'].dispatch('click');
+  envRace.elements['share-postcard-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(clipResolvers.length, 2);
+  clipResolvers[1].resolve();
+  await new Promise((r) => setImmediate(r));
+  assert.match(envRace.elements['share-status'].textContent, /복사했어요/);
+  clipResolvers[0].reject(new Error('stale failure'));
+  await new Promise((r) => setImmediate(r));
+  assert.match(envRace.elements['share-status'].textContent, /복사했어요/, '이전 요청 실패가 최신 성공 상태를 덮어쓰면 안 됨');
+
+  // 3) L-03: loadedmetadata / playing 시 0.85x 배속 재적용 및 <audio> error 이벤트 폴백 연동
+  const envAudio = mountVoiceUiInVm({ search: '?id=ginkgo2612a' });
+  const audio = envAudio.elements['voice-audio'];
+  audio.playbackRate = 1.0; // iOS Safari 로드 시 1.0 리셋 모사
+  audio.duration = 6.79;
+  audio.dispatch('loadedmetadata');
+  assert.equal(audio.playbackRate, 0.85, 'loadedmetadata 시 0.85x 배속 재적용');
+  assert.equal(audio.preservesPitch, true);
+  assert.equal(envAudio.elements['time-readout'].textContent, '0:00 / 0:07', '실제 로드된 샘플 길이(0:07)로 표기 정합');
+
+  audio.playbackRate = 1.0;
+  audio.dispatch('playing');
+  assert.equal(audio.playbackRate, 0.85, 'playing 시 0.85x 배속 재적용');
+
+  envAudio.elements['listen-btn'].dispatch('click');
+  audio.dispatch('error');
+  assert.equal(envAudio.createdContexts.length, 1, '<audio> error 이벤트 발생 시 Web Audio 폴백으로 안전 전환');
 });

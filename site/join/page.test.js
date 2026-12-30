@@ -183,9 +183,20 @@ a.ok(/\.btn\{[^}]*min-height\s*:\s*(?:3\.625rem|3\.5rem|56px|58px)/.test(css), '
 a.ok(!copySurface.includes('구독'), '/join 본문·메타에 "구독" 문구 0건');
 a.ok(!/[가-힣][^'"`\n<>]*!/.test(copySurface), '/join 본문·메타에 한글 감탄부호(!) 0건');
 a.ok(/거실 탁자 위 큰 글씨 액자와 16쪽 한지 책자/.test(visible), '1st-fold 킨포크 헤드라인 포함');
-a.ok(/야간/.test(visible) && /OLED|탁상 시계/.test(visible), '야간 탁상 시계 탭 포함');
+a.ok(/야간/.test(visible) && /탁상 시계|밤 시계/.test(visible), '야간 탁상 시계 탭 포함');
 a.ok(/16쪽/.test(visible) && /href="\.\.\/v\//.test(html), 'site/v/ 음성 엽서 바로 체험 링크 연결');
 a.ok(/숨은 참조/.test(visible), '2주 비공개 테스트 숨은 참조 안내 포함');
+
+// 9) Wave 4B-2 Round 2 (M-04 & L-04): 탭·모드 버튼 간격 >= 12px · 내부 표기(v1/OLED) 순화 · 모바일 hero-lead 가독성 · decoding=async
+const smallGapBlocks = [...css.matchAll(/(?:\.step-tabs|\.mode-switch)\{[^}]*\bgap\s*:\s*(\d+)px/g)]
+  .map((m) => Number(m[1]))
+  .filter((n) => n < 12);
+a.deepStrictEqual(smallGapBlocks, [], '.step-tabs 및 .mode-switch 버튼 간격은 전 브레이크포인트에서 >= 12px 이어야 함');
+a.ok(!/\(v1\)/.test(visible), '사용자 노출 본문에 내부 버전 표기 (v1) 0건 (L-04)');
+a.ok(!/\bOLED\b/.test(visible), '사용자 노출 본문에 하드웨어 약어 OLED 0건 (L-04)');
+a.ok(/@media\s*\(max-width:520px\)\{[\s\S]*?\.hero-lead\{[^}]*font-size\s*:\s*1\.(?:1875|25)rem/.test(css), '모바일 <=520px .hero-lead >= 1.1875rem 유지 (L-04)');
+a.ok(/<img\s+src="\.\.\/img\/step1-nostalgia-day01\.jpg"[^>]*\bdecoding="async"/.test(html), 'step1 썸네일 decoding="async" 포함');
+a.ok(/<img\s+src="\.\.\/img\/parent-preview\.png"[^>]*\bdecoding="async"/.test(html), 'parent-preview decoding="async" 포함');
 
 const styleCss = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
 a.ok(styleCss.toUpperCase().includes('#F5EFE6') && styleCss.toUpperCase().includes('#762A18'), 'site/style.css 도 킨포크·코튼 한지 토큰으로 통일');
