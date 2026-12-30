@@ -77,6 +77,7 @@ export function ParentLivingFrameScreen({
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
+  const [slowClarity, setSlowClarity] = useState(false);
   const [heartSent, setHeartSent] = useState(false);
   const playerRef = useRef<VoicePlayer | null>(null);
   const clarityRef = useRef<AudioClarityController | null>(null);
@@ -124,6 +125,15 @@ export function ParentLivingFrameScreen({
     setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
   };
 
+  const handleToggleClarity = () => {
+    setSlowClarity(prev => {
+      const next = !prev;
+      playerRef.current?.setRate?.(next ? 0.85 : 1.0);
+      clarityRef.current?.setSlowClearMode(next).catch(() => {});
+      return next;
+    });
+  };
+
   const handleTogglePlay = async () => {
     if (playing) {
       await stopStageAVoice(playerRef.current);
@@ -131,19 +141,20 @@ export function ParentLivingFrameScreen({
       setPlaying(false);
       return;
     }
+    const rate: 0.85 | 1.0 = slowClarity ? 0.85 : 1.0;
     setPlaying(true);
     const clarityStatus = await clarityRef.current?.play(entry.voiceUri, {
-      playbackRate: 1.0,
+      playbackRate: rate,
       consonantBoostDb: 4,
       speakerphone: true,
     });
     if (clarityStatus?.mode !== 'native') {
-      await playStageAVoice(playerRef.current, entry.voiceUri, entry.voiceDurationSec, 1.0);
+      await playStageAVoice(playerRef.current, entry.voiceUri, entry.voiceDurationSec, rate);
     }
   };
 
   const viewportH = winH > 0 ? winH : 844;
-  const heroHeight = Math.max(512, Math.round(viewportH * 0.607));
+  const heroHeight = Math.max(360, Math.round(viewportH * 0.54));
 
   return (
     <ScrollView
@@ -201,7 +212,7 @@ export function ParentLivingFrameScreen({
           {playing ? (
             <HybridToneSurface testID="living-frame-playing" padding={12} gap={6}>
               <StageAWaveform active tone="pine" />
-              <HybridText variant="cardMeta" colorOverride={hybridColors.waxInk} align="center">
+              <HybridText variant="b2Body" colorOverride={hybridColors.waxInk} align="center">
                 {entry.voiceTranscript}
               </HybridText>
             </HybridToneSurface>
@@ -220,6 +231,15 @@ export function ParentLivingFrameScreen({
               onPress={() => {
                 handleTogglePlay().catch(() => {});
               }}
+            />
+
+            <HybridCapsule
+              testID="living-frame-clarity-toggle"
+              variant={slowClarity ? 'espresso' : 'pressed'}
+              icon="ear"
+              selected={slowClarity}
+              label={slowClarity ? '0.85x 또렷 듣기 · 켜짐' : '0.85x 또렷 듣기'}
+              onPress={handleToggleClarity}
             />
 
             <View style={styles.gestureBar}>
@@ -269,7 +289,7 @@ export function ParentLivingFrameScreen({
         <HybridToneSurface testID="living-frame-sunday-card" padding={20} gap={10}>
           <HybridText variant="eyebrow">이번 주 일요일 이야기</HybridText>
           <HybridText variant="sectionHeading">{thisWeekQuestion.parentQuestion}</HybridText>
-          <HybridText variant="cardBody">편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요</HybridText>
+          <HybridText variant="b2Body">편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요</HybridText>
           <HybridCapsule
             testID="living-frame-sunday-btn"
             variant="espresso"
@@ -308,7 +328,7 @@ const styles = StyleSheet.create({
   folioRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 12,
   },
   photoMat: {
     paddingHorizontal: 14,
@@ -323,14 +343,16 @@ const styles = StyleSheet.create({
   },
   bookplateHead: {alignItems: 'center'},
   metaGap: {marginTop: 4},
-  actionsBlock: {gap: 6},
+  actionsBlock: {gap: 12},
   gestureBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     width: '100%',
   },
-  gestureFlex: {flex: 1},
+  gestureFlex: {flex: 1, minWidth: 100},
   belowFold: {
     paddingHorizontal: 22,
     paddingTop: 12,

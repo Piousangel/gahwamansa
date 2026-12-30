@@ -160,6 +160,16 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     const r = fillPlaceholders(raw, values);
     report[dest] = r.remaining;
     fs.writeFileSync(path.join(outDir, dest), r.html);
+    if (src === 'privacy.html') {
+      // [H-05] Play Console 처리방침 URL (https://<domain>/privacy 및 /privacy.html) 200 OK 보장
+      fs.writeFileSync(path.join(outDir, 'privacy.html'), r.html);
+      const privacySubdir = path.join(outDir, 'privacy');
+      fs.mkdirSync(privacySubdir, { recursive: true });
+      const subHtml = r.html
+        .replace(/href="style\.css"/g, 'href="../style.css"')
+        .replace(/href="(index|terms|delete-account)\.html"/g, 'href="../$1.html"');
+      fs.writeFileSync(path.join(privacySubdir, 'index.html'), subHtml);
+    }
   }
   const skipped = {};
   for (const rel of OPTIONAL_PAGES) {
@@ -183,6 +193,13 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     recursive: true,
     filter: (p) => !p.endsWith('.test.js'),
   });
+  if (fs.existsSync(path.join(SITE, 'v'))) {
+    // [H-05] 인쇄 책자 음성 QR 웹 엽서(site/v/index.html + site/v/img/*) 배포 포함
+    fs.cpSync(path.join(SITE, 'v'), path.join(outDir, 'v'), {
+      recursive: true,
+      filter: (p) => !/\.test\.m?js$/.test(p),
+    });
+  }
   const renderedInvitePath = path.join(outDir, 'c/index.html');
   if (fs.existsSync(renderedInvitePath)) {
     const inviteRes = applyInviteConfig(fs.readFileSync(renderedInvitePath, 'utf8'), values);
@@ -214,7 +231,16 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
   return { report, skipped, total, ok: total === 0 || allowRemaining };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
   const args = process.argv.slice(2);
   const get = (k) => {
     const i = args.indexOf(k);

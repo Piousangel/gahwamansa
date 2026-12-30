@@ -16,6 +16,14 @@ import {hybridColors, hybridRadii, hybridShadows, hybridTouch} from '../../theme
 import {hybridFontStyle} from '../../theme/typography';
 
 const HYBRID_FONT_SCALE_MAX = 1.5;
+const HYBRID_FONT_SCALE_MAX_BODY = 2.0;
+
+const BODY_SCALING_VARIANTS = new Set<HybridTextVariant>([
+  'b2Caption',
+  'b2Body',
+  'a3Subtitle',
+  'sectionHeading',
+]);
 
 export type HybridTextVariant =
   | 'b1BrandName'
@@ -26,6 +34,7 @@ export type HybridTextVariant =
   | 'b1Trust'
   | 'b2Folio'
   | 'b2Caption'
+  | 'b2Body'
   | 'b2Meta'
   | 'a3BackLabel'
   | 'a3ModeTag'
@@ -61,6 +70,7 @@ const TEXT_VARIANTS: Record<HybridTextVariant, TextStyle> = {
   b1Trust: {fontSize: 12, lineHeight: 17, letterSpacing: -0.12, color: hybridColors.espressoMeta, textAlign: 'center', ...hybridFontStyle('sansMedium')},
   b2Folio: {fontSize: 14, lineHeight: 20, letterSpacing: 0.28, color: hybridColors.espressoMeta, ...hybridFontStyle('serifSemiBold')},
   b2Caption: {fontSize: 21.5, lineHeight: 28, letterSpacing: -0.64, color: hybridColors.espresso, textAlign: 'center', ...hybridFontStyle('serifSemiBold')},
+  b2Body: {fontSize: 20, lineHeight: 29, letterSpacing: -0.3, color: hybridColors.espressoMetaSoft, ...hybridFontStyle('sansRegular')},
   b2Meta: {fontSize: 13.5, lineHeight: 19, color: hybridColors.espressoMeta, textAlign: 'center', fontVariant: ['tabular-nums'], ...hybridFontStyle('sansMedium')},
   a3BackLabel: {fontSize: 15.5, lineHeight: 21, letterSpacing: -0.31, color: hybridColors.oledAmber, ...hybridFontStyle('sansSemiBold')},
   a3ModeTag: {fontSize: 13.5, lineHeight: 19, color: hybridColors.oledAmberMeta, ...hybridFontStyle('sansSemiBold')},
@@ -109,7 +119,7 @@ export function HybridText({
     <Text
       testID={testID}
       accessibilityRole={accessibilityRole}
-      maxFontSizeMultiplier={HYBRID_FONT_SCALE_MAX}
+      maxFontSizeMultiplier={BODY_SCALING_VARIANTS.has(variant) ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX}
       style={[
         TEXT_VARIANTS[variant],
         colorOverride ? {color: colorOverride} : null,
@@ -153,7 +163,7 @@ const CAPSULE_SPECS: Record<
     fg: hybridColors.cottonHanji,
     accent: '#E8A58C',
     minH: hybridTouch.primaryCapsule,
-    fontSize: 17.5,
+    fontSize: 20,
     shadow: hybridShadows.espressoCapsule,
     elevation: 4,
     padH: 20,
@@ -163,7 +173,7 @@ const CAPSULE_SPECS: Record<
     fg: hybridColors.warmCream,
     accent: hybridColors.cottonHanji,
     minH: hybridTouch.primaryCapsule,
-    fontSize: 17.5,
+    fontSize: 20,
     shadow: hybridShadows.waxCapsule,
     elevation: 4,
     padH: 20,
@@ -173,7 +183,7 @@ const CAPSULE_SPECS: Record<
     fg: hybridColors.espresso,
     accent: hybridColors.waxAccent,
     minH: hybridTouch.primaryCapsule,
-    fontSize: 16.5,
+    fontSize: 20,
     padH: 20,
   },
   oled: {
@@ -181,7 +191,7 @@ const CAPSULE_SPECS: Record<
     fg: hybridColors.oledAmberPillText,
     accent: hybridColors.oledAmber,
     minH: hybridTouch.primaryCapsule,
-    fontSize: 17,
+    fontSize: 20,
     shadow: hybridShadows.oledCapsule,
     elevation: 2,
     padH: 20,
@@ -191,7 +201,7 @@ const CAPSULE_SPECS: Record<
     fg: hybridColors.oledAmberMeta,
     accent: hybridColors.oledAmber,
     minH: hybridTouch.primaryCapsule,
-    fontSize: 17,
+    fontSize: 20,
     padH: 20,
   },
   ghost: {
@@ -286,12 +296,14 @@ export function HybridCapsule({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{selected, disabled}}
+      hitSlop={spec.minH <= 48 ? {top: 4, bottom: 4, left: 4, right: 4} : undefined}
       onPress={onPress}
       style={({pressed}) => [
         styles.capsuleBase,
         {
           backgroundColor: spec.bg,
           minHeight: spec.minH,
+          minWidth: 48,
           paddingHorizontal: spec.padH,
           borderRadius: hybridRadii.capsule,
           borderWidth: 0,

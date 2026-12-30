@@ -159,7 +159,7 @@ function formatDurationBadge(sec?: number): string | undefined {
 }
 
 const PHOTO_SPREAD_TITLES = [
-  '가을 나들이와 안부',
+  '겨울 나들이와 웃음',
   '따뜻한 집밥 식탁',
   '거실의 웃음소리',
   '가족의 작은 하루',
@@ -183,12 +183,12 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     senderName: '수진',
     senderRoleLabel: '큰딸',
     dateLabel: '12월 첫째 주',
-    caption: '온 가족의 안부를 한 권에 담았습니다',
+    caption: '온 가족의 하루를 한 권에 담았습니다',
     photo: STAGE_A_PHOTOS.ginkgoPark,
-    photoAlt: '가족이 함께 걷는 가을 공원 사진',
+    photoAlt: '가족이 함께 걷는 겨울 공원 사진',
   };
 
-  // p.1 표지
+  // p.1 표지 (인쇄소 기술 사양 비노출 · 어르신용 담백한 판권)
   const coverPage: MagazineCoverPage = {
     pageNumber: 1,
     kind: 'cover',
@@ -198,7 +198,7 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     subtitle: '큰 글씨로 천천히 읽고, 목소리로 다시 듣는 우리 집 한 달',
     heroPhoto: hero.photo,
     heroPhotoAlt: hero.photoAlt,
-    paperSpecLabel: `${MAGAZINE_PAPER_SPEC.format} · ${MAGAZINE_PAPER_SPEC.paperStock} · ${MAGAZINE_PAPER_SPEC.typography}`,
+    paperSpecLabel: '가화만사성 가족 아카이브 · 큰글씨 소식지',
   };
 
   // p.2 차례 & 가족 참여자(최대 8명)
@@ -291,15 +291,15 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     qr: sundayQr,
   };
 
-  // p.16 뒤표지 (3대 영구 가족 약속 · "구독" 0건)
+  // p.16 뒤표지 (3대 영구 가족 약속 · "구독"/"평생" 0건)
   const backCoverPage: MagazineBackCoverPage = {
     pageNumber: 16,
     kind: 'back_cover',
     familyName,
     issueLabel,
-    lifetimeGuaranteeLine: '목소리 QR 평생 재생 보장 · 멤버십 없이도 영구 보관',
+    lifetimeGuaranteeLine: '목소리 QR 영구 재생 보장 · 멤버십 없이도 영구 보관',
     promises: PERMANENT_FAMILY_PROMISES,
-    colophon: `발행 ${issueLabel} · ${MAGAZINE_PAPER_SPEC.format} · ${MAGAZINE_PAPER_SPEC.paperStock} · ${MAGAZINE_PAPER_SPEC.postalTier}`,
+    colophon: `발행 ${issueLabel} · 가화만사성 가족 아카이브 · 무광 코튼지`,
   };
 
   const pages: readonly MagazinePage[] = [
@@ -441,7 +441,7 @@ export function createDefaultMonthlyMagazine(overrides?: {
       dateLabel: '12월 20일 일요일',
       caption: '어머니 구술 원고를 읽으며 온 식구가 한참 옛날이야기를 나눴어요',
       photo: STAGE_A_PHOTOS.oatmealLinenAutobiography,
-      photoAlt: '오트밀 린넨 양장 가족 연감 사진',
+      photoAlt: '오트밀 린넨 가족 연감 사진',
       voiceToken: 'book2612h',
       voiceDurationSec: 24,
     },
@@ -461,7 +461,7 @@ export function createDefaultMonthlyMagazine(overrides?: {
       senderName: '지은',
       senderRoleLabel: '며느리',
       dateLabel: '12월 24일 목요일',
-      caption: '겨울 아침 따뜻한 보리차 한 잔 마시며 안부 전합니다',
+      caption: '겨울 아침 따뜻한 보리차 한 잔 마시며 인사 전합니다',
       photo: STAGE_A_PHOTOS.sundayMorningTeacup,
       photoAlt: '겨울 아침 찻잔 사진',
       voiceToken: 'morning2612j',

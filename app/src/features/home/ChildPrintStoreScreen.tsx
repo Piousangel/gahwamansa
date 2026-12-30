@@ -93,7 +93,7 @@ export function ChildPrintStoreScreen({
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
   const totalBookPrice = calculateAutobiographyPrice(bookCopies);
-  const monthlyRegularTotal = 11900 + (extraRecipient ? 7900 : 0);
+  const singleOrderTotal = 11900 + (extraRecipient ? 7900 : 0);
   const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, collectedPhotoCount));
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
   const viewportH = winH > 0 ? winH : 844;
@@ -140,7 +140,7 @@ export function ChildPrintStoreScreen({
               height={showStandaloneTabs ? 266 : 274}
               radius={hybridRadii.photo}
               objectPosition="center 52%"
-              accessibilityLabel="자연광 아래 펼쳐진 린넨 양장 가족 사진책 정물"
+              accessibilityLabel="자연광 아래 펼쳐진 린넨 가족 사진책 정물"
               style={styles.heroGap}
             />
 
@@ -156,8 +156,8 @@ export function ChildPrintStoreScreen({
               </View>
               <HybridText variant="b3Note" style={styles.progressNoteGap}>
                 {remainingPhotos > 0
-                  ? `사진 ${remainingPhotos}장만 더 모이면 16쪽 코튼 한지 양장본으로 엮어 드립니다`
-                  : '16쪽 코튼 한지 양장본으로 바로 엮을 수 있는 사진이 모두 모였습니다'}
+                  ? `사진 ${remainingPhotos}장만 더 모이면 16쪽 코튼 한지 책자로 엮어 드립니다`
+                  : '16쪽 코튼 한지 책자로 바로 엮을 수 있는 사진이 모두 모였습니다'}
               </HybridText>
             </View>
 
@@ -195,25 +195,25 @@ export function ChildPrintStoreScreen({
           </View>
         </View>
 
-        {/* 아래 스크롤 영역: 첫 권 체험·추가 배송 + 연간 가족 연감 */}
+        {/* 아래 스크롤 영역: 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
         <View style={styles.belowFold}>
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
-              <HybridText variant="sectionHeading">월간 종이 소식지</HybridText>
-              <HybridText variant="price">첫 권 ₩2,900</HybridText>
+              <HybridText variant="sectionHeading">16쪽 코튼 한지 책자</HybridText>
+              <HybridText variant="price">1권 ₩11,900</HybridText>
             </View>
             <HybridText variant="cardBody">
-              매월 1일 큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
+              큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
             </HybridText>
             <HybridHairline />
             <View style={styles.editorialNotes}>
               <HybridText variant="cardMeta">
-                {extraRecipient
-                  ? '· 첫 권 체험 ₩2,900 (친정·시댁 추가 1부는 다음 달부터 +₩7,900 적용) · 첫 권 종이 탁상 거치대 동봉'
-                  : '· 첫 권 체험 ₩2,900 · 첫 권 종이 탁상 거치대 동봉'}
+                · 원하실 때 한 권씩 제작 · 1권 ₩11,900 · 추가 1부 +₩7,900 · 정기 청구 없음
               </HybridText>
               <HybridText variant="cardMeta">
-                {`· 첫 권 체험 후 매월 ${formatWon(monthlyRegularTotal)} 안전결제 · 배송지 입력 후 언제든 1탭 중단`}
+                {extraRecipient
+                  ? `· 이번 단권 주문 합계 ${formatWon(singleOrderTotal)} (친정·시댁 추가 1부 포함 · 자동결제 없음)`
+                  : '· 첫 주문 시 종이 탁상 거치대 동봉 · 자동결제나 정기 청구 없음'}
               </HybridText>
             </View>
             <HybridCapsule
@@ -234,30 +234,30 @@ export function ChildPrintStoreScreen({
               testID="print-magazine-cta"
               variant="wax"
               icon="magazine"
-              label="첫 권 ₩2,900 체험 신청하기"
+              label={`코튼 한지 책자 ${formatWon(singleOrderTotal)} 단권 신청하기`}
               onPress={() => setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')}
             />
           </HybridToneSurface>
 
           <HybridToneSurface testID="print-annual-autobiography-card" padding={18} gap={12}>
-            <HybridText variant="sectionHeading">연간 오트밀 린넨 양장 가족 연감</HybridText>
+            <HybridText variant="sectionHeading">연간 오트밀 린넨 가족 연감</HybridText>
 
             <StageAPhoto
               testID="print-autobiography-photo"
               source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
               aspectRatio={16 / 10}
-              accessibilityLabel="오트밀 린넨 하드커버로 제본된 연간 가족 연감 사진"
+              accessibilityLabel="오트밀 린넨 커버로 제본된 연간 가족 연감 사진"
             />
 
             <View style={styles.storyProgress} testID="print-story-progress">
               <HybridText variant="eyebrow">
-                {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 양장본 제작 가능)`}
+                {`현재 ${recordedStoryCount}/52편 기록됨 (12편부터 미니 책자 제작 가능)`}
               </HybridText>
               <StageAProgressBar current={recordedStoryCount} total={52} />
             </View>
 
             <HybridText variant="cardBody">
-              부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 양장본으로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
+              부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 코튼 한지 책자로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
             </HybridText>
 
             <View style={styles.tierChoiceRow}>

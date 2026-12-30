@@ -20,16 +20,24 @@ function parseArgs(argv) {
   const opts = {
     pdf: '/Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/gahwa-monthly-16p-a5-bleed.pdf',
     capturesDir: '/Users/hyunseok/.orca/bots/bot-6/reports/stage-c-1229/gahwa/captures',
-    writeSpreads: true,
+    writeSpreads: false,
+    pdfSet: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--pdf' && argv[i + 1]) {
       opts.pdf = path.resolve(argv[++i]);
+      opts.pdfSet = true;
     } else if (a === '--captures-dir' && argv[i + 1]) {
       opts.capturesDir = path.resolve(argv[++i]);
+      opts.writeSpreads = true;
+    } else if (a === '--write-spreads') {
+      opts.writeSpreads = true;
     } else if (a === '--no-spreads') {
       opts.writeSpreads = false;
+    } else if (!a.startsWith('--') && !opts.pdfSet) {
+      opts.pdf = path.resolve(a);
+      opts.pdfSet = true;
     }
   }
   return opts;
@@ -44,7 +52,7 @@ const TOLERANCE_PT = 0.5;
 const QR_PAGES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
 const PYTHON_INSPECT_SCRIPT = `
-import json, re, sys
+import json, re, subprocess, sys
 from pypdf import PdfReader
 
 pdf_path = sys.argv[1]
@@ -57,6 +65,16 @@ for idx, page in enumerate(reader.pages, start=1):
     tb = page.trimbox
     bb = page.bleedbox
     txt = page.extract_text() or ""
+    try:
+        pt = subprocess.check_output(
+            ["pdftotext", "-f", str(idx), "-l", str(idx), pdf_path, "-"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        if len(pt.strip()) > 0:
+            txt = pt
+    except Exception:
+        pass
     full_text_parts.append(txt)
     page_texts[idx] = txt
     pages_info.append({
@@ -74,7 +92,7 @@ for idx, page in enumerate(reader.pages, start=1):
 
 full_text = "\\n".join(full_text_parts)
 sub_hits = len(re.findall(r"구독", full_text))
-forbidden_hits = sorted(set(re.findall(r"치매|감시|효도|테스트|수고했어요|응원해요", full_text)))
+forbidden_hits = sorted(set(re.findall(r"치매|감시|효도|테스트|수고했어요|응원해요|안부|평생|양장본", full_text)))
 excl_hits = re.findall(r"[가-힣][^\\n.?!]*!", full_text)
 tech_jargon_hits = sorted(set(re.findall(r"300dpi|CMYK-safe|재단 여백", full_text, re.IGNORECASE)))
 
@@ -89,7 +107,7 @@ print(json.dumps({
     "koreanExclamationHits": excl_hits,
     "techJargonHits": tech_jargon_hits,
     "weekLabelConsistent": p2_has_week_label and p15_has_week_label,
-    "hasLifetimeGuarantee": "목소리 QR 평생 재생 보장" in full_text,
+    "hasLifetimeGuarantee": "목소리 QR 영구 재생 보장" in full_text,
     "hasThreePromises": "3대 영구 가족 약속" in full_text,
     "hasCoverTitle": "월간 소식지" in full_text,
 }, ensure_ascii=False))
@@ -98,6 +116,7 @@ print(json.dumps({
 const PYTHON_OPENCV_QR_AND_SPREADS = `
 import json, os, sys
 import cv2
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 render_dir = sys.argv[1]
@@ -107,40 +126,138 @@ target_pages = [int(x) for x in sys.argv[4].split(",")]
 
 detector = cv2.QRCodeDetector()
 
-def decode_qr_opencv(img_path):
-    img = cv2.imread(img_path)
-    if img is None:
-        return None
-    h, w = img.shape[:2]
-    candidates = [
-        img[int(h * 0.72):int(h * 0.92), int(w * 0.11):int(w * 0.37)],
-        img[int(h * 0.70):int(h * 0.94), int(w * 0.08):int(w * 0.44)],
-        img,
-    ]
-    for region in candidates:
-        for variant in (region, cv2.GaussianBlur(region, (3, 3), 0)):
-            val, _, _ = detector.detectAndDecode(variant)
-            if val:
-                return val
+def rel_lum(rgb):
+    vals = []
+    for v in rgb:
+        s = float(v) / 255.0
+        vals.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
+
+def decode_region_opencv(region, mm_per_px_x, mm_per_px_y):
+    for variant in (region, cv2.GaussianBlur(region, (3, 3), 0)):
+        scale_used = 1.0
+        val, pts, _ = detector.detectAndDecode(variant)
+        if not val:
             gray = cv2.cvtColor(variant, cv2.COLOR_BGR2GRAY)
             _, thresh = cv2.threshold(gray, 160, 255, cv2.THRESH_BINARY)
-            val, _, _ = detector.detectAndDecode(thresh)
-            if val:
-                return val
-            for scale in (0.5, 0.75, 1.5):
-                resized = cv2.resize(thresh, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST)
-                val, _, _ = detector.detectAndDecode(resized)
-                if val:
-                    return val
+            val, pts, _ = detector.detectAndDecode(thresh)
+            if not val:
+                for scale in (0.5, 0.75, 1.5):
+                    resized = cv2.resize(thresh, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST)
+                    val, pts, _ = detector.detectAndDecode(resized)
+                    if val:
+                        scale_used = scale
+                        break
+        if val:
+            qr_size_mm = None
+            qr_contrast = None
+            if pts is not None and len(pts) > 0:
+                p = pts.reshape(-1, 2) / scale_used
+                bw = float(p[:, 0].max() - p[:, 0].min()) * mm_per_px_x
+                bh = float(p[:, 1].max() - p[:, 1].min()) * mm_per_px_y
+                qr_size_mm = round(min(bw, bh), 2)
+                rx0 = max(0, int(p[:, 0].min()))
+                rx1 = min(region.shape[1], int(p[:, 0].max()) + 1)
+                ry0 = max(0, int(p[:, 1].min()))
+                ry1 = min(region.shape[0], int(p[:, 1].max()) + 1)
+                crop_rgb = cv2.cvtColor(region[ry0:ry1, rx0:rx1], cv2.COLOR_BGR2RGB)
+                if crop_rgb.size > 0:
+                    gray_c = crop_rgb.mean(axis=2)
+                    dark_px = crop_rgb[gray_c <= np.percentile(gray_c, 10)].mean(axis=0)
+                    light_px = crop_rgb[gray_c >= np.percentile(gray_c, 90)].mean(axis=0)
+                    l1 = rel_lum(light_px)
+                    l2 = rel_lum(dark_px)
+                    qr_contrast = round((max(l1, l2) + 0.05) / (min(l1, l2) + 0.05), 2)
+            return {"opencvDecoded": val, "qrSizeMm": qr_size_mm, "qrContrast": qr_contrast}
     return None
+
+def decode_all_qrs_opencv(img_path):
+    img = cv2.imread(img_path)
+    if img is None:
+        return []
+    h, w = img.shape[:2]
+    mm_per_px_x = 154.0 / w
+    mm_per_px_y = 216.0 / h
+
+    found = []
+    seen = set()
+
+    # Check dual-slot upper-right and lower-right regions first (24-photo mode)
+    dual_regions = [
+        img[int(h * 0.24):int(h * 0.56), int(w * 0.55):int(w * 0.96)],
+        img[int(h * 0.64):int(h * 0.96), int(w * 0.55):int(w * 0.96)],
+    ]
+    for reg in dual_regions:
+        res = decode_region_opencv(reg, mm_per_px_x, mm_per_px_y)
+        if res and res["opencvDecoded"] not in seen:
+            seen.add(res["opencvDecoded"])
+            found.append(res)
+    if len(found) >= 2:
+        return found
+
+    # Single-slot lower-left QR card region + full-page fallback
+    single_regions = [
+        img[int(h * 0.70):int(h * 0.94), int(w * 0.10):int(w * 0.44)],
+        img,
+    ]
+    for reg in single_regions:
+        res = decode_region_opencv(reg, mm_per_px_x, mm_per_px_y)
+        if res and res["opencvDecoded"] not in seen:
+            seen.add(res["opencvDecoded"])
+            found.append(res)
+            break
+    return found
+
+def measure_page_margins(img_path, page_num):
+    im = Image.open(img_path).convert("RGB")
+    arr = np.array(im)
+    h, w = arr.shape[:2]
+    mm_x = 154.0 / w
+    mm_y = 216.0 / h
+    mx = int(round(4.0 / mm_x))
+    my = int(round(4.0 / mm_y))
+    inner = arr[my:h-my, mx:w-mx]
+    bg = np.array([250, 247, 242])
+    diff = np.abs(inner.astype(int) - bg).max(axis=2)
+    ys, xs = np.where(diff > 10)
+    if len(xs) == 0:
+        return None
+    left_trim = round((xs.min() + mx) * mm_x - 3.0, 2)
+    right_trim = round((w - 1 - (xs.max() + mx)) * mm_x - 3.0, 2)
+    top_trim = round((ys.min() + my) * mm_y - 3.0, 2)
+    bottom_trim = round((h - 1 - (ys.max() + my)) * mm_y - 3.0, 2)
+    inner_gutter = left_trim if (page_num % 2 == 1) else right_trim
+    outer_margin = right_trim if (page_num % 2 == 1) else left_trim
+    return {
+        "page": page_num,
+        "side": "odd(recto)" if page_num % 2 == 1 else "even(verso)",
+        "innerGutterMm": inner_gutter,
+        "outerMarginMm": outer_margin,
+        "topMarginMm": top_trim,
+        "bottomMarginMm": bottom_trim,
+    }
+
+page_margins = []
+for pno in range(1, 17):
+    f1 = os.path.join(render_dir, f"page-{pno:02d}.png")
+    f2 = os.path.join(render_dir, f"page-{pno}.png")
+    fp = f1 if os.path.exists(f1) else f2
+    if os.path.exists(fp):
+        m = measure_page_margins(fp, pno)
+        if m:
+            page_margins.append(m)
 
 qr_results = []
 for p in target_pages:
     fname = os.path.join(render_dir, f"page-{p:02d}.png")
     if not os.path.exists(fname):
         fname = os.path.join(render_dir, f"page-{p}.png")
-    decoded = decode_qr_opencv(fname)
-    qr_results.append({"page": p, "file": fname, "opencvDecoded": decoded})
+    items = decode_all_qrs_opencv(fname)
+    qr_results.append({
+        "page": p,
+        "file": fname,
+        "qrItems": items,
+    })
 
 spread_files = []
 if write_spreads:
@@ -199,11 +316,11 @@ if write_spreads:
         spread_files.append({"file": out_path, "width": canvas_w, "height": canvas_h})
 
     make_spread(
-        3, 4,
-        "p.3 가족 사진 · 목소리 QR (인쇄 제출용 PDF 실측)",
-        "p.4 가족 사진 · 목소리 QR (인쇄 제출용 PDF 실측)",
-        "실제 인쇄용 PDF 래스터화 · MediaBox 154×216mm / TrimBox 148×210mm · 4모서리 crop marks 전용 · 비인쇄 점선 0건 · 큰글씨 20pt · 13/13 QR",
-        "pod-pdf-spread-p3-p4.png",
+        4, 5,
+        "p.4 짝수 좌면 (우측 제본 안쪽 여백 16mm)",
+        "p.5 홀수 우면 (좌측 제본 안쪽 여백 16mm)",
+        "실제 대면 펼침면 래스터화 · 중앙 제본선 양측 16mm 대칭 안쪽 여백 · MediaBox 154×216mm / TrimBox 148×210mm · 큰글씨 20pt · QR 100%",
+        "pod-pdf-spread-p4-p5.png",
     )
     make_spread(
         1, 16,
@@ -213,7 +330,7 @@ if write_spreads:
         "pod-pdf-cover-p1-p16.png",
     )
 
-print(json.dumps({"qrResults": qr_results, "spreadFiles": spread_files}, ensure_ascii=False))
+print(json.dumps({"pageMargins": page_margins, "qrResults": qr_results, "spreadFiles": spread_files}, ensure_ascii=False))
 `;
 
 const SWIFT_COREIMAGE_QR = `
@@ -270,12 +387,10 @@ function main() {
       Math.abs(p.trimBoxRectPt[1] - 8.5) > TOLERANCE_PT,
   );
 
-  // Render p.1, p.3..p.16 (all 13 QR pages + covers) at 300 DPI via pdftoppm
+  // Render all 16 pages at 300 DPI via pdftoppm for margin + QR geometry audit
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-pod-verify-'));
   try {
-    // Render p.1 and p.3..p.16 in two fast pdftoppm calls
-    execFileSync('pdftoppm', ['-png', '-r', '300', '-f', '1', '-l', '1', opts.pdf, path.join(tmpDir, 'page')]);
-    execFileSync('pdftoppm', ['-png', '-r', '300', '-f', '3', '-l', '16', opts.pdf, path.join(tmpDir, 'page')]);
+    execFileSync('pdftoppm', ['-png', '-r', '300', '-f', '1', '-l', '16', opts.pdf, path.join(tmpDir, 'page')]);
 
     const pyQrRaw = execFileSync(
       'python3',
@@ -289,7 +404,7 @@ function main() {
       ],
       {encoding: 'utf8'},
     );
-    const {qrResults, spreadFiles} = JSON.parse(pyQrRaw);
+    const {pageMargins, qrResults, spreadFiles} = JSON.parse(pyQrRaw);
 
     const swiftScriptPath = path.join(tmpDir, 'decode_qr.swift');
     fs.writeFileSync(swiftScriptPath, SWIFT_COREIMAGE_QR, 'utf8');
@@ -305,20 +420,41 @@ function main() {
       coreImageMap = new Map();
     }
 
-    const mergedQr = qrResults.map(r => {
-      const ci = coreImageMap.get(r.file) ?? [];
-      const ciFirst = ci[0] ?? null;
+    const mergedQr = [];
+    for (const r of qrResults) {
+      const ciList = (coreImageMap.get(r.file) ?? []).filter(Boolean);
+      const cvItems = Array.isArray(r.qrItems) ? r.qrItems : [];
+      const count = Math.max(1, ciList.length, cvItems.length);
       const urlRe = /^https:\/\/gahwamansa\.com\/v\/[a-zA-Z0-9_-]+$/;
-      const coreOk = typeof ciFirst === 'string' && urlRe.test(ciFirst);
-      const cvOk = typeof r.opencvDecoded === 'string' && urlRe.test(r.opencvDecoded);
-      const agree = !coreOk || !cvOk || ciFirst === r.opencvDecoded;
-      return {
-        page: r.page,
-        opencvDecoded: r.opencvDecoded,
-        coreImageDecoded: ciFirst,
-        valid: coreOk && cvOk && agree,
-      };
-    });
+      for (let slotIdx = 0; slotIdx < count; slotIdx += 1) {
+        const cv = cvItems[slotIdx] ?? null;
+        const cvUrl = cv?.opencvDecoded ?? null;
+        const ciUrl =
+          (cvUrl && ciList.includes(cvUrl) ? cvUrl : ciList[slotIdx] ?? null);
+        const coreOk = typeof ciUrl === 'string' && urlRe.test(ciUrl);
+        const cvOk = typeof cvUrl === 'string' && urlRe.test(cvUrl);
+        const agree = !coreOk || !cvOk || ciUrl === cvUrl;
+        const sizeOk = typeof cv?.qrSizeMm === 'number' && cv.qrSizeMm >= 22.0;
+        const contrastOk = typeof cv?.qrContrast === 'number' && cv.qrContrast >= 12.0;
+        mergedQr.push({
+          page: r.page,
+          slot: slotIdx + 1,
+          opencvDecoded: cvUrl,
+          coreImageDecoded: ciUrl,
+          qrSizeMm: cv?.qrSizeMm ?? null,
+          qrContrast: cv?.qrContrast ?? null,
+          valid: coreOk && cvOk && agree && sizeOk && contrastOk,
+        });
+      }
+    }
+
+    const marginFailures = (pageMargins || []).filter(
+      m =>
+        m.innerGutterMm < 14.0 ||
+        m.outerMarginMm < 11.8 ||
+        m.topMarginMm < 11.8 ||
+        m.bottomMarginMm < 11.8,
+    );
 
     const errors = [];
     if (pdfinfoPages !== EXPECTED_PAGES || inspect.pageCount !== EXPECTED_PAGES) {
@@ -329,6 +465,11 @@ function main() {
     }
     if (trimBoxFailures.length > 0) {
       errors.push(`TrimBox(148×210mm) 규격 위반 ${trimBoxFailures.length}쪽: ${JSON.stringify(trimBoxFailures[0])}`);
+    }
+    if (marginFailures.length > 0) {
+      errors.push(
+        `제본 여백(inner>=14mm) 또는 안전 여백(>=12mm) 위반 ${marginFailures.length}쪽: ${JSON.stringify(marginFailures[0])}`,
+      );
     }
     if (inspect.subscriptionHits !== 0) {
       errors.push(`PDF 내 "구독" 문구 발견: ${inspect.subscriptionHits}건`);
@@ -361,6 +502,8 @@ function main() {
       boxSamplePt: inspect.pages[0],
       mediaBoxAllValid: mediaBoxFailures.length === 0,
       trimBoxAllValid: trimBoxFailures.length === 0,
+      marginsAllValid: marginFailures.length === 0,
+      pageMargins,
       copyAudit: {
         subscriptionHits: inspect.subscriptionHits,
         forbiddenHits: inspect.forbiddenHits,

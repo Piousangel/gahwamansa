@@ -206,8 +206,8 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(onOpenTerms).toHaveBeenCalledTimes(1);
 
     const printStore = render(<ChildPrintStoreScreen recordedStoryCount={12} showStandaloneTabs />);
-    expect(printStore.getByText('첫 권 ₩2,900')).toBeTruthy();
-    expect(printStore.getByText('현재 12/52편 기록됨 (12편부터 미니 양장본 제작 가능)')).toBeTruthy();
+    expect(printStore.getByText('1권 ₩11,900')).toBeTruthy();
+    expect(printStore.getByText('현재 12/52편 기록됨 (12편부터 미니 책자 제작 가능)')).toBeTruthy();
     expect(printStore.getByTestId('print-book-count').props.children).toBe('2권');
     expect(printStore.queryByText(/구독|파일럿|프리뷰/)).toBeNull();
     expect(printStore.getByTestId('print-open-spread-preview')).toBeTruthy();

@@ -258,7 +258,7 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
           {headline}
           {showSub ? (
             <HybridText testID="intro-subtitle" variant="b1Lead" style={styles.leadGap}>
-              {keepTail('멀리 살아도 매일 한 장의 사진과 목소리를 엮어 둡니다')}
+              {keepTail('멀리 살아도 가족의 사진과 목소리를 한 권에 엮어 둡니다')}
             </HybridText>
           ) : null}
         </View>
@@ -313,12 +313,12 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   spotAnim: {width: '100%'},
-  actionsWrap: {gap: 8},
+  actionsWrap: {gap: 12},
   codeFoundBand: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 4,
   },
-  capsuleStack: {gap: 10},
+  capsuleStack: {gap: 12},
   bottomArea: {marginTop: 2, gap: 2},
 });

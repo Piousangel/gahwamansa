@@ -43,6 +43,11 @@ export interface PodPdfPrintSpec {
   readonly pageHeightPt: number;
   readonly mediaBoxTolerancePt: number;
   readonly safeMarginMm: number;
+  readonly innerGutterMm: number;
+  readonly outerMarginMm: number;
+  readonly topBottomMarginMm: number;
+  readonly contentWidthMm: number;
+  readonly contentHeightMm: number;
   readonly safeInsetFromSheetMm: number;
   readonly targetDpi: 300;
   readonly colorSpaceGuide: 'CMYK-safe (ISO Coated v2 / Japan Color 2001 Coated)';
@@ -69,7 +74,12 @@ export const POD_A5_BLEED_SPEC: PodPdfPrintSpec = {
   pageHeightPt: mmToPt(216), // 612.28 pt
   mediaBoxTolerancePt: 0.5,
   safeMarginMm: 12,
-  safeInsetFromSheetMm: 15, // 3mm bleed + 12mm safe margin
+  innerGutterMm: 16,
+  outerMarginMm: 12,
+  topBottomMarginMm: 12.5,
+  contentWidthMm: 120, // 148 - 16(inner gutter) - 12(outer margin)
+  contentHeightMm: 185, // 210 - 12.5(top) - 12.5(bottom)
+  safeInsetFromSheetMm: 15, // 3mm bleed + 12mm outer safe margin
   targetDpi: 300,
   colorSpaceGuide: 'CMYK-safe (ISO Coated v2 / Japan Color 2001 Coated)',
   richBlackProhibitedForTextAndQr: true,
@@ -124,7 +134,7 @@ export const POD_A5_BLEED_SPEC: PodPdfPrintSpec = {
   ],
 };
 
-export const POD_FORBIDDEN_COPY_RE = /구독|치매|감시|효도|테스트|수고했어요|응원해요/;
+export const POD_FORBIDDEN_COPY_RE = /구독|치매|감시|효도|테스트|수고했어요|응원해요|안부|평생|양장본/;
 export const POD_KOREAN_EXCLAMATION_RE = /[가-힣][^.!?\n]*!/;
 
 export interface PodMagazineBundle {
@@ -251,4 +261,49 @@ export function isMediaBoxWithinPodSpec(widthPt: number, heightPt: number): bool
   const dw = Math.abs(widthPt - POD_A5_BLEED_SPEC.pageWidthPt);
   const dh = Math.abs(heightPt - POD_A5_BLEED_SPEC.pageHeightPt);
   return dw <= POD_A5_BLEED_SPEC.mediaBoxTolerancePt && dh <= POD_A5_BLEED_SPEC.mediaBoxTolerancePt;
+}
+
+export interface PageSafeBoxMm {
+  readonly pageNumber: number;
+  readonly isOddRecto: boolean;
+  readonly leftFromTrimMm: number;
+  readonly rightFromTrimMm: number;
+  readonly topFromTrimMm: number;
+  readonly bottomFromTrimMm: number;
+  readonly innerGutterMm: number;
+  readonly outerMarginMm: number;
+  readonly leftFromSheetMm: number;
+  readonly topFromSheetMm: number;
+  readonly widthMm: number;
+  readonly heightMm: number;
+}
+
+/**
+ * 16쪽 A5 좌철(왼쪽 제본) 펼침면 대칭 안전 영역 계산.
+ * - 홀수 쪽(우면/Recto, p.1,3,5,...,15): 좌측 제본 안쪽 여백 16mm, 우측 바깥 여백 12mm.
+ * - 짝수 쪽(좌면/Verso, p.2,4,6,...,16): 우측 제본 안쪽 여백 16mm, 좌측 바깥 여백 12mm.
+ * - 상하 여백 각 12.5mm (>= 12mm 엄격 보장, 콘텐츠 폭 120mm × 높이 185mm).
+ */
+export function getPageSafeBoxMm(pageNumber: number): PageSafeBoxMm {
+  const isOddRecto = pageNumber % 2 === 1;
+  const inner = POD_A5_BLEED_SPEC.innerGutterMm;
+  const outer = POD_A5_BLEED_SPEC.outerMarginMm;
+  const topBottom = POD_A5_BLEED_SPEC.topBottomMarginMm;
+  const bleed = POD_A5_BLEED_SPEC.bleedMm;
+  const leftFromTrimMm = isOddRecto ? inner : outer;
+  const rightFromTrimMm = isOddRecto ? outer : inner;
+  return {
+    pageNumber,
+    isOddRecto,
+    leftFromTrimMm,
+    rightFromTrimMm,
+    topFromTrimMm: topBottom,
+    bottomFromTrimMm: topBottom,
+    innerGutterMm: inner,
+    outerMarginMm: outer,
+    leftFromSheetMm: bleed + leftFromTrimMm,
+    topFromSheetMm: bleed + topBottom,
+    widthMm: POD_A5_BLEED_SPEC.trimWidthMm - leftFromTrimMm - rightFromTrimMm,
+    heightMm: POD_A5_BLEED_SPEC.trimHeightMm - topBottom * 2,
+  };
 }

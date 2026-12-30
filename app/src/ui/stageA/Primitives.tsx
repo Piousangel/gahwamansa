@@ -54,10 +54,10 @@ const ROLE_STYLES: Record<StageATextRole, TextStyle> = {
   elderQuestion: {fontSize: 25, lineHeight: 36, ...hybridFontStyle('serifBold'), letterSpacing: -0.5},
   elderCaption: {fontSize: 21.5, lineHeight: 28, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.44},
   elderSubtitle: {fontSize: 20, lineHeight: 29, ...hybridFontStyle('serifBold'), letterSpacing: -0.4},
-  elderBody: {fontSize: 18, lineHeight: 27, ...hybridFontStyle('sansRegular'), letterSpacing: -0.2},
-  elderLabel: {fontSize: 18, lineHeight: 26, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.2},
-  elderButton: {fontSize: 17.5, lineHeight: 24, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.3, fontVariant: ['tabular-nums']},
-  elderCounter: {fontSize: 16, lineHeight: 22, ...hybridFontStyle('sansMedium'), fontVariant: ['tabular-nums']},
+  elderBody: {fontSize: 20, lineHeight: 30, ...hybridFontStyle('sansRegular'), letterSpacing: -0.2},
+  elderLabel: {fontSize: 20, lineHeight: 28, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.2},
+  elderButton: {fontSize: 20, lineHeight: 27, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.3, fontVariant: ['tabular-nums']},
+  elderCounter: {fontSize: 20, lineHeight: 26, ...hybridFontStyle('sansMedium'), fontVariant: ['tabular-nums']},
   childBrand: {fontSize: 22, lineHeight: 30, ...hybridFontStyle('serifBold'), letterSpacing: -0.44},
   childHeading: {fontSize: 22, lineHeight: 30, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.44},
   childTitle: {fontSize: 16.5, lineHeight: 24, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.3},
@@ -326,11 +326,12 @@ export function StageAButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{disabled, selected}}
+      hitSlop={minHeight < 52 ? {top: 4, bottom: 4, left: 4, right: 4} : undefined}
       onPress={onPress}
       style={({pressed}) => [
         styles.buttonBase,
         bgStyle,
-        {minHeight},
+        {minHeight: elder ? Math.max(48, minHeight) : minHeight, minWidth: 48},
         pressed ? styles.buttonPressed : null,
         disabled ? styles.buttonDisabled : null,
         style,
@@ -804,6 +805,7 @@ const styles = StyleSheet.create({
   divider: {height: 2, width: '100%'},
   chipRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center'},
   chipBase: {
+    minWidth: 48,
     borderRadius: hybridRadii.capsule,
     borderWidth: 0,
     paddingHorizontal: 16,
