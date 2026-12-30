@@ -158,7 +158,17 @@ export interface PodMagazineBundle {
 function collectPageTexts(page: MagazinePage): string[] {
   switch (page.kind) {
     case 'cover':
-      return [page.issueLabel, page.familyName, page.title, page.subtitle, page.paperSpecLabel];
+      return [
+        page.issueLabel,
+        page.familyName,
+        page.title,
+        page.subtitle,
+        page.paperSpecLabel,
+        page.milestoneCover?.badgeLabel ?? '',
+        page.milestoneCover?.verticalTitle ?? '',
+        page.milestoneCover?.dedication ?? '',
+        page.milestoneCover?.editorialToneNote ?? '',
+      ];
     case 'toc':
       return [
         page.issueLabel,

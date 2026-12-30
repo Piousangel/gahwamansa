@@ -13,6 +13,10 @@ import {
   type FamilyCalendarSelection,
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
+import {
+  applyMilestoneCoverToMagazine,
+  type MilestoneBookletCoverSpec,
+} from '../../shared/milestoneBookletCovers';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {
   buildSundayChapterBookPreview,
@@ -37,6 +41,7 @@ import {
 } from '../../ui/stageA/Primitives';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
 import {FamilySeasonalCalendarSection} from './FamilySeasonalCalendarSection';
+import {MilestoneCoverShowcase} from './MilestoneCoverShowcase';
 
 export interface ChildPrintStoreProps {
   readonly recordedStoryCount?: number;
@@ -131,6 +136,13 @@ export function ChildPrintStoreScreen({
     }
     setChapterDirection('next');
     setSundayPreviewIdx(idx => (idx >= sundayArchive.length - 1 ? 0 : idx + 1));
+  };
+
+  const handleOpenMilestoneBooklet = (coverSpec: MilestoneBookletCoverSpec) => {
+    const styledDoc = applyMilestoneCoverToMagazine(magazineDoc, coverSpec);
+    setCustomMagazineDoc(styledDoc);
+    setSpreadStartIndex(0);
+    setSpreadPreviewOpen(true);
   };
 
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
@@ -268,8 +280,13 @@ export function ChildPrintStoreScreen({
           </View>
         </View>
 
-        {/* 아래 스크롤 영역: 15쪽 일요일 구술 챕터 미리보기 + 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
+        {/* 아래 스크롤 영역: 4대 기념일 특별 한지 표지 + 15쪽 일요일 구술 챕터 미리보기 + 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
         <View style={styles.belowFold}>
+          <MilestoneCoverShowcase
+            familyName={magazineDoc.familyName}
+            onOpenMilestoneBooklet={handleOpenMilestoneBooklet}
+          />
+
           <HanjiSpreadTransitionView
             testID="print-store-hanji-transition"
             transitionKey={`${activeIssueMasthead}-${selectedChapterWeek ?? 0}-${safeChapterIdx}`}
