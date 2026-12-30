@@ -44,6 +44,7 @@ import {
   type InviteRecoveryAction,
   type InviteRecoveryActionType,
 } from './inviteCodeFlow';
+import {ElderCalmArrivalCue, ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
 
@@ -598,6 +599,11 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
           <Banner testID="legal-offline" kind="offline" text={copy.app_info.link_offline} />
         </View>
       ) : null}
+      <ElderCalmArrivalCue
+        testID="connect-entry-calm-arrival"
+        stage={checking ? 'connecting' : 'entry'}
+        compact
+      />
     </Screen>
   );
 }
@@ -697,14 +703,28 @@ function ConfirmView({
     {
       key: 'card',
       node: (
-        <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
-          {code}
-        </View>
+        <ElderCalmArrivalFrame testID="confirm-hanji-spread" transitionKey={state.code}>
+          <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
+            {code}
+          </View>
+        </ElderCalmArrivalFrame>
       ),
     },
     ...(greetingCard ? [{key: 'greeting', node: greetingCard}] : []),
     ...(from ? [{key: 'from', node: from}] : []),
-    {key: 'safe', node: safe},
+    {
+      key: 'safe',
+      node: (
+        <View style={styles.safeStack}>
+          {safe}
+          <ElderCalmArrivalCue
+            testID="connect-confirm-calm-arrival"
+            stage={busy ? 'connecting' : 'confirming'}
+            compact
+          />
+        </View>
+      ),
+    },
     {
       key: 'rest',
       node: (
@@ -753,11 +773,18 @@ function ConfirmView({
         <>
           {title}
           {greetingCard}
-          <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
-            {from}
-            {code}
-          </View>
+          <ElderCalmArrivalFrame testID="confirm-hanji-spread" transitionKey={state.code}>
+            <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
+              {from}
+              {code}
+            </View>
+          </ElderCalmArrivalFrame>
           {safe}
+          <ElderCalmArrivalCue
+            testID="connect-confirm-calm-arrival"
+            stage={busy ? 'connecting' : 'confirming'}
+            compact
+          />
         </>
       )}
     </Screen>
@@ -789,6 +816,7 @@ const styles = StyleSheet.create({
   flex: {flex: 1},
   failed: {gap: 8},
   restBody: {gap: 8},
+  safeStack: {gap: 12},
   bigBlock: {gap: layout.bodyPadding.gap},
   card: {backgroundColor: color.card, borderWidth: 3, borderColor: color.action, borderRadius: radius.card, padding: 20, gap: 10},
   center: {textAlign: 'center', color: color.inkTitle},

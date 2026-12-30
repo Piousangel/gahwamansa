@@ -176,8 +176,19 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
     const r = fillPlaceholders(fs.readFileSync(path.join(SITE, rel), 'utf8'), values);
     if (r.remaining.length) skipped[rel] = r.remaining;
     if (r.remaining.length && !allowRemaining) continue;
-    fs.mkdirSync(path.dirname(path.join(outDir, rel)), { recursive: true });
+    const outRelDir = path.dirname(path.join(outDir, rel));
+    fs.mkdirSync(outRelDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, rel), r.html);
+    // Optional 페이지 디렉터리 동반 정적 자산(예: site/join/join-staging.js) 복사, 테스트 파일 제외
+    const srcRelDir = path.dirname(path.join(SITE, rel));
+    const entryFile = path.basename(rel);
+    for (const dirent of fs.readdirSync(srcRelDir, { withFileTypes: true })) {
+      if (dirent.name === entryFile || /\.test\.m?js$/.test(dirent.name)) continue;
+      fs.cpSync(path.join(srcRelDir, dirent.name), path.join(outRelDir, dirent.name), {
+        recursive: true,
+        filter: (p) => !/\.test\.m?js$/.test(p),
+      });
+    }
   }
   fs.copyFileSync(path.join(SITE, 'style.css'), path.join(outDir, 'style.css'));
   if (fs.existsSync(path.join(SITE, 'img'))) {

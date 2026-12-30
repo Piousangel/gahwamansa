@@ -288,7 +288,7 @@ test('무쿠키·무스토리지·무네트워크·무innerHTML·무인라인스
   assert.deepEqual(inlineHandlers, [], '인라인 이벤트 핸들러(onclick 등) 0건');
 
   const scripts = [...htmlSrc.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-  assert.equal(scripts.length, 2, '외부 자체 defer 스크립트 2개만 허용');
+  assert.equal(scripts.length, 3, '외부 자체 defer 스크립트 3개만 허용');
   for (const [, attrs, body] of scripts) {
     assert.ok(/\bdefer\b/.test(attrs), '모든 스크립트는 defer여야 함');
     assert.equal(body.trim(), '', '인라인 스크립트 본문 0건');

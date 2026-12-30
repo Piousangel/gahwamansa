@@ -59,6 +59,8 @@ function mountVoiceUiInVm({
   playImpl = null,
   navigatorExtra = {},
   execCommandImpl = () => true,
+  extraIds = [],
+  prefersReducedMotion = false,
 } = {}) {
   const coreSrc = fs.readFileSync(VOICE_CORE_PATH, 'utf8');
   const uiSrc = fs.readFileSync(VOICE_UI_PATH, 'utf8');
@@ -125,6 +127,7 @@ function mountVoiceUiInVm({
     'voice-audio', 'sender-tag', 'issue-folio', 'postcard-heading',
     'postcard-date', 'postcard-photo', 'postcard-caption', 'voice-subtitle',
     'fallback-notice',
+    ...extraIds,
   ];
   for (const id of ids) {
     elements[id] = makeEl(id, {
@@ -188,6 +191,9 @@ function mountVoiceUiInVm({
     Number,
     Math,
     Promise,
+    matchMedia(query) {
+      return { matches: query.includes('prefers-reduced-motion: reduce') ? prefersReducedMotion : false };
+    },
     setTimeout(fn, ms) {
       const id = nextTimerId++;
       activeTimeouts.set(id, { fn, ms });
@@ -555,7 +561,7 @@ test('T11 (M-03 & L-01): 12월호 시드 13토큰 앱↔웹 1:1 교차 정합 �
   assert.ok(fs.existsSync(path.join(THIS_DIR, first.photo)), 'site/v/img/photo-seochon-film.jpg 에셋 실존');
 
   // 앱 magazineLayoutCore.ts 에 정의된 13개 토큰 전수가 웹 카탈로그에 1:1 존재하는지 교차 검증
-  const appTokens = [...magSrc.matchAll(/voiceToken:\s*'([^']+)'/g)].map((m) => m[1]);
+  const appTokens = [...magSrc.matchAll(/voiceToken:\s*(?:[A-Za-z0-9_?.]+\s*\?\?\s*)?'([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(appTokens, EXPECTED_SEED_TOKENS, '앱 12월호 13토큰 목록이 웹 13토큰과 순서·키 100% 일치');
   for (const token of appTokens) {
     assert.ok(core.VOICE_POSTCARDS[token], `웹 카탈로그에 앱 토큰 ${token} 존재`);
@@ -654,4 +660,111 @@ test('T12 (M-05 & L-03): 모바일 공유 실패 시 clipboard 3단 폴백 + sha
   envAudio.elements['listen-btn'].dispatch('click');
   audio.dispatch('error');
   assert.equal(envAudio.createdContexts.length, 1, '<audio> error 이벤트 발생 시 Web Audio 폴백으로 안전 전환');
+});
+
+test('T13 (Wave 9B): site/v/ 한지 봉투 열림 이징(0-CLS · No-JS 즉시 표시 · prefers-reduced-motion 안전 폴백)', () => {
+  const html = fs.readFileSync(VOICE_HTML_PATH, 'utf8');
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+
+  // No-JS 기본 상태는 opacity: 1 / 숨김 없음, GPU 합성 속성(transform/opacity)만 애니메이션
+  assert.match(css, /@keyframes\s+hanji-envelope-unfold\s*\{[\s\S]*?transform\s*:[\s\S]*?opacity\s*:/);
+  assert.doesNotMatch(
+    css.match(/@keyframes\s+hanji-envelope-unfold\s*\{[\s\S]*?\}\s*\}/)?.[0] || '',
+    /\b(?:height|width|margin|padding|top|left)\s*:/,
+    '한지 봉투 열림 키프레임은 레이아웃 속성을 변경하지 않아야 함(0-CLS)',
+  );
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.envelope-unfold[\s\S]*?animation\s*:\s*none/);
+
+  // JS + 일반 모션 환경 -> envelope-unfold 클래스 및 data-envelope-state="unfolded"
+  const envMotion = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: false,
+  });
+  assert.equal(envMotion.elements['envelope-sheet'].classList.contains('envelope-unfold'), true);
+  assert.equal(envMotion.elements['envelope-sheet'].getAttribute('data-envelope-state'), 'unfolded');
+
+  // prefers-reduced-motion: reduce -> 모션 클래스 미부착 + data-envelope-state="reduced"
+  const envReduced = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: true,
+  });
+  assert.equal(envReduced.elements['envelope-sheet'].classList.contains('envelope-unfold'), false);
+  assert.equal(envReduced.elements['envelope-sheet'].getAttribute('data-envelope-state'), 'reduced');
+});
+
+test('T14 (Wave 9B): site/v/ 호박빛 음성 호흡 파동 링(>=2200ms · 0-flash · reduced-motion 정적 고대비 · 비텍스트 >=3.0:1)', () => {
+  const html = fs.readFileSync(VOICE_HTML_PATH, 'utf8');
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+
+  assert.match(html, /id="listen-breath-wrap"/);
+  assert.match(html, /id="amber-breath-ring"/);
+  assert.match(css, /@keyframes\s+amber-breath-pulse/);
+  const durMatch = css.match(/amber-breath-pulse\s+(\d+(?:\.\d+)?)(ms|s)/);
+  assert.ok(durMatch, 'amber-breath-pulse 주기 선언 필요');
+  const periodMs = durMatch[2] === 's' ? Number(durMatch[1]) * 1000 : Number(durMatch[1]);
+  assert.ok(periodMs >= 2200, `호박빛 호흡 주기는 >= 2200ms (3Hz 미만) 이어야 함 (실측 ${periodMs}ms)`);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.amber-breath-ring[\s\S]*?animation\s*:\s*none/);
+
+  // 라이트/다크 호박빛 링 비텍스트 명암비 >= 3.0:1 (SC 1.4.11)
+  const light = extractCssTokens(css.match(/:root\s*\{([^}]+)\}/)[1]);
+  const dark = extractCssTokens(css.match(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]+)\}/)[1]);
+  assert.ok(light['amber-ring'] && dark['amber-ring'], '--amber-ring 라이트/다크 토큰 선언 필요');
+  assert.ok(contrastRatio(light['amber-ring'], light.pressed) >= 3.0, '라이트 호박빛 링 >= 3.0:1');
+  assert.ok(contrastRatio(dark['amber-ring'], dark.pressed) >= 3.0, '다크 호박빛 링 >= 3.0:1');
+
+  // 일반 모션 재생 -> breathing / 정지 -> idle
+  const env = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: false,
+  });
+  assert.equal(env.elements['listen-breath-wrap'].getAttribute('data-breath-state'), 'idle');
+  env.elements['listen-btn'].dispatch('click');
+  assert.equal(env.elements['listen-breath-wrap'].classList.contains('is-playing'), true);
+  assert.equal(env.elements['listen-breath-wrap'].getAttribute('data-breath-state'), 'breathing');
+  env.elements['listen-btn'].dispatch('click');
+  assert.equal(env.elements['listen-breath-wrap'].classList.contains('is-playing'), false);
+  assert.equal(env.elements['listen-breath-wrap'].getAttribute('data-breath-state'), 'idle');
+
+  // prefers-reduced-motion 재생 -> static-active (정적 고대비 링 + 상태 텍스트)
+  const envReduced = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: true,
+  });
+  envReduced.elements['listen-btn'].dispatch('click');
+  assert.equal(envReduced.elements['listen-breath-wrap'].classList.contains('is-playing'), true);
+  assert.equal(envReduced.elements['listen-breath-wrap'].getAttribute('data-breath-state'), 'static-active');
+  assert.match(envReduced.elements['audio-status'].textContent, /재생 중/);
+});
+
+test('T15 (Wave 9B): site/v/ 공유 완료 따뜻한 매화 낙관 체크 토스트(role=status · aria-live=polite · reduced-motion 안전)', async () => {
+  const html = fs.readFileSync(VOICE_HTML_PATH, 'utf8');
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+
+  assert.match(html, /id="share-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(css, /\.share-status\.is-seal-toast/);
+  assert.match(css, /@keyframes\s+seal-toast-settle/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.share-status\.is-seal-toast[\s\S]*?animation\s*:\s*none/);
+
+  const env = mountVoiceUiInVm({
+    search: '?id=ginkgo2612a',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    navigatorExtra: {
+      clipboard: {
+        writeText: async () => {},
+      },
+    },
+    extraIds: ['envelope-sheet', 'listen-breath-wrap', 'amber-breath-ring'],
+    prefersReducedMotion: false,
+  });
+
+  env.elements['share-postcard-btn'].dispatch('click');
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(env.elements['share-status'].classList.contains('is-seal-toast'), true);
+  assert.equal(env.elements['share-status'].getAttribute('data-seal-toast'), 'visible');
+  assert.match(env.elements['share-status'].textContent, /복사했어요/);
 });

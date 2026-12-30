@@ -37,10 +37,49 @@
     var captionEl = doc.getElementById('postcard-caption');
     var subtitleEl = doc.getElementById('voice-subtitle');
     var fallbackNoticeEl = doc.getElementById('fallback-notice');
+    var envelopeEl = doc.getElementById('envelope-sheet');
+    var breathWrapEl = doc.getElementById('listen-breath-wrap');
 
     if (!listenBtn || !voiceAudio) {
       return null;
     }
+
+    function isReducedMotionPreferred() {
+      try {
+        return Boolean(
+          win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        );
+      } catch (_e) {
+        return true;
+      }
+    }
+
+    if (envelopeEl) {
+      if (isReducedMotionPreferred()) {
+        envelopeEl.classList.remove('envelope-unfold');
+        envelopeEl.setAttribute('data-envelope-state', 'reduced');
+      } else {
+        envelopeEl.classList.add('envelope-unfold');
+        envelopeEl.setAttribute('data-envelope-state', 'unfolded');
+      }
+    }
+
+    function setBreathRingState(isPlayingNow) {
+      if (!breathWrapEl) {
+        return;
+      }
+      if (isPlayingNow) {
+        breathWrapEl.classList.add('is-playing');
+        breathWrapEl.setAttribute(
+          'data-breath-state',
+          isReducedMotionPreferred() ? 'static-active' : 'breathing',
+        );
+      } else {
+        breathWrapEl.classList.remove('is-playing');
+        breathWrapEl.setAttribute('data-breath-state', 'idle');
+      }
+    }
+    setBreathRingState(false);
 
     var params = new win.URLSearchParams((win.location && win.location.search) || '');
     var resolved = core
@@ -197,6 +236,7 @@
       }
       if (statusEl) statusEl.textContent = getIdleStatusText();
       if (waveEl) waveEl.classList.remove('playing');
+      setBreathRingState(false);
       updateProgress(0, getDisplayDuration());
     }
 
@@ -305,6 +345,7 @@
       if (listenLabel) listenLabel.textContent = '듣기 멈추기';
       if (statusEl) statusEl.textContent = getPlayingStatusText();
       if (waveEl) waveEl.classList.add('playing');
+      setBreathRingState(true);
 
       if (voiceAudio.getAttribute('src')) {
         try {
@@ -444,6 +485,16 @@
           }
           if (shareStatusEl) {
             shareStatusEl.textContent = msg;
+            shareStatusEl.classList.remove('is-seal-toast');
+            if (msg) {
+              shareStatusEl.classList.add('is-seal-toast');
+              shareStatusEl.setAttribute(
+                'data-seal-toast',
+                isReducedMotionPreferred() ? 'visible-reduced' : 'visible',
+              );
+            } else {
+              shareStatusEl.setAttribute('data-seal-toast', 'idle');
+            }
           }
         });
       });

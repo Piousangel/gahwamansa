@@ -56,6 +56,8 @@ test('실제 게시본 3종과 신청 페이지의 자리표시는 전부 키에
     '신청서 링크가 유효한 https href 로 들어감',
   );
   assert.ok(!fs.existsSync(path.join(dir, 'join/page.test.js')));
+  assert.ok(!fs.existsSync(path.join(dir, 'join/join-staging.test.mjs')));
+  assert.ok(fs.existsSync(path.join(dir, 'join/join-staging.js')), 'site/join/join-staging.js 가 복사됨');
   assert.ok(fs.existsSync(path.join(dir, 'img/og-join.png')), 'site/img/og-join.png 가 복사됨');
   assert.ok(fs.existsSync(path.join(dir, 'img/parent-preview.png')), 'site/img/parent-preview.png 가 복사됨');
   assert.ok(fs.existsSync(path.join(dir, 'js/recruit-utm.js')), 'site/js/recruit-utm.js 가 복사됨');

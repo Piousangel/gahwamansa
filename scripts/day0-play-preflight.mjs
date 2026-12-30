@@ -125,6 +125,7 @@ const PUBLISHED_STATIC_FILES = new Set([
   'c/index.html',
   'c/platform.js',
   'join/index.html',
+  'join/join-staging.js',
   'v/index.html',
   'v/voice-card-core.js',
   'v/voice-card-ui.js',
@@ -487,7 +488,7 @@ function checkJoinAllowedScripts(html) {
   if (inlineHandlers.length > 0) {
     errors.push(`인라인 이벤트 핸들러 검출: ${inlineHandlers.join(' | ')}`);
   }
-  const allowedSrcs = new Set(['../js/recruit-utm.js', '../js/join-preview.js']);
+  const allowedSrcs = new Set(['../js/recruit-utm.js', '../js/join-preview.js', 'join-staging.js']);
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   for (const m of scripts) {
     const attrs = m[1] || '';
@@ -597,7 +598,7 @@ function checkJoinSource(rootDir) {
     const html = fs.readFileSync(joinPath, 'utf8');
     errors.push(...checkJoinHtmlInvariants(html, { isRendered: false }));
   }
-  for (const relJs of ['site/js/recruit-utm.js', 'site/js/join-preview.js']) {
+  for (const relJs of ['site/js/recruit-utm.js', 'site/js/join-preview.js', 'site/join/join-staging.js']) {
     const jsPath = path.join(rootDir, relJs);
     if (fs.existsSync(jsPath)) {
       const jsSrc = fs.readFileSync(jsPath, 'utf8');
@@ -605,7 +606,7 @@ function checkJoinSource(rootDir) {
       if (bad.length > 0) {
         errors.push(`${relJs} 금지 API 검출: ${bad.join(', ')}`);
       }
-      if (relJs.endsWith('join-preview.js')) {
+      if (relJs.endsWith('join-preview.js') || relJs.endsWith('join-staging.js')) {
         const jsBanned = scanBanned(jsSrc);
         for (const h of jsBanned) errors.push(`${relJs} ${h}`);
       }
