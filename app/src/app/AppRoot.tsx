@@ -343,7 +343,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       />
     );
   } else {
-    body = <ParentStack initialRouteName={start} prefill={start === 'Connect' ? prefill : undefined} />;
+    body = <ParentStack initialRouteName={start} prefill={prefill} />;
   }
 
   return (

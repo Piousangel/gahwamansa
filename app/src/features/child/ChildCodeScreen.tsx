@@ -5,7 +5,7 @@ import {BackBar, useBackDestination} from '../../app/BackBar';
 import {copy, withTitle} from '../../copy/copy';
 import {CodeShow} from '../link/CodeShow';
 import {formatExpiry} from '../../lib/childFormat';
-import {appShareLink} from '../../lib/env';
+import {appShareLink, getAppEnv} from '../../lib/env';
 import {
   buildInviteShareMessage,
   DEFAULT_INVITE_GREETING,
@@ -14,6 +14,9 @@ import {
 } from '../../shared/inviteGreeting';
 import {InviteGreetingPicker} from '../../shared/InviteGreetingPicker';
 import {useApi} from '../../shared/useChildData';
+import {Banner, Button} from '../../ui/ds';
+import {copyText} from '../../ui/clipboard';
+import {buildChildInviteShareMessage} from '../../shared/inviteCodeFlow';
 import {track} from '../track';
 
 // C2: 번호가 만들어졌어요(큰 숫자) + 1탭 인사말 고르기(B2) + 보내기 + 돌아가기.
@@ -23,20 +26,34 @@ import {track} from '../track';
 export function ChildCodeScreen({navigation, route}: NativeStackScreenProps<ChildParams, 'Code'>) {
   const {code, title, renewed, expiresAt} = route.params;
   const [greetingKey, setGreetingKey] = useState<InviteGreetingKey>(DEFAULT_INVITE_GREETING);
+  const [copiedMsg, setCopiedMsg] = useState(0);
   const t = copy.code;
   const api = useApi();
   const backTo = useBackDestination();
   const titleKey = titleKeyFromLabel(title);
   const link = appShareLink(code, {titleKey, greetingKey});
+  const expiryLabel = expiresAt ? formatExpiry(expiresAt) : null;
   const shareMessage = buildInviteShareMessage({
     share: t.share,
     safe: copy.safe.money,
     code,
-    expiry: expiresAt ? formatExpiry(expiresAt) : null,
+    expiry: expiryLabel,
     link,
     greetingKey,
     titleLabel: title,
   });
+  const handleCopyMessage = () => {
+    const formatted = buildChildInviteShareMessage({
+      code,
+      parentTitle: title,
+      linkHost: getAppEnv().APP_LINK_HOST || undefined,
+      expiryLabel,
+    });
+    if (formatted && copyText(formatted)) {
+      track(api, 'invite_share_tapped', {channel: 'copy'});
+      setCopiedMsg(n => n + 1);
+    }
+  };
   return (
     <CodeShow
       onShare={() => track(api, 'invite_share_tapped', {channel: 'share_sheet'})} // AC-05
@@ -45,12 +62,29 @@ export function ChildCodeScreen({navigation, route}: NativeStackScreenProps<Chil
       title={t.title}
       lines={renewed ? [withTitle(t.use_on, title), t.valid, t.old_invalid] : [withTitle(t.use_on, title), t.valid]}
       afterLines={
-        <InviteGreetingPicker
-          value={greetingKey}
-          onChange={setGreetingKey}
-          titleLabel={title}
-          testID="code-greeting-picker"
-        />
+        <>
+          <Button
+            kind="secondary"
+            size="inline"
+            label="초대 문구 복사하기"
+            onPress={handleCopyMessage}
+            testID="code-copy-message"
+          />
+          {copiedMsg ? (
+            <Banner
+              key={copiedMsg}
+              testID="code-message-copied"
+              tone="done"
+              text="카톡·문자에 바로 붙여 넣을 초대 문구를 복사했어요"
+            />
+          ) : null}
+          <InviteGreetingPicker
+            value={greetingKey}
+            onChange={setGreetingKey}
+            titleLabel={title}
+            testID="code-greeting-picker"
+          />
+        </>
       }
       shareMessage={shareMessage}
       sendLabel={t.send}

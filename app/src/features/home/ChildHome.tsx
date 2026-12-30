@@ -8,6 +8,8 @@ import {
   STAGE_A_SUNDAY_ARCHIVE,
 } from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
+import {copyText} from '../../ui/clipboard';
+import {buildChildInviteShareMessage} from '../../shared/inviteCodeFlow';
 import {
   cancelStageARecording,
   createSafeStageAPlayer,
@@ -51,6 +53,7 @@ export interface ChildHomeProps {
   readonly presenceState?: ChildPresenceState;
   readonly initialEditorOpen?: boolean;
   readonly showStandaloneTabs?: boolean;
+  readonly inviteCode?: string;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onInviteFamily?: () => void;
@@ -64,6 +67,7 @@ export function ChildHome({
   presenceState = 'active',
   initialEditorOpen = false,
   showStandaloneTabs = false,
+  inviteCode = '482915',
   syncAdapter,
   onSelectTab,
   onInviteFamily,
@@ -187,6 +191,13 @@ export function ChildHome({
   };
 
   const handleInvite = () => {
+    const shareText = buildChildInviteShareMessage({
+      code: inviteCode,
+      parentTitle: '엄마',
+    });
+    if (shareText) {
+      copyText(shareText);
+    }
     setInviteCopied(true);
     onInviteFamily?.();
   };
