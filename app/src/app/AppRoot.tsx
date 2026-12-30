@@ -50,6 +50,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const [content, setContent] = useState<TodayContent | null | undefined>(undefined);
   const [who, setWho] = useState<Role | null | 'loading'>(role ?? (restore ? 'loading' : null));
   const [start, setStart] = useState<Start>(restore && role !== 'child' ? 'loading' : 'Connect');
+  const [restoredLinked, setRestoredLinked] = useState(false);
   const [startError, setStartError] = useState<Message | null>(null);
   const [tick, setTick] = useState(0);
   const contentRef = useRef(content);
@@ -133,6 +134,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         }
         // 역할이 지정돼 있으면(어르신 전용 실행) 그 역할을 유지하고 첫 화면만 정한다
         setStartError(null);
+        setRestoredLinked(w === 'parent');
         setWho(role ?? (w === 'none' ? null : w));
         setStart(w === 'parent' ? 'LivingFrame' : 'Connect');
       })
@@ -237,6 +239,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         contentRef.current = undefined;
         clearDevSessions();
         setContent(undefined);
+        setRestoredLinked(false);
         setStart('Connect');
         setWho(null);
       },
@@ -329,6 +332,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       <RoleSelect
         codeFound={invite.visible}
         onExplore={() => {
+          setRestoredLinked(false);
           setStart('LivingFrame');
           setWho('parent');
         }}
@@ -337,13 +341,14 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
           // install_source 는 서버 형식(영문 소문자·숫자, 밑줄 없음)에 맞춰 번호가 들어온 경로만(모르면 뺀다). 번호 값은 싣지 않는다
           const via = invite.visible ? (invite.source === 'referrer' ? 'referrer' : invite.source === 'app_link' ? 'applink' : null) : null;
           trackOnce(api, 'app_first_open', via ? {role_guess: r, install_source: via} : {role_guess: r}).catch(() => {});
+          setRestoredLinked(false);
           setStart('Connect');
           setWho(r);
         }}
       />
     );
   } else {
-    body = <ParentStack initialRouteName={start} prefill={prefill} />;
+    body = <ParentStack initialRouteName={start} prefill={prefill} restoredLinked={restoredLinked} />;
   }
 
   return (

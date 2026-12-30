@@ -1,11 +1,23 @@
 /**
  * 가화만사성 첫 60초 가족 초대·연결 순수 헬퍼 모듈.
  * - React/RN 및 자녀·결제 모듈 의존성 0건(순수 TypeScript).
- * - 시니어 입력 정규화, 3+3 시각 그룹핑, 6대 에러 친절 복구 안내, 자녀 공유 문구 포매팅을 제공한다.
+ * - 시니어 입력 정규화(허용 도메인 화이트리스트 + Fail-Closed), 3+3 시각 그룹핑,
+ *   6대 에러 친절 복구 안내, 자녀 공유 문구 포매팅을 제공한다.
  */
+import {
+  buildInviteHash,
+  formatInviteGreeting,
+  isInviteGreetingKey,
+  titleKeyFromLabel,
+  type InviteGreetingKey,
+} from './inviteGreeting';
 
 export const INVITE_CODE_LENGTH = 6;
 export const DEFAULT_INVITE_HOST = 'gahwamansa.com';
+export const ALLOWED_INVITE_HOSTS: ReadonlySet<string> = new Set([
+  'gahwamansa.com',
+  'www.gahwamansa.com',
+]);
 
 const MAX_INPUT_LENGTH = 2000;
 const ALLOWED_PARENT_TITLES = new Set([
@@ -18,23 +30,21 @@ const ALLOWED_PARENT_TITLES = new Set([
   '부모님',
 ]);
 
-// XSS·스크립트·HTML·제어문자 Fail-Closed 차단 패턴
-const DANGEROUS_INPUT_RE =
-  /[<>]|javascript\s*:|vbscript\s*:|data\s*:|\bon[a-z]+\s*=|\u0000/i;
+// XSS·스크립트·HTML Fail-Closed 차단 패턴(널 바이트는 문자열 검사로 분리해 no-control-regex 경고 0건)
+const DANGEROUS_INPUT_RE = /[<>]|javascript\s*:|vbscript\s*:|data\s*:|\bon[a-z]+\s*=/i;
 
-// 허용되는 HTTPS 초대 URL 호스트
-const VALID_HOST_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+// 본문 내 모든 HTTP/HTTPS URL 토큰 탐지(비허용 도메인·비-HTTPS 즉시 Fail-Closed)
+const ANY_URL_RE = /https?:\/\/[^\s]+/gi;
+const HAS_URL_RE = /https?:\/\//i;
+const HTTPS_URL_PARTS_RE = /^https:\/\/([^/?#:]+)(?::\d+)?(\/[^\s#]*)?(?:#([^\s]*))?$/i;
 
-// 한국 전화번호(휴대폰 010/011/016~019, 지역번호 02/031 등, 대표번호 1588 등) 오추출 방지
+// 한국 전화번호(휴대폰, 국제 +82, 인터넷전화 070, 안심번호 050x, 무료 080, 지역번호, 대표번호) 오추출 방지
 const PHONE_NUMBER_RE =
-  /(?:^|[^\d])(?:01[016789][\s\-·.]?\d{3,4}[\s\-·.]?\d{4}|0[2-6]\d?[\s\-·.]?\d{3,4}[\s\-·.]?\d{4}|1[568]\d{2}[\s\-·.]?\d{4})(?![\d])/g;
+  /(?:^|[^\d+])(?:\+?82[\s\-·.]*0?(?:1[016789]|70|80|50\d|[2-6]\d?)[\s\-·.]*\d{3,4}[\s\-·.]*\d{4}|(?:01[016789]|070|080|050\d|0[2-6]\d?)[\s\-·.]*\d{3,4}[\s\-·.]*\d{4}|1[568]\d{2}[\s\-·.]*\d{4})(?![\d])/g;
 
-// 초대 링크에서 6자리 숫자 추출(HTTPS 전용)
-const INVITE_URL_CODE_RE =
-  /https:\/\/[a-z0-9.-]+\/c\/?(?:\?[^\s#]*)?#(?:c=)?(\d{3}[\s\-·]?\d{3})(?![0-9])/i;
-
-// 안전하지 않은 HTTP 초대 링크가 단독으로 들어온 경우 오추출 차단
-const INSECURE_HTTP_INVITE_RE = /http:\/\/[a-z0-9.-]+\/c\/?/i;
+// 엄격한 만료 시각 화이트리스트(formatExpiry 출력 포맷과 정확히 일치 — 범용 한글·금지어·PII 원천 차단)
+const STRICT_EXPIRY_LABEL_RE =
+  /^(?:(?:20\d{2}년\s+)?(?:(?:오늘|내일)\s+)?(?:\d{1,2}월\s*\d{1,2}일\s*)?(?:오전|오후)\s*\d{1,2}시(?:\s*\d{1,2}분)?|(?:20\d{2}년\s+)?\d{1,2}월\s*\d{1,2}일)$/;
 
 export const INVITE_ERROR_KINDS = [
   'invalid_length',
@@ -92,10 +102,39 @@ function isCleanSixDigitToken(token: string): boolean {
   return false;
 }
 
+function extractCodeFromInviteHash(rawHash: string): string | null {
+  const hash = rawHash.trim();
+  if (!hash) {
+    return null;
+  }
+  if (/^[\d\s\-·]+$/.test(hash)) {
+    const digits = hash.replace(/[\s\-·]/g, '');
+    return digits.length === INVITE_CODE_LENGTH && isCleanSixDigitToken(hash) ? digits : null;
+  }
+  if (hash.includes('=')) {
+    for (const part of hash.split('&')) {
+      const eq = part.indexOf('=');
+      if (eq <= 0) {
+        continue;
+      }
+      if (part.slice(0, eq) === 'c') {
+        const val = part.slice(eq + 1);
+        if (/^[\d\s\-·]+$/.test(val)) {
+          const digits = val.replace(/[\s\-·]/g, '');
+          return digits.length === INVITE_CODE_LENGTH && isCleanSixDigitToken(val) ? digits : null;
+        }
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * 시니어 6자리 초대 번호 정규화(Fail-Closed).
- * - 공백, 하이픈, 가운뎃점, 전각 숫자, 카톡 안내 문구, HTTPS 초대 URL에서 6자리 숫자만 안전하게 추출한다.
- * - 010 전화번호(10~11자리), 7자리 이상 숫자, 6자리 미만, 비정상·스크립트 입력은 모두 null 반환.
+ * - 허용 호스트(ALLOWED_INVITE_HOSTS)의 HTTPS 초대 URL, 공백·하이픈·가운뎃점·전각 숫자·카톡 안내 문구에서 6자리 숫자만 추출한다.
+ * - 스푸핑/비허용 도메인 URL, 비-HTTPS URL, 전화번호(010/+82/070/050x/080/지역번호), 공백 결합 주민번호·계좌번호,
+ *   다중 서로 다른 6자리 모호 입력, XSS·널바이트 입력은 모두 null 반환(Fail-Closed).
  */
 export function normalizeSeniorInviteCode(raw: unknown): string | null {
   if (typeof raw !== 'string') {
@@ -104,7 +143,7 @@ export function normalizeSeniorInviteCode(raw: unknown): string | null {
   if (raw.length === 0 || raw.length > MAX_INPUT_LENGTH) {
     return null;
   }
-  if (DANGEROUS_INPUT_RE.test(raw)) {
+  if (raw.includes('\0') || DANGEROUS_INPUT_RE.test(raw)) {
     return null;
   }
 
@@ -112,27 +151,42 @@ export function normalizeSeniorInviteCode(raw: unknown): string | null {
   if (!normalized) {
     return null;
   }
-  if (INSECURE_HTTP_INVITE_RE.test(normalized)) {
-    return null;
+
+  // 1) 본문 내 모든 URL 토큰을 먼저 검사: 비허용 호스트 또는 비-HTTPS URL이 단 1개라도 있으면 즉시 null(Fail-Closed)
+  const urlTokens = normalized.match(ANY_URL_RE) ?? [];
+  const urlCodes: string[] = [];
+
+  for (const urlToken of urlTokens) {
+    const cleanedUrl = urlToken.replace(/[),.;]+$/, '');
+    const m = HTTPS_URL_PARTS_RE.exec(cleanedUrl);
+    if (!m) {
+      return null;
+    }
+    const host = m[1].toLowerCase();
+    if (!ALLOWED_INVITE_HOSTS.has(host)) {
+      return null;
+    }
+    const pathPart = m[2] ?? '';
+    const hashPart = m[3] ?? '';
+    if (/^\/c\/?(?:\?.*)?$/i.test(pathPart) && hashPart) {
+      const extracted = extractCodeFromInviteHash(hashPart);
+      if (extracted) {
+        urlCodes.push(extracted);
+      }
+    }
   }
 
-  // 1) HTTPS 초대 링크 조각(#123456 또는 #c=123456&...) 우선 추출
-  const urlMatch = INVITE_URL_CODE_RE.exec(normalized);
-  if (urlMatch) {
-    const digits = urlMatch[1].replace(/[\s\-·]/g, '');
-    return /^\d{6}$/.test(digits) ? digits : null;
-  }
-
-  // 2) 숫자와 구분자만으로 이뤄진 입력은 정확히 6자리일 때만 허용(전화번호·7자리 이상 차단)
-  if (/^[\d\s\-·]+$/.test(normalized)) {
+  // 2) URL이 없는 순수 숫자+구분자 입력은 정확히 6자리일 때만 허용
+  if (urlTokens.length === 0 && /^[\d\s\-·]+$/.test(normalized)) {
     const digits = normalized.replace(/[\s\-·]/g, '');
-    return digits.length === INVITE_CODE_LENGTH ? digits : null;
+    return digits.length === INVITE_CODE_LENGTH && isCleanSixDigitToken(normalized) ? digits : null;
   }
 
-  // 3) 카톡·문자 붙여넣기 본문: 전화번호를 먼저 마스킹해 10~11자리 오추출을 원천 차단
-  const withoutPhones = normalized.replace(PHONE_NUMBER_RE, ' ');
-  const tokens = withoutPhones.match(/\d+(?:[\s\-·.]\d+)*/g) ?? [];
-  const candidates: string[] = [];
+  // 3) 허용 URL 토큰을 제거한 본문에서 전화번호 마스킹 후 다자리(주민번호·계좌 등) 결합 토큰 차단
+  const bodyWithoutUrls = normalized.replace(ANY_URL_RE, ' ');
+  const withoutPhones = bodyWithoutUrls.replace(PHONE_NUMBER_RE, ' ');
+  const tokens = withoutPhones.match(/\d+(?:[\s\-·.]+\d+)*/g) ?? [];
+  const bodyCodes: string[] = [];
 
   for (const token of tokens) {
     if (token.includes('.')) {
@@ -140,14 +194,16 @@ export function normalizeSeniorInviteCode(raw: unknown): string | null {
     }
     const digits = token.replace(/[\s\-·]/g, '');
     if (digits.length === INVITE_CODE_LENGTH && isCleanSixDigitToken(token)) {
-      candidates.push(digits);
+      bodyCodes.push(digits);
     }
   }
 
-  if (candidates.length === 0) {
+  const allCandidates = [...urlCodes, ...bodyCodes];
+  const unique = new Set(allCandidates);
+  if (unique.size !== 1) {
     return null;
   }
-  return candidates[0];
+  return allCandidates[0];
 }
 
 /**
@@ -184,7 +240,7 @@ export function parseSeniorInviteInput(raw: unknown): ParseSeniorInviteResult {
       formatted: formatSeniorInviteCode(code),
     };
   }
-  if (typeof raw === 'string' && !DANGEROUS_INPUT_RE.test(raw)) {
+  if (typeof raw === 'string' && !raw.includes('\0') && !DANGEROUS_INPUT_RE.test(raw)) {
     const normalized = toHalfWidthAscii(raw).trim();
     if (/^[\d\s\-·]+$/.test(normalized)) {
       const digits = normalized.replace(/[\s\-·]/g, '');
@@ -242,10 +298,13 @@ const INVITE_ERROR_GUIDES: Readonly<Record<InviteErrorKind, InviteErrorGuide>> =
 });
 
 /**
- * 6대 에러 상태 친절 복구 안내 반환(기술어·영문·죄책감·금지어·감탄부호 0건).
+ * 6대 에러 상태 친절 복구 안내 반환(미지 키·프로토타입 키 입력 시 invalid_code 안전 폴백).
  */
 export function formatInviteErrorGuide(kind: InviteErrorKind): InviteErrorGuide {
-  return INVITE_ERROR_GUIDES[kind];
+  if (typeof kind === 'string' && Object.prototype.hasOwnProperty.call(INVITE_ERROR_GUIDES, kind)) {
+    return INVITE_ERROR_GUIDES[kind];
+  }
+  return INVITE_ERROR_GUIDES.invalid_code;
 }
 
 /**
@@ -275,8 +334,8 @@ function sanitizeInviteHost(rawHost?: string | null): string {
   if (!rawHost) {
     return DEFAULT_INVITE_HOST;
   }
-  const cleaned = rawHost.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-  return VALID_HOST_RE.test(cleaned) ? cleaned : DEFAULT_INVITE_HOST;
+  const cleaned = rawHost.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
+  return ALLOWED_INVITE_HOSTS.has(cleaned) ? cleaned : DEFAULT_INVITE_HOST;
 }
 
 function sanitizeParentTitle(rawTitle?: string | null): string {
@@ -287,19 +346,38 @@ function sanitizeParentTitle(rawTitle?: string | null): string {
   return ALLOWED_PARENT_TITLES.has(trimmed) ? trimmed : '부모님';
 }
 
+function sanitizeExpiryLabel(rawExpiry?: string | null): string | null {
+  if (typeof rawExpiry !== 'string') {
+    return null;
+  }
+  if (rawExpiry.includes('\0') || DANGEROUS_INPUT_RE.test(rawExpiry)) {
+    return null;
+  }
+  const trimmed = rawExpiry.trim();
+  if (!trimmed || !STRICT_EXPIRY_LABEL_RE.test(trimmed)) {
+    return null;
+  }
+  return `${trimmed}까지 쓸 수 있어요.`;
+}
+
 export interface ChildInviteShareParams {
   readonly code: string;
   readonly parentTitle?: string | null;
   readonly linkHost?: string | null;
   readonly expiryLabel?: string | null;
+  readonly greetingKey?: InviteGreetingKey | null;
 }
 
 /**
  * 자녀 첫 60초 카톡·문자 1탭 초대 공유 문구 포매터.
- * - 6자리 123-456 번호 + https://gahwamansa.com/c#123456 1탭 링크 + 부모님 안내 1줄.
- * - 금지어, 감탄부호, 개인정보(PII) 0건(닫힌 호칭 목록 외에는 '부모님'으로 안전 폴백).
+ * - 허용 호스트 화이트리스트(ALLOWED_INVITE_HOSTS) 강제, 스푸핑 URL 입력 시 즉시 빈 문자열 반환.
+ * - 6자리 123-456 번호 + 1탭 링크 + 선택 인사말(greetingKey) + 부모님 안내 1줄.
+ * - 금지어, 감탄부호, 개인정보(PII) 0건(닫힌 호칭·엄격 만료 시각 화이트리스트 외 전면 차단).
  */
 export function buildChildInviteShareMessage(params: ChildInviteShareParams): string {
+  if (typeof params.code !== 'string' || HAS_URL_RE.test(params.code)) {
+    return '';
+  }
   const digits = normalizeSeniorInviteCode(params.code);
   if (!digits) {
     return '';
@@ -307,24 +385,26 @@ export function buildChildInviteShareMessage(params: ChildInviteShareParams): st
   const hyphenCode = `${digits.slice(0, 3)}-${digits.slice(3)}`;
   const host = sanitizeInviteHost(params.linkHost);
   const title = sanitizeParentTitle(params.parentTitle);
-  const link = `https://${host}/c#${digits}`;
+  const validGreeting =
+    params.greetingKey && isInviteGreetingKey(params.greetingKey) ? params.greetingKey : null;
+  const titleKey = titleKeyFromLabel(title);
+  const hash = validGreeting
+    ? buildInviteHash(digits, {titleKey, greetingKey: validGreeting}) ?? `#${digits}`
+    : `#${digits}`;
+  const link = `https://${host}/c${hash}`;
 
-  const lines = [
+  const lines: string[] = [];
+  if (validGreeting) {
+    lines.push(`“${formatInviteGreeting(validGreeting, titleKey)}”`);
+  }
+  lines.push(
     `${title}, 우리 집 사진과 목소리를 함께 보는 가화만사성 초대 번호예요.`,
     `연결 번호: ${hyphenCode}`,
     `바로 열기: ${link}`,
     '위 링크를 누르시거나 앱에서 어르신으로 시작을 눌러 6자리 번호를 써 주세요.',
-  ];
+  );
 
-  const safeExpiry =
-    typeof params.expiryLabel === 'string' &&
-    params.expiryLabel.trim().length > 0 &&
-    !DANGEROUS_INPUT_RE.test(params.expiryLabel) &&
-    !/[!@<>]/.test(params.expiryLabel) &&
-    /^[\d가-힣\s년월일시분오전후]+$/.test(params.expiryLabel.trim())
-      ? `${params.expiryLabel.trim()}까지 쓸 수 있어요.`
-      : null;
-
+  const safeExpiry = sanitizeExpiryLabel(params.expiryLabel);
   if (safeExpiry) {
     lines.push(safeExpiry);
   }

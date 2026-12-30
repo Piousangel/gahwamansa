@@ -41,12 +41,22 @@ export type ParentParams = {
 };
 
 const Stack = createNativeStackNavigator<ParentParams>();
-const ParentPrefillContext = createContext<Prefill | undefined>(undefined);
+const ParentRouteContext = createContext<{prefill?: Prefill; restoredLinked: boolean}>({
+  prefill: undefined,
+  restoredLinked: false,
+});
 
 function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'LivingFrame' | 'CourseHome'>) {
-  const {content} = useSession();
-  const prefill = useContext(ParentPrefillContext);
-  const isLinked = !!content?.linked;
+  const {content, startToday} = useSession();
+  const {prefill, restoredLinked} = useContext(ParentRouteContext);
+
+  useEffect(() => {
+    if (content === undefined) {
+      startToday().catch(() => {});
+    }
+  }, [content, startToday]);
+
+  const isLinked = content !== undefined ? !!content?.linked : restoredLinked;
   return (
     <ParentLivingFrameScreen
       isLinked={isLinked}
@@ -102,10 +112,12 @@ function SundayArchiveRoute({navigation}: NativeStackScreenProps<ParentParams, '
 export function ParentStack({
   initialRouteName = 'Connect',
   prefill,
+  restoredLinked = false,
   onWidgetOpenLivingFrame,
 }: {
   initialRouteName?: keyof ParentParams;
   prefill?: Prefill;
+  restoredLinked?: boolean;
   onWidgetOpenLivingFrame?: () => void;
 }) {
   useEffect(() => {
@@ -140,7 +152,7 @@ export function ParentStack({
   }, [onWidgetOpenLivingFrame]);
 
   return (
-    <ParentPrefillContext.Provider value={prefill}>
+    <ParentRouteContext.Provider value={{prefill, restoredLinked}}>
       <Stack.Navigator initialRouteName={initialRouteName} screenOptions={stackScreenOptions(Platform.OS)}>
         <Stack.Screen name="Connect" component={ConnectScreen} initialParams={prefill ? {prefill} : undefined} />
         <Stack.Screen name="Consent" component={ConsentScreen} />
@@ -158,6 +170,6 @@ export function ParentStack({
         <Stack.Screen name="Oss" component={OssScreen} />
         <Stack.Screen name="FamilyPreview" component={FamilyPreviewScreen} />
       </Stack.Navigator>
-    </ParentPrefillContext.Provider>
+    </ParentRouteContext.Provider>
   );
 }

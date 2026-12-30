@@ -54,6 +54,7 @@ export interface ChildHomeProps {
   readonly initialEditorOpen?: boolean;
   readonly showStandaloneTabs?: boolean;
   readonly inviteCode?: string;
+  readonly parentTitle?: string;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onInviteFamily?: () => void;
@@ -67,7 +68,8 @@ export function ChildHome({
   presenceState = 'active',
   initialEditorOpen = false,
   showStandaloneTabs = false,
-  inviteCode = '482915',
+  inviteCode,
+  parentTitle,
   syncAdapter,
   onSelectTab,
   onInviteFamily,
@@ -90,6 +92,7 @@ export function ChildHome({
   const [recordingMemo, setRecordingMemo] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
+  const inviteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playerRef = useRef<VoicePlayer | null>(null);
 
   useEffect(() => {
@@ -99,6 +102,10 @@ export function ChildHome({
     });
     return () => {
       unsub();
+      if (inviteTimerRef.current) {
+        clearTimeout(inviteTimerRef.current);
+        inviteTimerRef.current = null;
+      }
       cancelStageARecording().catch(() => {});
       releaseStageAVoice(playerRef.current).catch(() => {});
       playerRef.current = null;
@@ -191,14 +198,22 @@ export function ChildHome({
   };
 
   const handleInvite = () => {
-    const shareText = buildChildInviteShareMessage({
-      code: inviteCode,
-      parentTitle: '엄마',
-    });
-    if (shareText) {
-      copyText(shareText);
+    if (inviteCode) {
+      const shareText = buildChildInviteShareMessage({
+        code: inviteCode,
+        parentTitle,
+      });
+      if (shareText && copyText(shareText)) {
+        setInviteCopied(true);
+        if (inviteTimerRef.current) {
+          clearTimeout(inviteTimerRef.current);
+        }
+        inviteTimerRef.current = setTimeout(() => {
+          setInviteCopied(false);
+          inviteTimerRef.current = null;
+        }, 2500);
+      }
     }
-    setInviteCopied(true);
     onInviteFamily?.();
   };
 

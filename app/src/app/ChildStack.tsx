@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {Platform} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
@@ -49,7 +49,66 @@ const TAB_BAR_H = 68;
 
 function SendTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
-  return <ChildHome onOpenSettings={() => navigation.navigate('Settings')} />;
+  const {api} = useSession();
+  const [inviteInfo, setInviteInfo] = useState<{code?: string; title?: string}>({});
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getChildState()
+      .then(st => {
+        if (!alive || st.kind !== 'family') {
+          return;
+        }
+        setInviteInfo({
+          code: st.code?.code,
+          title: st.parentTitle,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [api]);
+
+  const handleInviteFamily = () => {
+    if (inviteInfo.code) {
+      return;
+    }
+    api
+      .getChildState()
+      .then(async st => {
+        if (st.kind === 'no_family') {
+          navigation.navigate('Relation');
+          return;
+        }
+        const title = st.parentTitle;
+        if (st.code?.code) {
+          setInviteInfo({code: st.code.code, title});
+          navigation.navigate('Code', {
+            code: st.code.code,
+            title,
+            expiresAt: st.code.expiresAt,
+          });
+          return;
+        }
+        const issued = await api.issueInviteCode();
+        setInviteInfo({code: issued, title});
+        navigation.navigate('Code', {code: issued, title});
+      })
+      .catch(() => {
+        navigation.navigate('Wait');
+      });
+  };
+
+  return (
+    <ChildHome
+      inviteCode={inviteInfo.code}
+      parentTitle={inviteInfo.title}
+      onInviteFamily={handleInviteFamily}
+      onOpenSettings={() => navigation.navigate('Settings')}
+    />
+  );
 }
 
 function AlbumTab() {

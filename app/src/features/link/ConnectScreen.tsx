@@ -41,6 +41,8 @@ import {
   formatSeniorInviteCode,
   mapConnectFailToInviteError,
   parseSeniorInviteInput,
+  type InviteRecoveryAction,
+  type InviteRecoveryActionType,
 } from './inviteCodeFlow';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
@@ -154,10 +156,17 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       consumeInvite().catch(() => {});
     }
   }, [prefillDone]);
+  const resetPaste = () => {
+    setPasteRaw('');
+    setPasteFormatted(null);
+    setPasteError(null);
+  };
   const other = () => {
     if (prefill && state.kind !== 'redeeming') {
       consumeInvite().catch(() => {});
     }
+    resetPaste();
+    setRequestHelpVisible(false);
     flow.other();
   };
 
@@ -361,6 +370,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
     const guide = formatInviteErrorGuide(mapConnectFailToInviteError(state.reason));
     const onFailButton = () => {
       setRequestHelpVisible(false);
+      resetPaste();
       if (state.reason === 'already_linked') {
         toConsent();
       } else if (state.reason === 'not_parent_device') {
@@ -369,11 +379,56 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
         retry(); // 인터넷·서버면 같은 단계 다시, 번호 문제면 비우고 번호 쓰기로
       }
     };
+    const runRecoveryAction = (actionType: InviteRecoveryActionType) => {
+      switch (actionType) {
+        case 'retry_input':
+        case 'retry_connection':
+          setRequestHelpVisible(false);
+          resetPaste();
+          retry();
+          break;
+        case 'request_new_code':
+          setRequestHelpVisible(true);
+          break;
+        case 'open_living_frame':
+          setRequestHelpVisible(false);
+          resetPaste();
+          navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'LivingFrame'}]}));
+          break;
+        case 'return_preview':
+          setRequestHelpVisible(false);
+          resetPaste();
+          goPreview();
+          break;
+      }
+    };
+    const recoveryTestId = (actionType: InviteRecoveryActionType): string => {
+      switch (actionType) {
+        case 'retry_input':
+        case 'retry_connection':
+          return 'connect-recovery-retry';
+        case 'request_new_code':
+          return 'connect-recovery-request-new';
+        case 'open_living_frame':
+          return 'connect-recovery-open-frame';
+        case 'return_preview':
+          return 'connect-recovery-preview';
+      }
+    };
+    const renderRecoveryButton = (action: InviteRecoveryAction, isPrimary: boolean) => (
+      <HybridCapsule
+        key={`${action.type}-${isPrimary ? 'p' : 's'}`}
+        testID={recoveryTestId(action.type)}
+        variant={isPrimary ? 'espresso' : 'pressed'}
+        label={action.label}
+        onPress={() => runRecoveryAction(action.type)}
+        style={isPrimary ? undefined : styles.recoverySecondaryCap}
+      />
+    );
     return (
       <Screen key="failed" top={<BackBar onBack={state.step === 'redeem' ? other : back} to={state.step === 'redeem' ? copy.nav.to.Connect : backTo} />} bottom={<BigButton variant="secondary" label={m.button} onPress={onFailButton} />}>
         <View testID="connect-failed" accessibilityLiveRegion="polite" style={styles.failed}>
           <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.title}>{m.title}</Text20>
-          <Text20>{m.body}</Text20>
         </View>
         <HybridToneSurface testID="connect-recovery-guide" tone="pressed" padding={18} gap={12}>
           <HybridText testID="connect-recovery-title" variant="sectionHeading">
@@ -383,19 +438,8 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
             {guide.body}
           </HybridText>
           <View style={styles.recoveryActions}>
-            <HybridCapsule
-              testID="connect-recovery-request-new"
-              variant="espresso"
-              label="자녀에게 새 번호 부탁하기"
-              onPress={() => setRequestHelpVisible(true)}
-            />
-            <HybridCapsule
-              testID="connect-recovery-preview"
-              variant="pressed"
-              label="먼저 펼쳐보기로 돌아가기"
-              onPress={goPreview}
-              style={styles.recoverySecondaryCap}
-            />
+            {renderRecoveryButton(guide.primaryAction, true)}
+            {renderRecoveryButton(guide.secondaryAction, false)}
           </View>
           {requestHelpVisible ? (
             <HybridText testID="connect-recovery-request-help" variant="b2Body" accessibilityLiveRegion="polite">
@@ -462,7 +506,20 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
         <View testID="keypad-area" style={overflow ? null : styles.area} onLayout={onArea}>
           {/* 키패드 내용 높이(늘어나지 않는 감싸개)로 넘침을 잰다(재확인 5 M9) */}
           <View testID="keypad-content" onLayout={onPad}>
-            <CodeEntry value={state.code} onChange={edit} keyHeight={keyH} groupLabel={groupA11y(state.code, invalid)} belowCells={below} groupRef={groupRef} foldGap={foldGap} onRowLayout={onRowLayout} keysGap={keysGap} />
+            <CodeEntry
+              value={state.code}
+              onChange={next => {
+                resetPaste();
+                edit(next);
+              }}
+              keyHeight={keyH}
+              groupLabel={groupA11y(state.code, invalid)}
+              belowCells={below}
+              groupRef={groupRef}
+              foldGap={foldGap}
+              onRowLayout={onRowLayout}
+              keysGap={keysGap}
+            />
           </View>
         </View>
       </View>

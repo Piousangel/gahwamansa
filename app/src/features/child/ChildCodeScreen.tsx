@@ -48,6 +48,7 @@ export function ChildCodeScreen({navigation, route}: NativeStackScreenProps<Chil
       parentTitle: title,
       linkHost: getAppEnv().APP_LINK_HOST || undefined,
       expiryLabel,
+      greetingKey,
     });
     if (formatted && copyText(formatted)) {
       track(api, 'invite_share_tapped', {channel: 'copy'});

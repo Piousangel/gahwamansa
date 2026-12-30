@@ -188,6 +188,7 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
       parentTitle: title,
       linkHost: getAppEnv().APP_LINK_HOST || undefined,
       expiryLabel: formatExpiry(code.expiresAt),
+      greetingKey,
     });
     if (msg && copyText(msg)) {
       track(api, 'invite_share_tapped', {channel: 'copy'});
