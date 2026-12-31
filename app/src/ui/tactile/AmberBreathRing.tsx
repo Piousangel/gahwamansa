@@ -1,11 +1,18 @@
 import React, {useEffect, useMemo, useRef} from 'react';
 import {Animated, Easing, StyleSheet, Text, View, type ViewStyle} from 'react-native';
 import {
+  GHDS_COLORS,
+  GHDS_ELEVATION,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+  GHDS_TYPOGRAPHY,
+  resolveGhdsEasing,
+} from '../../design-system';
+import {
   SENIOR_MOTION_SAFETY,
   computeAmberBreathRings,
   type AmberBreathMode,
 } from '../../shared/tactileStaging';
-import {hybridRadii} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
 import {useResolvedReduceMotion} from '../motion';
 
@@ -21,7 +28,7 @@ export interface AmberBreathRingProps {
 }
 
 /**
- * 어르신 음성 녹음·재생 호박빛 호흡 파동 링 (순수 비-상업 공용 UI).
+ * 어르신 음성 녹음·재생 호박빛 호흡 파동 링 (GHDS v1.0 SSOT 적용, 순수 비-상업 공용 UI).
  * - 초기 스태거 지연을 Animated.loop 바깥으로 분리해 모든 링이 정확히 동일한 호흡 주기(2200~2800ms)를 유지한다.
  * - 최대 팽창 직경(<= 79.92dp)을 84dp orbSlot 내부에 완전 수용하여 클리핑·오버플로우를 차단한다.
  * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류하고, 언마운트 시 스태거 타이머와 루프를 즉시 정리한다.
@@ -76,6 +83,8 @@ export function AmberBreathRing({
       return stopAll;
     }
 
+    const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
+    const breathSine = resolveGhdsEasing(Easing, 'breathSine');
     const loops: Animated.CompositeAnimation[] = [];
     const timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -85,19 +94,19 @@ export function AmberBreathRing({
         Animated.timing(progress, {
           toValue: 0.25,
           duration: spec.arc.anticipationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(progress, {
           toValue: 1,
           duration: spec.arc.breathPeakMs,
-          easing: Easing.inOut(Easing.sin),
+          easing: breathSine,
           useNativeDriver: true,
         }),
         Animated.timing(progress, {
           toValue: 0,
           duration: spec.arc.settleMs,
-          easing: Easing.inOut(Easing.sin),
+          easing: breathSine,
           useNativeDriver: true,
         }),
       ]);
@@ -129,7 +138,7 @@ export function AmberBreathRing({
     [textColorOverride, spec.textColor],
   );
   const coreColorStyle = useMemo(
-    () => ({backgroundColor: spec.rings[0]?.color ?? '#8C4718'}),
+    () => ({backgroundColor: spec.rings[0]?.color ?? GHDS_COLORS.hanji.voiceAmberCore}),
     [spec.rings],
   );
 
@@ -188,7 +197,11 @@ export function AmberBreathRing({
         <Text
           testID={`${testID}-status`}
           accessibilityLiveRegion="polite"
-          maxFontSizeMultiplier={elder ? 2.0 : 1.5}
+          maxFontSizeMultiplier={
+            elder
+              ? GHDS_TYPOGRAPHY.invariants.elderMaxFontScale
+              : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
+          }
           style={[elder ? styles.elderStatus : styles.childStatus, statusColorStyle]}>
           {statusText}
         </Text>
@@ -202,16 +215,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 14,
-    borderRadius: hybridRadii.surface,
-    borderWidth: 0,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    gap: GHDS_SPACING.s35,
+    borderRadius: GHDS_RADIUS.surface,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s3,
   },
   embeddedSurface: {
     backgroundColor: 'transparent',
     paddingHorizontal: 0,
-    paddingVertical: 4,
+    paddingVertical: GHDS_SPACING.s1,
   },
   orbSlot: {
     width: SENIOR_MOTION_SAFETY.orbSlotSizeDp,
@@ -223,24 +236,24 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
   coreDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: GHDS_SPACING.coreDotSizeDp,
+    height: GHDS_SPACING.coreDotSizeDp,
+    borderRadius: GHDS_RADIUS.coreDot,
   },
   textCol: {
     flex: 1,
-    minWidth: 160,
+    minWidth: GHDS_SPACING.textColMinWidthDp,
   },
   elderStatus: {
-    fontSize: 20,
-    lineHeight: 29,
-    letterSpacing: -0.2,
+    fontSize: GHDS_TYPOGRAPHY.roles.elderStatus.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.elderStatus.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.elderStatus.letterSpacing,
     ...hybridFontStyle('sansSemiBold'),
   },
   childStatus: {
-    fontSize: 15,
-    lineHeight: 22,
-    letterSpacing: -0.15,
+    fontSize: GHDS_TYPOGRAPHY.roles.childStatus.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.childStatus.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.childStatus.letterSpacing,
     ...hybridFontStyle('sansSemiBold'),
   },
 });

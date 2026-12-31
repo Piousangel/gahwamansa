@@ -1,0 +1,177 @@
+# GHDS v1.0 — 가화만사성 Heirloom Senior Warmth Design & Motion System 정본 명세서
+
+- **버전**: `GHDS v1.0.0` (`GHDS_VERSION = '1.0.0'`)
+- **코드 정본(SSOT)**:
+  - 컬러·타이포·간격·반경·고도·상태 토큰: `app/src/design-system/ghdsTokens.ts`
+  - 모션·스프링·이징·안전 상한 해석기: `app/src/design-system/ghdsMotion.ts`
+  - 배럴 진입점: `app/src/design-system/index.ts`
+  - 자동 드리프트 린트 게이트: `app/__tests__/ghdsDriftLint.test.ts`
+- **아키텍처 방화벽**: 100% 비-상업 순수 디자인 시스템 계층. `ParentStack`(어르신 영구 무상업·무결제 영역)과 `ChildStack`(자녀 기록·단권 소책자 영역) 양쪽 모두에서 상업 침투 없이 안전하게 참조한다 (`ParentStack BFS 0 violations`).
+
+---
+
+## 1. 철학 — 왜 토스 디자인 시스템(TDS)보다 더 뾰족해야 하는가
+
+토스 디자인 시스템(TDS)은 20~40대 핀테크 고속 거래와 디지털 효율에 최적화된 **차가운 산세리프·고속 스프링·화이트/블루** 문법이다. 가화만사성은 반대로 **70~80대 부모님과 30~50대 자녀가 목소리와 사진으로 한 권의 가보(Heirloom)를 남기는 가족 앱**이다.
+
+GHDS v1.0은 TDS의 "모든 픽셀·상태·모션을 코드 SSOT와 자동 린트로 강제한다"는 엄격함을 계승하면서, 시니어 인지·시각·전정안전과 한국 종이·인장·호박빛 물성에서 TDS·Aura·Storyworth·Apple HIG를 초월한다.
+
+| 차원 | TDS (핀테크 기준) | **GHDS v1.0 (가화만사성 Heirloom Senior Warmth)** |
+| --- | --- | --- |
+| 표면 물성 | 순백 `#FFFFFF` + 쿨 그레이 카드 | **코튼 한지 `#F5EFE6` + 면지 매트 `#EBE2D5` 0px 톤 리프트** / 야간 **True Black OLED `#000000`** |
+| 타이포그래피 | 단일 산세리프 중심, 13~17pt 본문 | **`MaruBuri`(명조 감성 제호) + `Pretendard`(명료한 본문·숫자)**, 시니어 **최소 `18pt+` / 권장 `20pt+` / `2.0x` 확대** |
+| 접근성 명암비 | WCAG AA(`4.5:1`) 중심 | **전 2테마 전 텍스트 WCAG AAA(`>= 7.0:1`, 실측 최솟값 `7.23:1`) + 비텍스트 SC 1.4.11(`>= 3.0:1`, 실측 최솟값 `3.17:1`)** |
+| 모션 리듬 | 180~350ms 경쾌한 핀테크 바운스 | **느린 호흡(`>= 2200ms`) · 한지 펼침 3단계 아크(`Anticipation→Unfold→Settle`) · 매화 인장 착지 + 최대 6조각 종이꽃 · 0Hz 점멸 · Frame-0 플래시 0** |
+| 아키텍처 방화벽 | 단일 앱 내 커머스/금융 혼재 | **`ParentStack` 영구 무상업 물리 방화벽(`BFS 0 violations`) + 5대 자동 드리프트 린트** |
+
+---
+
+## 2. Foundation — 시니어 안전 접근성 불변식
+
+GHDS v1.0의 모든 시니어 대면 화면 및 공용 촉각 컴포넌트는 아래 7개 불변식을 코드와 테스트로 영구 강제한다.
+
+1. **본문·주버튼 글자 크기 하한**: 시니어 텍스트 최소 **`18pt+`** (`elderMinFontSizePt = 18`), 시니어 핵심 본문·상태·주버튼 권장 **`20pt+`** (`elderRecommendedBodyPt = 20`).
+2. **터치 타겟 하한**: 모든 누를 수 있는 컨트롤 최소 **`48dp+`** (`touchMin = 48`), 시니어 보조 버튼 **`52dp+`** (`touchElderSecondary = 52`), 시니어 주 캡슐 버튼 **`58dp+`** (`touchElderPrimary = 58`).
+3. **터치 간격 하한**: 인접 인터랙티브 요소 간격 최소 **`12dp+`** (`touchGapMin = 12`).
+4. **동적 글자 확대(Font Scaling)**: 시니어 본문·상태·안내·버튼 `maxFontSizeMultiplier = 2.0`, 자녀 보조 메타 `1.5`, 2글자 낙관 인장 장식 `1.2`. `360dp` 좁은 화면과 `2.0x` 확대에서도 레이아웃 점프(0-CLS) 및 가로 잘림 0건.
+5. **명암비 불변식 (WCAG AAA & SC 1.4.11)**:
+   - 모든 텍스트(`default` / `pressed` / `disabled` / `loading` / `error` 포함): **`>= 7.0:1`** (WCAG AAA).
+   - 모든 비텍스트 UI 그래픽(호박빛 호흡 링, 책등 전개선, 매화 낙관, 종이꽃 6조각): 알파 합성 실측 **`>= 3.0:1`** (WCAG 2.1 SC 1.4.11).
+6. **전정·광과민 안전**: 3Hz 이상 점멸 **0건** (`maxFlashHz = 0`), 반복 호흡 주기 **`2200ms ~ 2800ms`** (`<= 0.455Hz < 0.5Hz`), 3D 과회전 **`0도`** (`maxRotationDeg = 0`), 이동 변위 **`<= 14dp`**, 크기 진폭 **`<= 8%`**.
+7. **OS 동작 줄이기(`reduceMotion`) & Frame-0 무플래시**: `useResolvedReduceMotion()` 비동기 판정 전(`null`) 첫 프레임 애니메이션 호출 **0회**. `reduceMotion = true` 시 팽창·이동·종이꽃 0건, 정적 온기 및 투명도 페이드 **`<= 220ms`** (표준 `160ms`).
+
+---
+
+## 3. 2테마 OKLCH + Hex 시맨틱 컬러 토큰 (Python 실측 명암비 검증 완료)
+
+### 3.1 Theme 1: Warm Hanji Heirloom (`hanji`) — 주간 본체
+
+| 시맨틱 토큰 | sRGB Hex | OKLCH 좌표 | 용도 | 대표 명암비 (Python 실측) |
+| --- | :---: | --- | --- | --- |
+| `bgPrimary` | `#F5EFE6` | `oklch(0.9543 0.0136 78.3)` | 코튼 한지 주 배경 | 기준면 |
+| `bgSecondary` | `#EBE2D5` | `oklch(0.9164 0.0200 77.3)` | 면지 매트 톤 리프트 (0px 보더) | 기준면 |
+| `surfaceElevated` | `#FAF6F0` | `oklch(0.9746 0.0090 78.3)` | 따뜻한 크림 카드 / 낙관 텍스트 | 기준면 |
+| `surfaceRecording` | `#F5EAE4` | `oklch(0.9440 0.0144 50.8)` | 녹음·재생 온기 리프트 표면 | 기준면 |
+| `surfacePressed` | `#E3D9CA` | `oklch(0.8892 0.0230 78.2)` | 누름 상태 한지 눌림 | 기준면 |
+| `surfaceDisabled` | `#E3D9CA` | `oklch(0.8892 0.0230 78.2)` | 비활성 정적 표면 | 기준면 |
+| `surfaceError` | `#F7E6E2` | `oklch(0.9374 0.0194 33.4)` | 부드러운 오류 안내 표면 | 기준면 |
+| `textPrimary` | `#231D19` | `oklch(0.2363 0.0120 55.7)` | 먹빛 주 본문·제목 | `14.57:1` (`bgPrimary`), `12.98:1` (`bgSecondary`), `15.47:1` (`surfaceElevated`) **AAA** |
+| `textSecondary` | `#433931` | `oklch(0.3526 0.0195 60.8)` | 보조 메타·안내 | `9.83:1` (`bgPrimary`), `10.44:1` (`surfaceElevated`) **AAA** |
+| `textMuted` | `#3E342C` | `oklch(0.3332 0.0198 60.7)` | 면지 매트 위 보조 본문 | `10.60:1` (`bgPrimary`), `9.45:1` (`bgSecondary`) **AAA** |
+| `textAccent` | `#682312` | `oklch(0.3587 0.1031 35.0)` | 매화 잉크 강조 제목 | `10.00:1` (`bgPrimary`), `8.91:1` (`bgSecondary`), `9.67:1` (`surfaceRecording`) **AAA** |
+| `textOnAccent` | `#FAF6F0` | `oklch(0.9746 0.0090 78.3)` | 매화 적갈 주 CTA·낙관 글자 | `9.22:1` (`accentPrimary`), `15.47:1` (`textPrimary`) **AAA** |
+| `textDisabled` | `#4A4038` | `oklch(0.3792 0.0192 60.8)` | 비활성 고대비 글자 | `7.23:1` (`surfaceDisabled`), `8.83:1` (`bgPrimary`) **AAA** |
+| `textError` | `#6E180C` | `oklch(0.3560 0.1217 31.2)` | 오류 안내 글자 | `9.66:1` (`surfaceError`), `10.21:1` (`bgPrimary`) **AAA** |
+| `accentPrimary` | `#762A18` | `oklch(0.3943 0.1110 34.6)` | 매화 적갈 주 강조·밀랍 낙관 | `8.69:1` (`bgPrimary`), `4.97:1` (@0.78 on `surfaceRecording`) **SC 1.4.11** |
+| `accentSecondary` | `#56614E` | `oklch(0.4773 0.0327 132.2)` | 솔잎 보조·종이꽃 | `5.71:1` (`bgPrimary`), `4.40:1` (@0.86 on `surfaceElevated`) **SC 1.4.11** |
+| `voiceAmberCore` | `#8C4718` | `oklch(0.4761 0.1101 50.6)` | 호박빛 음성 호흡 코어·내부 링 | `3.17:1` (@0.72 on `bgSecondary`), `3.48:1` (@0.74 on `surfaceRecording`) **SC 1.4.11** |
+| `voiceAmberGlow` | `#7A431D` | `oklch(0.4428 0.0915 52.5)` | 호박빛 호흡 외곽 파동 | `3.40:1` (@0.72 on `bgSecondary`) **SC 1.4.11** |
+| `voiceAmberEmphasis` | `#9B5624` | `oklch(0.5253 0.1109 53.2)` | 호박빛 음성 강조(비텍스트) | `4.90:1` (`bgPrimary`), `4.37:1` (`bgSecondary`), `5.20:1` (`surfaceElevated`) **SC 1.4.11** |
+| `hanjiPetal` | `#78634B` | `oklch(0.5138 0.0448 70.3)` | 닥나무 면지 종이꽃 조각 | `4.28:1` (@0.90 on `surfaceElevated`) **SC 1.4.11** |
+| `hanjiSpine` | `#5D4A36` | `oklch(0.4234 0.0404 67.8)` | 한지 책등 전개 음영 | `4.69:1` (@0.82 on `bgPrimary`) **SC 1.4.11** |
+| `statusError` | `#7A1C10` | `oklch(0.3838 0.1305 30.8)` | 오류 아이콘·표시기 | `8.68:1` (`surfaceError`) **SC 1.4.11** |
+
+### 3.2 Theme 2: Night True Black OLED (`nightOled`) — 야간 탁상 액자
+
+| 시맨틱 토큰 | sRGB Hex | OKLCH 좌표 | 용도 | 대표 명암비 (Python 실측) |
+| --- | :---: | --- | --- | --- |
+| `bgPrimary` | `#000000` | `oklch(0.0000 0.0000 0.0)` | 순수 블랙 OLED 배경 (픽셀 소등) | 기준면 |
+| `bgSecondary` | `#12100E` | `oklch(0.1747 0.0052 67.5)` | 야간 카드 표면 | 기준면 |
+| `surfaceElevated` | `#120B07` | `oklch(0.1576 0.0151 53.0)` | 야간 웜 OLED 보조 표면 | 기준면 |
+| `surfaceRecording` | `#1E120C` | `oklch(0.1964 0.0232 47.5)` | 야간 음성 녹음·재생 표면 | 기준면 |
+| `accentSurface` | `#26170F` | `oklch(0.2220 0.0286 48.9)` | 야간 단일 캡슐 배경 | 기준면 |
+| `surfaceDisabled` | `#1B1815` | `oklch(0.2114 0.0075 67.4)` | 야간 비활성 표면 | 기준면 |
+| `surfaceError` | `#24100D` | `oklch(0.2017 0.0345 29.5)` | 야간 오류 배경 | 기준면 |
+| `textPrimary` | `#F3EAE0` | `oklch(0.9414 0.0166 70.5)` | 야간 주 본문 | `17.66:1` (`bgPrimary`), `15.96:1` (`bgSecondary`), `16.40:1` (`surfaceElevated`) **AAA** |
+| `textWarm` | `#F0D5C2` | `oklch(0.8855 0.0414 55.6)` | 야간 큰글씨 자막 | `15.00:1` (`bgPrimary`), `13.56:1` (`bgSecondary`) **AAA** |
+| `textAccent` / `accentPrimary` | `#E89872` | `oklch(0.7516 0.1096 46.0)` | 호박빛 야간 시계·포커스 | `9.17:1` (`bgPrimary`), `8.29:1` (`bgSecondary`), `7.99:1` (`surfaceRecording`) **AAA** |
+| `textSecondary` | `#DE9A78` | `oklch(0.7449 0.0944 47.4)` | 야간 보조 메타·날짜 | `9.00:1` (`bgPrimary`), `8.14:1` (`bgSecondary`) **AAA** |
+| `textMuted` | `#D6C5B5` | `oklch(0.8332 0.0291 65.7)` | 야간 보조 안내 | `12.51:1` (`bgPrimary`), `11.31:1` (`bgSecondary`) **AAA** |
+| `textOnAccent` | `#F5B896` | `oklch(0.8304 0.0846 50.3)` | 야간 다크 앰버 캡슐 글자 | `10.05:1` (`accentSurface`) **AAA** |
+| `textDisabled` | `#B7A89A` | `oklch(0.7405 0.0263 65.5)` | 야간 비활성 고대비 글자 | `7.64:1` (`surfaceDisabled`), `9.08:1` (`bgPrimary`) **AAA** |
+| `textError` | `#FFABA0` | `oklch(0.8201 0.1010 27.7)` | 야간 오류 글자 | `10.03:1` (`surfaceError`), `11.58:1` (`bgPrimary`) **AAA** |
+| `accentSecondary` | `#9EB093` | `oklch(0.7352 0.0455 133.6)` | 야간 솔잎 장식 | `9.09:1` (`bgPrimary`), `6.34:1` (@0.86 on `bgSecondary`) **SC 1.4.11** |
+| `voiceAmberGlow` | `#D4855E` | `oklch(0.6909 0.1112 46.6)` | 야간 호박빛 외곽 링 | `3.95:1` (@0.72 on `bgSecondary`) **SC 1.4.11** |
+| `hanjiPetal` | `#C9B49C` | `oklch(0.7815 0.0409 70.9)` | 야간 절제 종이꽃 | `7.88:1` (@0.90 on `bgSecondary`) **SC 1.4.11** |
+| `hanjiSpine` | `#B89F84` | `oklch(0.7176 0.0478 69.1)` | 야간 책등 여운 | `5.73:1` (@0.82 on `bgPrimary`) **SC 1.4.11** |
+| `statusError` | `#FF8C7D` | `oklch(0.7619 0.1420 28.6)` | 야간 오류 아이콘 | `8.05:1` (`surfaceError`) **SC 1.4.11** |
+
+---
+
+## 4. 타이포그래피 · 간격(4dp Grid) · 반경 · 고도 · 5종 컴포넌트 상태
+
+### 4.1 타이포그래피 (`MaruBuri` + `Pretendard`, 로컬 번들 100%, 외부 CDN 0%)
+- **Android 네이티브 규칙**: 커스텀 폰트 파일명(`MaruBuri-Bold`, `Pretendard-SemiBold` 등)을 `hybridFontStyle()`로 직접 매핑하고 `fontWeight`를 생략해 Roboto 폴백 및 페이크 볼드를 차단한다.
+- **역할 위계 (`GHDS_TYPOGRAPHY.roles`)**:
+  - `nightClock`: `64 / 68pt` (`Pretendard SemiBold`, `tabular-nums`, `1.5x`)
+  - `elderDisplay`: `29 / 38pt` (`MaruBuri SemiBold`, `2.0x`)
+  - `elderTitle`: `22 / 30pt` (`MaruBuri Bold`, `2.0x`)
+  - `elderHeading`: `20 / 28pt` (`MaruBuri Bold`, `2.0x`)
+  - `elderStatus` / `elderBody`: `20 / 29pt` (`Pretendard SemiBold` / `Regular`, `2.0x`)
+  - `elderButton`: `20 / 26pt` (`Pretendard SemiBold`, `2.0x`)
+  - `elderMeta`: `18 / 26pt` (`Pretendard Medium`, `2.0x`) — 시니어 화면 절대 하한선
+  - `childTitle` (`16 / 23pt`, `1.5x`), `childStatus` (`15 / 22pt`, `1.5x`), `childBody` (`14 / 21pt`, `1.5x`) — 자녀 전용 보조 영역
+  - `sealGlyph` (`16 / 20pt`, `1.2x`, `MaruBuri Bold`) — 2글자 낙관 인장 전용
+
+### 4.2 간격(4dp Grid) · 반경 · 고도 (`GHDS_SPACING`, `GHDS_RADIUS`, `GHDS_ELEVATION`)
+- **4dp 기본 격자**: `s1=4`, `s2=8`, `s3=12`, `s4=16`, `s5=20`, `s6=24`, `s8=32` (`s35=14`는 카드/캡슐 광학 보정).
+- **터치·슬롯 불변식**: `touchMin=48`, `touchElderSecondary=52`, `touchElderPrimary=58`, `touchGapMin=12`, `orbSlotSizeDp=84`.
+- **반경**: `edgeCue=2`, `checkingDot=7`, `coreDot=9`, `emblem=11`, `photo/tile/sealStamp=14`, `surface=16`, `oledPhoto/row=18`, `capsule=999`.
+- **고도 & 0px 보더 원칙**: 카드와 매트는 1px 테두리 박스 대신 **면지 톤 리프트(`borderWidth: 0`)**로 구분한다. 주 CTA 캡슐에만 조각형 부드러운 그림자(`espressoCapsule` / `waxCapsule` / `oledCapsule`)를 허용한다.
+
+### 4.3 5종 컴포넌트 상태 규격 (`GHDS_COMPONENT_STATES`)
+
+| 상태 | 불투명도 | 스케일 | 인터랙션 | 표면 토큰 | 글자 토큰 | 접근성 상태 |
+| --- | :---: | :---: | :---: | --- | --- | --- |
+| `default` | `1.00` | `1.00` | 활성 | `surfaceElevated` | `textPrimary` | `busy: false, disabled: false` |
+| `pressed` | `0.88` | `0.99` | 활성 | `surfacePressed` | `textPrimary` | 촉각 눌림 톤 전환 (1px 보더 추가 금지) |
+| `disabled` | `0.72` | `1.00` | 차단 | `surfaceDisabled` | `textDisabled` | `disabled: true` (명암비 AAA `>= 7.23:1` 유지) |
+| `loading` | `0.92` | `1.00` | 차단 | `surfaceRecording` | `textAccent` | `busy: true, disabled: true` + 호박빛 호흡 링 |
+| `error` | `1.00` | `1.00` | 활성 | `surfaceError` | `textError` | `accessibilityLiveRegion="polite"` 부드러운 재시도 안내 |
+
+---
+
+## 5. Motion & Staging Grammar (연출·물리·이징 정본)
+
+모든 모션은 `GHDS_SPRINGS`, `GHDS_DURATIONS`, `GHDS_EASINGS`, `resolveGhdsMotion(kind, { reduceMotion })`를 경유하며 **`useNativeDriver: true` + `opacity`/`transform` 전용(0-CLS)**으로 실행된다.
+
+### 5.1 보이스 리플 (Amber Breath Ripple — `voiceBreath`)
+- **호흡 주기**: 녹음 `2200ms`, 재생 `2600ms`, 대기 `2800ms` (모두 `>= 2200ms`, `<= 0.455Hz`, `maxFlashHz = 0`).
+- **3단계 아크**: `Anticipation (18%)` → `Breath Peak (44%, breathSine)` → `Settle (38%, breathSine)`.
+- **0ms 위상 표류 규칙**: 링 간 초기 스태거(`320ms × index`)는 반드시 `Animated.loop` **외부** `setTimeout`으로 분리하고, 언마운트 시 스태거 타이머와 루프를 즉시 정리한다.
+- **컨테이너 안전 클램프**: 동심원 `[42dp, 58dp, 74dp]` × 최대 진폭 `<= 1.08` → 최대 팽창 직경 **`<= 79.92dp <= 84dp (orbSlotSizeDp)`** 완전 수용.
+
+### 5.2 책장 넘김 (Hanji Page-Turn Unfold — `pageTurn`)
+- **3단계 아크**:
+  1. **Anticipation (`60ms`, `gentleOut`)**: 미세한 종이 들림(`±12dp → ±13dp`), 책등 음영 심화(`0.45 → 0.82`).
+  2. **Unfold (`200ms` open / `220ms` next·prev, `cubic-bezier(0.22, 1, 0.36, 1)`)**: 최고 속도 한지 본편 전개(`±13dp → ±1dp`, `scale → 0.999`).
+  3. **Settle (`80ms` open / `100ms` next·prev, `gentleOut`)**: 여유로운 종이 안착(`translateX = 0`, `scale = 1`, `opacity = 1`, 책등 음영 `0`).
+- **속도 비례 불변식**: `Unfold(Glide) 속도 > Anticipation 속도` 및 `Unfold 속도 > Settle 속도`.
+- **스프링 기준 (`GHDS_SPRINGS.pageTurn`)**: `stiffness: 165, damping: 24, mass: 1.0, useNativeDriver: true`.
+
+### 5.3 밀랍·매화 인장 스탬프 (Heirloom Seal Stamp — `waxSealStamp`)
+- **스프링·이징 규격 (`GHDS_SPRINGS.waxSealStamp`)**: `stiffness: 210, damping: 22, mass: 1.05, useNativeDriver: true`.
+- **3단계 아크**: `Anticipation (120ms)` → `Stamp Impact (280ms, sealLanding, scale 1.06 → 1.0)` → `Settle (420ms)` → `Auto-Settle (3600ms)`.
+- **절제된 면지 종이꽃**: 최대 **`6조각`** (`maxPetalCount = 6`), 솔잎(`#56614E`)·닥나무 한지(`#78634B`)·호박빛(`#8C4718`) 3색만 사용, 알파 합성 명암비 전 조각 **SC 1.4.11 `>= 3.0:1`**.
+
+### 5.4 첫 10초 시니어 편안한 도착 (`calmArrival`)
+- **스프링 기준 (`GHDS_SPRINGS.calmArrival`)**: `stiffness: 140, damping: 24, mass: 1.05, useNativeDriver: true`.
+- **3단계 안착**: `60ms` 들림 → `220ms` 한지 전개 → `100ms` 정갈한 안착 (`380ms` 총합), `transitionKey`당 1회만 실행.
+
+### 5.5 `reduceMotion` 안전 폴백 규격
+- OS 판정 전(`useResolvedReduceMotion() === null`): **Frame-0 애니메이션 호출 0회**, 정적 레이아웃 즉시 표시.
+- `reduceMotion = true`:
+  - `voiceBreath`: 팽창·루프 0회, 정적 온기 링(`staticOpacity` 알파 합성 `>= 3.0:1`) 유지.
+  - `pageTurn` / `waxSealStamp` / `calmArrival`: 이동(`translateX/Y = 0`)·크기 변형(`scale = 1`)·종이꽃(`0조각`) 차단, 투명도 크로스페이드 **`160ms`** (상한 `<= 220ms`, `useNativeDriver: true`).
+
+---
+
+## 6. 영구 안티패턴 (위반 시 자동 드리프트 린트 차단)
+
+1. **작은 글씨 회귀**: 시니어 컴포넌트·시니어 스타일 내 `fontSize < 18` 금지.
+2. **구독·압박 카피 및 금지어**: `"구독"`, `"매월"`, `"양장본"`, `"프리뷰"`, `"!"` 및 레포 38종 금지어(의료·감시·죄책감·유아화) 전면 금지.
+3. **3Hz+ 점멸 및 어지러운 3D 회전**: `periodMs < 2200`, `rotateX/rotateY` 3D 플립, 0.5Hz 이상 깜빡임 금지.
+4. **1px Box-in-Box 네모 폼박스**: `borderWidth: 1` 중첩 카드/와이어프레임 금지(면지 톤 리프트 사용).
+5. **`ParentStack` 상업 침투**: 부모 화면 경로에 결제·단권 소책자 상점·자녀 스택 모듈 단 1줄도 유입 금지.
+6. **불법 React Native 보더 혼합**: 동일 스타일 객체 내 `borderWidth` + 단면 보더(`borderTopWidth` / `borderBottomWidth` / `borderLeftWidth` / `borderRightWidth`) + `borderRadius` 혼합 금지 (Android 렌더링 크래시·아티팩트 원천 차단).
+7. **Raw Hex/RGBA 및 Magic Duration 드리프트**: GHDS 적용 컴포넌트 내 `ghdsTokens.ts` 외부 원시 색상 리터럴, `ghdsMotion.ts` 외부 매직 ms·베지어 리터럴 금지.

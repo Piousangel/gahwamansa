@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef} from 'react';
 import {Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle} from 'react-native';
+import {GHDS_RADIUS, GHDS_SPACING, resolveGhdsEasing} from '../../design-system';
 import {
   computeHanjiSpreadTransition,
   type HanjiTransitionDirection,
@@ -18,8 +19,8 @@ export interface HanjiSpreadTransitionViewProps {
 }
 
 /**
- * 한지 책장 펼침·페이지 전개 이징 컨테이너 (순수 비-상업 공용 UI).
- * - Anticipation(60ms 미세 들림) -> Glide(220ms cubic-bezier 0.22,1,0.36,1 본편 전개) -> Settle(100ms 안착).
+ * 한지 책장 펼침·페이지 전개 이징 컨테이너 (GHDS v1.0 SSOT 적용, 순수 비-상업 공용 UI).
+ * - Anticipation(60ms 미세 들림) -> Unfold(220ms cubic-bezier 0.22,1,0.36,1 본편 전개) -> Settle(100ms 안착).
  * - transform과 opacity만 사용하여 360dp 및 2.0x 큰글씨에서도 레이아웃 점프 0을 보장한다.
  * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류하고, 켜짐 시 160ms 크로스페이드로 전환한다.
  */
@@ -64,6 +65,8 @@ export function HanjiSpreadTransitionView({
       return stopActive;
     }
 
+    const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
+
     if (spec.reduceMotion) {
       translateX.setValue(0);
       scale.setValue(1);
@@ -72,7 +75,7 @@ export function HanjiSpreadTransitionView({
       const fade = Animated.timing(opacity, {
         toValue: spec.arc.glide.toOpacity,
         duration: spec.totalDurationMs,
-        easing: Easing.out(Easing.quad),
+        easing: gentleOut,
         useNativeDriver: true,
       });
       activeAnimRef.current = fade;
@@ -80,8 +83,7 @@ export function HanjiSpreadTransitionView({
       return stopActive;
     }
 
-    const [x1, y1, x2, y2] = spec.arc.glide.bezier;
-    const hanjiCurve = Easing.bezier(x1, y1, x2, y2);
+    const hanjiCurve = resolveGhdsEasing(Easing, 'hanjiUnfold');
 
     opacity.setValue(spec.arc.startOpacity);
     translateX.setValue(spec.arc.startTranslateX);
@@ -89,34 +91,34 @@ export function HanjiSpreadTransitionView({
     spineOpacity.setValue(0.45);
 
     const sequence = Animated.sequence([
-      // Phase 1: Anticipation (60ms 미세 종이 들림 · 책등 음영 심화)
+      // Phase 1: Anticipation (미세 종이 들림 · 책등 음영 심화)
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: spec.arc.anticipation.liftOpacity,
           duration: spec.arc.anticipation.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(translateX, {
           toValue: spec.arc.anticipation.toTranslateX,
           duration: spec.arc.anticipation.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(scale, {
           toValue: spec.arc.anticipation.scale,
           duration: spec.arc.anticipation.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(spineOpacity, {
           toValue: spec.spinePeakOpacity,
           duration: spec.arc.anticipation.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
       ]),
-      // Phase 2: Glide (200~220ms 본편 한지 전개 · 최고 속도 구간)
+      // Phase 2: Unfold (본편 한지 전개 · 최고 속도 구간)
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: spec.arc.glide.toOpacity,
@@ -143,30 +145,30 @@ export function HanjiSpreadTransitionView({
           useNativeDriver: true,
         }),
       ]),
-      // Phase 3: Settle (80~100ms 정갈한 안착)
+      // Phase 3: Settle (여유로운 정갈한 안착)
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: spec.arc.settle.finalOpacity,
           duration: spec.arc.settle.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(translateX, {
           toValue: spec.arc.settle.finalTranslateX,
           duration: spec.arc.settle.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(scale, {
           toValue: spec.arc.settle.finalScale,
           duration: spec.arc.settle.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(spineOpacity, {
           toValue: 0,
           duration: spec.arc.settle.durationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
       ]),
@@ -212,10 +214,10 @@ const styles = StyleSheet.create({
   },
   hanjiEdgeCue: {
     position: 'absolute',
-    top: 8,
-    bottom: 8,
+    top: GHDS_SPACING.edgeCueInsetDp,
+    bottom: GHDS_SPACING.edgeCueInsetDp,
     left: 0,
-    width: 4,
-    borderRadius: 2,
+    width: GHDS_SPACING.edgeCueWidthDp,
+    borderRadius: GHDS_RADIUS.edgeCue,
   },
 });

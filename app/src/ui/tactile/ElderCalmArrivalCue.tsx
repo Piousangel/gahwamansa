@@ -10,11 +10,18 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {
+  GHDS_COLORS,
+  GHDS_ELEVATION,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+  GHDS_TYPOGRAPHY,
+  resolveGhdsEasing,
+} from '../../design-system';
+import {
   TACTILE_PALETTE,
   computeElderCalmArrivalSpec,
   type ElderCalmArrivalStage,
 } from '../../shared/tactileStaging';
-import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
 import {useResolvedReduceMotion} from '../motion';
 import {AmberBreathRing} from './AmberBreathRing';
@@ -28,7 +35,7 @@ export interface ElderCalmArrivalFrameProps {
 }
 
 /**
- * 첫 10초 시니어 화면용 0-CLS 한지 안착 래퍼 (순수 비-상업 공용 UI).
+ * 첫 10초 시니어 화면용 0-CLS 한지 안착 래퍼 (GHDS v1.0 SSOT 적용, 순수 비-상업 공용 UI).
  * - transform(translateY/scale)과 opacity만 GPU 합성(useNativeDriver: true)하여 레이아웃 점프 0을 보장한다.
  * - OS 동작 줄이기(reduceMotion) 판정 완료 전(null) Frame-0 애니메이션 호출 0회를 보장하고,
  *   판정 완료 시 transitionKey당 단일 안착 모션만 실행한다.
@@ -77,6 +84,8 @@ export function ElderCalmArrivalFrame({
     }
     playedKeyRef.current = transitionKey;
 
+    const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
+
     if (spec.reduceMotion) {
       translateY.setValue(0);
       scale.setValue(1);
@@ -84,7 +93,7 @@ export function ElderCalmArrivalFrame({
       const fade = Animated.timing(opacity, {
         toValue: 1,
         duration: spec.settleArc.glideMs,
-        easing: Easing.out(Easing.quad),
+        easing: gentleOut,
         useNativeDriver: true,
       });
       activeAnimRef.current = fade;
@@ -92,7 +101,7 @@ export function ElderCalmArrivalFrame({
       return stopActive;
     }
 
-    const hanjiCurve = Easing.bezier(0.22, 1, 0.36, 1);
+    const hanjiCurve = resolveGhdsEasing(Easing, 'hanjiUnfold');
     opacity.setValue(0.8);
     translateY.setValue(8);
     scale.setValue(0.99);
@@ -102,19 +111,19 @@ export function ElderCalmArrivalFrame({
         Animated.timing(opacity, {
           toValue: 0.9,
           duration: spec.settleArc.anticipationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: 9,
           duration: spec.settleArc.anticipationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(scale, {
           toValue: 0.994,
           duration: spec.settleArc.anticipationMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
       ]),
@@ -142,19 +151,19 @@ export function ElderCalmArrivalFrame({
         Animated.timing(opacity, {
           toValue: 1,
           duration: spec.settleArc.settleMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: 0,
           duration: spec.settleArc.settleMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
         Animated.timing(scale, {
           toValue: 1,
           duration: spec.settleArc.settleMs,
-          easing: Easing.out(Easing.quad),
+          easing: gentleOut,
           useNativeDriver: true,
         }),
       ]),
@@ -186,7 +195,7 @@ export interface ElderCalmArrivalCueProps {
 }
 
 /**
- * 첫 10초 시니어 연결·도착 호박빛 호흡 및 단계 안착 카드 (순수 비-상업 공용 UI).
+ * 첫 10초 시니어 연결·도착 호박빛 호흡 및 단계 안착 카드 (GHDS v1.0 SSOT 적용, 순수 비-상업 공용 UI).
  * - 외부 컨테이너는 accessible={false}로 유지해 내부 안내와 확인 Pressable 버튼이
  *   TalkBack·VoiceOver·스위치 접근성 트리에서 각각 독립적으로 포커스·활성화되도록 보장한다.
  * - 하위 AmberBreathRing 및 ElderCalmArrivalFrame에 원본 reduceMotionOverride를 패스스루해
@@ -276,9 +285,9 @@ export function CheckingAmberDot({testID = 'connect-checking-amber-dot'}: {reado
 
 const styles = StyleSheet.create({
   checkingAmberDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: GHDS_SPACING.checkingDotSizeDp,
+    height: GHDS_SPACING.checkingDotSizeDp,
+    borderRadius: GHDS_RADIUS.checkingDot,
     backgroundColor: TACTILE_PALETTE.amberCore,
   },
   frameOuter: {
@@ -290,40 +299,40 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   card: {
-    borderRadius: hybridRadii.surface,
-    borderWidth: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 12,
+    borderRadius: GHDS_RADIUS.surface,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.touchGapMin,
   },
   cardCompact: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 12,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.touchGapMin,
   },
   guidance: {
-    fontSize: 20,
-    lineHeight: 29,
-    letterSpacing: -0.2,
+    fontSize: GHDS_TYPOGRAPHY.roles.elderBody.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.elderBody.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.elderBody.letterSpacing,
     ...hybridFontStyle('sansRegular'),
   },
   ackButton: {
-    minHeight: 52,
-    borderRadius: 999,
-    borderWidth: 0,
-    backgroundColor: hybridColors.warmCream,
+    minHeight: GHDS_SPACING.touchElderSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: GHDS_SPACING.s5,
+    paddingVertical: GHDS_SPACING.s3,
   },
   ackButtonPressed: {
-    backgroundColor: hybridColors.cottonHanji,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   ackLabel: {
-    fontSize: 20,
-    lineHeight: 26,
-    color: hybridColors.espresso,
+    fontSize: GHDS_TYPOGRAPHY.roles.elderButton.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.elderButton.lineHeight,
+    color: GHDS_COLORS.hanji.textPrimary,
     ...hybridFontStyle('sansSemiBold'),
   },
 });
