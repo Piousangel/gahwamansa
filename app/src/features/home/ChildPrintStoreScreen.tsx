@@ -31,6 +31,7 @@ import {
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
 import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
 import {
@@ -96,6 +97,7 @@ export function ChildPrintStoreScreen({
   onOpenPgPolicy,
 }: ChildPrintStoreProps) {
   const {height: winH} = useWindowDimensions();
+  const insets = useSafeInsetsOptional();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
@@ -163,6 +165,8 @@ export function ChildPrintStoreScreen({
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
   const viewportH = winH > 0 ? winH : DEFAULT_VIEWPORT_H;
   const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
+  const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
+  const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
   const activeIssueMasthead = useMemo(() => {
     if (!initialCalendarSelection) {
       return '2026년 12월호 · 제1권';
@@ -193,7 +197,7 @@ export function ChildPrintStoreScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
         {/* 첫 화면(390x844): Gate 0 Option B3 킨포크 월간 종이 소식지 1:1 */}
-        <View style={[styles.firstFold, {minHeight: firstFoldMinH}]}>
+        <View style={[styles.firstFold, {minHeight: firstFoldMinH, paddingTop: safeTopPad}]}>
           <View>
             <View style={styles.topRow}>
               <HybridCapsule
@@ -289,7 +293,7 @@ export function ChildPrintStoreScreen({
         </View>
 
         {/* 아래 스크롤 영역: 4대 기념일 특별 한지 표지 + 15쪽 일요일 구술 챕터 미리보기 + 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
-        <View style={styles.belowFold}>
+        <View style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
           <MilestoneCoverShowcase
             familyName={magazineDoc.familyName}
             onOpenMilestoneBooklet={handleOpenMilestoneBooklet}

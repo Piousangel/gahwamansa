@@ -82,8 +82,10 @@ test('DS 위반 수가 기준선과 같다(늘면 ui/ds 로, 줄면 숫자를 �
 // D-14(전문가 리뷰 r2, 2026-11-20): 단일화 완료 판정. 위 lint 기준선은 ui/ 안과 v3 토큰 참조를 세지 않아 '이행 끝'을 판정하지 못한다.
 // src/ 전체(ui/ 포함)에서 v3 토큰(ui/tokens)과 옛 컴포넌트 5종을 import·re-export 하는 문장 수를 센다. **완료 = 모두 0.**
 // 늘면 실패(새 코드는 ui/ds·tokensV4), 줄면 실패(숫자를 내린다). ui/ds/Screen 이 ui/Screen 을 감싸는 것도 센다(완료 전에 풀어야 할 의존).
+// Wave 1B AppRoot GHDS 이관(2027-01-01): text20Size −1·fontScale −1·v3Color −1, D-14 v3Tokens −1·Text20 −1
+// Wave 2B-1 RoleSelect GHDS 이관(2027-01-01): D-14 v3Tokens −1 (34 -> 33)
 const LEGACY_BASELINE: Record<string, number> = {
-  v3Tokens: 34,
+  v3Tokens: 33,
   Screen: 8,
   BigButton: 7,
   ChoiceGrid: 0,

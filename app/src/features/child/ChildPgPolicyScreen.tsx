@@ -8,6 +8,7 @@ import {
   PG_POLICY_TABS,
   type PgPolicyTabId,
 } from '../../shared/pgPolicyContent';
+import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
 import {GhdsText} from '../../ui/ghds/GhdsText';
 import {
@@ -17,6 +18,7 @@ import {
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
 import {StageAScreen} from '../../ui/stageA/Primitives';
+import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
 
 export interface ChildPgPolicyScreenProps {
   readonly initialTab?: PgPolicyTabId;
@@ -34,15 +36,29 @@ export function ChildPgPolicyScreen({initialTab}: ChildPgPolicyScreenProps) {
   const [activeTabId, setActiveTabId] = useState<PgPolicyTabId>(
     initialTab ?? routeTab ?? 'refund',
   );
+  const [transitionDirection, setTransitionDirection] = useState<HanjiTransitionDirection>('open');
 
   useEffect(() => {
     const next = initialTab ?? routeTab;
     if (next) {
+      setTransitionDirection('open');
       setActiveTabId(next);
     }
   }, [initialTab, routeTab]);
 
   const activeTab = getPgPolicyTab(activeTabId);
+  const activeTabIndex = Math.max(
+    0,
+    PG_POLICY_TABS.findIndex(tab => tab.id === activeTab.id),
+  );
+
+  const handleSelectTab = (nextId: PgPolicyTabId) => {
+    const nextIdx = PG_POLICY_TABS.findIndex(tab => tab.id === nextId);
+    setTransitionDirection(
+      nextIdx > activeTabIndex ? 'next' : nextIdx < activeTabIndex ? 'prev' : 'open',
+    );
+    setActiveTabId(nextId);
+  };
 
   const header = (
     <View style={styles.headerWrap}>
@@ -70,77 +86,85 @@ export function ChildPgPolicyScreen({initialTab}: ChildPgPolicyScreenProps) {
               variant={selected ? 'pillActive' : 'hanjiPill'}
               selected={selected}
               label={tab.label}
-              onPress={() => setActiveTabId(tab.id)}
+              onPress={() => handleSelectTab(tab.id)}
               style={styles.tabBtn}
             />
           );
         })}
       </View>
 
-      <HybridToneSurface
-        testID={`pg-policy-panel-${activeTab.id}`}
-        padding={GHDS_SPACING.s45}
-        gap={GHDS_SPACING.s3}>
-        <HybridText variant="eyebrow">{activeTab.eyebrow}</HybridText>
-        <HybridText
-          testID="pg-policy-active-title"
-          variant="sectionHeading"
-          accessibilityRole="header">
-          {activeTab.title}
-        </HybridText>
-        <GhdsText role="childSubtitle" tone="primary">
-          {activeTab.lead}
-        </GhdsText>
-      </HybridToneSurface>
-
-      {activeTab.sections.map(section => (
+      <HanjiSpreadTransitionView
+        testID="pg-policy-hanji-transition"
+        transitionKey={activeTab.id}
+        direction={transitionDirection}
+        pageIndex={activeTabIndex}
+        totalPages={PG_POLICY_TABS.length}
+        style={styles.panelStack}>
         <HybridToneSurface
-          key={section.id}
-          testID={`pg-policy-section-${section.id}`}
+          testID={`pg-policy-panel-${activeTab.id}`}
           padding={GHDS_SPACING.s45}
           gap={GHDS_SPACING.s3}>
-          <HybridText variant="cardTitle" accessibilityRole="header">
-            {section.heading}
+          <HybridText variant="eyebrow">{activeTab.eyebrow}</HybridText>
+          <HybridText
+            testID="pg-policy-active-title"
+            variant="sectionHeading"
+            accessibilityRole="header">
+            {activeTab.title}
           </HybridText>
+          <GhdsText role="childSubtitle" tone="primary">
+            {activeTab.lead}
+          </GhdsText>
+        </HybridToneSurface>
 
-          {section.summary ? (
-            <GhdsText role="childBody" tone="secondary">
-              {section.summary}
-            </GhdsText>
-          ) : null}
+        {activeTab.sections.map(section => (
+          <HybridToneSurface
+            key={section.id}
+            testID={`pg-policy-section-${section.id}`}
+            padding={GHDS_SPACING.s45}
+            gap={GHDS_SPACING.s3}>
+            <HybridText variant="cardTitle" accessibilityRole="header">
+              {section.heading}
+            </HybridText>
 
-          {section.bullets && section.bullets.length > 0 ? (
-            <View style={styles.bulletList}>
-              {section.bullets.map(bullet => (
-                <View key={bullet} style={styles.bulletRow}>
-                  <View style={styles.bulletDot} accessible={false} />
-                  <GhdsText role="childBody" tone="primary" style={styles.bulletText}>
-                    {bullet}
-                  </GhdsText>
-                </View>
-              ))}
-            </View>
-          ) : null}
+            {section.summary ? (
+              <GhdsText role="childBody" tone="secondary">
+                {section.summary}
+              </GhdsText>
+            ) : null}
 
-          {section.rows && section.rows.length > 0 ? (
-            <View style={styles.infoList}>
-              {section.rows.map((row, idx) => (
-                <View key={row.label} style={styles.infoBlock}>
-                  {idx > 0 ? <HybridHairline /> : null}
-                  <View style={styles.infoRow}>
-                    <GhdsText role="childMetaLabel" tone="accent">
-                      {row.label}
-                    </GhdsText>
-                    <GhdsText role="childBody" tone="primary">
-                      {row.value}
+            {section.bullets && section.bullets.length > 0 ? (
+              <View style={styles.bulletList}>
+                {section.bullets.map(bullet => (
+                  <View key={bullet} style={styles.bulletRow}>
+                    <View style={styles.bulletDot} accessible={false} />
+                    <GhdsText role="childBody" tone="primary" style={styles.bulletText}>
+                      {bullet}
                     </GhdsText>
                   </View>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </HybridToneSurface>
-      ))}
+                ))}
+              </View>
+            ) : null}
+
+            {section.rows && section.rows.length > 0 ? (
+              <View style={styles.infoList}>
+                {section.rows.map((row, idx) => (
+                  <View key={row.label} style={styles.infoBlock}>
+                    {idx > 0 ? <HybridHairline /> : null}
+                    <View style={styles.infoRow}>
+                      <GhdsText role="childMetaLabel" tone="accent">
+                        {row.label}
+                      </GhdsText>
+                      <GhdsText role="childBody" tone="primary">
+                        {row.value}
+                      </GhdsText>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </HybridToneSurface>
+        ))}
+      </HanjiSpreadTransitionView>
 
       <View style={styles.footerNoteWrap} testID="pg-policy-footer-note">
         <GhdsText role="childCaption" tone="secondary" align="center">
@@ -163,6 +187,9 @@ const styles = StyleSheet.create({
   tabBtn: {
     flexGrow: 1,
     minWidth: 112,
+  },
+  panelStack: {
+    gap: GHDS_SPACING.s4,
   },
   bulletList: {
     gap: GHDS_SPACING.s3,

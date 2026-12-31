@@ -1242,13 +1242,17 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
     expect(doc).not.toContain('`9.76:1`');
   });
 
-  test('[GHDS-15][Wave1B] 신규 인앱 PG 정책 뷰어 · PG 정책 데이터 · 4계절 시드 드리프트 0건 GREEN', () => {
+  test('[GHDS-15][Wave1B+2B-1] 신규 인앱 PG 정책 뷰어 · RoleSelect · WarmHeartEchoBanner · 4계절 시드 드리프트 0건 GREEN', () => {
     const wave1bTargets: readonly {rel: string; opts: LintGhdsOptions}[] = [
       {rel: 'features/child/ChildPgPolicyScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'shared/pgPolicyContent.ts', opts: {disallowLegacyTokens: true}},
       {rel: 'data/fourSeasonFamilySeed.ts', opts: {disallowLegacyTokens: true}},
+      {rel: 'features/link/RoleSelect.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'ui/tactile/WarmHeartEchoBanner.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/frame/ParentLivingFrameScreen.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/frame/StandByDeskFrameView.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/home/ChildPrintStoreScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'ui/stageA/MagazineSpreadModal.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
     ];
     const byFile: Record<string, readonly GhdsDriftViolation[]> = {};
     for (const target of wave1bTargets) {

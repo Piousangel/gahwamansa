@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     ...hybridFontStyle('sansSemiBold'),
   },
-  pressed: {opacity: 0.86},
+  pressed: {opacity: 0.9, transform: [{scale: 0.985}]},
   disabled: {opacity: 0.45},
   seniorInput: {
     minHeight: 56,

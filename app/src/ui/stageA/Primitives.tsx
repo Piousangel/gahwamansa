@@ -16,6 +16,7 @@ import {
 import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEditorialIcons';
 import {hybridColors, hybridRadii, hybridShadows} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
+import {useSafeInsetsOptional} from '../safeInsets';
 import {stageAColors, stageARadii, stageASpace} from './stageATokens';
 
 export type StageATextRole =
@@ -546,6 +547,14 @@ export function StageAScreen({
   testID?: string;
   children: React.ReactNode;
 }) {
+  const insets = useSafeInsetsOptional();
+  const topPad = Math.max(14, insets.top + 8);
+  const bottomScrollPad = footer ? 24 : Math.max(28, insets.bottom + 24);
+  const footerBottomPad = insets.bottom > 0 ? insets.bottom : 0;
+  const scrollTopPad = header ? 6 : topPad;
+  const staticTopPad = header ? 0 : topPad;
+  const staticBottomPad = footer ? 0 : insets.bottom;
+
   return (
     <View
       testID={testID}
@@ -553,20 +562,45 @@ export function StageAScreen({
         styles.screenRoot,
         {backgroundColor: dark ? hybridColors.oledBlack : hybridColors.cottonHanji},
       ]}>
-      {header ? <View style={[styles.screenHeader, {paddingHorizontal: contentPadding}]}>{header}</View> : null}
+      {header ? (
+        <View style={[styles.screenHeader, {paddingTop: topPad, paddingHorizontal: contentPadding}]}>
+          {header}
+        </View>
+      ) : null}
       {scrollEnabled ? (
         <ScrollView
           style={styles.screenScroll}
-          contentContainerStyle={[styles.screenContent, {paddingHorizontal: contentPadding, gap}]}
+          contentContainerStyle={[
+            styles.screenContent,
+            {
+              paddingTop: scrollTopPad,
+              paddingBottom: bottomScrollPad,
+              paddingHorizontal: contentPadding,
+              gap,
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.screenStaticBody, {paddingHorizontal: contentPadding, gap}]}>
+        <View
+          style={[
+            styles.screenStaticBody,
+            {
+              paddingTop: staticTopPad,
+              paddingBottom: staticBottomPad,
+              paddingHorizontal: contentPadding,
+              gap,
+            },
+          ]}>
           {children}
         </View>
       )}
-      {footer ? <View style={styles.screenFooter}>{footer}</View> : null}
+      {footer ? (
+        <View style={[styles.screenFooter, {paddingBottom: footerBottomPad}]}>{footer}</View>
+      ) : null}
     </View>
   );
 }

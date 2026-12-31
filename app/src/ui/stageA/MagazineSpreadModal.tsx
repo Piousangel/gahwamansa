@@ -15,6 +15,7 @@ import {
 } from '../../shared/magazineLayoutCore';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {GhdsText} from '../ghds/GhdsText';
+import {useSafeInsetsOptional} from '../safeInsets';
 import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
 import {
   StageAButton,
@@ -469,6 +470,7 @@ export function MagazineSpreadModal({
 }: MagazineSpreadModalProps) {
   const doc = useMemo(() => document ?? createDefaultMonthlyMagazine(), [document]);
   const spreads = useMemo(() => groupMagazineSpreads(doc), [doc]);
+  const insets = useSafeInsetsOptional();
   const [spreadIdx, setSpreadIdx] = useState(
     Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)),
   );
@@ -486,10 +488,14 @@ export function MagazineSpreadModal({
   }
 
   const current = spreads[spreadIdx] ?? spreads[0];
+  const scrimSafeStyle = {
+    paddingTop: Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s2),
+    paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom + GHDS_SPACING.s2),
+  };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.scrim} testID="magazine-spread-modal">
+      <View style={[styles.scrim, scrimSafeStyle]} testID="magazine-spread-modal">
         <View style={styles.modalCard}>
           <View style={styles.modalTop}>
             <View style={styles.flexOne}>
@@ -587,12 +593,13 @@ const styles = StyleSheet.create({
   modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s2},
   pagerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: GHDS_SPACING.s2,
+    gap: GHDS_SPACING.touchGapMin,
     paddingTop: GHDS_SPACING.s1,
   },
-  pagerBtn: {flex: 1, paddingHorizontal: 10},
+  pagerBtn: {flex: 1, minWidth: 112, paddingHorizontal: 10},
   spreadCanvas: {
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     borderRadius: GHDS_RADIUS.surface,
@@ -742,11 +749,12 @@ const styles = StyleSheet.create({
   photoSlot: {gap: GHDS_SPACING.s3},
   captionAndQr: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s35,
   },
-  captionCol: {flex: 1, gap: 6},
+  captionCol: {flex: 1, minWidth: 160, gap: 6},
   qrCol: {alignItems: 'center', justifyContent: 'center'},
   quietSlot: {
     paddingVertical: GHDS_SPACING.s8,
@@ -764,6 +772,7 @@ const styles = StyleSheet.create({
   },
   sundayQrRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s35,

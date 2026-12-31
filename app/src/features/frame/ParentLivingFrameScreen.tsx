@@ -25,13 +25,16 @@ import {
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
+  HybridHairline,
   HybridPhotoMat,
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {StageAWaveform} from '../../ui/stageA/Primitives';
 import {AmberBreathRing} from '../../ui/tactile/AmberBreathRing';
 import {ElderCalmArrivalCue, ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
+import {WarmHeartEchoBanner} from '../../ui/tactile/WarmHeartEchoBanner';
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -84,12 +87,14 @@ export function ParentLivingFrameScreen({
   onResetRole,
 }: ParentLivingFrameProps) {
   const {height: winH} = useWindowDimensions();
+  const insets = useSafeInsetsOptional();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [arrivalDismissed, setArrivalDismissed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [slowClarity, setSlowClarity] = useState(false);
   const [heartSent, setHeartSent] = useState(false);
+  const [heartSeq, setHeartSeq] = useState(0);
   const playerRef = useRef<VoicePlayer | null>(null);
   const clarityRef = useRef<AudioClarityController | null>(null);
 
@@ -167,8 +172,20 @@ export function ParentLivingFrameScreen({
     }
   };
 
+  const handleToggleHeart = () => {
+    setHeartSent(prev => {
+      const next = !prev;
+      if (next) {
+        setHeartSeq(seq => seq + 1);
+      }
+      return next;
+    });
+  };
+
   const viewportH = winH > 0 ? winH : 844;
   const heroHeight = Math.max(360, Math.round(viewportH * 0.54));
+  const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
+  const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
 
   return (
     <ScrollView
@@ -176,7 +193,7 @@ export function ParentLivingFrameScreen({
       style={styles.root}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
-      <View style={[styles.firstFold, {minHeight: viewportH}]}>
+      <View style={[styles.firstFold, {minHeight: viewportH, paddingTop: safeTopPad}]}>
         {/* 상단 무테두리 폴리오 */}
         <View style={styles.folioBar}>
           <HybridText variant="b2Folio" accessibilityRole="header">
@@ -249,6 +266,15 @@ export function ParentLivingFrameScreen({
             </HybridToneSurface>
           ) : null}
 
+          {heartSent ? (
+            <WarmHeartEchoBanner
+              testID="living-frame-heart-echo"
+              visible
+              senderLine={`${entry.senderRoleLabel} ${entry.senderName}`}
+              triggerKey={heartSeq}
+            />
+          ) : null}
+
           <View style={styles.actionsBlock}>
             <HybridCapsule
               testID="living-frame-listen-btn"
@@ -281,7 +307,7 @@ export function ParentLivingFrameScreen({
                 iconSize={23}
                 selected={heartSent}
                 label={heartSent ? '마음 전함' : '마음 전하기'}
-                onPress={() => setHeartSent(v => !v)}
+                onPress={handleToggleHeart}
                 style={styles.gestureFlex}
               />
               <HybridCapsule
@@ -327,7 +353,7 @@ export function ParentLivingFrameScreen({
       </View>
 
       {/* 첫 화면 아래 무테두리 톤 리프트 확장 영역 */}
-      <View style={styles.belowFold}>
+      <View style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
         {!playing && !arrivalDismissed ? (
           <ElderCalmArrivalCue
             testID="living-frame-calm-arrival"
@@ -365,38 +391,42 @@ export function ParentLivingFrameScreen({
         </HybridToneSurface>
 
         {onSwitchToChild || onResetRole ? (
-          <HybridToneSurface
-            testID="living-frame-role-switch-card"
-            tone="pressed"
-            padding={GHDS_SPACING.s45}
-            gap={GHDS_SPACING.touchGapMin}>
-            <HybridText variant="sectionHeading">가족 역할 바꾸기</HybridText>
-            <HybridText variant="b2Body">
-              자녀 화면이나 처음 화면으로 편하게 이동할 수 있어요
-            </HybridText>
-            <View style={styles.roleSwitchRow}>
-              {onSwitchToChild ? (
-                <HybridCapsule
-                  testID="living-frame-switch-child-btn"
-                  variant="espresso"
-                  icon="family"
-                  label="자녀 화면으로 바꾸기"
-                  onPress={onSwitchToChild}
-                  style={styles.roleSwitchBtn}
-                />
-              ) : null}
-              {onResetRole ? (
-                <HybridCapsule
-                  testID="living-frame-reset-role-btn"
-                  variant="hanjiPill"
-                  icon="back"
-                  label="처음 화면으로"
-                  onPress={onResetRole}
-                  style={styles.roleSwitchBtn}
-                />
-              ) : null}
-            </View>
-          </HybridToneSurface>
+          <View style={styles.roleSwitchSection}>
+            <HybridHairline />
+            <HybridToneSurface
+              testID="living-frame-role-switch-card"
+              tone="pressed"
+              padding={GHDS_SPACING.s45}
+              gap={GHDS_SPACING.touchGapMin}>
+              <HybridText variant="eyebrow">다른 가족 화면으로 이동</HybridText>
+              <HybridText variant="sectionHeading">가족 역할 바꾸기</HybridText>
+              <HybridText variant="b2Body">
+                자녀 화면이나 처음 화면으로 편하게 이동할 수 있어요
+              </HybridText>
+              <View style={styles.roleSwitchRow}>
+                {onSwitchToChild ? (
+                  <HybridCapsule
+                    testID="living-frame-switch-child-btn"
+                    variant="espresso"
+                    icon="family"
+                    label="자녀 화면으로 바꾸기"
+                    onPress={onSwitchToChild}
+                    style={styles.roleSwitchBtn}
+                  />
+                ) : null}
+                {onResetRole ? (
+                  <HybridCapsule
+                    testID="living-frame-reset-role-btn"
+                    variant="hanjiPill"
+                    icon="back"
+                    label="처음 화면으로"
+                    onPress={onResetRole}
+                    style={styles.roleSwitchBtn}
+                  />
+                ) : null}
+              </View>
+            </HybridToneSurface>
+          </View>
         ) : null}
       </View>
     </ScrollView>
@@ -459,6 +489,10 @@ const styles = StyleSheet.create({
     gap: GHDS_SPACING.s35,
   },
   sundayBtnGap: {marginTop: GHDS_SPACING.s1},
+  roleSwitchSection: {
+    gap: GHDS_SPACING.s35,
+    marginTop: GHDS_SPACING.s2,
+  },
   roleSwitchRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

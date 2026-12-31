@@ -25,6 +25,8 @@ import {
   HybridPhotoMat,
   HybridText,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 
 export interface StandByDeskFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -56,6 +58,7 @@ export function StandByDeskFrameView({
   onExitStandBy,
 }: StandByDeskFrameProps) {
   const {height: winH} = useWindowDimensions();
+  const insets = useSafeInsetsOptional();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const clampedInit = Math.max(0, Math.min(safeList.length - 1, initialIndex));
   const [index, setIndex] = useState(clampedInit);
@@ -96,6 +99,8 @@ export function StandByDeskFrameView({
   const entry = safeList[safeIndex];
   const {meridiem, digits} = splitMeridiem(liveClock);
   const viewportH = winH > 0 ? winH : 844;
+  const safeTopPad = Math.max(28, insets.top + GHDS_SPACING.s3);
+  const safeBottomPad = Math.max(34, insets.bottom + GHDS_SPACING.s6);
 
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
@@ -147,7 +152,7 @@ export function StandByDeskFrameView({
       style={styles.root}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
-      <View style={[styles.firstFold, {minHeight: viewportH}]}>
+      <View style={[styles.firstFold, {minHeight: viewportH, paddingTop: safeTopPad}]}>
         <View style={styles.topSection}>
           <View style={styles.topBar}>
             <HybridCapsule
@@ -176,20 +181,22 @@ export function StandByDeskFrameView({
               </HybridText>
             </View>
             <HybridText variant="a3Date" style={styles.dateGap}>
-              {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName}`}
+              {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName} · ${safeIndex + 1} / ${safeList.length}`}
             </HybridText>
           </View>
 
-          <HybridPhotoMat
-            testID="standby-photo"
-            source={entry.photo}
-            height={318}
-            radius={GHDS_RADIUS.oledPhoto}
-            objectPosition="center 54%"
-            nightDim
-            accessibilityLabel={entry.photoAlt}
-            style={styles.photoGap}
-          />
+          <ElderCalmArrivalFrame testID="standby-photo-arrival" transitionKey={safeIndex}>
+            <HybridPhotoMat
+              testID="standby-photo"
+              source={entry.photo}
+              height={318}
+              radius={GHDS_RADIUS.oledPhoto}
+              objectPosition="center 54%"
+              nightDim
+              accessibilityLabel={entry.photoAlt}
+              style={styles.photoGap}
+            />
+          </ElderCalmArrivalFrame>
 
           {controlsOpen ? (
             <View testID="standby-hearing-panel" style={styles.subtitleWrap}>
@@ -228,7 +235,7 @@ export function StandByDeskFrameView({
         </View>
       </View>
 
-      <View style={styles.belowFold}>
+      <View style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
         <HybridCapsule
           testID="standby-play-btn"
           variant="oled"
