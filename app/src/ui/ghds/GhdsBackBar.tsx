@@ -1,6 +1,6 @@
-import React, {useCallback, useContext} from 'react';
+import React, {useContext, useEffect} from 'react';
 import {BackHandler, Pressable, StyleSheet, Text} from 'react-native';
-import {NavigationContext, useFocusEffect} from '@react-navigation/native';
+import {NavigationContext} from '@react-navigation/native';
 import {
   GHDS_COLORS,
   GHDS_ELEVATION,
@@ -19,21 +19,48 @@ export interface GhdsBackBarProps {
 
 /**
  * GHDS v1.2 하드웨어 뒤로가기 동기화 훅.
- * - onBack이 주어지면 포커스 중 하드웨어 뒤로가기를 해당 동작으로 연결한다.
+ * - NavigationContext가 있으면 포커스(focus/blur)에 맞춰 BackHandler를 바인딩한다.
+ * - NavigationContainer 외부(단독 모달·단위 검증 등)에서도 예외 없이 BackHandler를 안전하게 연결·해제한다.
  */
 export function useGhdsBackAction(onBack?: () => void) {
-  useFocusEffect(
-    useCallback(() => {
-      if (!onBack) {
-        return undefined;
+  const navigation = useContext(NavigationContext);
+
+  useEffect(() => {
+    if (!onBack) {
+      return undefined;
+    }
+    let sub: ReturnType<typeof BackHandler.addEventListener> | null = null;
+    const attach = () => {
+      if (!sub) {
+        sub = BackHandler.addEventListener('hardwareBackPress', () => {
+          onBack();
+          return true;
+        });
       }
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        onBack();
-        return true;
-      });
-      return () => sub.remove();
-    }, [onBack]),
-  );
+    };
+    const detach = () => {
+      if (sub) {
+        sub.remove();
+        sub = null;
+      }
+    };
+
+    if (!navigation) {
+      attach();
+      return detach;
+    }
+
+    if (typeof navigation.isFocused !== 'function' || navigation.isFocused()) {
+      attach();
+    }
+    const unsubFocus = navigation.addListener?.('focus', attach);
+    const unsubBlur = navigation.addListener?.('blur', detach);
+    return () => {
+      unsubFocus?.();
+      unsubBlur?.();
+      detach();
+    };
+  }, [navigation, onBack]);
 }
 
 /**

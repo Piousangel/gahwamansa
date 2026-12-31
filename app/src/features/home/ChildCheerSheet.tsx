@@ -27,6 +27,7 @@ import {
   GHDS_SPACING,
 } from '../../design-system';
 import {AudienceProvider, Button, Choice, Sheet, Text} from '../../ui/ds';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {FamilyMediaPhoto} from '../../ui/FamilyMediaPhoto';
 import {SegmentTabs, type SegmentTabItem} from '../../ui/SegmentTabs';
 import {useToast} from '../../ui/Toast';
@@ -445,9 +446,9 @@ export function ChildCheerSheet({
 
         {errorText ? (
           <View testID="cheer-media-error" style={styles.errorBox} accessibilityLiveRegion="polite">
-            <Text role="body" tone="danger">
+            <GhdsText role="childBody" tone="error">
               {errorText}
-            </Text>
+            </GhdsText>
           </View>
         ) : null}
 
@@ -526,10 +527,10 @@ export function ChildCheerSheet({
           <View style={styles.pane} testID="cheer-tab-panel-voice">
             {voiceScriptPrompt ? (
               <View style={styles.scriptBox} testID="cheer-voice-script">
-                <Text role="sub" tone="done">
+                <GhdsText role="childCaption" tone="accent">
                   {c.home.voice_script_label}
-                </Text>
-                <Text role="body">{`“${voiceScriptPrompt}”`}</Text>
+                </GhdsText>
+                <GhdsText role="childBody" tone="primary">{`“${voiceScriptPrompt}”`}</GhdsText>
               </View>
             ) : null}
             <Text role="sub" tone="muted">
@@ -546,9 +547,9 @@ export function ChildCheerSheet({
             ) : null}
             {recording ? (
               <View style={styles.recordingBox} testID="cheer-voice-recording">
-                <Text role="numeral" testID="cheer-voice-timer">
+                <GhdsText role="elderTitle" tone="primary" testID="cheer-voice-timer">
                   {`${formatVoiceTime(elapsedMs)} / ${formatVoiceTime(MAX_VOICE_DURATION_MS)}`}
-                </Text>
+                </GhdsText>
                 <Button
                   kind="primary"
                   size="dock"

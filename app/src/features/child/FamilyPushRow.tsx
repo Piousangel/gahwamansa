@@ -1,8 +1,9 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AppState, StyleSheet, Switch, View} from 'react-native';
 import {GHDS_SPACING} from '../../design-system';
-import {SWITCH_COLORS, Text} from '../../ui/ds';
+import {SWITCH_COLORS} from '../../ui/ds';
 import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {useToast} from '../../ui/Toast';
 import {copy} from '../../copy/copy';
 import {channelEnabled, openNotifySettings} from '../../push/notifyNative';
@@ -68,17 +69,20 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
         testID="child-notify-row"
         accessibilityRole="button"
         accessibilityLabel={`${p.channel.family}, ${p.system_off.open_child}, ${p.system_off.body}`}
+        pressedFeedback="surface"
         onPress={open}
         style={styles.deniedRow}>
         <View style={styles.deniedText}>
-          <Text role="bodyLg">{p.channel.family}</Text>
-          <Text role="sub" tone="muted">
+          <GhdsText role="childTitle" tone="primary">
+            {p.channel.family}
+          </GhdsText>
+          <GhdsText role="childCaption" tone="secondary">
             {p.system_off.body}
-          </Text>
+          </GhdsText>
         </View>
-        <Text role="body" tone="muted">
+        <GhdsText role="childBody" tone="secondary">
           {p.system_off.open_child}
-        </Text>
+        </GhdsText>
       </GhdsPressable>
     );
   }
@@ -119,13 +123,16 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
       // L2(대기열 44): 이름에 무엇을 켜는지까지(보이는 글 두 줄과 같게). 힌트만으로는 힌트를 끈 화면 읽기에서 '가족 연결'만 들렸다
       accessibilityLabel={`${p.channel.family}, ${p.channel.family_desc}`}
       accessibilityState={{checked: enabled, disabled: busy}}
+      pressedFeedback="surface"
       onPress={toggle}
       style={styles.row}>
       <View style={styles.text}>
-        <Text role="bodyLg">{p.channel.family}</Text>
-        <Text role="sub" tone="muted">
+        <GhdsText role="childTitle" tone="primary">
+          {p.channel.family}
+        </GhdsText>
+        <GhdsText role="childCaption" tone="secondary">
           {p.channel.family_desc}
-        </Text>
+        </GhdsText>
       </View>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Switch value={enabled} onValueChange={toggle} disabled={busy} {...SWITCH_COLORS} />

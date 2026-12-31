@@ -67,7 +67,7 @@ GHDS v1.2의 모든 시니어 대면 화면 및 공용 촉각 컴포넌트는 �
 | `accentPrimary` | `#762A18` | `oklch(0.3943 0.1110 34.6)` | 매화 적갈 주 강조·밀랍 낙관 | `8.69:1` (`bgPrimary`), `4.97:1` (@0.78 on `surfaceRecording`) **SC 1.4.11** |
 | `accentSurface` | `#762A18` | `oklch(0.3943 0.1110 34.6)` | 주 강조 캡슐 배경 | `8.69:1` (`bgPrimary`), `textOnAccent` `9.22:1` **AAA** |
 | `accentSecondary` | `#56614E` | `oklch(0.4773 0.0327 132.2)` | 솔잎 보조·종이꽃 | `5.71:1` (`bgPrimary`), `4.40:1` (@0.86 on `surfaceElevated`) **SC 1.4.11** |
-| `accentWarmDot` | `#A8462E` | `oklch(0.5201 0.1349 35.0)` | 비텍스트 밀랍 방점·진행 포인트 | `5.06:1` (`bgPrimary`), `4.51:1` (`bgSecondary`) **SC 1.4.11** |
+| `accentWarmDot` | `#A8462E` | `oklch(0.5201 0.1349 35.0)` | 비텍스트 밀랍 방점·진행 포인트 | `5.13:1` (`bgPrimary`), `4.57:1` (`bgSecondary`) **SC 1.4.11** |
 | `voiceAmberCore` | `#8C4718` | `oklch(0.4761 0.1101 50.6)` | 호박빛 음성 호흡 코어·내부 링 | `3.17:1` (@0.72 on `bgSecondary`), `3.48:1` (@0.74 on `surfaceRecording`) **SC 1.4.11** |
 | `voiceAmberGlow` | `#7A431D` | `oklch(0.4428 0.0915 52.5)` | 호박빛 호흡 외곽 파동 | `3.40:1` (@0.72 on `bgSecondary`) **SC 1.4.11** |
 | `voiceAmberEmphasis` | `#9B5624` | `oklch(0.5253 0.1109 53.2)` | 호박빛 음성 강조(비텍스트) | `4.90:1` (`bgPrimary`), `4.37:1` (`bgSecondary`), `5.20:1` (`surfaceElevated`) **SC 1.4.11** |
@@ -99,7 +99,7 @@ GHDS v1.2의 모든 시니어 대면 화면 및 공용 촉각 컴포넌트는 �
 | `accentPrimary` | `#E89872` | `oklch(0.7516 0.1096 46.0)` | 호박빛 야간 시계·포커스·활성 링 | `9.17:1` (`bgPrimary`), `4.79:1` (@0.72 on `bgSecondary`) **SC 1.4.11** |
 | `accentSurface` | `#26170F` | `oklch(0.2220 0.0286 48.9)` | 야간 단일 캡슐 배경 | 기준면 (`textOnAccent` `10.05:1` **AAA**) |
 | `accentSecondary` | `#9EB093` | `oklch(0.7352 0.0455 133.6)` | 야간 솔잎 장식 | `9.09:1` (`bgPrimary`), `6.34:1` (@0.86 on `bgSecondary`) **SC 1.4.11** |
-| `accentWarmDot` | `#F0A882` | `oklch(0.7921 0.0996 48.7)` | 야간 비텍스트 방점 | `10.80:1` (`bgPrimary`), `9.76:1` (`bgSecondary`) **SC 1.4.11** |
+| `accentWarmDot` | `#F0A882` | `oklch(0.7921 0.0996 48.7)` | 야간 비텍스트 방점 | `10.63:1` (`bgPrimary`), `9.61:1` (`bgSecondary`) **SC 1.4.11** |
 | `voiceAmberCore` | `#E89872` | `oklch(0.7516 0.1096 46.0)` | 야간 음성 호흡 코어 | `4.88:1` (@0.74 on `surfaceRecording`), `4.79:1` (@0.72 on `bgSecondary`) **SC 1.4.11** |
 | `voiceAmberGlow` | `#D4855E` | `oklch(0.6909 0.1112 46.6)` | 야간 호박빛 외곽 링 | `3.95:1` (@0.72 on `bgSecondary`) **SC 1.4.11** |
 | `voiceAmberEmphasis` | `#F5B896` | `oklch(0.8304 0.0846 50.3)` | 야간 음성 강조 하이라이트 | `12.18:1` (`bgPrimary`), `11.01:1` (`bgSecondary`) **SC 1.4.11** |

@@ -92,8 +92,68 @@ function extractBraceBlocks(source: string): readonly string[] {
   return blocks;
 }
 
+function findMagicTimerLiterals(source: string): readonly string[] {
+  const hits: string[] = [];
+  const callRe = /\b(?:setInterval|setTimeout)\s*\(/g;
+  for (const match of source.matchAll(callRe)) {
+    const startIdx = (match.index ?? 0) + match[0].length;
+    let depth = 1;
+    let braceDepth = 0;
+    let bracketDepth = 0;
+    let quote: '"' | "'" | '`' | null = null;
+    let escaped = false;
+    let topLevelCommaIdx = -1;
+    let endIdx = -1;
+
+    for (let i = startIdx; i < source.length; i += 1) {
+      const ch = source[i];
+      if (quote !== null) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        quote = ch;
+        continue;
+      }
+      if (ch === '(') {
+        depth += 1;
+      } else if (ch === ')') {
+        depth -= 1;
+        if (depth === 0) {
+          endIdx = i;
+          break;
+        }
+      } else if (ch === '{') {
+        braceDepth += 1;
+      } else if (ch === '}') {
+        braceDepth = Math.max(0, braceDepth - 1);
+      } else if (ch === '[') {
+        bracketDepth += 1;
+      } else if (ch === ']') {
+        bracketDepth = Math.max(0, bracketDepth - 1);
+      } else if (ch === ',' && depth === 1 && braceDepth === 0 && bracketDepth === 0 && topLevelCommaIdx < 0) {
+        topLevelCommaIdx = i;
+      }
+    }
+
+    if (topLevelCommaIdx >= 0 && endIdx > topLevelCommaIdx) {
+      const delayExpr = source.slice(topLevelCommaIdx + 1, endIdx).split(',')[0].trim();
+      if (/^[1-9][\d_]*(?:\s*[*+\-/]\s*\d[\d_]*)*$/.test(delayExpr)) {
+        hits.push(delayExpr);
+      }
+    }
+  }
+  return hits;
+}
+
 /**
- * GHDS v1.0 5대 디자인·모션 드리프트 자동 린트 엔진.
+ * GHDS v1.2 5대 디자인·모션 드리프트 자동 린트 엔진.
  */
 export function lintGhdsSource(
   rawSource: string,
@@ -180,9 +240,8 @@ export function lintGhdsSource(
     }
 
     if (options.disallowLegacyTokens) {
-      const magicTimerRe = /\b(?:setInterval|setTimeout)\([^;]*?,\s*([1-9][\d_]*)\s*\)/g;
-      for (const m of code.matchAll(magicTimerRe)) {
-        violations.push({rule: 'MAGIC_MOTION', file: fileLabel, detail: `magic-timer-ms:${m[1]}`});
+      for (const literal of findMagicTimerLiterals(code)) {
+        violations.push({rule: 'MAGIC_MOTION', file: fileLabel, detail: `magic-timer-ms:${literal}`});
       }
     }
   }
@@ -1124,6 +1183,62 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
     ]) {
       expect({key, inDoc: doc.includes(key)}).toEqual({key, inDoc: true});
     }
+  });
+
+  test('[GHDS-14][v1.2-R2][M-01][L-01][L-02] 멀티문 타이머 우회 차단 · surfacePressed/@0.88 AAA 전수 · accentWarmDot 정밀 명암비 1:1 정합', () => {
+    // 1) L-01: 세미콜론 포함 멀티라인 콜백 setTimeout/setInterval 매직 숫자 탐지 + 정상 상수 무오탐
+    const timerProbe = `
+      import {GHDS_DURATIONS} from '../../design-system';
+      setTimeout(() => { a(); b(); }, 2500);
+      setInterval(() => { tick(); log(); }, 1_000);
+      setTimeout(() => { retry(); }, 60 * 1000);
+    `;
+    const timerHits = lintGhdsSource(timerProbe, 'probe/multiStmtTimer.tsx', {
+      disallowLegacyTokens: true,
+      requireGhdsSsot: true,
+    });
+    expect(timerHits.filter(v => v.rule === 'MAGIC_MOTION').length).toBe(3);
+
+    const safeTimerProbe = `
+      import {GHDS_DURATIONS} from '../../design-system';
+      setTimeout(() => { a(); b(); }, GHDS_DURATIONS.copyFeedbackMs);
+      const cut = raw.slice(0, 6);
+    `;
+    const safeHits = lintGhdsSource(safeTimerProbe, 'probe/safeTimer.tsx', {
+      disallowLegacyTokens: true,
+      requireGhdsSsot: true,
+    });
+    expect(safeHits).toEqual([]);
+
+    // 2) M-01: hanji surfacePressed 및 surfaceElevated @0.88 위 textPrimary/textSecondary/textError AAA >= 7.0:1
+    const h = GHDS_COLORS.hanji;
+    for (const fgKey of ['textPrimary', 'textSecondary', 'textError'] as const) {
+      const crPressedSurface = contrastRatio(h[fgKey], h.surfacePressed);
+      expect({pair: `${fgKey}/surfacePressed`, cr: Number(crPressedSurface.toFixed(2)), pass: crPressedSurface >= 7.0}).toEqual({
+        pair: `${fgKey}/surfacePressed`,
+        cr: expect.any(Number),
+        pass: true,
+      });
+      const crPressedOpacity = contrastRatio(
+        compositeHex(h[fgKey], h.surfaceElevated, GHDS_COMPONENT_STATES.pressed.opacity),
+        h.surfaceElevated,
+      );
+      expect({pair: `${fgKey}@0.88/surfaceElevated`, cr: Number(crPressedOpacity.toFixed(2)), pass: crPressedOpacity >= 7.0}).toEqual({
+        pair: `${fgKey}@0.88/surfaceElevated`,
+        cr: expect.any(Number),
+        pass: true,
+      });
+    }
+
+    // 3) L-02: GHDS-v1.md §3.1/§3.2 accentWarmDot 정밀 Python 명암비(5.13/4.57, 10.63/9.61) 1:1 정합
+    const docPath = path.resolve(SRC_ROOT, '../../docs/design-system/GHDS-v1.md');
+    const doc = fs.readFileSync(docPath, 'utf8');
+    expect(doc).toContain('`5.13:1` (`bgPrimary`), `4.57:1` (`bgSecondary`)');
+    expect(doc).toContain('`10.63:1` (`bgPrimary`), `9.61:1` (`bgSecondary`)');
+    expect(doc).not.toContain('`5.06:1`');
+    expect(doc).not.toContain('`4.51:1`');
+    expect(doc).not.toContain('`10.80:1`');
+    expect(doc).not.toContain('`9.76:1`');
   });
 });
 

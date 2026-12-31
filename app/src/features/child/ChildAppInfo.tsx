@@ -5,6 +5,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
 import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {AudienceProvider, Banner, Card, DsScreen, Heading, Text} from '../../ui/ds';
 import {Icon} from '../../ui/assets/icons';
 import {announce} from '../../ui/a11y';
@@ -71,12 +72,12 @@ export function ChildAppInfo() {
   const badge = dev ? NEEDS_SETUP : undefined;
   const versionInner = (
     <>
-      <Text role="bodyLg" style={styles.versionLabel}>
+      <GhdsText role="childTitle" tone="primary" style={styles.versionLabel}>
         {a.version}
-      </Text>
-      <Text role="body" tone="muted">
+      </GhdsText>
+      <GhdsText role="childBody" tone="secondary">
         {info.version}
-      </Text>
+      </GhdsText>
     </>
   );
   return (
@@ -133,10 +134,10 @@ export function ChildAppInfo() {
               />
               {bizOpen ? (
                 <View testID="child-appinfo-business-detail" accessible style={styles.business}>
-                  <Text role="body">{`${ai.business.name} ${info.business.name}`}</Text>
-                  <Text role="body">{`${ai.business.ceo} ${info.business.ceo}`}</Text>
-                  <Text role="body">{`${ai.business.reg_no} ${info.business.regNo}`}</Text>
-                  <Text role="body">{`${ai.business.address} ${info.business.address}`}</Text>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.name} ${info.business.name}`}</GhdsText>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.ceo} ${info.business.ceo}`}</GhdsText>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.reg_no} ${info.business.regNo}`}</GhdsText>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.address} ${info.business.address}`}</GhdsText>
                 </View>
               ) : null}
             </>
@@ -201,16 +202,18 @@ function InfoRow({testID, title, sub, badge, onPress, noChevron, role = 'button'
   const inner = (
     <>
       <View style={styles.textCol}>
-        <Text role="bodyLg">{title}</Text>
+        <GhdsText role="childTitle" tone="primary">
+          {title}
+        </GhdsText>
         {badge ? (
-          <Text role="sub" tone="danger">
+          <GhdsText role="childCaption" tone="error">
             {badge}
-          </Text>
+          </GhdsText>
         ) : null}
         {sub ? (
-          <Text role="sub" tone="muted">
+          <GhdsText role="childCaption" tone="secondary">
             {sub}
-          </Text>
+          </GhdsText>
         ) : null}
       </View>
       {onPress && !noChevron ? <Icon name="icon-chevron-right" size={22} color={GHDS_COLORS.hanji.textSecondary} /> : null}

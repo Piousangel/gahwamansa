@@ -7,6 +7,7 @@ import type {ChildParams} from '../../navigation/childParams';
 import {useSession} from '../../state/session';
 import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
 import {GhdsPressable, type GhdsPressableRef} from '../../ui/ghds/GhdsPressable';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {Dialog} from '../../ui/Dialog';
 import {AudienceProvider, Button, Choice, DsScreen, Heading, Sheet, StateView, Text} from '../../ui/ds';
 import {useToast} from '../../ui/Toast';
@@ -230,9 +231,9 @@ export function ChildSettings() {
     },
   ];
   const foot = (
-    <Text role="sub" tone="muted" style={styles.foot}>
+    <GhdsText role="childCaption" tone="secondary" align="center" style={styles.foot}>
       {s.not_safety}
-    </Text>
+    </GhdsText>
   );
   const units = cardUnits(groups);
   const shown = units.filter(u => !u.hidden);
@@ -381,16 +382,16 @@ export function ChildSettings() {
   );
 }
 
-/** 묶음 이름(머리글): 보조색 sub — 각 묶음 시작을 화면 읽기에 알린다 */
+/** 묶음 이름(머리글): 보조색 — 각 묶음 시작을 화면 읽기에 알린다 */
 function GroupTitle({children}: {children: string}) {
   return (
-    <Text role="label" tone="muted" accessibilityRole="header">
+    <GhdsText role="childMetaLabel" tone="secondary" accessibilityRole="header">
       {children}
-    </Text>
+    </GhdsText>
   );
 }
 
-// 설정 행: 이름 + 보조 글/값, 누를 수 있으면 오른쪽 화살표. 터치 자녀 최소 이상(ds.touch)
+// 설정 행: 이름 + 보조 글/값, 누를 수 있으면 오른쪽 화살표. 터치 자녀 최소 이상(GHDS_SPACING.touchChildPrimary)
 function Row({
   label,
   sub,
@@ -412,19 +413,19 @@ function Row({
     <>
       <View style={styles.rowMain}>
         <View style={styles.rowLabel}>
-          <Text role="bodyLg" tone={danger ? 'danger' : 'default'}>
+          <GhdsText role="childTitle" tone={danger ? 'error' : 'primary'}>
             {label}
-          </Text>
+          </GhdsText>
           {sub ? (
-            <Text role="sub" tone="muted">
+            <GhdsText role="childCaption" tone="secondary">
               {sub}
-            </Text>
+            </GhdsText>
           ) : null}
         </View>
         {value ? (
-          <Text role="body" tone="muted">
+          <GhdsText role="childBody" tone="secondary">
             {value}
-          </Text>
+          </GhdsText>
         ) : null}
       </View>
       {onPress ? <Icon name="icon-chevron-right" size={22} color={GHDS_COLORS.hanji.textSecondary} /> : null}
@@ -443,6 +444,7 @@ function Row({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={[label, value, sub].filter(Boolean).join(', ')}
+      pressedFeedback="surface"
       onPress={onPress}
       style={styles.row}>
       {inner}
