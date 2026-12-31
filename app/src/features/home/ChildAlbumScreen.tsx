@@ -118,7 +118,7 @@ export function ChildAlbumScreen({
         header={header}
         footer={footer}
         contentPadding={20}
-        gap={14}>
+        gap={12}>
         <View style={styles.sectionHeadRow}>
           <HybridText variant="sectionHeading">이번 달 가족 사진</HybridText>
           <HybridText variant="cardMeta">{`${snapshot.letters.length}장 모임`}</HybridText>
@@ -128,7 +128,7 @@ export function ChildAlbumScreen({
           <View style={styles.photoEntry}>
             <HybridPhotoMat
               source={featuredLetter.photo}
-              height={186}
+              height={164}
               radius={GHDS_RADIUS.photo}
               objectPosition="center 46%"
               accessibilityLabel={featuredLetter.photoAlt}
@@ -148,7 +148,7 @@ export function ChildAlbumScreen({
               <View key={item.id} style={styles.twoUpItem}>
                 <HybridPhotoMat
                   source={item.photo}
-                  height={108}
+                  height={96}
                   radius={GHDS_RADIUS.sheet}
                   objectPosition="center 45%"
                   accessibilityLabel={item.photoAlt}

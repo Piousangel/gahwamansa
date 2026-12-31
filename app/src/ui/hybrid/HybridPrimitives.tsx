@@ -325,6 +325,7 @@ export function HybridCapsule({
   icon,
   trailingIcon,
   iconSize,
+  stacked = false,
   maxFontSizeMultiplier,
   onPress,
   selected,
@@ -338,6 +339,7 @@ export function HybridCapsule({
   readonly icon?: HybridIconName;
   readonly trailingIcon?: HybridIconName;
   readonly iconSize?: number;
+  readonly stacked?: boolean;
   readonly maxFontSizeMultiplier?: number;
   readonly onPress?: () => void;
   readonly selected?: boolean;
@@ -361,11 +363,12 @@ export function HybridCapsule({
       onPress={onPress}
       style={({pressed}) => [
         styles.capsuleBase,
+        stacked ? styles.capsuleStacked : null,
         {
           backgroundColor: spec.bg,
           minHeight: spec.minH,
           minWidth: 48,
-          paddingHorizontal: spec.padH,
+          paddingHorizontal: stacked ? 2 : spec.padH,
           borderRadius: hybridRadii.capsule,
           borderWidth: spec.borderWidth ?? 0,
           ...(spec.borderColor ? {borderColor: spec.borderColor} : {}),
@@ -603,6 +606,11 @@ const styles = StyleSheet.create({
     gap: 9,
     paddingVertical: 10,
     maxWidth: '100%',
+  },
+  capsuleStacked: {
+    flexDirection: 'column',
+    gap: 4,
+    paddingVertical: 6,
   },
   capsuleText: {
     flexShrink: 1,

@@ -372,7 +372,11 @@ export function ChildHome({
             ))}
           </View>
 
-          <View style={styles.dialectRow} testID="child-home-dialect-section">
+          <HybridToneSurface
+            testID="child-home-dialect-section"
+            padding={12}
+            gap={4}
+            style={styles.dialectRow}>
             <HybridText variant="cardMeta">
               {transcriptSaved
                 ? '일요일 이야기 1주 · 원고 다듬기 완료'
@@ -387,7 +391,7 @@ export function ChildHome({
               onPress={() => setPolishSheetOpen(true)}
               style={styles.alignStart}
             />
-          </View>
+          </HybridToneSurface>
         </View>
 
         {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 소식 4종 */}

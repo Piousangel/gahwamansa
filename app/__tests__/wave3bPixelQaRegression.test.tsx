@@ -6,6 +6,7 @@ import {ChildPgPolicyScreen} from '../src/features/child/ChildPgPolicyScreen';
 import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
 import {StandByDeskFrameView} from '../src/features/frame/StandByDeskFrameView';
 import {ChildHome} from '../src/features/home/ChildHome';
+import {ChildAlbumScreen} from '../src/features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../src/features/home/ChildPrintStoreScreen';
 import {MilestoneCoverShowcase} from '../src/features/home/MilestoneCoverShowcase';
 import {SundayInterviewScreen} from '../src/features/interview/SundayInterviewScreen';
@@ -291,5 +292,89 @@ describe('Wave 3B-3 Real-Pixel QA Fail-Before-Fix Regression (10C/10H/8M/4L -> 0
     // M6: 계절 달력 안내 문구에서 개발/예시 표현 제거
     const cal = buildFamilySeasonalCalendar({photos: [], sundayStories: []});
     expect(cal.localDemoNotice).not.toContain('예시 기록');
+  });
+});
+
+describe('Wave 3B-6 Round 3 Micro-Fix Regression (1C/2H/2M/2L -> 0C/0H/0M/0L)', () => {
+  test('[R2-C1 + R2-M2] ConnectScreen paste section inside keypad-content (measured by onPad, 0 MoreFade clip) & connect-links alignItems center', () => {
+    const connectSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/features/link/ConnectScreen.tsx'),
+      'utf8',
+    );
+    // R2-C1: connect-paste-section이 keypad-content 내부에 포함되어 onPad 높이에 합산되어야 한다
+    const padStart = connectSrc.indexOf('testID="keypad-content"');
+    const pasteIdx = connectSrc.indexOf('testID="connect-paste-section"');
+    const pasteEndTag = connectSrc.indexOf('</View>\n        </View>\n      </View>', pasteIdx);
+    expect(padStart).toBeGreaterThan(-1);
+    expect(pasteIdx).toBeGreaterThan(padStart);
+    expect(pasteEndTag).toBeGreaterThan(pasteIdx);
+    expect(connectSrc).toMatch(/testID="connect-paste-toggle"[\s\S]*variant="elderTopPill"/);
+
+    // R2-M2: styles.links에 alignItems: 'center' 명시로 구분점(·) 수직 중앙 정렬
+    const linksStyle = connectSrc.match(/links:\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(linksStyle).toContain("alignItems: 'center'");
+  });
+
+  test('[R2-H1 + R2-M1] ParentLivingFrameScreen 1-line stacked gesture bar (20pt+/56dp+) & hero photo >=52% even with heartSent=true', () => {
+    const view = render(
+      <ParentLivingFrameScreen onOpenStandBy={jest.fn()} onOpenSettings={jest.fn()} />,
+    );
+    // R2-H1: 하단 3버튼이 stacked(flexDirection: 'column')로 20pt 1줄 유지
+    for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+      const btnStyle = flat(view.getByTestId(id).props.style);
+      expect(btnStyle.flexDirection).toBe('column');
+      expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+    }
+    // R2-M1: heartSent=true에서도 히어로 비율 >= 0.52 및 컴팩트 배너
+    const frameSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/features/frame/ParentLivingFrameScreen.tsx'),
+      'utf8',
+    );
+    expect(frameSrc).toMatch(/viewportH \* 0\.5[2-6]/);
+    view.unmount();
+
+    const banner = render(
+      <WarmHeartEchoBanner visible senderLine="막내 지은" reduceMotionOverride />,
+    );
+    const sealStyle = flat(banner.getByTestId('warm-heart-echo-banner-seal').props.style);
+    expect(sealStyle.minHeight).toBeLessThanOrEqual(36);
+    banner.unmount();
+  });
+
+  test('[R2-H2] StageAScreen header hairline divider & ChildAlbumScreen compact top photos for scroll boundary clarity', () => {
+    const view = render(
+      <StageAScreen header={<StageAText role="elderBrand">헤더</StageAText>}>
+        <StageAText role="elderBody">본문</StageAText>
+      </StageAScreen>,
+    );
+    expect(view.getByTestId('stage-a-header-divider')).toBeTruthy();
+    view.unmount();
+
+    const albumView = render(<ChildAlbumScreen />);
+    expect(albumView.getByTestId('child-album-screen')).toBeTruthy();
+    albumView.unmount();
+  });
+
+  test('[R2-L1 + R2-L2] SundayInterview saved CTA cottonHanji pill, CodeInput 22pt single-line clear key, ChildHome dialect surface affordance', () => {
+    // R2-L1: saved 상태 이야기 더 보태기 버튼이 투명 배경이 아닌 cottonHanji 캡슐 배경
+    const interview = render(
+      <SundayInterviewScreen initialWeek={1} initialRecordState="saved" initialDurationSec={90} />,
+    );
+    const moreBtn = interview.getByTestId('sunday-record-another');
+    expect(flat(moreBtn.props.style).backgroundColor).toBe(GHDS_COLORS.hanji.bgPrimary);
+    interview.unmount();
+
+    // R2-L2a: CodeInput '모두 지움' 22pt 1줄 통일
+    const codeInputSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/ui/CodeInput.tsx'),
+      'utf8',
+    );
+    expect(codeInputSrc).toMatch(/label="모두 지움"[\s\S]*textSize=\{22\}/);
+
+    // R2-L2b: ChildHome 오타 다듬기 섹션이 pressedPaper 톤 리프트 표면 사용
+    const homeView = render(<ChildHome onOpenSettings={jest.fn()} />);
+    const dialectCard = homeView.getByTestId('child-home-dialect-section');
+    expect(flat(dialectCard.props.style).backgroundColor).toBe(GHDS_COLORS.hanji.bgSecondary);
+    homeView.unmount();
   });
 });

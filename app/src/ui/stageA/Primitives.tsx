@@ -563,7 +563,7 @@ export function StageAScreen({
   const bottomGuardHeight = Math.max(12, insets.bottom);
   const bottomScrollPad = footer ? 24 : 24;
   const footerBottomPad = insets.bottom > 0 ? insets.bottom : 0;
-  const scrollTopPad = header ? 12 : topPad;
+  const scrollTopPad = header ? 10 : topPad;
   const staticTopPad = header ? 0 : topPad;
   const staticBottomPad = footer ? 0 : insets.bottom;
   const rootBg = dark ? hybridColors.oledBlack : hybridColors.cottonHanji;
@@ -576,12 +576,19 @@ export function StageAScreen({
         {backgroundColor: rootBg},
       ]}>
       {header ? (
-        <View
-          style={[
-            styles.screenHeader,
-            {paddingTop: topPad, paddingHorizontal: contentPadding, backgroundColor: rootBg},
-          ]}>
-          {header}
+        <View style={{backgroundColor: rootBg}}>
+          <View
+            style={[
+              styles.screenHeader,
+              {paddingTop: topPad, paddingHorizontal: contentPadding, backgroundColor: rootBg},
+            ]}>
+            {header}
+          </View>
+          <View
+            testID="stage-a-header-divider"
+            accessible={false}
+            style={styles.screenHeaderDivider}
+          />
         </View>
       ) : null}
       {scrollEnabled ? (
@@ -787,7 +794,13 @@ export function StageAProgressBar({
 
 const styles = StyleSheet.create({
   screenRoot: {flex: 1},
-  screenHeader: {paddingTop: 14, paddingBottom: 12, zIndex: 2},
+  screenHeader: {paddingTop: 14, paddingBottom: 10, zIndex: 2},
+  screenHeaderDivider: {
+    height: 1,
+    width: '100%',
+    backgroundColor: hybridColors.inkTrack,
+    opacity: 0.45,
+  },
   screenScroll: {flex: 1, minHeight: 0},
   screenStaticBody: {flex: 1, justifyContent: 'space-between'},
   screenContent: {paddingTop: 6, paddingBottom: 28},

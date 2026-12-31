@@ -23,7 +23,7 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
+import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
 import {
   StageAButton,
   StageACard,
@@ -442,6 +442,7 @@ export function SundayInterviewScreen({
               onPress={() => {
                 handleStartRecord().catch(() => {});
               }}
+              style={styles.savedRecordBtn}
             />
           </View>
         ) : null}
@@ -488,5 +489,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   actionStack: {gap: 12},
+  savedRecordBtn: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   twoColRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},
 });

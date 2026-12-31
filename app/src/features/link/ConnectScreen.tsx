@@ -571,7 +571,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
         </GhdsText>
         {/* 키패드는 보통 배치(띄우지 않음, 잘라 내지 않음): 남는 높이를 차지하되 키패드보다 작아지지 않는다 → 넘치면 본문이 스크롤된다(안전망) */}
         <View testID="keypad-area" style={overflow ? null : styles.area} onLayout={onArea}>
-          {/* 키패드 내용 높이(늘어나지 않는 감싸개)로 넘침을 잰다(재확인 5 M9) */}
+          {/* 키패드 내용 높이(늘어나지 않는 감싸개)에 붙여넣기 슬롯까지 합산해 넘침·MoreFade를 0px로 차단 */}
           <View testID="keypad-content" onLayout={onPad}>
             <CodeEntry
               value={state.code}
@@ -587,41 +587,41 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
               onRowLayout={onRowLayout}
               keysGap={keysGap}
             />
-          </View>
-        </View>
-        <View testID="connect-paste-section" style={styles.pasteSection}>
-          <HybridCapsule
-            testID="connect-paste-toggle"
-            variant="pressed"
-            label="받은 문자·카톡 번호 붙여넣기"
-            accessibilityLabel="받은 문자나 카톡 번호 붙여넣기"
-            onPress={() => setPasteOpen(o => !o)}
-          />
-          {pasteOpen ? (
-            <HybridToneSurface tone="pressed" padding={GHDS_SPACING.s4} gap={GHDS_SPACING.touchGapMin}>
-              <HybridTextInput
-                testID="connect-paste-input"
-                value={pasteRaw}
-                onChangeText={onPasteText}
-                hintText="카톡이나 문자 문구를 그대로 붙여 넣으세요"
-                accessibilityLabel="받은 초대 번호 붙여넣기 칸"
+            <View testID="connect-paste-section" style={styles.pasteSection}>
+              <HybridCapsule
+                testID="connect-paste-toggle"
+                variant="elderTopPill"
+                label="받은 문자·카톡 번호 붙여넣기"
+                accessibilityLabel="받은 문자나 카톡 번호 붙여넣기"
+                onPress={() => setPasteOpen(o => !o)}
               />
-              {pasteFormatted || state.code.length > 0 ? (
-                <HybridText testID="connect-paste-formatted" variant="sectionHeading">
-                  {`확인된 번호 · ${pasteFormatted ?? formatSeniorInviteCode(state.code)}`}
-                </HybridText>
+              {pasteOpen ? (
+                <HybridToneSurface tone="pressed" padding={GHDS_SPACING.s4} gap={GHDS_SPACING.touchGapMin}>
+                  <HybridTextInput
+                    testID="connect-paste-input"
+                    value={pasteRaw}
+                    onChangeText={onPasteText}
+                    hintText="카톡이나 문자 문구를 그대로 붙여 넣으세요"
+                    accessibilityLabel="받은 초대 번호 붙여넣기 칸"
+                  />
+                  {pasteFormatted || state.code.length > 0 ? (
+                    <HybridText testID="connect-paste-formatted" variant="sectionHeading">
+                      {`확인된 번호 · ${pasteFormatted ?? formatSeniorInviteCode(state.code)}`}
+                    </HybridText>
+                  ) : null}
+                  {pasteError ? (
+                    <HybridText
+                      testID="connect-paste-error"
+                      variant="b2Body"
+                      colorOverride={GHDS_COLORS.hanji.textAccent}
+                      accessibilityLiveRegion="polite">
+                      {pasteError}
+                    </HybridText>
+                  ) : null}
+                </HybridToneSurface>
               ) : null}
-              {pasteError ? (
-                <HybridText
-                  testID="connect-paste-error"
-                  variant="b2Body"
-                  colorOverride={GHDS_COLORS.hanji.textAccent}
-                  accessibilityLiveRegion="polite">
-                  {pasteError}
-                </HybridText>
-              ) : null}
-            </HybridToneSurface>
-          ) : null}
+            </View>
+          </View>
         </View>
       </View>
       {/* 스크롤 단계: 읽기·시선 순서 제목 → 안전 안내 줄 → 칸 → 키 → 링크 → 약관(talkback 기준표 P1) */}
@@ -883,7 +883,7 @@ const styles = StyleSheet.create({
   first: {gap: GHDS_SPACING.s4},
   firstDense: {gap: GHDS_SPACING.touchGapMin},
   fillFirst: {flexGrow: 1}, // 0·1단계: 창을 채우되 내용보다 작아지지 않는다(넘치면 본문 스크롤)
-  links: {flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: GHDS_SPACING.s6},
+  links: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: GHDS_SPACING.s6},
   title: {color: GHDS_COLORS.hanji.textPrimary},
   sub: {color: GHDS_COLORS.hanji.textSecondary},
   invalid: {color: GHDS_COLORS.hanji.textError},
@@ -915,5 +915,5 @@ const styles = StyleSheet.create({
   greetingListenWrap: {gap: GHDS_SPACING.s2, marginTop: GHDS_SPACING.s1},
   recoveryActions: {gap: GHDS_SPACING.touchGapMin},
   recoverySecondaryCap: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
-  pasteSection: {gap: GHDS_SPACING.touchGapMin, marginTop: GHDS_SPACING.s1},
+  pasteSection: {gap: GHDS_SPACING.touchGapMin, marginTop: GHDS_SPACING.s2},
 });

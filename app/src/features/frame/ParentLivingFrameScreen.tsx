@@ -206,10 +206,10 @@ export function ParentLivingFrameScreen({
 
   const viewportH = winH > 0 ? winH : 844;
   const heroHeight = heartSent
-    ? Math.max(300, Math.min(395, Math.round(viewportH * 0.43)))
-    : Math.max(360, Math.min(450, Math.round(viewportH * 0.49)));
-  const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
-  const firstFoldBottomPad = Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s4);
+    ? Math.max(360, Math.min(476, Math.round(viewportH * 0.52)))
+    : Math.max(360, Math.min(520, Math.round(viewportH * 0.56)));
+  const safeTopPad = Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s1);
+  const firstFoldBottomPad = Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s45);
   const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
 
   return (
@@ -353,7 +353,8 @@ export function ParentLivingFrameScreen({
                 testID="living-frame-heart-btn"
                 variant={heartSent ? 'elderGhostWax' : 'elderGhost'}
                 icon="heart"
-                iconSize={23}
+                iconSize={22}
+                stacked
                 selected={heartSent}
                 label={heartSent ? '마음 전함' : '마음 전하기'}
                 onPress={handleToggleHeart}
@@ -363,7 +364,8 @@ export function ParentLivingFrameScreen({
                 testID="living-frame-reply-btn"
                 variant="elderGhost"
                 icon="mic"
-                iconSize={23}
+                iconSize={22}
+                stacked
                 label="목소리 답장"
                 onPress={() => onOpenVoiceReply?.(entry)}
                 style={styles.gestureFlex}
@@ -371,9 +373,10 @@ export function ParentLivingFrameScreen({
               <HybridCapsule
                 testID="living-frame-next"
                 variant="elderGhost"
-                label="다음 장"
-                trailingIcon="next"
+                icon="next"
                 iconSize={22}
+                stacked
+                label="다음 장"
                 onPress={handleNext}
                 style={styles.gestureFlex}
               />
@@ -520,9 +523,9 @@ const styles = StyleSheet.create({
   editorialDock: {
     flex: 1,
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    paddingTop: GHDS_SPACING.s3,
+    paddingTop: GHDS_SPACING.s2,
     justifyContent: 'space-between',
-    gap: 10,
+    gap: GHDS_SPACING.s2,
   },
   bookplateHead: {alignItems: 'center'},
   metaGap: {marginTop: GHDS_SPACING.s1},
