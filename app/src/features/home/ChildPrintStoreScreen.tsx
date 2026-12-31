@@ -2,7 +2,6 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
@@ -17,6 +16,7 @@ import {
   applyMilestoneCoverToMagazine,
   type MilestoneBookletCoverSpec,
 } from '../../shared/milestoneBookletCovers';
+import type {PgPolicyTabId} from '../../shared/pgPolicyContent';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {
   buildSundayChapterBookPreview,
@@ -30,6 +30,7 @@ import {
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
 import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
 import {
@@ -52,15 +53,15 @@ export interface ChildPrintStoreProps {
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onBackToAlbum?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onOpenPgPolicy?: (tab?: PgPolicyTabId) => void;
 }
 
 const BOOK_UNIT_SINGLE = 45000;
 const BOOK_PAIR_SET = 84000;
 const BOOK_EXTRA_COPY = 40000;
-const SINGLE_ISSUE_PRICE = 11900;
-const EXTRA_RECIPIENT_PRICE = 7900;
+const SINGLE_ISSUE_PRICE = 14900;
+const EXTRA_RECIPIENT_PRICE = 8000;
 const TARGET_ISSUE_PHOTOS = 18;
-const DEFAULT_VIEWPORT_H = 844;
 const STANDALONE_HERO_PHOTO_H = 266;
 const FULL_HERO_PHOTO_H = 274;
 
@@ -91,8 +92,9 @@ export function ChildPrintStoreScreen({
   onSelectTab,
   onBackToAlbum,
   onOpenSettings,
+  onOpenPgPolicy,
 }: ChildPrintStoreProps) {
-  const {height: winH} = useWindowDimensions();
+  const insets = useSafeInsetsOptional();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
@@ -158,8 +160,8 @@ export function ChildPrintStoreScreen({
   const resolvedPhotoCount = collectedPhotoCount ?? snapshot.letters.length;
   const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, resolvedPhotoCount));
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
-  const viewportH = winH > 0 ? winH : DEFAULT_VIEWPORT_H;
-  const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
+  const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
+  const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
   const activeIssueMasthead = useMemo(() => {
     if (!initialCalendarSelection) {
       return '2026년 12월호 · 제1권';
@@ -185,32 +187,36 @@ export function ChildPrintStoreScreen({
 
   return (
     <View style={styles.rootFlex} testID="child-print-store">
+      <View
+        testID="print-top-safe-bar"
+        style={[styles.topSafeBar, {paddingTop: safeTopPad}]}>
+        <View style={styles.topRow}>
+          <HybridCapsule
+            testID="print-back-album"
+            variant="ghost"
+            icon="back"
+            iconSize={22}
+            label="사진첩으로"
+            onPress={() => (onBackToAlbum ? onBackToAlbum() : onSelectTab?.('album'))}
+          />
+          <HybridCapsule
+            testID="print-settings-btn"
+            variant="ghost"
+            icon="settings"
+            iconSize={22}
+            label="제작 설정"
+            onPress={onOpenSettings}
+          />
+        </View>
+      </View>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* 첫 화면(390x844): Gate 0 Option B3 킨포크 월간 종이 소식지 1:1 */}
-        <View style={[styles.firstFold, {minHeight: firstFoldMinH}]}>
+        {/* 첫 화면: 자연 흐름 배치 (200dp 빈 공백 0dp) */}
+        <View style={styles.firstFold}>
           <View>
-            <View style={styles.topRow}>
-              <HybridCapsule
-                testID="print-back-album"
-                variant="ghost"
-                icon="back"
-                iconSize={22}
-                label="사진첩으로"
-                onPress={() => (onBackToAlbum ? onBackToAlbum() : onSelectTab?.('album'))}
-              />
-              <HybridCapsule
-                testID="print-settings-btn"
-                variant="ghost"
-                icon="settings"
-                iconSize={22}
-                label="제작 설정"
-                onPress={onOpenSettings}
-              />
-            </View>
-
             <View style={styles.masthead}>
               <HybridText variant="b3Eyebrow" testID="print-active-issue-label">
                 {activeIssueMasthead}
@@ -262,7 +268,7 @@ export function ChildPrintStoreScreen({
               </View>
               <View style={styles.specCell}>
                 <HybridText variant="b3SpecKey">실물 1권 제작</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>₩11,900</HybridText>
+                <HybridText variant="b3SpecVal" style={styles.specValGap}>₩14,900</HybridText>
               </View>
             </HybridToneSurface>
           </View>
@@ -286,7 +292,7 @@ export function ChildPrintStoreScreen({
         </View>
 
         {/* 아래 스크롤 영역: 4대 기념일 특별 한지 표지 + 15쪽 일요일 구술 챕터 미리보기 + 단권 주문형 코튼 한지 책자 + 연간 가족 연감 */}
-        <View style={styles.belowFold}>
+        <View style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
           <MilestoneCoverShowcase
             familyName={magazineDoc.familyName}
             onOpenMilestoneBooklet={handleOpenMilestoneBooklet}
@@ -358,20 +364,20 @@ export function ChildPrintStoreScreen({
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
               <HybridText variant="sectionHeading">16쪽 코튼 한지 책자</HybridText>
-              <HybridText variant="price">1권 ₩11,900</HybridText>
+              <HybridText variant="price">1권 ₩14,900</HybridText>
             </View>
             <HybridText variant="cardBody">
-              큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
+              큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 국내 일반 지역 무료배송
             </HybridText>
             <HybridHairline />
             <View style={styles.editorialNotes}>
               <HybridText variant="cardMeta">
-                · 원하실 때 한 권씩 제작 · 1권 ₩11,900 · 추가 1부 +₩7,900 · 정기 청구 없음
+                · 원하실 때 한 권씩 제작 · 1권 ₩14,900 · 2권 합배송 세트 ₩22,900 (+₩8,000) · 정기 청구 없음
               </HybridText>
               <HybridText variant="cardMeta">
                 {extraRecipient
-                  ? `· 이번 단권 주문 합계 ${formatWon(singleOrderTotal)} (친정·시댁 추가 1부 포함 · 자동결제 없음)`
-                  : '· 첫 주문 시 종이 탁상 거치대 동봉 · 자동결제나 정기 청구 없음'}
+                  ? `· 이번 단권 주문 합계 ${formatWon(singleOrderTotal)} (2권 합배송 세트 · 반복 청구 없음)`
+                  : '· 첫 주문 시 종이 탁상 거치대 동봉 · 반복 청구 없는 1회 단권 주문'}
               </HybridText>
             </View>
             <HybridCapsule
@@ -382,8 +388,8 @@ export function ChildPrintStoreScreen({
               selected={extraRecipient}
               label={
                 extraRecipient
-                  ? '친정·시댁 추가 1부 포함 (+₩7,900)'
-                  : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'
+                  ? '2권 가족 합배송 세트 선택됨 (+₩8,000)'
+                  : '2권 가족 합배송 세트 함께 보내기 (+₩8,000)'
               }
               onPress={() => setExtraRecipient(v => !v)}
               style={styles.alignStart}
@@ -398,13 +404,13 @@ export function ChildPrintStoreScreen({
           </HybridToneSurface>
 
           <HybridToneSurface testID="print-annual-autobiography-card" padding={18} gap={12}>
-            <HybridText variant="sectionHeading">연간 오트밀 린넨 가족 연감</HybridText>
+            <HybridText variant="sectionHeading">연간 가족 문집 (합배송)</HybridText>
 
             <StageAPhoto
               testID="print-autobiography-photo"
               source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
               aspectRatio={16 / 10}
-              accessibilityLabel="오트밀 린넨 커버로 제본된 연간 가족 연감 사진"
+              accessibilityLabel="오트밀 린넨 커버로 제본된 연간 가족 문집 사진"
             />
 
             <View style={styles.storyProgress} testID="print-story-progress">
@@ -415,7 +421,7 @@ export function ChildPrintStoreScreen({
             </View>
 
             <HybridText variant="cardBody">
-              부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 코튼 한지 책자로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
+              부모님의 일요일 구술 이야기를 64쪽 무선 제본 소프트커버 연감 1권과 기념일 16쪽 A5 별책 1권으로 엮어 1회 합배송 무료배송으로 보내드립니다. 인쇄 전 최종 교열 후 정성껏 포장해 발송합니다.
             </HybridText>
 
             <View style={styles.tierChoiceRow}>
@@ -498,6 +504,33 @@ export function ChildPrintStoreScreen({
               </HybridText>
             ) : null}
           </HybridToneSurface>
+
+          {onOpenPgPolicy ? (
+            <HybridToneSurface testID="print-pg-policy-card" padding={18} gap={12}>
+              <HybridText variant="eyebrow">전자상거래 소비자 보호 · 토스페이먼츠 안내</HybridText>
+              <HybridText variant="sectionHeading">교환·환불·배송 및 사업자 정책 안내</HybridText>
+              <HybridText variant="cardBody">
+                인쇄 착수 전 100% 취소, 파손·오인쇄·음성 QR 불량 100% 무료 재인쇄 및 환불, 제작 2~4영업일 배송 기준을 바로 확인하실 수 있습니다.
+              </HybridText>
+              <View style={styles.policyBtnRow}>
+                <HybridCapsule
+                  testID="print-open-pg-policy-btn"
+                  variant="espresso"
+                  icon="book"
+                  label="환불·배송·사업자 정책 안내"
+                  onPress={() => onOpenPgPolicy('refund')}
+                  style={styles.policyBtn}
+                />
+                <HybridCapsule
+                  testID="print-open-shipping-policy-btn"
+                  variant="hanjiPill"
+                  label="제작·배송 기준"
+                  onPress={() => onOpenPgPolicy('shipping')}
+                  style={styles.policyBtn}
+                />
+              </View>
+            </HybridToneSurface>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -527,11 +560,17 @@ const styles = StyleSheet.create({
   rootFlex: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   scroll: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   scrollContent: {flexGrow: 1},
+  topSafeBar: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingBottom: GHDS_SPACING.s2,
+    zIndex: 2,
+  },
   firstFold: {
-    paddingTop: GHDS_SPACING.s35,
+    paddingTop: GHDS_SPACING.s2,
     paddingBottom: GHDS_SPACING.s4,
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    justifyContent: 'space-between',
+    gap: GHDS_SPACING.s35,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   topRow: {
@@ -598,5 +637,14 @@ const styles = StyleSheet.create({
   chapterPagerBtn: {
     flex: 1,
     minWidth: 120,
+  },
+  policyBtnRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.touchGapMin,
+  },
+  policyBtn: {
+    flexGrow: 1,
+    minWidth: 132,
   },
 });

@@ -55,7 +55,7 @@ export function cardUnits(groups: readonly CardGroup[]): CardUnit[] {
 
 export function ChildSettings() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
-  const {api, resetRole} = useSession();
+  const {api, resetRole, switchRole} = useSession();
   const {info, error, load} = useChildSummary();
   const [method, setMethod] = useState<LoginMethod | null>(null);
   const [editing, setEditing] = useState<Target | null>(null);
@@ -227,7 +227,49 @@ export function ChildSettings() {
     {
       key: 'app',
       title: s.app,
-      rows: [{key: 'info', node: <Row label={s.app_info} sub={s.version.split('{버전}').join(APP_VERSION)} onPress={() => navigation.navigate('AppInfo')} />}],
+      rows: [
+        {key: 'info', node: <Row label={s.app_info} sub={s.version.split('{버전}').join(APP_VERSION)} onPress={() => navigation.navigate('AppInfo')} />},
+        {
+          key: 'policy',
+          node: (
+            <Row
+              testID="child-settings-pg-policy"
+              label="환불·배송·사업자 정책 안내"
+              sub="교환·환불, 제작·배송, 사업자 정보"
+              onPress={() => navigation.navigate('PgPolicy', {initialTab: 'refund'})}
+            />
+          ),
+        },
+      ],
+    },
+    {
+      key: 'role',
+      title: '가족 화면',
+      rows: [
+        {
+          key: 'switch-parent',
+          hidden: !switchRole,
+          node: (
+            <Row
+              testID="child-settings-switch-parent"
+              label="부모님 화면으로 바꾸기"
+              sub="어르신 거실 액자로 바로 이동해요"
+              onPress={() => switchRole?.('parent', {directHome: true})}
+            />
+          ),
+        },
+        {
+          key: 'reset-role',
+          node: (
+            <Row
+              testID="child-settings-reset-role"
+              label="처음 화면으로"
+              sub="역할을 다시 고를 수 있어요"
+              onPress={resetRole}
+            />
+          ),
+        },
+      ],
     },
   ];
   const foot = (

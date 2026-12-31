@@ -14,6 +14,7 @@ import {
   type AmberBreathMode,
 } from '../../shared/tactileStaging';
 import {hybridFontStyle} from '../../theme/typography';
+import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useResolvedReduceMotion} from '../motion';
 
 export interface AmberBreathRingProps {
@@ -153,7 +154,7 @@ export function AmberBreathRing({
         style={styles.orbSlot}
         testID={spec.animated ? `${testID}-animated` : `${testID}-static`}
         accessible={false}>
-        {spec.rings.map((ring, idx) => {
+        {(mode === 'idle' ? spec.rings.slice(0, 1) : spec.rings).map((ring, idx) => {
           const diameter = ring.diameterDp;
           const radius = diameter / 2;
           const progress = animValuesRef.current[idx] ?? animValuesRef.current[0];
@@ -195,6 +196,7 @@ export function AmberBreathRing({
 
       <View style={styles.textCol}>
         <Text
+          {...koreanTextProps}
           testID={`${testID}-status`}
           accessibilityLiveRegion="polite"
           maxFontSizeMultiplier={
@@ -203,7 +205,7 @@ export function AmberBreathRing({
               : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
           }
           style={[elder ? styles.elderStatus : styles.childStatus, statusColorStyle]}>
-          {statusText}
+          {keepAllChildren(statusText)}
         </Text>
       </View>
     </View>

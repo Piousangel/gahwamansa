@@ -13,6 +13,7 @@ import {
   type FamilySealCelebrationKind,
 } from '../../shared/tactileStaging';
 import {hybridFontStyle} from '../../theme/typography';
+import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useResolvedReduceMotion} from '../motion';
 
 export interface WarmSealCelebrationBannerProps {
@@ -202,7 +203,7 @@ export function WarmSealCelebrationBanner({
               });
               const po = progress.interpolate({
                 inputRange: [0, 0.35, 1],
-                outputRange: [0, petal.maxOpacity, 0.25],
+                outputRange: [0, petal.maxOpacity, 0],
               });
               const petalStyle = {
                 width: petal.sizeDp,
@@ -226,15 +227,17 @@ export function WarmSealCelebrationBanner({
           testID={`${testID}-seal`}
           style={[styles.sealStamp, sealBgStyle, sealAnimatedStyle]}>
           <Text
+            {...koreanTextProps}
             maxFontSizeMultiplier={GHDS_TYPOGRAPHY.invariants.sealGlyphMaxFontScale}
             style={[styles.sealGlyph, sealGlyphColorStyle]}>
-            {spec.sealGlyph}
+            {keepAllChildren(spec.sealGlyph)}
           </Text>
         </Animated.View>
       </View>
 
       <View style={styles.copyCol}>
         <Text
+          {...koreanTextProps}
           testID={`${testID}-title`}
           maxFontSizeMultiplier={
             elder
@@ -242,9 +245,10 @@ export function WarmSealCelebrationBanner({
               : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
           }
           style={[elder ? styles.elderTitle : styles.childTitle, titleColorStyle]}>
-          {spec.title}
+          {keepAllChildren(spec.title)}
         </Text>
         <Text
+          {...koreanTextProps}
           testID={`${testID}-subtitle`}
           maxFontSizeMultiplier={
             elder
@@ -252,7 +256,7 @@ export function WarmSealCelebrationBanner({
               : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
           }
           style={[elder ? styles.elderBody : styles.childBody, bodyColorStyle]}>
-          {spec.subtitle}
+          {keepAllChildren(spec.subtitle)}
         </Text>
       </View>
     </View>

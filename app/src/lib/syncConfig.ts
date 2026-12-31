@@ -27,6 +27,7 @@ export interface CreateFamilySyncAdapterOptions {
   readonly storage?: KeyValueStore;
   readonly storageKey?: string;
   readonly enforceStagingGuard?: boolean;
+  readonly includeFourSeasonSeed?: boolean;
 }
 
 /**
@@ -64,6 +65,7 @@ export function createFamilySyncAdapter(
     offline: options.offline,
     storage: options.storage,
     storageKey: options.storageKey,
+    includeFourSeasonSeed: options.includeFourSeasonSeed,
   });
 }
 
@@ -77,6 +79,31 @@ export function getSharedFamilySyncAdapter(): FamilySyncAdapter {
     sharedAdapter = createFamilySyncAdapter();
   }
   return sharedAdapter;
+}
+
+export function configureSharedFamilySyncAdapter(
+  options: CreateFamilySyncAdapterOptions,
+): FamilySyncAdapter {
+  sharedAdapter = createFamilySyncAdapter(options);
+  return sharedAdapter;
+}
+
+/**
+ * 실앱 부팅 시점(mock 데이터 모드)에서 공유 어댑터가 아직 초기화되지 않았으면
+ * 4계절 11장 사진 · 5편 일요 구술 시드로 1회 초기화한다.
+ * - 테스트가 커스텀 어댑터를 이미 주입했거나 단독 syncCore 테스트를 실행할 때는 덮어쓰지 않는다.
+ */
+export function ensureAppFourSeasonSeedAdapter(
+  envOverride?: Readonly<Record<string, string | undefined>>,
+): FamilySyncAdapter {
+  if (!sharedAdapter && resolveDataMode(envOverride) === 'mock') {
+    sharedAdapter = createFamilySyncAdapter({
+      env: envOverride,
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+    });
+  }
+  return getSharedFamilySyncAdapter();
 }
 
 export function resetSharedFamilySyncAdapterForTest(next?: FamilySyncAdapter | null): void {

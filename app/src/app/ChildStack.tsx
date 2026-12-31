@@ -18,6 +18,7 @@ import {ChildCodeScreen} from '../features/child/ChildCodeScreen';
 import {ChildWaitScreen} from '../features/child/ChildWaitScreen';
 import {ChildSettings} from '../features/child/ChildSettings';
 import {ChildAppInfo} from '../features/child/ChildAppInfo';
+import {ChildPgPolicyScreen} from '../features/child/ChildPgPolicyScreen';
 import {ChildTabBar} from './ChildChrome';
 import {ToastProvider} from '../ui/Toast';
 import {AudienceProvider} from '../ui/ds';
@@ -43,7 +44,7 @@ const TAB_BAR_H = GHDS_SPACING.tabBarHeight;
 
 function SendTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
-  const {api} = useSession();
+  const {api, switchRole} = useSession();
   const [inviteInfo, setInviteInfo] = useState<{code?: string; title?: string}>({});
   const issuingRef = useRef(false);
 
@@ -106,6 +107,7 @@ function SendTab() {
       parentTitle={inviteInfo.title}
       onInviteFamily={handleInviteFamily}
       onOpenSettings={() => navigation.navigate('Settings')}
+      onSwitchToParent={switchRole ? () => switchRole('parent', {directHome: true}) : undefined}
     />
   );
 }
@@ -140,6 +142,7 @@ function PrintTab() {
         navigation.navigate('Tabs', {screen: screenMap[tab]} as never);
       }}
       onOpenSettings={() => navigation.navigate('Settings')}
+      onOpenPgPolicy={tab => navigation.navigate('PgPolicy', {initialTab: tab})}
     />
   );
 }
@@ -174,6 +177,7 @@ export function ChildStack({initialRouteName = 'Gate'}: {initialRouteName?: keyo
           <Stack.Screen name="Tabs" component={Tabs} />
           <Stack.Screen name="Settings" component={ChildSettings} />
           <Stack.Screen name="AppInfo" component={ChildAppInfo} />
+          <Stack.Screen name="PgPolicy" component={ChildPgPolicyScreen} />
           <Stack.Screen name="DeleteAccount">{() => <DeleteAccountScreen role="child" />}</Stack.Screen>
           <Stack.Screen name="DeleteDone" component={DeleteDoneScreen} />
           <Stack.Screen name="Web" component={WebScreen} />

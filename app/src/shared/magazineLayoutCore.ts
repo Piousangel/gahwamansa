@@ -14,7 +14,7 @@ export const MAGAZINE_MAX_PARTICIPANTS = 8;
 
 export const MAGAZINE_PAPER_SPEC = {
   format: 'A5 (148×210mm)',
-  paperStock: '185g 이하 무광 코튼지',
+  paperStock: '고급 무광 코튼 한지 (준등기 185g 규격)',
   typography: '큰글씨 20pt 명조',
   postalTier: '우체국 준등기',
 } as const;

@@ -15,6 +15,7 @@ import {
 } from '../../shared/magazineLayoutCore';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {GhdsText} from '../ghds/GhdsText';
+import {useSafeInsetsOptional} from '../safeInsets';
 import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
 import {
   StageAButton,
@@ -258,7 +259,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               <View key={slot.id} style={styles.photoSlot}>
                 <StageAPhoto
                   source={slot.photo}
-                  aspectRatio={16 / 10}
+                  aspectRatio={compact ? 16 / 9 : 16 / 10}
                   radius={10}
                   accessibilityLabel={slot.photoAlt}
                 />
@@ -316,9 +317,12 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             {page.question}
           </StageAText>
           <View style={styles.transcriptQuote}>
-            <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
-              {page.editedTranscript}
-            </StageAText>
+            <View style={styles.transcriptAccentBar} accessible={false} />
+            <View style={styles.transcriptQuoteBody}>
+              <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
+                {page.editedTranscript}
+              </StageAText>
+            </View>
           </View>
           <View style={styles.sundayQrRow}>
             <View style={styles.flexOne}>
@@ -354,9 +358,12 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             {page.question}
           </StageAText>
           <View style={styles.transcriptQuote}>
-            <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
-              {page.editedTranscript}
-            </StageAText>
+            <View style={styles.transcriptAccentBar} accessible={false} />
+            <View style={styles.transcriptQuoteBody}>
+              <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
+                {page.editedTranscript}
+              </StageAText>
+            </View>
           </View>
           <View style={styles.quietSlot}>
             <StageAText role="childMeta" tone="muted">
@@ -411,30 +418,38 @@ export function MagazineSpreadCanvas({
   spread,
   document,
   sideBySide = true,
+  showHeader = true,
+  flatCanvas = false,
   qrSize,
 }: {
   readonly spread: MagazineSpread;
   readonly document: MonthlyMagazineDocument;
   readonly sideBySide?: boolean;
+  readonly showHeader?: boolean;
+  readonly flatCanvas?: boolean;
   readonly qrSize?: number;
 }) {
   return (
-    <View style={styles.spreadCanvas} testID="magazine-spread-canvas">
-      <View style={styles.spreadHeader}>
-        <View style={styles.spreadTitleCol}>
-          <StageAText role="childHeading" tone="walnut" serif>
-            {`${document.familyName} · ${document.issueLabel}`}
-          </StageAText>
-          <StageAText role="childMeta" tone="muted">
-            {`${document.paperSpec.format} · ${document.paperSpec.paperStock} · ${document.paperSpec.typography} · 총 16쪽`}
-          </StageAText>
+    <View
+      style={flatCanvas ? styles.spreadCanvasFlat : styles.spreadCanvas}
+      testID="magazine-spread-canvas">
+      {showHeader ? (
+        <View style={styles.spreadHeader}>
+          <View style={styles.spreadTitleCol}>
+            <StageAText role="childHeading" tone="walnut" serif>
+              {`${document.familyName} · ${document.issueLabel}`}
+            </StageAText>
+            <StageAText role="childMeta" tone="muted">
+              {`${document.paperSpec.format} · ${document.paperSpec.paperStock} · ${document.paperSpec.typography} · 총 16쪽`}
+            </StageAText>
+          </View>
+          <View style={styles.spreadBadge}>
+            <StageAText role="childMeta" tone="pine">
+              {`펼침면 ${spread.spreadNumber} / 8 (${spread.label})`}
+            </StageAText>
+          </View>
         </View>
-        <View style={styles.spreadBadge}>
-          <StageAText role="childMeta" tone="pine">
-            {`펼침면 ${spread.spreadNumber} / 8 (${spread.label})`}
-          </StageAText>
-        </View>
-      </View>
+      ) : null}
 
       <View style={sideBySide ? styles.bookSpreadRow : styles.bookSpreadStack}>
         <View style={sideBySide ? styles.bookHalfLeft : styles.bookHalfStack}>
@@ -469,6 +484,7 @@ export function MagazineSpreadModal({
 }: MagazineSpreadModalProps) {
   const doc = useMemo(() => document ?? createDefaultMonthlyMagazine(), [document]);
   const spreads = useMemo(() => groupMagazineSpreads(doc), [doc]);
+  const insets = useSafeInsetsOptional();
   const [spreadIdx, setSpreadIdx] = useState(
     Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)),
   );
@@ -486,10 +502,20 @@ export function MagazineSpreadModal({
   }
 
   const current = spreads[spreadIdx] ?? spreads[0];
+  const scrimSafeStyle = {
+    paddingTop: Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s2),
+    paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom + GHDS_SPACING.s2),
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.scrim} testID="magazine-spread-modal">
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}>
+      <View style={[styles.scrim, scrimSafeStyle]} testID="magazine-spread-modal">
         <View style={styles.modalCard}>
           <View style={styles.modalTop}>
             <View style={styles.flexOne}>
@@ -511,14 +537,24 @@ export function MagazineSpreadModal({
             />
           </View>
 
-          <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalScrollContent}>
+          <ScrollView
+            style={styles.modalScroll}
+            contentContainerStyle={styles.modalScrollContent}
+            showsVerticalScrollIndicator={false}>
             <HanjiSpreadTransitionView
               testID="magazine-hanji-spread-transition"
               transitionKey={`${doc.issueLabel}-${spreadIdx}`}
               direction={spreadDirection}
               pageIndex={spreadIdx}
               totalPages={spreads.length}>
-              <MagazineSpreadCanvas spread={current} document={doc} sideBySide={false} qrSize={78} />
+              <MagazineSpreadCanvas
+                spread={current}
+                document={doc}
+                sideBySide={false}
+                showHeader={false}
+                flatCanvas
+                qrSize={72}
+              />
             </HanjiSpreadTransitionView>
           </ScrollView>
 
@@ -587,18 +623,22 @@ const styles = StyleSheet.create({
   modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s2},
   pagerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: GHDS_SPACING.s2,
+    gap: GHDS_SPACING.touchGapMin,
     paddingTop: GHDS_SPACING.s1,
   },
-  pagerBtn: {flex: 1, paddingHorizontal: 10},
+  pagerBtn: {flex: 1, minWidth: 112, paddingHorizontal: 10},
   spreadCanvas: {
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     borderRadius: GHDS_RADIUS.surface,
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
     padding: GHDS_SPACING.s5,
     gap: GHDS_SPACING.s4,
+  },
+  spreadCanvasFlat: {
+    gap: GHDS_SPACING.s3,
   },
   spreadHeader: {
     flexDirection: 'row',
@@ -742,11 +782,12 @@ const styles = StyleSheet.create({
   photoSlot: {gap: GHDS_SPACING.s3},
   captionAndQr: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s35,
   },
-  captionCol: {flex: 1, gap: 6},
+  captionCol: {flex: 1, minWidth: 160, gap: 6},
   qrCol: {alignItems: 'center', justifyContent: 'center'},
   quietSlot: {
     paddingVertical: GHDS_SPACING.s8,
@@ -756,14 +797,22 @@ const styles = StyleSheet.create({
   },
   sundayBody: {gap: GHDS_SPACING.s3},
   transcriptQuote: {
+    flexDirection: 'row',
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-    borderLeftWidth: 3,
-    borderLeftColor: GHDS_COLORS.hanji.accentPrimary,
     borderRadius: GHDS_SPACING.s2,
+    overflow: 'hidden',
+  },
+  transcriptAccentBar: {
+    width: 3,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  transcriptQuoteBody: {
+    flex: 1,
     padding: GHDS_SPACING.s35,
   },
   sundayQrRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s35,

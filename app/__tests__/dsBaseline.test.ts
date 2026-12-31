@@ -36,6 +36,7 @@ const path: {join(...p: string[]): string; relative(a: string, b: string): strin
 // 글자 상자가 아니라 이미지 틀이라 R-09(글자 상자는 고정 높이 금지, minHeight 로)의 예외에 해당
 // GHDS v1.1 ConnectScreen 이관(2026-12-31): text20Size −5·v3Color −1, D-14 v3Tokens −1·Text20 −1, V5 radiusAlias −1
 // GHDS v1.2 자녀 서브화면 전면 이관(2026-12-31): rnImport −4·fontScale −1, D-14 v3Tokens −1·Text20 −1, V5 radiusAlias −4
+// Wave 1B AppRoot GHDS 이관(2027-01-01): text20Size −1·fontScale −1·v3Color −1, D-14 v3Tokens −1·Text20 −1
 const BASELINE: Record<string, number> = {
   fontSize: 4,
   fontWeight: 3,
@@ -44,12 +45,12 @@ const BASELINE: Record<string, number> = {
   height: 0,
   fixedBox: 1,
   numberOfLines: 0,
-  fontScale: 5,
+  fontScale: 4,
   placeholder: 0,
-  text20Size: 23,
+  text20Size: 22,
   rnImport: 10,
   ellipsis: 0,
-  v3Color: 9,
+  v3Color: 8,
   sign: 0,
 };
 
@@ -81,13 +82,15 @@ test('DS 위반 수가 기준선과 같다(늘면 ui/ds 로, 줄면 숫자를 �
 // D-14(전문가 리뷰 r2, 2026-11-20): 단일화 완료 판정. 위 lint 기준선은 ui/ 안과 v3 토큰 참조를 세지 않아 '이행 끝'을 판정하지 못한다.
 // src/ 전체(ui/ 포함)에서 v3 토큰(ui/tokens)과 옛 컴포넌트 5종을 import·re-export 하는 문장 수를 센다. **완료 = 모두 0.**
 // 늘면 실패(새 코드는 ui/ds·tokensV4), 줄면 실패(숫자를 내린다). ui/ds/Screen 이 ui/Screen 을 감싸는 것도 센다(완료 전에 풀어야 할 의존).
+// Wave 1B AppRoot GHDS 이관(2027-01-01): text20Size −1·fontScale −1·v3Color −1, D-14 v3Tokens −1·Text20 −1
+// Wave 2B-1 RoleSelect GHDS 이관(2027-01-01): D-14 v3Tokens −1 (34 -> 33)
 const LEGACY_BASELINE: Record<string, number> = {
-  v3Tokens: 35,
+  v3Tokens: 33,
   Screen: 8,
   BigButton: 7,
   ChoiceGrid: 0,
   BottomSheet: 1,
-  Text20: 18,
+  Text20: 17,
 };
 const LEGACY_MODULE: Record<string, string> = {v3Tokens: 'ui/tokens', Screen: 'ui/Screen', BigButton: 'ui/BigButton', ChoiceGrid: 'ui/ChoiceGrid', BottomSheet: 'ui/BottomSheet', Text20: 'ui/Text20'};
 

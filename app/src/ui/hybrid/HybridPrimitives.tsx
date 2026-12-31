@@ -13,8 +13,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEditorialIcons';
+import {GHDS_COLORS} from '../../design-system';
 import {hybridColors, hybridRadii, hybridShadows, hybridTouch} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
+import {keepAllChildren, koreanTextProps} from '../koreanText';
 
 const HYBRID_FONT_SCALE_MAX = 1.5;
 const HYBRID_FONT_SCALE_MAX_BODY = 2.0;
@@ -69,16 +71,16 @@ const TEXT_VARIANTS: Record<HybridTextVariant, TextStyle> = {
   b1Headline: {fontSize: 29, lineHeight: 37.7, letterSpacing: -0.87, color: hybridColors.espresso, ...hybridFontStyle('serifSemiBold')},
   b1Lead: {fontSize: 14.5, lineHeight: 21.8, color: hybridColors.espressoMeta, ...hybridFontStyle('sansMedium')},
   b1Trust: {fontSize: 12, lineHeight: 17, letterSpacing: -0.12, color: hybridColors.espressoMeta, textAlign: 'center', ...hybridFontStyle('sansMedium')},
-  b2Folio: {fontSize: 14, lineHeight: 20, letterSpacing: 0.28, color: hybridColors.espressoMeta, ...hybridFontStyle('serifSemiBold')},
+  b2Folio: {fontSize: 19, lineHeight: 25, letterSpacing: -0.2, color: hybridColors.espresso, ...hybridFontStyle('serifBold')},
   b2Caption: {fontSize: 21.5, lineHeight: 28, letterSpacing: -0.64, color: hybridColors.espresso, textAlign: 'center', ...hybridFontStyle('serifSemiBold')},
   b2Body: {fontSize: 20, lineHeight: 29, letterSpacing: -0.3, color: hybridColors.espressoMetaSoft, ...hybridFontStyle('sansRegular')},
   b2Meta: {fontSize: 13.5, lineHeight: 19, color: hybridColors.espressoMeta, textAlign: 'center', fontVariant: ['tabular-nums'], ...hybridFontStyle('sansMedium')},
   a3BackLabel: {fontSize: 15.5, lineHeight: 21, letterSpacing: -0.31, color: hybridColors.oledAmber, ...hybridFontStyle('sansSemiBold')},
-  a3ModeTag: {fontSize: 13.5, lineHeight: 19, color: hybridColors.oledAmberMeta, ...hybridFontStyle('sansSemiBold')},
+  a3ModeTag: {fontSize: 12.5, lineHeight: 17, color: hybridColors.oledAmberMeta, ...hybridFontStyle('sansMedium')},
   a3Meridiem: {fontSize: 22, lineHeight: 28, letterSpacing: -0.44, color: hybridColors.oledAmberMeta, ...hybridFontStyle('sansSemiBold')},
   a3Clock: {fontSize: 64, lineHeight: 68, letterSpacing: -2.24, color: hybridColors.oledAmber, fontVariant: ['tabular-nums'], ...hybridFontStyle('sansSemiBold')},
   a3Date: {fontSize: 13.5, lineHeight: 19, color: hybridColors.oledAmberMeta, fontVariant: ['tabular-nums'], ...hybridFontStyle('sansMedium')},
-  a3Subtitle: {fontSize: 20, lineHeight: 29, letterSpacing: -0.5, color: hybridColors.oledAmberCream, textAlign: 'center', ...hybridFontStyle('serifBold')},
+  a3Subtitle: {fontSize: 20, lineHeight: 29, letterSpacing: -0.5, color: '#E8B899', textAlign: 'center', ...hybridFontStyle('serifBold')},
   a3Bedside: {fontSize: 12.5, lineHeight: 18, letterSpacing: -0.12, color: hybridColors.oledAmberMeta, textAlign: 'center', ...hybridFontStyle('sansMedium')},
   b3NavLabel: {fontSize: 14.5, lineHeight: 20, color: hybridColors.espressoMeta, ...hybridFontStyle('sansSemiBold')},
   b3Eyebrow: {fontSize: 13.5, lineHeight: 19, letterSpacing: 0.54, color: hybridColors.waxInk, ...hybridFontStyle('serifSemiBold')},
@@ -95,7 +97,7 @@ const TEXT_VARIANTS: Record<HybridTextVariant, TextStyle> = {
   cardMeta: {fontSize: 13, lineHeight: 19, color: hybridColors.espressoMeta, ...hybridFontStyle('sansMedium')},
   eyebrow: {fontSize: 12.5, lineHeight: 18, letterSpacing: 0.4, color: hybridColors.waxInk, ...hybridFontStyle('serifSemiBold')},
   price: {fontSize: 18, lineHeight: 24, color: hybridColors.waxInk, fontVariant: ['tabular-nums'], ...hybridFontStyle('sansBold')},
-  tabOn: {fontSize: 13, lineHeight: 18, color: hybridColors.espresso, ...hybridFontStyle('sansSemiBold')},
+  tabOn: {fontSize: 13, lineHeight: 18, color: hybridColors.waxInk, ...hybridFontStyle('sansBold')},
   tabOff: {fontSize: 13, lineHeight: 18, color: hybridColors.espressoMetaSoft, ...hybridFontStyle('sansMedium')},
 };
 
@@ -106,6 +108,7 @@ export function HybridText({
   style,
   testID,
   accessibilityRole,
+  accessibilityLabel,
   accessibilityLiveRegion,
   children,
 }: {
@@ -115,13 +118,19 @@ export function HybridText({
   readonly style?: StyleProp<TextStyle>;
   readonly testID?: string;
   readonly accessibilityRole?: 'header' | 'text';
+  readonly accessibilityLabel?: string;
   readonly accessibilityLiveRegion?: 'none' | 'polite' | 'assertive';
   readonly children: React.ReactNode;
 }) {
+  const resolvedA11yLabel =
+    accessibilityLabel ??
+    (Platform.OS === 'android' && typeof children === 'string' ? children : undefined);
   return (
     <Text
+      {...koreanTextProps}
       testID={testID}
       accessibilityRole={accessibilityRole}
+      accessibilityLabel={resolvedA11yLabel}
       accessibilityLiveRegion={accessibilityLiveRegion}
       maxFontSizeMultiplier={BODY_SCALING_VARIANTS.has(variant) ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX}
       style={[
@@ -130,7 +139,7 @@ export function HybridText({
         align ? {textAlign: align} : null,
         style,
       ]}>
-      {children}
+      {keepAllChildren(children)}
     </Text>
   );
 }
@@ -143,6 +152,10 @@ export type HybridCapsuleVariant =
   | 'oledMuted'
   | 'ghost'
   | 'ghostWax'
+  | 'elderGhost'
+  | 'elderGhostWax'
+  | 'elderHanji'
+  | 'elderTopPill'
   | 'oledGhost'
   | 'waxMini'
   | 'pill'
@@ -160,16 +173,18 @@ const CAPSULE_SPECS: Record<
     shadow?: string;
     elevation?: number;
     padH: number;
+    borderWidth?: number;
+    borderColor?: string;
   }
 > = {
   espresso: {
     bg: hybridColors.espresso,
     fg: hybridColors.cottonHanji,
-    accent: '#E8A58C',
+    accent: GHDS_COLORS.nightOled.textOnAccent,
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
     shadow: hybridShadows.espressoCapsule,
-    elevation: 4,
+    elevation: 1,
     padH: 20,
   },
   wax: {
@@ -179,7 +194,7 @@ const CAPSULE_SPECS: Record<
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
     shadow: hybridShadows.waxCapsule,
-    elevation: 4,
+    elevation: 2,
     padH: 20,
   },
   pressed: {
@@ -197,8 +212,10 @@ const CAPSULE_SPECS: Record<
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
     shadow: hybridShadows.oledCapsule,
-    elevation: 2,
+    elevation: 1,
     padH: 20,
+    borderWidth: 1.5,
+    borderColor: '#735542',
   },
   oledMuted: {
     bg: hybridColors.oledSurface,
@@ -207,6 +224,8 @@ const CAPSULE_SPECS: Record<
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
     padH: 20,
+    borderWidth: 1.5,
+    borderColor: '#735542',
   },
   ghost: {
     bg: 'transparent',
@@ -223,6 +242,40 @@ const CAPSULE_SPECS: Record<
     minH: hybridTouch.gestureMin,
     fontSize: 14.5,
     padH: 6,
+  },
+  elderGhost: {
+    bg: 'transparent',
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: 56,
+    fontSize: 20,
+    padH: 10,
+  },
+  elderGhostWax: {
+    bg: 'transparent',
+    fg: hybridColors.waxInk,
+    accent: hybridColors.waxAccent,
+    minH: 56,
+    fontSize: 20,
+    padH: 10,
+  },
+  elderHanji: {
+    bg: hybridColors.cottonHanji,
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: hybridTouch.primaryCapsule,
+    fontSize: 20,
+    padH: 20,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.inkTrack,
+  },
+  elderTopPill: {
+    bg: hybridColors.pressedPaper,
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: 48,
+    fontSize: 16.5,
+    padH: 14,
   },
   oledGhost: {
     bg: 'transparent',
@@ -251,7 +304,7 @@ const CAPSULE_SPECS: Record<
   pillActive: {
     bg: hybridColors.espresso,
     fg: hybridColors.cottonHanji,
-    accent: '#E8A58C',
+    accent: GHDS_COLORS.nightOled.textOnAccent,
     minH: 48,
     fontSize: 13.5,
     padH: 14,
@@ -272,6 +325,7 @@ export function HybridCapsule({
   icon,
   trailingIcon,
   iconSize,
+  stacked = false,
   maxFontSizeMultiplier,
   onPress,
   selected,
@@ -285,6 +339,7 @@ export function HybridCapsule({
   readonly icon?: HybridIconName;
   readonly trailingIcon?: HybridIconName;
   readonly iconSize?: number;
+  readonly stacked?: boolean;
   readonly maxFontSizeMultiplier?: number;
   readonly onPress?: () => void;
   readonly selected?: boolean;
@@ -308,13 +363,15 @@ export function HybridCapsule({
       onPress={onPress}
       style={({pressed}) => [
         styles.capsuleBase,
+        stacked ? styles.capsuleStacked : null,
         {
           backgroundColor: spec.bg,
           minHeight: spec.minH,
           minWidth: 48,
-          paddingHorizontal: spec.padH,
+          paddingHorizontal: stacked ? 2 : spec.padH,
           borderRadius: hybridRadii.capsule,
-          borderWidth: 0,
+          borderWidth: spec.borderWidth ?? 0,
+          ...(spec.borderColor ? {borderColor: spec.borderColor} : {}),
           ...(Platform.OS === 'web' && spec.shadow
             ? ({boxShadow: spec.shadow} as ViewStyle)
             : spec.elevation
@@ -328,6 +385,7 @@ export function HybridCapsule({
       {icon ? <HybridIcon name={icon} size={resolvedIconSize} color={spec.fg} accentColor={spec.accent} /> : null}
       {label ? (
         <Text
+          {...koreanTextProps}
           maxFontSizeMultiplier={resolvedFontScaleMax}
           style={[
             styles.capsuleText,
@@ -337,7 +395,7 @@ export function HybridCapsule({
               lineHeight: Math.round(spec.fontSize * 1.35),
             },
           ]}>
-          {label}
+          {keepAllChildren(label)}
         </Text>
       ) : null}
       {trailingIcon ? (
@@ -481,16 +539,18 @@ export function HybridEmblemBox({
 export function HybridSpotFrame({
   source,
   accessibilityLabel,
+  height,
   testID,
   photoTestID,
 }: {
   readonly source: ImageSourcePropType;
   readonly accessibilityLabel: string;
+  readonly height?: number;
   readonly testID?: string;
   readonly photoTestID?: string;
 }) {
   return (
-    <View testID={testID} style={styles.spotFrame}>
+    <View testID={testID} style={[styles.spotFrame, height ? {height, maxHeight: height} : null]}>
       <Image
         testID={photoTestID}
         source={source}
@@ -515,7 +575,7 @@ export function HybridTabPressable({
   readonly focused: boolean;
   readonly onPress: () => void;
 }) {
-  const iconColor = focused ? hybridColors.espresso : hybridColors.espressoMetaSoft;
+  const iconColor = focused ? hybridColors.waxInk : hybridColors.espressoMetaSoft;
   const accentColor = focused ? hybridColors.waxAccent : hybridColors.oliveSage;
   return (
     <Pressable
@@ -523,7 +583,15 @@ export function HybridTabPressable({
       accessibilityLabel={label}
       accessibilityState={{selected: focused}}
       onPress={onPress}
-      style={({pressed}) => [styles.tabItem, pressed ? styles.pressed : null]}>
+      style={({pressed}) => [
+        styles.tabItem,
+        focused ? styles.tabItemFocused : null,
+        pressed ? styles.pressed : null,
+      ]}>
+      <View
+        accessible={false}
+        style={[styles.tabIndicator, focused ? styles.tabIndicatorActive : null]}
+      />
       <HybridIcon name={icon} size={22} color={iconColor} accentColor={accentColor} />
       <HybridText variant={focused ? 'tabOn' : 'tabOff'}>{label}</HybridText>
     </Pressable>
@@ -539,6 +607,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     maxWidth: '100%',
   },
+  capsuleStacked: {
+    flexDirection: 'column',
+    gap: 4,
+    paddingVertical: 6,
+  },
   capsuleText: {
     flexShrink: 1,
     textAlign: 'center',
@@ -546,7 +619,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     ...hybridFontStyle('sansSemiBold'),
   },
-  pressed: {opacity: 0.86},
+  pressed: {opacity: 0.9, transform: [{scale: 0.985}]},
   disabled: {opacity: 0.45},
   seniorInput: {
     minHeight: 56,
@@ -599,10 +672,25 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
     borderWidth: 0,
+    borderRadius: 12,
+    paddingBottom: 4,
+  },
+  tabItemFocused: {
+    backgroundColor: hybridColors.cottonHanji,
+  },
+  tabIndicator: {
+    width: 24,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'transparent',
+    marginBottom: 2,
+  },
+  tabIndicatorActive: {
+    backgroundColor: hybridColors.waxCta,
   },
 });

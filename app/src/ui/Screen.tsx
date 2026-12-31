@@ -277,7 +277,7 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
               {moreBand}
             </View>
           ) : more && (!fill || fillScrollable) ? (
-            <MoreFade testID="screen-more" />
+            <MoreFade testID="screen-more" bgColor={backgroundColor ?? color.paper} />
           ) : null}
         </View>
         {bottom ? (
@@ -285,7 +285,7 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
           <View
             testID="screen-dock"
             onLayout={e => setDockH(Math.round(e.nativeEvent.layout.height))}
-            style={[styles.dock, backgroundColor ? {backgroundColor, boxShadow: 'none'} : null, {maxHeight: Math.floor(height * (dockMaxRatio ?? layout.dock.maxHeightRatio))}]}>
+            style={[styles.dock, backgroundColor ? [styles.dockFlat, {backgroundColor}] : null, {maxHeight: Math.floor(height * (dockMaxRatio ?? layout.dock.maxHeightRatio))}]}>
             <ScrollView
               bounces={false}
               testID="screen-dock-scroll"
@@ -302,7 +302,13 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
             {/* D-49: 띠·흐림 모두 내비 위에(예전에는 Dock 맨 아래 = 3버튼 막대 밑이라 안 보였다) */}
             {dockBandUp ? <View testID="screen-dock-more-band" style={{marginBottom: navCover}}>{moreBand}</View> : null}
             {/* 접근성 패널 r1 A1(P1c 200% '다른 번호 쓰기'): 옛 화면 Dock 이 상한을 넘어 안에서 스크롤되면 마지막 줄이 화면 끝에 숨는데 표시가 없었다 → 본문과 같은 흐림 */}
-            {(!moreBand || !dockMoreBand) && dockMore ? <MoreFade testID="screen-dock-more" bottom={navCover} /> : null}
+            {(!moreBand || !dockMoreBand) && dockMore ? (
+              <MoreFade
+                testID="screen-dock-more"
+                bottom={navCover}
+                bgColor={backgroundColor ?? color.paper}
+              />
+            ) : null}
           </View>
         ) : null}
       </KeyboardAvoidingView>
@@ -310,14 +316,23 @@ export function Screen({children, top, bottom, scrollEnabled = true, dockMaxRati
   );
 }
 // 아래 '더 있음' 28 흐림(§15). 장식이라 화면 읽기에서 숨긴다
-function MoreFade({testID, bottom = 0}: {testID: string; /** 화면 아래에서 띄울 높이(D-49 Dock: 내비 위) */ bottom?: number}) {
+function MoreFade({
+  testID,
+  bottom = 0,
+  bgColor = color.paper,
+}: {
+  testID: string;
+  /** 화면 아래에서 띄울 높이(D-49 Dock: 내비 위) */
+  bottom?: number;
+  bgColor?: string;
+}) {
   return (
     <View testID={testID} pointerEvents="none" style={[styles.more, {bottom}]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width="100%" height={FADE_H}>
         <Defs>
           <LinearGradient id={testID} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={color.paper} stopOpacity={0} />
-            <Stop offset="1" stopColor={color.paper} stopOpacity={1} />
+            <Stop offset="0" stopColor={bgColor} stopOpacity={0} />
+            <Stop offset="1" stopColor={bgColor} stopOpacity={1} />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height={FADE_H} fill={'url(#' + testID + ')'} />
@@ -327,7 +342,7 @@ function MoreFade({testID, bottom = 0}: {testID: string; /** 화면 아래에서
 }
 
 const styles = StyleSheet.create({
-  bg: {flex: 1, backgroundColor: color.paper},
+  bg: {flex: 1, backgroundColor: color.paper, overflow: 'hidden'},
   top: {paddingHorizontal: layout.bodyPadding.x, backgroundColor: color.paper, zIndex: 2},
   body: {flex: 1, minHeight: 0},
   more: {position: 'absolute', left: 0, right: 0, bottom: 0, height: FADE_H},
@@ -342,6 +357,9 @@ const styles = StyleSheet.create({
   dock: {
     backgroundColor: color.paper,
     boxShadow: '0px -4px 16px rgba(38, 28, 20, 0.04)',
+  },
+  dockFlat: {
+    boxShadow: 'none',
   },
   // 버튼끼리는 BigButton 바깥 여백(위아래 6)으로 12 간격
   dockPad: {paddingTop: layout.dock.paddingTop - 6, paddingHorizontal: layout.dock.x},

@@ -79,27 +79,25 @@ export function VoiceMic({size = 24, color = DEFAULT_INK, accentColor = DEFAULT_
 }
 
 /** 5. 책장 넘김 다음 장 (ico-b-next) */
-export function PageTurn({size = 24, color = DEFAULT_INK, accentColor = DEFAULT_WAX, testID}: HybridIconProps) {
+export function PageTurn({size = 24, color = DEFAULT_INK, testID}: HybridIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 28 28" testID={testID}>
       <Path
-        d="M5.4 17.6c2.5-4.3 7.6-6.2 14.5-5.2l-3.4-3.1c-.5-.5.2-1.5.9-1l5.6 4.7c.5.4.5 1.1 0 1.5l-5.2 4.9c-.6.5-1.4-.4-.9-1l3.1-3.3c-6-.9-10.3.7-12.7 4.4-.5.8-2.4-.9-1.9-1.9z"
+        d="M5.6 14c0-.6.5-1.1 1.1-1.1h12.2l-4.1-4.1c-.4-.4-.4-1.1 0-1.5.4-.4 1.1-.4 1.5 0l5.9 5.9c.4.4.4 1.1 0 1.5l-5.9 5.9c-.4.4-1.1.4-1.5 0-.4-.4-.4-1.1 0-1.5l4.1-4.1H6.7c-.6 0-1.1-.5-1.1-1z"
         fill={color}
       />
-      <Circle cx={7.4} cy={9.4} r={1.9} fill={accentColor} />
     </Svg>
   );
 }
 
 /** 5b. 책장 되돌림 이전/복귀 (ico-b-back) */
-export function BackTurn({size = 24, color = DEFAULT_INK, accentColor = DEFAULT_WAX, testID}: HybridIconProps) {
+export function BackTurn({size = 24, color = DEFAULT_INK, testID}: HybridIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 28 28" testID={testID}>
       <Path
-        d="M22.6 17.6c-2.5-4.3-7.6-6.2-14.5-5.2l3.4-3.1c.5-.5-.2-1.5-.9-1L5 13c-.5.4-.5 1.1 0 1.5l5.2 4.9c.6.5 1.4-.4.9-1L8 15.1c6-.9 10.3.7 12.7 4.4.5.8 2.4-.9 1.9-1.9z"
+        d="M22.4 14c0-.6-.5-1.1-1.1-1.1H9.1l4.1-4.1c.4-.4.4-1.1 0-1.5-.4-.4-1.1-.4-1.5 0l-5.9 5.9c-.4.4-.4 1.1 0 1.5l5.9 5.9c.4.4 1.1.4 1.5 0 .4-.4.4-1.1 0-1.5L9.1 15h12.2c.6 0 1.1-.5 1.1-1z"
         fill={color}
       />
-      <Circle cx={20.6} cy={9.4} r={1.8} fill={accentColor} />
     </Svg>
   );
 }

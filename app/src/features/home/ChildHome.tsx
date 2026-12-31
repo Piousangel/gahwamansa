@@ -39,7 +39,6 @@ import {
   StageAScreen,
   StageATabBar,
   StageAText,
-  StageATouchChip,
   StageAWaveform,
   type StageAIconName,
 } from '../../ui/stageA/Primitives';
@@ -65,7 +64,10 @@ export interface ChildHomeProps {
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onInviteFamily?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onSwitchToParent?: () => void;
 }
+
+let childLetterSubmitSeq = 0;
 
 /**
  * 자녀 6단 경량 홈 & 멀티-가족 릴레이 — Gate 0 Option B 킨포크 코튼 한지 전면 통일.
@@ -80,6 +82,7 @@ export function ChildHome({
   onSelectTab,
   onInviteFamily,
   onOpenSettings,
+  onSwitchToParent,
 }: ChildHomeProps) {
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [playingReply, setPlayingReply] = useState(false);
@@ -88,13 +91,17 @@ export function ChildHome({
   const [outboxQueuedCount, setOutboxQueuedCount] = useState(
     () => adapter.getOutboxEntries().filter(e => e.state === 'queued').length,
   );
-  const submitSeqRef = useRef(0);
+  const [parentSentHeart, setParentSentHeart] = useState(
+    () => adapter.getSnapshot().presenceEvents[0]?.eventType === 'sent_heart',
+  );
 
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   const [pickedPhotoSource, setPickedPhotoSource] = useState<ImageSourcePropType | null>(null);
   const [selectedMissionId, setSelectedMissionId] = useState<string>('one_year_ago');
   const [memo, setMemo] = useState('서촌 돌담길 걸으며 찍은 사진 올려요');
   const [voiceAttached, setVoiceAttached] = useState(true);
+  const [recordedVoiceUri, setRecordedVoiceUri] = useState<string | undefined>(undefined);
+  const [recordedVoiceSec, setRecordedVoiceSec] = useState<number>(15);
   const [recordingMemo, setRecordingMemo] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -105,8 +112,12 @@ export function ChildHome({
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
+    const initialSnap = adapter.getSnapshot();
+    setOutboxQueuedCount(initialSnap.outbox.filter(e => e.state === 'queued').length);
+    setParentSentHeart(initialSnap.presenceEvents[0]?.eventType === 'sent_heart');
     const unsub = adapter.subscribe(snap => {
       setOutboxQueuedCount(snap.outbox.filter(e => e.state === 'queued').length);
+      setParentSentHeart(snap.presenceEvents[0]?.eventType === 'sent_heart');
     });
     return () => {
       unsub();
@@ -141,7 +152,13 @@ export function ChildHome({
     if (picked) {
       setPickedPhotoSource({uri: picked.uri});
       setSentNotice(null);
+      return;
     }
+    const nextIdx = (selectedPhotoIdx + 1) % recentPhotos.length;
+    setSelectedPhotoIdx(nextIdx);
+    setPickedPhotoSource(null);
+    setMemo(recentPhotos[nextIdx].caption.replace(/\n/g, ' '));
+    setSentNotice('가족 사진첩에서 다음 사진을 골랐어요');
   };
 
   const handleTogglePlayReply = async () => {
@@ -156,13 +173,20 @@ export function ChildHome({
 
   const handleToggleVoiceMemo = async () => {
     if (recordingMemo) {
-      await stopStageARecording();
+      const stopped = await stopStageARecording();
+      if (stopped.mode === 'native') {
+        setRecordedVoiceUri(stopped.uri);
+        if (stopped.durationSec) {
+          setRecordedVoiceSec(stopped.durationSec);
+        }
+      }
       setRecordingMemo(false);
       setVoiceAttached(true);
       return;
     }
     if (voiceAttached) {
       setVoiceAttached(false);
+      setRecordedVoiceUri(undefined);
       return;
     }
     const res = await startStageARecording(15_000);
@@ -174,8 +198,8 @@ export function ChildHome({
   };
 
   const handleUploadToFrame = async () => {
-    submitSeqRef.current += 1;
-    const key = `child-letter-${selectedPhotoIdx}-${submitSeqRef.current}`;
+    childLetterSubmitSeq += 1;
+    const key = `child-letter-${selectedPhotoIdx}-${Date.now()}-${childLetterSubmitSeq}`;
     const localPhotoUri =
       pickedPhotoSource &&
       typeof pickedPhotoSource === 'object' &&
@@ -191,7 +215,9 @@ export function ChildHome({
       senderRoleLabel: '큰딸',
       caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
       hasVoice: voiceAttached,
-      voiceDurationSec: voiceAttached ? 15 : undefined,
+      voiceDurationSec: voiceAttached ? recordedVoiceSec : undefined,
+      voiceUri: voiceAttached ? recordedVoiceUri ?? chosenEntry.voiceUri : undefined,
+      bundledPhotoIndex: localPhotoUri ? undefined : selectedPhotoIdx,
       localPhotoUri,
     });
     if (res.status === 'queued') {
@@ -200,7 +226,7 @@ export function ChildHome({
     }
     setSentNotice(
       voiceAttached
-        ? '엄마 거실 액자에 사진과 15초 목소리를 올렸어요'
+        ? `엄마 거실 액자에 사진과 ${recordedVoiceSec}초 목소리를 올렸어요`
         : '엄마 거실 액자에 사진과 한 줄 메모를 올렸어요',
     );
   };
@@ -251,6 +277,7 @@ export function ChildHome({
             testID="child-home-settings-btn"
             variant="ghost"
             icon="settings"
+            label="설정"
             accessibilityLabel="설정"
             onPress={onOpenSettings}
           />
@@ -286,7 +313,7 @@ export function ChildHome({
           />
         ) : null}
         {/* ② 엄마 목소리 답장 + 정직 소식 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
-        <HybridToneSurface testID="child-home-presence-card" padding={18} gap={13}>
+        <HybridToneSurface testID="child-home-presence-card" padding={14} gap={10}>
           <View style={styles.presenceTop}>
             <View style={styles.rowBetween}>
               <HybridText variant="eyebrow">엄마 액자 소식</HybridText>
@@ -297,7 +324,9 @@ export function ChildHome({
             <HybridText testID="child-home-presence-fact" variant="cardTitle">
               {presenceState === 'quiet_48h'
                 ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
-                : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요'}
+                : parentSentHeart
+                  ? '방금 전 · 엄마가 사진에 따뜻한 마음을 보내셨어요'
+                  : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요'}
             </HybridText>
           </View>
 
@@ -323,10 +352,31 @@ export function ChildHome({
           </View>
 
           {playingReply ? <StageAWaveform active tone="pine" /> : null}
+        </HybridToneSurface>
 
-          <HybridHairline />
+        {/* 가족 릴레이 & 10초 오타 다듬기 컴팩트 스트립 */}
+        <View style={styles.compactMetaStrip}>
+          <View style={styles.relayRow} testID="child-home-family-relay">
+            {STAGE_A_FAMILY_RELAY.map(member => (
+              <View key={member.id} style={styles.relayChip}>
+                <HybridText
+                  variant={member.isNextTurn ? 'eyebrow' : 'cardMeta'}
+                  colorOverride={
+                    member.isNextTurn
+                      ? GHDS_COLORS.hanji.textAccent
+                      : GHDS_COLORS.hanji.textSecondary
+                  }>
+                  {`${member.name} ${member.statusText}`}
+                </HybridText>
+              </View>
+            ))}
+          </View>
 
-          <View style={styles.dialectRow} testID="child-home-dialect-section">
+          <HybridToneSurface
+            testID="child-home-dialect-section"
+            padding={12}
+            gap={4}
+            style={styles.dialectRow}>
             <HybridText variant="cardMeta">
               {transcriptSaved
                 ? '일요일 이야기 1주 · 원고 다듬기 완료'
@@ -341,25 +391,8 @@ export function ChildHome({
               onPress={() => setPolishSheetOpen(true)}
               style={styles.alignStart}
             />
-          </View>
-
-          <HybridHairline />
-
-          <View style={styles.relayRow} testID="child-home-family-relay">
-            {STAGE_A_FAMILY_RELAY.map((member, idx) => (
-              <HybridText
-                key={member.id}
-                variant={member.isNextTurn ? 'eyebrow' : 'cardMeta'}
-                colorOverride={
-                  member.isNextTurn
-                    ? GHDS_COLORS.hanji.textAccent
-                    : GHDS_COLORS.hanji.textSecondary
-                }>
-                {`${idx > 0 ? '·  ' : ''}${member.name} ${member.statusText}`}
-              </HybridText>
-            ))}
-          </View>
-        </HybridToneSurface>
+          </HybridToneSurface>
+        </View>
 
         {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 소식 4종 */}
         <View style={styles.openSection} testID="child-home-picker-card">
@@ -401,12 +434,12 @@ export function ChildHome({
           <HybridText variant="eyebrow">바로 보내는 소식</HybridText>
           <View style={styles.missionGrid}>
             {STAGE_A_QUICK_MISSIONS.map(m => (
-              <StageATouchChip
+              <HybridCapsule
                 key={m.id}
                 testID={`child-home-mission-${m.id}`}
-                label={m.title}
+                variant={selectedMissionId === m.id ? 'waxMini' : 'pill'}
                 selected={selectedMissionId === m.id}
-                minHeight={GHDS_SPACING.touchChildMin}
+                label={m.title}
                 onPress={() => handleSelectMission(m.id)}
                 style={styles.missionCell}
               />
@@ -481,6 +514,15 @@ export function ChildHome({
               {sentNotice}
             </StageAText>
           ) : null}
+          {onSwitchToParent ? (
+            <HybridCapsule
+              testID="child-home-switch-parent-btn"
+              variant="ghost"
+              icon="book"
+              label="부모님 액자 화면으로 바꾸기"
+              onPress={onSwitchToParent}
+            />
+          ) : null}
         </View>
       </StageAScreen>
 
@@ -527,14 +569,20 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   voiceReplyText: {flex: 1, gap: 2},
+  compactMetaStrip: {gap: 8},
   dialectRow: {gap: 2},
   alignStart: {alignSelf: 'flex-start'},
   relayRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: 8,
-    rowGap: 4,
+    gap: 8,
+  },
+  relayChip: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s1,
   },
   thumbGrid: {flexDirection: 'row', gap: 8},
   missionGrid: {
@@ -543,8 +591,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   missionCell: {
-    width: '47.5%',
-    flexGrow: 1,
+    width: '48%',
+    flexGrow: 0,
   },
   selectedPreviewRow: {
     flexDirection: 'row',

@@ -30,10 +30,10 @@ test('"다음" 버튼이 없고, 안심 줄·칸 아래 안내·링크 둘·약�
   expect(StyleSheet.flatten(screen.getByTestId('connect-links').props.style).columnGap).toBe(24);
 });
 
-test('키패드: 숫자 34, 같은 줄 글자 키(모두 지움·지움) 26', () => {
+test('키패드: 숫자 34, 글자 키 모두 지움 22(1줄 균형) · 지움 26', () => {
   render(<AppRoot api={createFakeApi()} role="parent" />);
   expect(StyleSheet.flatten(screen.getByText('0').props.style).fontSize).toBe(34);
-  expect(StyleSheet.flatten(screen.getByText('모두 지움').props.style).fontSize).toBe(26);
+  expect(StyleSheet.flatten(screen.getByText('모두 지움').props.style).fontSize).toBe(22);
   expect(StyleSheet.flatten(screen.getByText('지움').props.style).fontSize).toBe(26);
 });
 

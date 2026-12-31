@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {STAGE_A_DEMO_VOICE_URI, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {
   LIFE_STORY_CHAPTERS,
   SUNDAY_LIFE_QUESTIONS_52,
@@ -23,7 +23,7 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
+import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
 import {
   StageAButton,
   StageACard,
@@ -187,7 +187,12 @@ export function SundayInterviewScreen({
       return;
     }
     setPlaying(true);
-    await playStageAVoice(playerRef.current, recordedUri, durationSec, 1.0);
+    await playStageAVoice(
+      playerRef.current,
+      recordedUri ?? STAGE_A_DEMO_VOICE_URI,
+      Math.max(1, durationSec),
+      1.0,
+    );
   };
 
   const header = (
@@ -241,12 +246,14 @@ export function SundayInterviewScreen({
         </View>
       </View>
 
-      <StageAPhoto
-        testID="sunday-editorial-photo"
-        source={STAGE_A_PHOTOS.sundayMorningTeacup}
-        aspectRatio={16 / 9}
-        accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
-      />
+      {recordState !== 'saved' ? (
+        <StageAPhoto
+          testID="sunday-editorial-photo"
+          source={STAGE_A_PHOTOS.sundayMorningTeacup}
+          aspectRatio={2.4}
+          accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
+        />
+      ) : null}
 
       <StageACard
         tone="white"
@@ -314,6 +321,9 @@ export function SundayInterviewScreen({
           testID="sunday-amber-breath-ring"
           mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
           intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
+          statusLabelOverride={
+            recordState === 'saved' ? '이야기가 소중히 보관되었어요' : undefined
+          }
           elder
           embedded
         />
@@ -432,6 +442,7 @@ export function SundayInterviewScreen({
               onPress={() => {
                 handleStartRecord().catch(() => {});
               }}
+              style={styles.savedRecordBtn}
             />
           </View>
         ) : null}
@@ -478,5 +489,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   actionStack: {gap: 12},
+  savedRecordBtn: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   twoColRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},
 });

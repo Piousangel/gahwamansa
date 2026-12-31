@@ -1,5 +1,7 @@
+import {NativeModules} from 'react-native';
 import {makeVoicePlayer, type VoicePlayer} from '../audio/voicePlayer';
 import {isFeatureOn} from '../lib/features';
+import {isNativeAudioClarityAvailable} from '../native/audioClarityBridge';
 import {photoPicker, type PickedPhoto} from '../native/photoPicker';
 import {voiceRecorder, type VoiceRecordingResult} from '../native/voiceRecorder';
 
@@ -31,14 +33,34 @@ export async function playStageAVoice(
   durationSec: number,
   rate: 0.85 | 1.0 = 1.0,
 ): Promise<'native' | 'fallback'> {
+  if (!uri) {
+    return 'fallback';
+  }
+  if (uri.startsWith('android.resource://') && isNativeAudioClarityAvailable()) {
+    try {
+      const clarityMod = NativeModules.GahwaAudioClarity as
+        | {
+            playWithClarity?: (
+              sourceUri: string,
+              speed: number,
+              boostMillibels: number,
+              speakerphone: boolean,
+            ) => Promise<boolean>;
+          }
+        | undefined;
+      const ok = await clarityMod?.playWithClarity?.(uri, rate, rate < 1 ? 400 : 0, true);
+      if (ok) {
+        return 'native';
+      }
+    } catch {
+      // 네이티브 브리지 실패 시 VoicePlayer 폴백 진행
+    }
+  }
   if (!player) {
     return 'fallback';
   }
   try {
     player.setRate?.(rate);
-    if (!uri) {
-      return 'fallback';
-    }
     const ok = await player.play(uri, Math.max(0, durationSec) * 1000);
     return ok ? 'native' : 'fallback';
   } catch {
@@ -47,6 +69,16 @@ export async function playStageAVoice(
 }
 
 export async function stopStageAVoice(player: VoicePlayer | null): Promise<void> {
+  if (isNativeAudioClarityAvailable()) {
+    try {
+      const clarityMod = NativeModules.GahwaAudioClarity as
+        | {stop?: () => Promise<boolean>}
+        | undefined;
+      await clarityMod?.stop?.();
+    } catch {
+      // 정리 오류 무시
+    }
+  }
   if (!player) {
     return;
   }
@@ -58,6 +90,16 @@ export async function stopStageAVoice(player: VoicePlayer | null): Promise<void>
 }
 
 export async function releaseStageAVoice(player: VoicePlayer | null): Promise<void> {
+  if (isNativeAudioClarityAvailable()) {
+    try {
+      const clarityMod = NativeModules.GahwaAudioClarity as
+        | {stop?: () => Promise<boolean>}
+        | undefined;
+      await clarityMod?.stop?.();
+    } catch {
+      // 해제 오류 무시
+    }
+  }
   if (!player) {
     return;
   }

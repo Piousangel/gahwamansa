@@ -1,4 +1,5 @@
 import type {WebTarget} from '../shared/appLink';
+import type {PgPolicyTabId} from '../shared/pgPolicyContent';
 
 export type ChildWebParams = {target: WebTarget};
 
@@ -13,6 +14,7 @@ export type ChildParams = {
   Tabs: undefined;
   Settings: undefined;
   AppInfo: undefined;
+  PgPolicy: {initialTab?: PgPolicyTabId} | undefined;
   DeleteAccount: undefined;
   DeleteDone: undefined;
   Web: ChildWebParams;

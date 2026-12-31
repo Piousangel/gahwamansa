@@ -1,6 +1,7 @@
 import React, {type RefObject} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {color, FONT_SCALE_MAX, radius, size} from './tokens';
+import {GHDS_COLORS} from '../design-system';
 import {CODE_LENGTH, formatCode} from './codeInputLogic';
 import {keepAllChildren, koreanTextProps} from './koreanText';
 
@@ -89,7 +90,7 @@ export function CodeInput({value, onDigit, onDelete, onClear, keyHeight, groupLa
       ))}
       {gap(4)}
       <View testID="key-row-4" onLayout={onRowLayout ? e => onRowLayout(4, e.nativeEvent.layout.y, e.nativeEvent.layout.height) : undefined} style={[styles.row, keyHeight ? styles.rowFitted : null]}>
-        <Key h={keyHeight} label="모두 지움" a11y="모두 지움" onPress={onClear} textSize={26} lines={2} />
+        <Key h={keyHeight} label="모두 지움" a11y="모두 지움" onPress={onClear} textSize={22} lines={2} />
         <Key h={keyHeight} label="0" a11y="숫자 0" onPress={() => onDigit('0')} />
         <Key h={keyHeight} label="지움" a11y="한 칸 지우기" onPress={onDelete} textSize={26} />
       </View>
@@ -97,22 +98,21 @@ export function CodeInput({value, onDigit, onDelete, onClear, keyHeight, groupLa
   );
 }
 const styles = StyleSheet.create({
-  cells: {flexDirection: 'row', gap: 8, marginBottom: 16},
-  below: {marginTop: -8, marginBottom: 12},
+  cells: {flexDirection: 'row', gap: 8, marginBottom: 18},
+  below: {marginTop: -4, marginBottom: 14},
   // 화면에 맞춰 줄일 때(keyHeight 지정): 칸 높이는 시안 그대로 68, 줄 간격 6(features/link/keypadFit)
   cellFitted: {minHeight: size.codeBox},
-  cellsFitted: {marginBottom: 12},
+  cellsFitted: {marginBottom: 14},
   rowFitted: {marginBottom: 6},
   // 칸 = 채울 자리: 옅은 면 + 균일 1.5px 테두리(모서리 삐져나옴 0%). 지금 쓸 칸은 2.5px action 테두리로 강조
-  cell: {flex: 1, minHeight: size.codeBox, borderWidth: 1.5, borderColor: color.line, borderRadius: radius.codeCell, backgroundColor: color.paperSoft, alignItems: 'center', justifyContent: 'center'},
+  cell: {flex: 1, minHeight: size.codeBox, borderWidth: 1.5, borderColor: color.line, borderRadius: radius.codeCell, backgroundColor: GHDS_COLORS.hanji.surfaceElevated, alignItems: 'center', justifyContent: 'center'},
   // 지금 쓸 칸: noticeSoft 면 + 테두리 2.5(action) + 고정 커서 막대(깜박임 없음)
   cellNow: {borderWidth: 2.5, borderColor: color.action, backgroundColor: color.noticeSoft},
   cursor: {width: 3, height: 34, backgroundColor: color.inkTitle}, // 커서는 누를 것이 아님(파랑은 누를 것에만)
   cellText: {fontSize: 34, color: color.inkBody, fontWeight: 'bold'},
   row: {flexDirection: 'row', gap: 8, marginBottom: 8},
-  // 키 = 볼록(누르는 곳): 흰 면 + 테두리 3(line) + 옅은 그림자, 최소 64(DECISIONS 실기기 규칙, QA P1#9). 눌림은 actionSoft
-  // 시안 P1_connect_v4: 반경 14·테두리 2(line)
-  key: {flex: 1, minHeight: Math.max(64, size.codeBox), borderRadius: radius.keypadKey, backgroundColor: color.card, borderWidth: 2, borderColor: color.line, boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.08)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4},
-  keyPressed: {backgroundColor: color.actionSoft, boxShadow: 'none'},
+  // 키 = GHDS 무테두리 톤 리프트 표면 (와이어프레임 2px 테두리 제거, 최소 64dp 터치 보장)
+  key: {flex: 1, minHeight: Math.max(64, size.codeBox), borderRadius: radius.keypadKey, backgroundColor: GHDS_COLORS.hanji.surfaceElevated, borderWidth: 0, elevation: 1, boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.08)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8},
+  keyPressed: {backgroundColor: GHDS_COLORS.hanji.surfacePressed, elevation: 0, boxShadow: 'none'},
   keyText: {color: color.inkTitle, fontWeight: 'bold', textAlign: 'center'},
 });

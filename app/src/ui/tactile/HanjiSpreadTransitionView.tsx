@@ -15,6 +15,7 @@ export interface HanjiSpreadTransitionViewProps {
   readonly reduceMotionOverride?: boolean;
   readonly testID?: string;
   readonly style?: StyleProp<ViewStyle>;
+  readonly contentStyle?: StyleProp<ViewStyle>;
   readonly children: React.ReactNode;
 }
 
@@ -32,6 +33,7 @@ export function HanjiSpreadTransitionView({
   reduceMotionOverride,
   testID = 'hanji-spread-transition',
   style,
+  contentStyle,
   children,
 }: HanjiSpreadTransitionViewProps) {
   const systemReduce = useResolvedReduceMotion();
@@ -191,7 +193,7 @@ export function HanjiSpreadTransitionView({
 
   return (
     <View testID={testID} style={[styles.outer, style]}>
-      <Animated.View style={[styles.sheet, animatedWrapStyle]}>
+      <Animated.View style={[styles.sheet, contentStyle, animatedWrapStyle]}>
         {children}
       </Animated.View>
       <Animated.View

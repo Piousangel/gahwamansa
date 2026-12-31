@@ -156,6 +156,16 @@ export function ChildLogin() {
             <StatusLine testID="login-status" text={busy ? t.signing_in : note} />
             {failed ? <Text role="body">{t.failed.body}</Text> : null}
             <LegalAndAge legal={legal} />
+            <Button
+              kind="text"
+              size="inline"
+              align="start"
+              label="로그인 없이 자녀 화면 둘러보기"
+              onPress={() => {
+                navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'Tabs'}]}));
+              }}
+              testID="child-login-browse-btn"
+            />
           </View>
         </View>
       </DsScreen>

@@ -10,10 +10,12 @@ import {
 } from '../../design-system';
 import {resolveBackDestination, type NavState} from '../../navigation/backRegistry';
 import {hybridFontStyle} from '../../theme/typography';
+import {keepAllChildren, koreanTextProps} from '../koreanText';
 
 export interface GhdsBackBarProps {
   readonly onBack?: () => void;
   readonly to?: string;
+  readonly audience?: 'elder' | 'child';
   readonly testID?: string;
 }
 
@@ -68,7 +70,7 @@ export function useGhdsBackAction(onBack?: () => void) {
  * - 0px 톤 리프트 표면, 64dp 터치 영역, 고정 크롬 1.5x 확대 상한(elderFixedChromeMaxFontScale),
  *   하드웨어 뒤로가기 및 스택 목적지 문구 동기화를 비-상업 UI 계층에서 완결한다.
  */
-export function GhdsBackBar({onBack, to, testID}: GhdsBackBarProps) {
+export function GhdsBackBar({onBack, to, audience = 'elder', testID}: GhdsBackBarProps) {
   const navigation = useContext(NavigationContext);
   useGhdsBackAction(onBack);
 
@@ -85,6 +87,8 @@ export function GhdsBackBar({onBack, to, testID}: GhdsBackBarProps) {
     return null;
   }
 
+  const isChild = audience === 'child';
+
   return (
     <Pressable
       testID={testID}
@@ -92,11 +96,15 @@ export function GhdsBackBar({onBack, to, testID}: GhdsBackBarProps) {
       accessibilityLabel={resolvedTo}
       onPress={resolvedAction}
       hitSlop={GHDS_SPACING.s2}
-      style={({pressed}) => [styles.bar, pressed ? styles.pressed : null]}>
+      style={({pressed}) => [
+        isChild ? styles.childBar : styles.bar,
+        pressed ? styles.pressed : null,
+      ]}>
       <Text
+        {...koreanTextProps}
         maxFontSizeMultiplier={GHDS_TYPOGRAPHY.invariants.elderFixedChromeMaxFontScale}
-        style={styles.label}>
-        {`‹ ${resolvedTo}`}
+        style={isChild ? styles.childLabel : styles.label}>
+        {keepAllChildren(`‹ ${resolvedTo}`)}
       </Text>
     </Pressable>
   );
@@ -114,6 +122,17 @@ const styles = StyleSheet.create({
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
   },
+  childBar: {
+    minHeight: GHDS_SPACING.touchChildMin,
+    minWidth: GHDS_SPACING.touchChildMin,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: GHDS_SPACING.s2,
+    paddingVertical: GHDS_SPACING.s1,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: 'transparent',
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+  },
   pressed: {
     backgroundColor: GHDS_COLORS.hanji.surfacePressed,
   },
@@ -122,5 +141,11 @@ const styles = StyleSheet.create({
     lineHeight: GHDS_TYPOGRAPHY.roles.elderTitle.lineHeight,
     color: GHDS_COLORS.hanji.textPrimary,
     ...hybridFontStyle('sansBold'),
+  },
+  childLabel: {
+    fontSize: GHDS_TYPOGRAPHY.roles.childStatus.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.childStatus.lineHeight,
+    color: GHDS_COLORS.hanji.textSecondary,
+    ...hybridFontStyle('sansSemiBold'),
   },
 });

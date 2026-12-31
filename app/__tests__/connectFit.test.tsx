@@ -441,7 +441,7 @@ describe('키패드 남는 높이', () => {
     const st = StyleSheet.flatten(word.props.style);
     const m = word.props.maxFontSizeMultiplier as number;
     expect(2 * st.lineHeight * m + 4).toBeLessThanOrEqual(k + 0.01); // 두 줄 + 테두리 ≤ 키
-    expect(st.fontSize).toBe(26); // 글자 크기는 시안 그대로
+    expect(st.fontSize).toBe(22); // Wave 3B-6 R2-L2: 22pt 1줄 통일 (M6 >=22 충족)
     expect(wordKeyScaleMax(68)).toBeLessThanOrEqual(1.5);
     expect(wordKeyScaleMax(64)).toBeGreaterThanOrEqual(1);
     // 재확인 8 M11: 한 줄인 '지움'은 1.5 까지(숫자 키와 같은 상한), 두 줄 '모두 지움'만 두 줄 기준

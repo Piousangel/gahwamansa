@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
   ScrollView,
+  StatusBar,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -25,6 +26,8 @@ import {
   HybridPhotoMat,
   HybridText,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 
 export interface StandByDeskFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -56,6 +59,7 @@ export function StandByDeskFrameView({
   onExitStandBy,
 }: StandByDeskFrameProps) {
   const {height: winH} = useWindowDimensions();
+  const insets = useSafeInsetsOptional();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const clampedInit = Math.max(0, Math.min(safeList.length - 1, initialIndex));
   const [index, setIndex] = useState(clampedInit);
@@ -92,20 +96,36 @@ export function StandByDeskFrameView({
     return () => clearInterval(timer);
   }, [clockLabel]);
 
-  const entry = safeList[index];
+  useEffect(() => {
+    setIndex(i => Math.max(0, Math.min(safeList.length - 1, i)));
+  }, [safeList.length]);
+
+  const safeIndex = Math.max(0, Math.min(safeList.length - 1, index));
+  const entry = safeList[safeIndex];
   const {meridiem, digits} = splitMeridiem(liveClock);
   const viewportH = winH > 0 ? winH : 844;
+  const safeTopPad = Math.max(28, insets.top + GHDS_SPACING.s3);
+  const firstFoldBottomPad = Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s5);
+  const safeBottomPad = Math.max(34, insets.bottom + GHDS_SPACING.s6);
 
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     clarityRef.current?.stop().catch(() => {});
-    setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
+    setPlaying(false);
+    setIndex(i => {
+      const cur = Math.max(0, Math.min(safeList.length - 1, i));
+      return cur <= 0 ? safeList.length - 1 : cur - 1;
+    });
   };
 
   const handleNext = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     clarityRef.current?.stop().catch(() => {});
-    setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
+    setPlaying(false);
+    setIndex(i => {
+      const cur = Math.max(0, Math.min(safeList.length - 1, i));
+      return cur >= safeList.length - 1 ? 0 : cur + 1;
+    });
   };
 
   const handleToggleSlow = () => {
@@ -146,7 +166,12 @@ export function StandByDeskFrameView({
       style={styles.root}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
-      <View style={[styles.firstFold, {minHeight: viewportH}]}>
+      <StatusBar barStyle="light-content" />
+      <View
+        style={[
+          styles.firstFold,
+          {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
+        ]}>
         <View style={styles.topSection}>
           <View style={styles.topBar}>
             <HybridCapsule
@@ -157,11 +182,11 @@ export function StandByDeskFrameView({
               label="일반 화면"
               onPress={onExitStandBy}
             />
-            <View style={styles.modeTag}>
+            <View style={styles.modeTag} accessible={false}>
               <NightMoon
-                size={21}
-                color={GHDS_COLORS.nightOled.accentPrimary}
-                accentColor={GHDS_COLORS.nightOled.textSecondary}
+                size={16}
+                color={GHDS_COLORS.nightOled.textSecondary}
+                accentColor={GHDS_COLORS.nightOled.accentPrimary}
               />
               <HybridText variant="a3ModeTag">야간 액자</HybridText>
             </View>
@@ -175,20 +200,22 @@ export function StandByDeskFrameView({
               </HybridText>
             </View>
             <HybridText variant="a3Date" style={styles.dateGap}>
-              {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName}`}
+              {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName} · ${safeIndex + 1} / ${safeList.length}`}
             </HybridText>
           </View>
 
-          <HybridPhotoMat
-            testID="standby-photo"
-            source={entry.photo}
-            height={318}
-            radius={GHDS_RADIUS.oledPhoto}
-            objectPosition="center 54%"
-            nightDim
-            accessibilityLabel={entry.photoAlt}
-            style={styles.photoGap}
-          />
+          <ElderCalmArrivalFrame testID="standby-photo-arrival" transitionKey={safeIndex}>
+            <HybridPhotoMat
+              testID="standby-photo"
+              source={entry.photo}
+              height={318}
+              radius={GHDS_RADIUS.oledPhoto}
+              objectPosition="center 54%"
+              nightDim
+              accessibilityLabel={entry.photoAlt}
+              style={styles.photoGap}
+            />
+          </ElderCalmArrivalFrame>
 
           {controlsOpen ? (
             <View testID="standby-hearing-panel" style={styles.subtitleWrap}>
@@ -227,7 +254,7 @@ export function StandByDeskFrameView({
         </View>
       </View>
 
-      <View style={styles.belowFold}>
+      <View style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
         <HybridCapsule
           testID="standby-play-btn"
           variant="oled"
@@ -293,7 +320,11 @@ const styles = StyleSheet.create({
   modeTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s2,
+    paddingVertical: GHDS_SPACING.s1,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.nightOled.bgSecondary,
   },
   clockWrap: {
     alignItems: 'center',

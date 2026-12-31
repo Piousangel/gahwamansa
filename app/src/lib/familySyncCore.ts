@@ -1,10 +1,15 @@
 import {
+  STAGE_A_DEMO_VOICE_URI,
   STAGE_A_FAMILY_RELAY,
   STAGE_A_LIVING_FRAME_ENTRIES,
   STAGE_A_SUNDAY_ARCHIVE,
   type LivingFrameEntry,
   type SundayInterviewArchiveItem,
 } from '../data/stageADemoData';
+import {
+  FOUR_SEASON_FAMILY_LETTERS,
+  FOUR_SEASON_SUNDAY_ARCHIVE,
+} from '../data/fourSeasonFamilySeed';
 import {
   OUTBOX_MAX_ATTEMPTS,
   outboxBackoffDelayMs,
@@ -24,7 +29,9 @@ export function fnv1a32Hex(input: string): string {
   const normalized = input.normalize('NFC');
   let hash = 0x811c9dc5;
   for (let i = 0; i < normalized.length; i += 1) {
+    // eslint-disable-next-line no-bitwise
     hash ^= normalized.charCodeAt(i);
+    // eslint-disable-next-line no-bitwise
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
@@ -43,6 +50,7 @@ export interface FamilyLetterRecord {
   readonly caption: string;
   readonly hasVoice: boolean;
   readonly voiceDurationSec?: number;
+  readonly voiceUri?: string;
   readonly localPhotoUri?: string;
   readonly createdAt: string;
 }
@@ -76,7 +84,7 @@ export interface PresenceEventRecord {
   readonly id: string;
   readonly familyId: string;
   readonly actorRole: 'parent' | 'child';
-  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story';
+  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart';
   readonly targetId: string;
   readonly createdAt: string;
 }
@@ -180,6 +188,8 @@ export interface SendFamilyLetterSyncInput {
   readonly caption: string;
   readonly hasVoice: boolean;
   readonly voiceDurationSec?: number;
+  readonly voiceUri?: string;
+  readonly bundledPhotoIndex?: number;
   readonly localPhotoUri?: string;
 }
 
@@ -204,7 +214,7 @@ export interface SavePolishedTranscriptSyncInput {
 export interface RecordPresenceSyncInput {
   readonly familyId: string;
   readonly actorRole: 'parent' | 'child';
-  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story';
+  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart';
   readonly targetId: string;
 }
 
@@ -265,6 +275,7 @@ export interface FamilySyncAdapterOptions {
   readonly offline?: boolean;
   readonly storage?: KeyValueStore;
   readonly storageKey?: string;
+  readonly includeFourSeasonSeed?: boolean;
 }
 
 const DEFAULT_OUTBOX_STORAGE_KEY = 'gahwa_family_sync_outbox_v1';
@@ -285,8 +296,12 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   let hydrated = !storage;
   let attachedMediaOutbox: {box: MediaOutbox; tag: string; sendMediaItem?: MediaOutboxSender} | null = null;
 
-  const letters: LivingFrameEntry[] = [...STAGE_A_LIVING_FRAME_ENTRIES];
-  const sundayArchive: SundayInterviewArchiveItem[] = [...STAGE_A_SUNDAY_ARCHIVE];
+  const letters: LivingFrameEntry[] = options.includeFourSeasonSeed
+    ? [...FOUR_SEASON_FAMILY_LETTERS]
+    : [...STAGE_A_LIVING_FRAME_ENTRIES];
+  const sundayArchive: SundayInterviewArchiveItem[] = options.includeFourSeasonSeed
+    ? [...FOUR_SEASON_SUNDAY_ARCHIVE]
+    : [...STAGE_A_SUNDAY_ARCHIVE];
   const members: FamilyMemberRecord[] = STAGE_A_FAMILY_RELAY.map(m => ({
     ...m,
     familyId: auth.familyId ?? 'family-gahwa-1',
@@ -372,6 +387,10 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   };
 
   const applyLocalLetter = (input: SendFamilyLetterSyncInput): FamilyLetterRecord => {
+    const resolvedVoiceDurationSec = input.hasVoice ? Math.max(1, input.voiceDurationSec ?? 15) : 0;
+    const resolvedVoiceUri = input.hasVoice
+      ? input.voiceUri ?? STAGE_A_DEMO_VOICE_URI
+      : undefined;
     const rec: FamilyLetterRecord = {
       id: `letter-${input.idempotencyKey}`,
       idempotencyKey: input.idempotencyKey,
@@ -380,16 +399,25 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
       senderRoleLabel: input.senderRoleLabel,
       caption: input.caption,
       hasVoice: input.hasVoice,
-      voiceDurationSec: input.voiceDurationSec,
+      voiceDurationSec: input.hasVoice ? resolvedVoiceDurationSec : 0,
+      voiceUri: resolvedVoiceUri,
       localPhotoUri: input.localPhotoUri,
       createdAt: new Date(now()).toISOString(),
     };
     const alreadyInLetters = letters.some(l => l.id === rec.id);
     if (!alreadyInLetters) {
+      const safeBundledIdx =
+        typeof input.bundledPhotoIndex === 'number' && Number.isFinite(input.bundledPhotoIndex)
+          ? Math.max(
+              0,
+              Math.min(STAGE_A_LIVING_FRAME_ENTRIES.length - 1, Math.trunc(input.bundledPhotoIndex)),
+            )
+          : 0;
       const resolvedPhoto =
         input.localPhotoUri && input.localPhotoUri.trim().length > 0
           ? {uri: input.localPhotoUri.trim()}
-          : STAGE_A_LIVING_FRAME_ENTRIES[0].photo;
+          : STAGE_A_LIVING_FRAME_ENTRIES[safeBundledIdx]?.photo ??
+            STAGE_A_LIVING_FRAME_ENTRIES[0].photo;
       letters.unshift({
         id: rec.id,
         senderName: input.senderName,
@@ -398,7 +426,8 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         dateLabel: '방금 전',
         caption: input.caption,
         voiceTranscript: input.caption,
-        voiceDurationSec: input.voiceDurationSec ?? 15,
+        voiceDurationSec: resolvedVoiceDurationSec,
+        voiceUri: resolvedVoiceUri,
         thumbLabel: '방금 · 사진',
         photo: resolvedPhoto,
         photoAlt: `${input.senderName}님이 보낸 가족 사진`,

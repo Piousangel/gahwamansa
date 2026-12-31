@@ -16,6 +16,7 @@ export const CHILD_BACK_TO: Record<ChildRouteName, string> = {
   Wait: to.Wait,
   Settings: to.Settings,
   AppInfo: to.AppInfo,
+  PgPolicy: to.PgPolicy,
   DeleteAccount: to.DeleteAccount,
   DeleteDone: to.DeleteDone,
   Web: to.Web,

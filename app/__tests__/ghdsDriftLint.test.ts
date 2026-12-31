@@ -257,11 +257,13 @@ export function lintGhdsSource(
     const hasBorderWidth = /\bborderWidth\s*:/.test(shallow);
     const hasDirectionalBorder = /\bborder(?:Top|Bottom|Left|Right)Width\s*:/.test(shallow);
     const hasRadius = /\bborder(?:(?:Top|Bottom)(?:Left|Right))?Radius\s*:/.test(shallow);
-    if (hasBorderWidth && hasDirectionalBorder && hasRadius) {
+    if (hasDirectionalBorder && hasRadius) {
       violations.push({
         rule: 'ILLEGAL_RN_BORDER',
         file: fileLabel,
-        detail: 'mixed-borderWidth-directional-borderRadius',
+        detail: hasBorderWidth
+          ? 'mixed-borderWidth-directional-borderRadius'
+          : 'mixed-directional-border-borderRadius',
       });
     }
     if (/\bborderWidth\s*:\s*1\b/.test(shallow)) {
@@ -454,15 +456,17 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
     const motionHits = lintGhdsSource(badMotion, 'probe/badMotion.tsx');
     expect(motionHits.filter(v => v.rule === 'MAGIC_MOTION').length).toBeGreaterThanOrEqual(3);
 
-    // 3) 불법 RN 보더 혼합 & 1px 보더 위반
+    // 3) 불법 RN 보더 혼합 (3-way 및 2-way borderLeftWidth+borderRadius) & 1px 보더 위반
     const badBorder = `
       const styles = {
         illegalCard: { borderWidth: 2, borderBottomWidth: 4, borderRadius: 12 },
+        illegalQuote: { borderLeftWidth: 3, borderRadius: 8 },
         wireframeBox: { borderWidth: 1, borderRadius: 8 },
       };
     `;
     const borderHits = lintGhdsSource(badBorder, 'probe/badBorder.tsx');
     expect(borderHits.some(v => v.detail === 'mixed-borderWidth-directional-borderRadius')).toBe(true);
+    expect(borderHits.some(v => v.detail === 'mixed-directional-border-borderRadius')).toBe(true);
     expect(borderHits.some(v => v.detail === 'one-px-wireframe-border')).toBe(true);
 
     // 4) 시니어 안전 수치 회귀 (fontSize < 18, breath < 2200ms, useNativeDriver: false, Animated width)
@@ -1108,6 +1112,7 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
       {rel: 'features/child/ChildWaitScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/ChildSettings.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/ChildAppInfo.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildPgPolicyScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/ChildNotifyPrompt.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/FamilyPushRow.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'shared/CodeShow.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
@@ -1239,6 +1244,31 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
     expect(doc).not.toContain('`4.51:1`');
     expect(doc).not.toContain('`10.80:1`');
     expect(doc).not.toContain('`9.76:1`');
+  });
+
+  test('[GHDS-15][Wave1B+2B-1] 신규 인앱 PG 정책 뷰어 · RoleSelect · WarmHeartEchoBanner · 4계절 시드 드리프트 0건 GREEN', () => {
+    const wave1bTargets: readonly {rel: string; opts: LintGhdsOptions}[] = [
+      {rel: 'features/child/ChildPgPolicyScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'shared/pgPolicyContent.ts', opts: {disallowLegacyTokens: true}},
+      {rel: 'data/fourSeasonFamilySeed.ts', opts: {disallowLegacyTokens: true}},
+      {rel: 'features/link/RoleSelect.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'ui/tactile/WarmHeartEchoBanner.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/frame/ParentLivingFrameScreen.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/frame/StandByDeskFrameView.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildPrintStoreScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'ui/stageA/MagazineSpreadModal.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+    ];
+    const byFile: Record<string, readonly GhdsDriftViolation[]> = {};
+    for (const target of wave1bTargets) {
+      const fullPath = path.join(SRC_ROOT, target.rel);
+      expect(fs.existsSync(fullPath)).toBe(true);
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      const found = lintGhdsSource(raw, target.rel, target.opts);
+      if (found.length > 0) {
+        byFile[target.rel] = found;
+      }
+    }
+    expect(byFile).toEqual({});
   });
 });
 

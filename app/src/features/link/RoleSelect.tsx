@@ -14,22 +14,31 @@ import {PhotoBook} from '../../components/icons/HybridEditorialIcons';
 import {HYBRID_ASSETS} from '../../data/stageADemoData';
 import {copy} from '../../copy/copy';
 import {MotionMode, useMotionMode} from './useReduceMotion';
-import {flightPending, setSplashTarget, useFirstScreenMotionReady, useSplashLanded} from '../../app/splash';
+import {flightPending, setSplashTarget, useFirstScreenMotionReady, useSplashLanded} from '../../state/splash';
 import {isBigText, roundScale} from '../../ui/bigText';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {keepTail} from '../../lib/keepTail';
-import {hybridColors} from '../../theme/hybridTokens';
+import {
+  GHDS_COLORS,
+  GHDS_DURATIONS,
+  GHDS_SPACING,
+  resolveGhdsEasing,
+} from '../../design-system';
 import {
   HybridCapsule,
   HybridEmblemBox,
+  HybridHairline,
   HybridSpotFrame,
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
-import {space} from '../../ui/tokens';
 
 const f = copy.first;
-const STD = Easing.bezier(0.4, 0, 0.2, 1);
+const TOP_SAFE_MIN = 52;
+const ROLE_SYMBOL_MS = GHDS_DURATIONS.sealSettleMs + GHDS_DURATIONS.pageTurnAnticipationMs / 2;
+const ROLE_HERO_MS = GHDS_DURATIONS.sealSettleMs;
+const ROLE_HERO_DELAY_MS = GHDS_DURATIONS.sealAnticipationMs;
+const ROLE_REDUCE_FADE_MS = GHDS_DURATIONS.pageTurnOpenGlideMs + GHDS_DURATIONS.pageTurnSettleMs;
 
 let firstScreenPlayed = false;
 export const resetFirstScreenMotion = () => {
@@ -39,10 +48,11 @@ export const resetFirstScreenMotion = () => {
 export interface RoleSelectProps {
   readonly onChoose: (role: 'parent' | 'child') => void;
   readonly onExplore?: () => void;
+  readonly onExploreChild?: () => void;
   readonly codeFound?: boolean;
 }
 
-export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
+export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: RoleSelectProps) {
   const {height: winH, fontScale: rawScale} = useWindowDimensions();
   const fontScale = roundScale(rawScale);
   const insets = useSafeAreaInsets();
@@ -66,7 +76,7 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
     setDockCheckedAt(fontScale);
   };
   const dockReady = fontScale < 1.3 || fullScroll || dockCheckedAt === fontScale;
-  const topPad = Math.max(space.topSafeMin, insets.top + space.md);
+  const topPad = Math.max(TOP_SAFE_MIN, insets.top + GHDS_SPACING.s3);
   const dockMaxRatio = fontScale >= 1.3 ? 1 : Math.max(0.6, (winH - topPad - HEAD_KEEP) / winH);
   const offscreenLayout = askFirst && fullScroll;
   const seatLaid = useRef(false);
@@ -131,13 +141,27 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
       hero.setValue(1);
       return;
     }
-    const t = (v: Animated.Value, duration: number, delay: number) =>
-      Animated.timing(v, {toValue: 1, duration, delay, easing: STD, useNativeDriver: true});
+    const curve = resolveGhdsEasing(Easing, 'hanjiUnfold');
+    const reduceCurve = resolveGhdsEasing(Easing, 'reduceFade');
+    const t = (v: Animated.Value, duration: number, delay: number, reduceEasing = false) =>
+      Animated.timing(v, {
+        toValue: 1,
+        duration,
+        delay,
+        easing: reduceEasing ? reduceCurve : curve,
+        useNativeDriver: true,
+      });
     if (mode === 'reduce') {
-      Animated.parallel([t(symbol, 300, 0), t(hero, 300, 0)]).start();
+      Animated.parallel([
+        t(symbol, ROLE_REDUCE_FADE_MS, 0, true),
+        t(hero, ROLE_REDUCE_FADE_MS, 0, true),
+      ]).start();
       return;
     }
-    Animated.parallel([t(symbol, 450, 0), t(hero, 420, 120)]).start();
+    Animated.parallel([
+      t(symbol, ROLE_SYMBOL_MS, 0),
+      t(hero, ROLE_HERO_MS, ROLE_HERO_DELAY_MS),
+    ]).start();
   }, [mode, symbol, hero]);
 
   const still = mode !== 'full';
@@ -170,10 +194,10 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
   const actions = (
     <View style={styles.actionsWrap}>
       {codeFound ? (
-        <HybridToneSurface testID="code-found-band" padding={12} gap={10} style={styles.codeFoundBand}>
-          <PhotoBook size={22} color={hybridColors.waxInk} accentColor={hybridColors.waxAccent} />
+        <HybridToneSurface testID="code-found-band" padding={GHDS_SPACING.s3} gap={10} style={styles.codeFoundBand}>
+          <PhotoBook size={22} color={GHDS_COLORS.hanji.textAccent} accentColor={GHDS_COLORS.hanji.accentPrimary} />
           <View style={styles.flexOne}>
-            <HybridText variant="cardMeta" colorOverride={hybridColors.waxInk}>
+            <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textAccent}>
               {f.code_found}
             </HybridText>
           </View>
@@ -197,14 +221,29 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
         />
       </View>
 
+      <HybridHairline />
+
       <View style={styles.bottomArea}>
-        <HybridCapsule
-          testID="onboarding-explore-btn"
-          variant="ghost"
-          label="먼저 펼쳐보기"
-          trailingIcon="next"
-          onPress={() => (onExplore ? onExplore() : onChoose('parent'))}
-        />
+        <View style={styles.exploreRow}>
+          <HybridCapsule
+            testID="onboarding-explore-btn"
+            variant="ghost"
+            label="먼저 펼쳐보기"
+            trailingIcon="next"
+            onPress={() => (onExplore ? onExplore() : onChoose('parent'))}
+            style={styles.exploreBtn}
+          />
+          {onExploreChild ? (
+            <HybridCapsule
+              testID="onboarding-explore-child-btn"
+              variant="ghost"
+              label="자녀 화면 둘러보기"
+              trailingIcon="next"
+              onPress={onExploreChild}
+              style={styles.exploreBtn}
+            />
+          ) : null}
+        </View>
         <HybridText variant="b1Trust">
           어르신 화면은 광고와 결제 안내 없이 단정하게 열립니다
         </HybridText>
@@ -220,7 +259,7 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
 
   if (fullScroll) {
     return (
-      <Screen scrollEnabled backgroundColor={hybridColors.cottonHanji} onViewport={askFirst ? fold.onViewport : undefined}>
+      <Screen scrollEnabled backgroundColor={GHDS_COLORS.hanji.bgPrimary} onViewport={askFirst ? fold.onViewport : undefined}>
         {askFirst ? (
           <View onLayout={fold.onBlock} style={styles.askBlock}>
             <View testID="first-ask" onLayout={fold.onItem(0)}>
@@ -242,10 +281,12 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
     );
   }
 
+  const spotHeight = Math.max(260, Math.min(340, Math.round(winH * 0.34)));
+
   return (
     <Screen
       fill
-      backgroundColor={hybridColors.cottonHanji}
+      backgroundColor={GHDS_COLORS.hanji.bgPrimary}
       dockMaxRatio={dockMaxRatio}
       bottom={
         <View testID="first-dock-content" onLayout={fontScale >= 1.3 ? onDockContent : undefined}>
@@ -254,7 +295,7 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
       }>
       <View style={styles.head}>
         {brand}
-        <View style={styles.intro}>
+        <View testID="role-select-arrival-frame" style={styles.intro}>
           {headline}
           {showSub ? (
             <HybridText testID="intro-subtitle" variant="b1Lead" style={styles.leadGap}>
@@ -271,6 +312,7 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
               testID="welcome-hero-frame"
               photoTestID="welcome-hero-photo"
               source={HYBRID_ASSETS.spotBotanicalAlpha}
+              height={spotHeight}
               accessibilityLabel="코튼 한지 위에 그려진 펼친 책과 찻잔과 매화 가지 수채 일러스트"
             />
           </Animated.View>
@@ -319,6 +361,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
   },
-  capsuleStack: {gap: 12},
-  bottomArea: {marginTop: 2, gap: 2},
+  capsuleStack: {gap: 14},
+  bottomArea: {marginTop: 2, gap: 4},
+  exploreRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  exploreBtn: {
+    flexGrow: 1,
+    minWidth: 140,
+  },
 });
