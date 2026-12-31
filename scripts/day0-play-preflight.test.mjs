@@ -24,6 +24,7 @@ function makeFullLaunchValues(overrides = {}) {
     bizName: '가화만사성스튜디오',
     ceoName: '홍길동',
     bizRegNo: '123-45-67890',
+    mailOrderRegNo: '제2026-서울중구-0000호',
     bizAddress: '서울특별시 중구 세종대로 110',
     contactEmail: 'support@gahwamansa.com',
     contactPhone: '070-0000-0000',
@@ -61,6 +62,9 @@ function withTempFixture(fn) {
     'site/c/index.html',
     'site/c/platform.js',
     'site/join/index.html',
+    'site/refund/index.html',
+    'site/shipping/index.html',
+    'site/business/index.html',
   ];
   try {
     for (const rel of filesToCopy) {
