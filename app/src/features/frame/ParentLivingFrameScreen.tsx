@@ -240,6 +240,26 @@ export function ParentLivingFrameScreen({
       ? Math.max(300, Math.min(344, Math.round(availableHeroH)))
       : Math.max(360, Math.min(404, Math.round(availableHeroH)));
 
+  const connectBridgeCard =
+    !isLinked && onOpenConnect ? (
+      <HybridToneSurface
+        testID="living-frame-connect-bridge"
+        tone="pressed"
+        padding={GHDS_SPACING.s4}
+        gap={GHDS_SPACING.touchGapMin}>
+        <HybridText testID="living-frame-connect-guide" variant="b2Body">
+          가족에게 받은 6자리 번호로 바로 연결해 우리 집 사진을 받아 보세요
+        </HybridText>
+        <HybridCapsule
+          testID="living-frame-connect-btn"
+          variant="espresso"
+          icon="family"
+          label="가족 번호로 연결하기"
+          onPress={onOpenConnect}
+        />
+      </HybridToneSurface>
+    ) : null;
+
   return (
     <ScrollView
       testID="parent-living-frame"
@@ -247,6 +267,7 @@ export function ParentLivingFrameScreen({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
       <View
+        testID="living-frame-first-fold"
         style={[
           styles.firstFold,
           isLargeFont ? styles.firstFoldLargeFont : null,
@@ -414,29 +435,15 @@ export function ParentLivingFrameScreen({
             </View>
           </View>
 
-          {!isLinked && onOpenConnect ? (
-            <HybridToneSurface
-              testID="living-frame-connect-bridge"
-              tone="pressed"
-              padding={GHDS_SPACING.s4}
-              gap={GHDS_SPACING.touchGapMin}>
-              <HybridText testID="living-frame-connect-guide" variant="b2Body">
-                가족에게 받은 6자리 번호로 바로 연결해 우리 집 사진을 받아 보세요
-              </HybridText>
-              <HybridCapsule
-                testID="living-frame-connect-btn"
-                variant="espresso"
-                icon="family"
-                label="가족 번호로 연결하기"
-                onPress={onOpenConnect}
-              />
-            </HybridToneSurface>
-          ) : null}
+          {!isLargeFont ? connectBridgeCard : null}
         </View>
       </View>
 
       {/* 첫 화면 아래 무테두리 톤 리프트 확장 영역 */}
-      <View style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
+      <View
+        testID="living-frame-below-fold"
+        style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
+        {isLargeFont ? connectBridgeCard : null}
         {!playing && !arrivalDismissed ? (
           <ElderCalmArrivalCue
             testID="living-frame-calm-arrival"

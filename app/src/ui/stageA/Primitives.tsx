@@ -101,6 +101,7 @@ export function StageAText({
   tone = 'primary',
   serif,
   align,
+  numberOfLines,
   maxFontSizeMultiplier,
   style,
   testID,
@@ -112,6 +113,7 @@ export function StageAText({
   tone?: StageATextTone;
   serif?: boolean;
   align?: 'left' | 'center' | 'right';
+  numberOfLines?: number;
   maxFontSizeMultiplier?: number;
   style?: StyleProp<TextStyle>;
   testID?: string;
@@ -128,6 +130,7 @@ export function StageAText({
       testID={testID}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={resolvedA11yLabel}
+      numberOfLines={numberOfLines}
       maxFontSizeMultiplier={maxFontSizeMultiplier ?? (ELDER_STAGE_A_ROLES.has(role) ? 2.0 : 1.5)}
       style={[
         ROLE_STYLES[role],

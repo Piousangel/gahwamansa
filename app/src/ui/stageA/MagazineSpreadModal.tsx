@@ -472,15 +472,23 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       <View style={styles.folioBottom} testID={`magazine-folio-bottom-${page.pageNumber}`}>
         {mcPalette ? (
           <GhdsText
+            testID={`magazine-folio-bottom-text-${page.pageNumber}`}
             role="childCaption"
             align="center"
+            numberOfLines={1}
             colorOverride={mcPalette.bodyInk}
-            style={styles.folioTextShrink}>
-            {`— ${page.pageNumber} —`}
+            style={styles.folioBottomText}>
+            {`—\u00A0${page.pageNumber}\u00A0—`}
           </GhdsText>
         ) : (
-          <StageAText role="childMeta" tone="walnut" align="center" style={styles.folioTextShrink}>
-            {`— ${page.pageNumber} —`}
+          <StageAText
+            testID={`magazine-folio-bottom-text-${page.pageNumber}`}
+            role="childMeta"
+            tone="walnut"
+            align="center"
+            numberOfLines={1}
+            style={styles.folioBottomText}>
+            {`—\u00A0${page.pageNumber}\u00A0—`}
           </StageAText>
         )}
       </View>
@@ -788,8 +796,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   folioBottom: {
+    width: '100%',
     paddingTop: GHDS_SPACING.s2,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  folioBottomText: {
+    minWidth: 72,
+    flexShrink: 0,
   },
   milestoneDivider: {
     height: 2,

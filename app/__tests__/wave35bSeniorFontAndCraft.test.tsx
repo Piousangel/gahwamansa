@@ -1,6 +1,6 @@
 import React from 'react';
 import {AccessibilityInfo, Platform, StyleSheet} from 'react-native';
-import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor, within} from '@testing-library/react-native';
 import {
   FOUR_SEASON_FAMILY_LETTERS,
   FOUR_SEASON_SUNDAY_ARCHIVE,
@@ -625,5 +625,88 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     expect(modalSrc).toMatch(/scrollRef\.current\?\.scrollTo\?\.\(/);
     const promiseCardBlock = modalSrc.match(/promiseCard:\s*\{[^}]*\}/)?.[0] ?? '';
     expect(promiseCardBlock).toContain('GHDS_COLORS.hanji.bgSecondary');
+  });
+
+  test('[W35B-CAP-01] MagazineSpreadModal p.1 하단 쪽번호(folio)가 numberOfLines=1 + NBSP + minWidth로 1줄 단정 유지 (2줄 래핑 0건)', () => {
+    const standardDoc = buildSundayChapterBookPreview(FOUR_SEASON_SUNDAY_ARCHIVE, {
+      selectedWeek: 11,
+      familyName: '박영자 어머니 가족',
+      issueLabel: '2026년 12월호',
+      photos: FOUR_SEASON_FAMILY_LETTERS,
+    }).magazineDocument;
+    const seollalDoc = applyMilestoneCoverToMagazine(
+      standardDoc,
+      buildMilestoneBookletCoverSpec('seollal', {
+        familyName: '박영자 어머니 가족',
+        year: 2027,
+      }),
+    );
+
+    for (const doc of [standardDoc, seollalDoc]) {
+      const modal = render(
+        <MagazineSpreadModal visible document={doc} initialSpreadIndex={0} onClose={jest.fn()} />,
+      );
+      const folioWrap = modal.getByTestId('magazine-folio-bottom-1');
+      expect(flat(folioWrap.props.style).width).toBe('100%');
+
+      const folioText = modal.getByTestId('magazine-folio-bottom-text-1');
+      expect(folioText.props.numberOfLines).toBe(1);
+      expect(String(folioText.props.children)).toBe('—\u00A01\u00A0—');
+      expect(flat(folioText.props.style).minWidth).toBeGreaterThanOrEqual(72);
+      expect(flat(folioText.props.style).flexShrink).toBe(0);
+      modal.unmount();
+    }
+  });
+
+  test('[W35B-CAP-02] ParentLivingFrameScreen(1.5x): 2nd-fold 연결 브리지 카드가 제스처 바 뒤로 비치지 않도록 belowFold로 분리 & 1.0x 무회귀', () => {
+    // 1) 1.5x 대형 폰트(411x914): connect-bridge가 firstFold가 아닌 belowFold 최상단에 위치 -> 제스처 바 비침 0px
+    const dimsSpy = mockDims(411, 914, 1.5);
+    const onOpenConnect = jest.fn();
+    const view15 = render(
+      <ParentLivingFrameScreen
+        entries={FOUR_SEASON_FAMILY_LETTERS}
+        isLinked={false}
+        onOpenConnect={onOpenConnect}
+        onOpenStandBy={jest.fn()}
+        onOpenSettings={jest.fn()}
+      />,
+    );
+    try {
+      const firstFold15 = view15.getByTestId('living-frame-first-fold');
+      const belowFold15 = view15.getByTestId('living-frame-below-fold');
+      expect(within(firstFold15).queryByTestId('living-frame-connect-bridge')).toBeNull();
+      expect(within(belowFold15).getByTestId('living-frame-connect-bridge')).toBeTruthy();
+      fireEvent.press(view15.getByTestId('living-frame-connect-btn'));
+      expect(onOpenConnect).toHaveBeenCalledTimes(1);
+    } finally {
+      view15.unmount();
+    }
+
+    // 2) 1.0x 일반 폰트(411x914): 1/11 + 3버튼 stacked + 히어로 360..404dp 100% 무회귀 유지
+    dimsSpy.mockReturnValue({width: 411, height: 914, scale: 2.625, fontScale: 1.0});
+    const view10 = render(
+      <ParentLivingFrameScreen
+        entries={FOUR_SEASON_FAMILY_LETTERS}
+        isLinked={false}
+        onOpenConnect={jest.fn()}
+        onOpenStandBy={jest.fn()}
+        onOpenSettings={jest.fn()}
+      />,
+    );
+    try {
+      const photo10 = flat(view10.getByTestId('living-frame-photo').props.style);
+      expect(photo10.height).toBeGreaterThanOrEqual(360);
+      expect(photo10.height).toBeLessThanOrEqual(404);
+      expect(String(view10.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
+      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+        const btnStyle = flat(view10.getByTestId(id).props.style);
+        expect(btnStyle.flexDirection).toBe('column');
+        expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+      }
+      const firstFold10 = view10.getByTestId('living-frame-first-fold');
+      expect(within(firstFold10).getByTestId('living-frame-connect-bridge')).toBeTruthy();
+    } finally {
+      view10.unmount();
+    }
   });
 });
