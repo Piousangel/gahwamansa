@@ -39,6 +39,9 @@ import {AmberBreathRing} from '../../ui/tactile/AmberBreathRing';
 import {ElderCalmArrivalCue, ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 import {WarmHeartEchoBanner} from '../../ui/tactile/WarmHeartEchoBanner';
 
+const HERO_RESERVED_VERTICAL_DP_BASE = 410;
+const HERO_RESERVED_VERTICAL_DP_HEART = 482;
+
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
   readonly initialIndex?: number;
@@ -205,12 +208,18 @@ export function ParentLivingFrameScreen({
   };
 
   const viewportH = winH > 0 ? winH : 844;
-  const heroHeight = heartSent
-    ? Math.max(360, Math.min(476, Math.round(viewportH * 0.52)))
-    : Math.max(360, Math.min(520, Math.round(viewportH * 0.56)));
   const safeTopPad = Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s1);
   const firstFoldBottomPad = Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s45);
   const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
+  // 1080x2400(420dpi, ~411x914dp) 첫 폴드 수직 예산:
+  // 상단 폴리오(~60dp) + 캡션·메타(~103dp) + 액션 2단·스택 3버튼(~206dp) + 여유(~41dp) + 마음 배너(heartSent 시 ~72dp)
+  const reservedVerticalDp = heartSent
+    ? HERO_RESERVED_VERTICAL_DP_HEART
+    : HERO_RESERVED_VERTICAL_DP_BASE;
+  const availableHeroH = viewportH - safeTopPad - firstFoldBottomPad - reservedVerticalDp;
+  const heroHeight = heartSent
+    ? Math.max(300, Math.min(344, Math.round(availableHeroH)))
+    : Math.max(360, Math.min(404, Math.round(availableHeroH)));
 
   return (
     <ScrollView

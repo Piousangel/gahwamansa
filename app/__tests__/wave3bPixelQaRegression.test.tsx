@@ -1,6 +1,6 @@
 import React from 'react';
 import {Platform, StyleSheet} from 'react-native';
-import {render} from '@testing-library/react-native';
+import {fireEvent, render} from '@testing-library/react-native';
 import {GHDS_COLORS} from '../src/design-system';
 import {ChildPgPolicyScreen} from '../src/features/child/ChildPgPolicyScreen';
 import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
@@ -325,20 +325,14 @@ describe('Wave 3B-6 Round 3 Micro-Fix Regression (1C/2H/2M/2L -> 0C/0H/0M/0L)', 
       expect(btnStyle.flexDirection).toBe('column');
       expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
     }
-    // R2-M1: heartSent=true에서도 히어로 비율 >= 0.52 및 컴팩트 배너
-    const frameSrc = fs.readFileSync(
-      path.resolve(__dirname, '../src/features/frame/ParentLivingFrameScreen.tsx'),
-      'utf8',
-    );
-    expect(frameSrc).toMatch(/viewportH \* 0\.5[2-6]/);
-    view.unmount();
-
+    // R2-M1: heartSent=true에서 1폴드 수직 예산 내 컴팩트 배너 유지
     const banner = render(
       <WarmHeartEchoBanner visible senderLine="막내 지은" reduceMotionOverride />,
     );
     const sealStyle = flat(banner.getByTestId('warm-heart-echo-banner-seal').props.style);
     expect(sealStyle.minHeight).toBeLessThanOrEqual(36);
     banner.unmount();
+    view.unmount();
   });
 
   test('[R2-H2] StageAScreen header hairline divider & ChildAlbumScreen compact top photos for scroll boundary clarity', () => {
@@ -376,5 +370,54 @@ describe('Wave 3B-6 Round 3 Micro-Fix Regression (1C/2H/2M/2L -> 0C/0H/0M/0L)', 
     const dialectCard = homeView.getByTestId('child-home-dialect-section');
     expect(flat(dialectCard.props.style).backgroundColor).toBe(GHDS_COLORS.hanji.bgSecondary);
     homeView.unmount();
+  });
+});
+
+describe('Wave 3B-8 R3.1 Surgical Pixel Fix Regression (02 hero vertical fit & 07 bottom guard dedupe)', () => {
+  test('[R3.1-02] ParentLivingFrameScreen responsive heroHeight fits 1080x2400 first fold above gesture bar in both heartSent=false and heartSent=true while keeping 20pt+/56dp+ 3-button row', () => {
+    const view = render(
+      <ParentLivingFrameScreen onOpenStandBy={jest.fn()} onOpenSettings={jest.fn()} />,
+    );
+
+    const photoBefore = flat(view.getByTestId('living-frame-photo').props.style);
+    // heartSent=false: 1폴드 내 하단 3버튼이 제스처 바 위에 온전히 수용되도록 <= 408dp, >= 360dp
+    expect(photoBefore.height).toBeGreaterThanOrEqual(360);
+    expect(photoBefore.height).toBeLessThanOrEqual(408);
+
+    // heartSent=true 전환 시 WarmHeartEchoBanner 높이를 반영해 <= 350dp로 축소되어 제스처 바 위 완전 수용
+    fireEvent.press(view.getByTestId('living-frame-heart-btn'));
+    expect(view.getByTestId('living-frame-heart-echo')).toBeTruthy();
+    const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
+    expect(photoAfter.height).toBeGreaterThanOrEqual(300);
+    expect(photoAfter.height).toBeLessThanOrEqual(350);
+
+    // 하단 3버튼 시니어 20pt+/56dp+ 1줄 스택 불변식 유지
+    for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+      const btnStyle = flat(view.getByTestId(id).props.style);
+      expect(btnStyle.flexDirection).toBe('column');
+      expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+    }
+    const labelText = view.getByText('마음 전함');
+    expect(flat(labelText.props.style).fontSize).toBeGreaterThanOrEqual(20);
+    view.unmount();
+  });
+
+  test('[R3.1-07] ChildAlbumScreen disables duplicate stage-a-bottom-safe-guard above ChildTabBar while preserving ScrollView bottom padding and standalone screen guard', () => {
+    // 1. 탭바(ChildTabBar) 안에 놓인 ChildAlbumScreen은 중복 stage-a-bottom-safe-guard를 렌더링하지 않는다
+    const albumView = render(<ChildAlbumScreen />);
+    expect(albumView.queryByTestId('stage-a-bottom-safe-guard')).toBeNull();
+    const scrollView = albumView.UNSAFE_getByType(require('react-native').ScrollView);
+    const contentStyle = flat(scrollView.props.contentContainerStyle);
+    expect(contentStyle.paddingBottom).toBeGreaterThanOrEqual(24);
+    albumView.unmount();
+
+    // 2. 탭바가 없는 단독 StageAScreen은 여전히 stage-a-bottom-safe-guard를 유지한다
+    const standalone = render(
+      <StageAScreen header={<StageAText role="elderBrand">단독</StageAText>}>
+        <StageAText role="elderBody">본문</StageAText>
+      </StageAScreen>,
+    );
+    expect(standalone.getByTestId('stage-a-bottom-safe-guard')).toBeTruthy();
+    standalone.unmount();
   });
 });

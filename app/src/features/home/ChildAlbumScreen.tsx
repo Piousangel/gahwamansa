@@ -117,6 +117,7 @@ export function ChildAlbumScreen({
         testID="child-album-screen"
         header={header}
         footer={footer}
+        hideBottomSafeGuard={!showStandaloneTabs}
         contentPadding={20}
         gap={12}>
         <View style={styles.sectionHeadRow}>

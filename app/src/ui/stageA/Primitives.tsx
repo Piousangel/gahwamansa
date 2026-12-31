@@ -543,6 +543,7 @@ export function StageAScreen({
   dark = false,
   header,
   footer,
+  hideBottomSafeGuard = false,
   contentPadding = 22,
   gap = 14,
   scrollEnabled = true,
@@ -552,6 +553,7 @@ export function StageAScreen({
   dark?: boolean;
   header?: React.ReactNode;
   footer?: React.ReactNode;
+  hideBottomSafeGuard?: boolean;
   contentPadding?: number;
   gap?: number;
   scrollEnabled?: boolean;
@@ -561,11 +563,11 @@ export function StageAScreen({
   const insets = useSafeInsetsOptional();
   const topPad = Math.max(14, insets.top + 8);
   const bottomGuardHeight = Math.max(12, insets.bottom);
-  const bottomScrollPad = footer ? 24 : 24;
+  const bottomScrollPad = hideBottomSafeGuard ? 28 : 24;
   const footerBottomPad = insets.bottom > 0 ? insets.bottom : 0;
   const scrollTopPad = header ? 10 : topPad;
   const staticTopPad = header ? 0 : topPad;
-  const staticBottomPad = footer ? 0 : insets.bottom;
+  const staticBottomPad = footer || hideBottomSafeGuard ? 0 : insets.bottom;
   const rootBg = dark ? hybridColors.oledBlack : hybridColors.cottonHanji;
 
   return (
@@ -624,7 +626,7 @@ export function StageAScreen({
       )}
       {footer ? (
         <View style={[styles.screenFooter, {paddingBottom: footerBottomPad}]}>{footer}</View>
-      ) : (
+      ) : hideBottomSafeGuard ? null : (
         <View
           testID="stage-a-bottom-safe-guard"
           accessible={false}
