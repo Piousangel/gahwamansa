@@ -23,6 +23,7 @@ import {
   applyMilestoneCoverToMagazine,
   buildMilestoneBookletCoverSpec,
 } from '../src/shared/milestoneBookletCovers';
+import {buildMonthlyMagazine} from '../src/shared/magazineLayoutCore';
 import {buildSundayChapterBookPreview} from '../src/shared/sundayStoryEngine';
 import {computeFamilySealCelebration} from '../src/shared/tactileStaging';
 import {WORD_JOINER} from '../src/ui/koreanText';
@@ -707,6 +708,154 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
       expect(within(firstFold10).getByTestId('living-frame-connect-bridge')).toBeTruthy();
     } finally {
       view10.unmount();
+    }
+  });
+});
+
+describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테스트', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('[W37B-CP2-01] ChildPrintStoreScreen: getSharedFamilySyncAdapter 라이브 사진 수(11/18장·7장 남음) 정합·실시간 갱신 & 상단 구분선', async () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+    });
+    const album = render(<ChildAlbumScreen syncAdapter={adapter} />);
+    const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
+    try {
+      // 앨범('11장 모임')과 인쇄 스토어('11 / 18장 모임' · '사진 7장만 더 모이면') 100% 정합
+      expect(album.getByText('11장 모임')).toBeTruthy();
+      expect(printStore.getByTestId('print-photo-progress-count').props.children).toBe(
+        '11 / 18장 모임',
+      );
+      expect(printStore.getByTestId('print-photo-progress-note').props.children).toBe(
+        '사진 7장만 더 모이면 16쪽 코튼 한지 책자로 엮어 드립니다',
+      );
+      expect(printStore.getByTestId('print-top-safe-divider')).toBeTruthy();
+
+      // 새 가족 사진 전송 시 12 / 18장 모임 · 사진 6장만 더 모이면으로 즉시 동기화
+      await act(async () => {
+        await adapter.sendFamilyLetter({
+          idempotencyKey: 'w37b-cp2-live-photo-1',
+          familyId: 'family-gahwa-1',
+          senderName: '큰아들 민수',
+          senderRoleLabel: '큰아들',
+          caption: '새해 첫날 가족 식탁 사진이에요',
+          hasVoice: true,
+          voiceDurationSec: 14,
+        });
+      });
+      expect(printStore.getByTestId('print-photo-progress-count').props.children).toBe(
+        '12 / 18장 모임',
+      );
+      expect(printStore.getByTestId('print-photo-progress-note').props.children).toBe(
+        '사진 6장만 더 모이면 16쪽 코튼 한지 책자로 엮어 드립니다',
+      );
+    } finally {
+      printStore.unmount();
+      album.unmount();
+    }
+  });
+
+  test('[W37B-CP2-02] MagazineSpreadModal: p.1 표지 부제 외자 고아 "달" 제거(2줄 균형+NBSP) & 헤더 사진/음성 QR 실측 동적 산출', () => {
+    const fourSeasonDoc = buildSundayChapterBookPreview(FOUR_SEASON_SUNDAY_ARCHIVE, {
+      selectedWeek: 11,
+      familyName: '박영자 어머니 가족',
+      issueLabel: '2026년 12월호',
+      photos: FOUR_SEASON_FAMILY_LETTERS,
+    }).magazineDocument;
+
+    const modalFull = render(
+      <MagazineSpreadModal
+        visible
+        document={fourSeasonDoc}
+        initialSpreadIndex={0}
+        onClose={jest.fn()}
+      />,
+    );
+    try {
+      const subtitleText = String(modalFull.getByTestId('magazine-cover-subtitle').props.children);
+      expect(subtitleText).toBe('큰 글씨로 천천히 읽고,\n목소리로 다시 듣는 우리 집 한\u00A0달');
+      expect(subtitleText).not.toContain('우리 집 한 달');
+      expect(String(modalFull.getByTestId('magazine-spread-meta').props.children)).toContain(
+        '사진 11장 · 음성 QR 12개 수록',
+      );
+    } finally {
+      modalFull.unmount();
+    }
+
+    // 실제 렌더링 페이지 QR 수만 동적 집계(doc.qrUrls가 어긋나도 페이지 실제 QR 개수로 표기)
+    const threePhotoDoc = buildMonthlyMagazine({
+      familyName: '박영자 어머니 가족',
+      issueLabel: '2026년 12월호',
+      photos: FOUR_SEASON_FAMILY_LETTERS.slice(0, 3).map((letter, idx) => ({
+        ...letter,
+        voiceToken: idx < 2 ? `w37b-voice-tok-${idx}` : undefined,
+      })),
+    });
+    const staleQrDoc = {
+      ...threePhotoDoc,
+      qrUrls: ['https://gahwamansa.com/v/stale-only-one'],
+    };
+    const modalThree = render(
+      <MagazineSpreadModal
+        visible
+        document={staleQrDoc}
+        initialSpreadIndex={0}
+        onClose={jest.fn()}
+      />,
+    );
+    try {
+      expect(String(modalThree.getByTestId('magazine-spread-meta').props.children)).toContain(
+        '사진 3장 · 음성 QR 2개 수록',
+      );
+    } finally {
+      modalThree.unmount();
+    }
+  });
+
+  test('[W37B-CP2-03] FamilySeasonalCalendarSection: 소책자 쪽수 표기 16쪽 정본 통일 (15쪽 A5 면지 소책자 0건)', () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+    });
+    const JAN_1_2027_KST_MS = Date.UTC(2027, 0, 1, 3, 0, 0);
+    const view = render(
+      <FamilySeasonalCalendarSection
+        syncAdapter={adapter}
+        referenceNowMs={JAN_1_2027_KST_MS}
+        mode="album"
+      />,
+    );
+    try {
+      expect(view.getByTestId('seasonal-calendar-curation-title').props.children).toBe(
+        '12월 16쪽 A5 한지 소책자',
+      );
+      expect(String(view.getByTestId('seasonal-calendar-curated-count').props.children)).toMatch(
+        /^16쪽 중 \d+쪽 구성됨$/,
+      );
+      expect(view.queryByText(/15쪽 A5 면지 소책자/)).toBeNull();
+      expect(view.queryByText(/\/ 15쪽 구성됨/)).toBeNull();
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test('[W37B-CP2-04] RoleSelect: 하단 문구를 순수 브랜드 문구로 정제 (개발자 방어 문구 0건)', () => {
+    resetFirstScreenMotion();
+    finishFlight();
+    const view = render(
+      <RoleSelect onChoose={jest.fn()} onExplore={jest.fn()} onExploreChild={jest.fn()} />,
+    );
+    try {
+      expect(view.getByTestId('role-select-trust-line').props.children).toBe(
+        '가족의 사진과 목소리만 단정하게 담깁니다',
+      );
+      expect(view.queryByText(/광고와 결제 안내 없이/)).toBeNull();
+    } finally {
+      view.unmount();
     }
   });
 });

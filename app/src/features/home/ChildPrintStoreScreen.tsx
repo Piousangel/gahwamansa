@@ -208,6 +208,11 @@ export function ChildPrintStoreScreen({
             onPress={onOpenSettings}
           />
         </View>
+        <View
+          testID="print-top-safe-divider"
+          accessible={false}
+          style={styles.topSafeDivider}
+        />
       </View>
 
       <ScrollView
@@ -239,14 +244,17 @@ export function ChildPrintStoreScreen({
             <View style={styles.progressBlock}>
               <View style={styles.progressHead}>
                 <HybridText variant="b3ProgressLabel">이번 호에 모인 가족의 순간</HybridText>
-                <HybridText variant="b3ProgressCount">
+                <HybridText testID="print-photo-progress-count" variant="b3ProgressCount">
                   {`${clampedPhotos} / ${TARGET_ISSUE_PHOTOS}장 모임`}
                 </HybridText>
               </View>
               <View style={styles.progressTrackWrap}>
                 <StageAProgressBar current={clampedPhotos} total={TARGET_ISSUE_PHOTOS} />
               </View>
-              <HybridText variant="b3Note" style={styles.progressNoteGap}>
+              <HybridText
+                testID="print-photo-progress-note"
+                variant="b3Note"
+                style={styles.progressNoteGap}>
                 {remainingPhotos > 0
                   ? `사진 ${remainingPhotos}장만 더 모이면 16쪽 코튼 한지 책자로 엮어 드립니다`
                   : '16쪽 코튼 한지 책자로 바로 엮을 수 있는 사진이 모두 모였습니다'}
@@ -563,11 +571,17 @@ const styles = StyleSheet.create({
   topSafeBar: {
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    paddingBottom: GHDS_SPACING.s2,
     zIndex: 2,
   },
+  topSafeDivider: {
+    minHeight: 1,
+    alignSelf: 'stretch',
+    backgroundColor: GHDS_COLORS.hanji.inkTrack,
+    opacity: 0.45,
+    marginTop: GHDS_SPACING.s2,
+  },
   firstFold: {
-    paddingTop: GHDS_SPACING.s2,
+    paddingTop: GHDS_SPACING.s3,
     paddingBottom: GHDS_SPACING.s4,
     paddingHorizontal: GHDS_SPACING.screenPadX,
     gap: GHDS_SPACING.s35,

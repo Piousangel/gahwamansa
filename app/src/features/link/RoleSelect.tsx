@@ -245,8 +245,8 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
             />
           ) : null}
         </View>
-        <HybridText variant="b1Trust">
-          어르신 화면은 광고와 결제 안내 없이 단정하게 열립니다
+        <HybridText testID="role-select-trust-line" variant="b1Trust">
+          가족의 사진과 목소리만 단정하게 담깁니다
         </HybridText>
       </View>
     </View>

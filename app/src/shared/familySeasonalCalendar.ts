@@ -1051,7 +1051,7 @@ function resolveReadiness(curatedCount: number): {
     return {
       stage: 'rich_edition',
       label: '풍성한 한 권이 완성됐어요',
-      description: '사진과 목소리, 일요일 이야기가 고르게 채워진 15쪽 A5 면지 소책자예요',
+      description: '사진과 목소리, 일요일 이야기가 고르게 채워진 16쪽 A5 한지 소책자예요',
     };
   }
   if (curatedCount >= 3) {
@@ -1378,7 +1378,7 @@ export function buildMonthlyBookletCuration(
     month: targetMonth,
     seasonId: seasonSpec.id,
     seasonLabel: seasonSpec.label,
-    title: `${titlePrefix} 15쪽 A5 면지 소책자`,
+    title: `${titlePrefix} 16쪽 A5 한지 소책자`,
     issueLabel,
     totalBookletPages: MAGAZINE_PAGE_COUNT,
     curatedSlotCount: BOOKLET_CURATED_SLOT_COUNT,

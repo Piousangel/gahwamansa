@@ -189,7 +189,7 @@ export function FamilySeasonalCalendarSection({
       testID="family-seasonal-calendar-section"
       padding={18}
       gap={14}
-      accessibilityLabel="우리 집 계절 달력 및 월간 15쪽 소책자 자동 큐레이션">
+      accessibilityLabel="우리 집 계절 달력 및 월간 16쪽 A5 한지 소책자 자동 큐레이션">
       {/* ① 헤더: 4계절 12달 통합 안내 */}
       <View style={styles.headerBlock}>
         <HybridText variant="eyebrow">우리 집 계절 달력 · 4계절 12달</HybridText>
@@ -358,11 +358,13 @@ export function FamilySeasonalCalendarSection({
 
       <HybridHairline />
 
-      {/* ⑤ 월간 15쪽 A5 면지 소책자 자동 큐레이션 보드 */}
+      {/* ⑤ 월간 16쪽 A5 한지 소책자 자동 큐레이션 보드 */}
       <View style={styles.curationBoard} testID="seasonal-calendar-curation-board">
         <View style={styles.curationHeadRow}>
           <View style={styles.curationTitleCol}>
-            <HybridText variant="eyebrow">{curation.title}</HybridText>
+            <HybridText testID="seasonal-calendar-curation-title" variant="eyebrow">
+              {curation.title}
+            </HybridText>
             <HybridText
               variant="cardTitle"
               colorOverride={GHDS_COLORS.hanji.textAccent}
@@ -373,7 +375,7 @@ export function FamilySeasonalCalendarSection({
           <HybridText
             variant="b3ProgressCount"
             testID="seasonal-calendar-curated-count">
-            {`${curation.curatedCount} / 15쪽 구성됨`}
+            {`16쪽 중 ${curation.curatedCount}쪽 구성됨`}
           </HybridText>
         </View>
 

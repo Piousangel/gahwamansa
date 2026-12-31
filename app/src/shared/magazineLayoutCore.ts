@@ -271,7 +271,7 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     title: milestoneCover?.title || `${familyName} 월간 소식지`,
     subtitle:
       milestoneCover?.subtitle ||
-      '큰 글씨로 천천히 읽고, 목소리로 다시 듣는 우리 집 한 달',
+      '큰 글씨로 천천히 읽고,\n목소리로 다시 듣는 우리 집 한\u00A0달',
     heroPhoto: hero.photo,
     heroPhotoAlt: hero.photoAlt,
     paperSpecLabel:

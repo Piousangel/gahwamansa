@@ -495,8 +495,8 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
       />,
     );
 
-    // 초기 12월: 사진 5장 · 일요 구술 3편 -> 큐레이션 8 / 15쪽
-    expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('8 / 15쪽 구성됨');
+    // 초기 12월: 사진 5장 · 일요 구술 3편 -> 큐레이션 16쪽 중 8쪽 구성됨
+    expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('16쪽 중 8쪽 구성됨');
 
     // 자녀가 새 사진·음성 편지 전송 (dateLabel='방금 전' -> 12월 반영)
     await act(async () => {
@@ -510,7 +510,7 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
         voiceDurationSec: 16,
       });
     });
-    expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('9 / 15쪽 구성됨');
+    expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('16쪽 중 9쪽 구성됨');
 
     // 부모가 봄(4월) 일요일 구술 이야기 저장 -> 봄 4월에 즉시 반영
     await act(async () => {
@@ -1030,7 +1030,7 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     fireEvent.press(view.getByTestId('seasonal-calendar-scope-season'));
     expect(view.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 3장');
     expect(view.getByTestId('seasonal-calendar-metric-voice').props.children).toBe('목소리 3편');
-    expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('5 / 15쪽 구성됨');
+    expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('16쪽 중 5쪽 구성됨');
 
     fireEvent.press(view.getByTestId('seasonal-calendar-open-print-btn'));
     expect(captured[0]).toMatchObject({
@@ -1048,7 +1048,7 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     );
     fireEvent.press(decView.getByTestId('seasonal-calendar-scope-season'));
     expect(decView.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 1장');
-    expect(decView.getByTestId('seasonal-calendar-curated-count').props.children).toBe('3 / 15쪽 구성됨');
+    expect(decView.getByTestId('seasonal-calendar-curated-count').props.children).toBe('16쪽 중 3쪽 구성됨');
   });
 
   test('[W7-15][L-2] 콜론·한글 직결 bare domain PII/외부 링크 차단(링크:evil.com/path · 문의:foo.kr/a · 주소:example.com/x)', () => {

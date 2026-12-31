@@ -154,6 +154,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               {page.title}
             </GhdsText>
             <GhdsText
+              testID="magazine-cover-subtitle"
               role="childSubtitle"
               colorOverride={mcPalette.bodyInk}
               style={styles.folioTextShrink}>
@@ -211,6 +212,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               {page.title}
             </StageAText>
             <StageAText
+              testID="magazine-cover-subtitle"
               role={compact ? 'childBody' : 'elderBody'}
               tone="muted"
               style={styles.folioTextShrink}>
@@ -569,6 +571,29 @@ export function MagazineSpreadModal({
 }: MagazineSpreadModalProps) {
   const doc = useMemo(() => document ?? createDefaultMonthlyMagazine(), [document]);
   const spreads = useMemo(() => groupMagazineSpreads(doc), [doc]);
+  const actualQrSummary = useMemo(() => {
+    let photoCount = 0;
+    let photoQrCount = 0;
+    let sundayQrCount = 0;
+    for (const page of doc.pages) {
+      if (page.kind === 'photo_page') {
+        photoCount += page.slots.length;
+        for (const slot of page.slots) {
+          if (slot.qr) {
+            photoQrCount += 1;
+          }
+        }
+      } else if (page.kind === 'sunday_story' && page.qr) {
+        sundayQrCount += 1;
+      }
+    }
+    return {
+      photoCount,
+      photoQrCount,
+      sundayQrCount,
+      totalQrCount: photoQrCount + sundayQrCount,
+    };
+  }, [doc.pages]);
   const insets = useSafeInsetsOptional();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [spreadIdx, setSpreadIdx] = useState(
@@ -614,8 +639,14 @@ export function MagazineSpreadModal({
               <StageAText role="childHeading" tone="walnut" serif>
                 16쪽 종이 소식지 펼침면
               </StageAText>
-              <StageAText role="childMeta" tone="pine">
-                {`${doc.issueLabel} · ${current.label} · 음성 QR ${doc.qrUrls.length}개 수록`}
+              <StageAText
+                testID="magazine-spread-meta"
+                role="childMeta"
+                tone="pine"
+                style={styles.folioTextShrink}>
+                {actualQrSummary.photoCount > 0
+                  ? `${doc.issueLabel} · ${current.label} · 사진 ${actualQrSummary.photoCount}장 · 음성 QR ${actualQrSummary.totalQrCount}개 수록`
+                  : `${doc.issueLabel} · ${current.label} · 음성 QR ${actualQrSummary.totalQrCount}개 수록`}
               </StageAText>
             </View>
             <StageAButton
