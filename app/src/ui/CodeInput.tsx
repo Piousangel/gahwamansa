@@ -1,5 +1,5 @@
 import React, {type RefObject} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
 import {color, FONT_SCALE_MAX, radius, size} from './tokens';
 import {GHDS_COLORS} from '../design-system';
 import {CODE_LENGTH, formatCode} from './codeInputLogic';
@@ -61,6 +61,8 @@ function Key({label, a11y, onPress, textSize = 34, h, lines = 1}: {label: string
 }
 
 export function CodeInput({value, onDigit, onDelete, onClear, keyHeight, groupLabel, belowCells, groupRef, foldGap, onRowLayout, keysGap}: Props) {
+  const {width} = useWindowDimensions();
+  const cellFontScaleMax = width > 0 && width < 360 ? 1.2 : 1.35;
   // 접힘 경계 여백(RULES-V4 R-15 '접힘 경계는 줄·요소 경계', 디자인 #54): 첫 화면 끝이 키 줄을 반쯤 가르면 그 줄 앞에 여백을 넣어 줄 전체를 접힘 밖으로 민다
   const gap = (row: number) => (foldGap && foldGap.before === row && foldGap.h > 0 ? <View testID="fold-gap" style={{height: foldGap.h}} /> : null);
   return (
@@ -71,7 +73,12 @@ export function CodeInput({value, onDigit, onDelete, onClear, keyHeight, groupLa
             {i === value.length && value.length < CODE_LENGTH ? (
               <View testID="code-cursor" style={styles.cursor} />
             ) : (
-              <Text maxFontSizeMultiplier={FONT_SCALE_MAX} style={styles.cellText}>{value[i] ?? ''}</Text>
+              <Text
+                testID={`code-cell-text-${i}`}
+                maxFontSizeMultiplier={cellFontScaleMax}
+                style={styles.cellText}>
+                {value[i] ?? ''}
+              </Text>
             )}
           </View>
         ))}
@@ -105,11 +112,11 @@ const styles = StyleSheet.create({
   cellsFitted: {marginBottom: 14},
   rowFitted: {marginBottom: 6},
   // 칸 = 채울 자리: 옅은 면 + 균일 1.5px 테두리(모서리 삐져나옴 0%). 지금 쓸 칸은 2.5px action 테두리로 강조
-  cell: {flex: 1, minHeight: size.codeBox, borderWidth: 1.5, borderColor: color.line, borderRadius: radius.codeCell, backgroundColor: GHDS_COLORS.hanji.surfaceElevated, alignItems: 'center', justifyContent: 'center'},
+  cell: {flex: 1, minHeight: size.codeBox, paddingHorizontal: 2, borderWidth: 1.5, borderColor: color.line, borderRadius: radius.codeCell, backgroundColor: GHDS_COLORS.hanji.surfaceElevated, alignItems: 'center', justifyContent: 'center'},
   // 지금 쓸 칸: noticeSoft 면 + 테두리 2.5(action) + 고정 커서 막대(깜박임 없음)
   cellNow: {borderWidth: 2.5, borderColor: color.action, backgroundColor: color.noticeSoft},
   cursor: {width: 3, height: 34, backgroundColor: color.inkTitle}, // 커서는 누를 것이 아님(파랑은 누를 것에만)
-  cellText: {fontSize: 34, color: color.inkBody, fontWeight: 'bold'},
+  cellText: {fontSize: 34, color: color.inkBody, fontWeight: 'bold', includeFontPadding: false, textAlign: 'center'},
   row: {flexDirection: 'row', gap: 8, marginBottom: 8},
   // 키 = GHDS 무테두리 톤 리프트 표면 (와이어프레임 2px 테두리 제거, 최소 64dp 터치 보장)
   key: {flex: 1, minHeight: Math.max(64, size.codeBox), borderRadius: radius.keypadKey, backgroundColor: GHDS_COLORS.hanji.surfaceElevated, borderWidth: 0, elevation: 1, boxShadow: '0px 2px 6px rgba(45, 34, 24, 0.08)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8},

@@ -50,6 +50,7 @@ export interface GhdsTextProps {
   readonly colorOverride?: string;
   readonly emphasis?: 'regular' | 'bold';
   readonly align?: 'left' | 'center' | 'right';
+  readonly numberOfLines?: number;
   readonly style?: StyleProp<TextStyle>;
   readonly testID?: string;
   readonly accessibilityRole?: 'header' | 'text' | 'none';
@@ -72,6 +73,7 @@ export function GhdsText({
   colorOverride,
   emphasis,
   align,
+  numberOfLines,
   style,
   testID,
   accessibilityRole,
@@ -102,6 +104,7 @@ export function GhdsText({
       accessibilityLabel={resolvedA11yLabel}
       accessibilityLiveRegion={accessibilityLiveRegion}
       textBreakStrategy={textBreakStrategy}
+      numberOfLines={numberOfLines}
       onLayout={onLayout}
       maxFontSizeMultiplier={spec.maxFontSizeMultiplier}
       style={[

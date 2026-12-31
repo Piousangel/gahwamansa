@@ -1,4 +1,8 @@
-import {STAGE_A_SUNDAY_ARCHIVE, type SundayInterviewArchiveItem} from '../data/stageADemoData';
+import {
+  STAGE_A_SUNDAY_ARCHIVE,
+  type LivingFrameEntry,
+  type SundayInterviewArchiveItem,
+} from '../data/stageADemoData';
 import {
   LIFE_STORY_CHAPTERS,
   SUNDAY_LIFE_QUESTIONS_52,
@@ -9,6 +13,8 @@ import {
   buildVoiceQrUrl,
   createDefaultMonthlyMagazine,
   MAGAZINE_PAGE_COUNT,
+  type MagazineParticipantInput,
+  type MagazinePhotoInput,
   type MonthlyMagazineDocument,
 } from './magazineLayoutCore';
 
@@ -501,6 +507,7 @@ export function buildSundayChapterBookPreview(
     readonly selectedWeek?: number;
     readonly familyName?: string;
     readonly issueLabel?: string;
+    readonly photos?: readonly LivingFrameEntry[];
   },
 ): SundayChapterBookPreview {
   const validItems = extractValidArchiveItems(archiveItems);
@@ -538,9 +545,67 @@ export function buildSundayChapterBookPreview(
     MAX_LARGE_PRINT_SUMMARY_CHARS,
   );
 
+  const hasCustomPhotos = Boolean(options?.photos && options.photos.length > 0);
+  const mappedPhotos: readonly MagazinePhotoInput[] | undefined = hasCustomPhotos
+    ? options!.photos!.map((entry, idx) => ({
+        id: entry.id || `family-photo-${idx + 1}`,
+        senderName: entry.senderName,
+        senderRoleLabel: entry.senderRoleLabel,
+        dateLabel: entry.dateLabel,
+        caption: entry.caption.replace(/\n/g, ' '),
+        photo: entry.photo,
+        photoAlt: entry.photoAlt,
+        voiceToken: entry.voiceDurationSec > 0 ? `letter-${entry.id || idx + 1}` : undefined,
+        voiceDurationSec: entry.voiceDurationSec > 0 ? entry.voiceDurationSec : undefined,
+      }))
+    : undefined;
+
+  const derivedParticipants: readonly MagazineParticipantInput[] | undefined = hasCustomPhotos
+    ? (() => {
+        const list: MagazineParticipantInput[] = [
+          {
+            id: 'p-elder-mother',
+            name: '박영자',
+            roleLabel: '어머니',
+            contributionNote: `일요일 구술 ${Math.max(1, validItems.length)}편`,
+          },
+        ];
+        const bySender = new Map<
+          string,
+          {name: string; roleLabel: string; photos: number; hasVoice: boolean}
+        >();
+        for (const entry of options!.photos!) {
+          const roleLabel = entry.senderRoleLabel.trim() || '식구';
+          const name = entry.senderName.trim() || '가족';
+          const key = `${roleLabel}|${name}`;
+          const cur = bySender.get(key) ?? {name, roleLabel, photos: 0, hasVoice: false};
+          cur.photos += 1;
+          if (entry.voiceDurationSec > 0) {
+            cur.hasVoice = true;
+          }
+          bySender.set(key, cur);
+        }
+        let idx = 1;
+        for (const info of bySender.values()) {
+          list.push({
+            id: `p-sender-${idx}`,
+            name: info.name,
+            roleLabel: info.roleLabel,
+            contributionNote: info.hasVoice
+              ? `사진 ${info.photos}장 · 목소리`
+              : `사진 ${info.photos}장`,
+          });
+          idx += 1;
+        }
+        return list;
+      })()
+    : undefined;
+
   const magazineDocument = createDefaultMonthlyMagazine({
     familyName: options?.familyName,
     issueLabel: options?.issueLabel,
+    photos: mappedPhotos,
+    participants: derivedParticipants,
     sundayHighlight: {
       week: meta.week,
       chapterTitle: safeChapterTitle,

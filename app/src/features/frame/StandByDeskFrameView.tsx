@@ -21,6 +21,7 @@ import {
   stopStageAVoice,
 } from '../../shared/stageAMedia';
 import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {roundScale} from '../../ui/bigText';
 import {
   HybridCapsule,
   HybridPhotoMat,
@@ -28,6 +29,11 @@ import {
 } from '../../ui/hybrid/HybridPrimitives';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
+
+const STANDBY_PHOTO_DEFAULT_H = 318;
+const STANDBY_PHOTO_LARGE_FONT_H = 256;
+const STANDBY_PHOTO_XL_FONT_H = 220;
+const STANDBY_COMPACT_MAX_W = 520;
 
 export interface StandByDeskFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -58,7 +64,11 @@ export function StandByDeskFrameView({
   clockLabel,
   onExitStandBy,
 }: StandByDeskFrameProps) {
-  const {height: winH} = useWindowDimensions();
+  const {width: winW, height: winH, fontScale: rawFontScale} = useWindowDimensions();
+  const fontScale = roundScale(rawFontScale);
+  const isCompactPhone = winW > 0 && winW < STANDBY_COMPACT_MAX_W;
+  const isLargeFont = fontScale >= 1.5 && isCompactPhone;
+  const isExtraLargeFont = fontScale >= 1.8 && isCompactPhone;
   const insets = useSafeInsetsOptional();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
   const clampedInit = Math.max(0, Math.min(safeList.length - 1, initialIndex));
@@ -107,6 +117,11 @@ export function StandByDeskFrameView({
   const safeTopPad = Math.max(28, insets.top + GHDS_SPACING.s3);
   const firstFoldBottomPad = Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s5);
   const safeBottomPad = Math.max(34, insets.bottom + GHDS_SPACING.s6);
+  const photoHeight = isExtraLargeFont
+    ? STANDBY_PHOTO_XL_FONT_H
+    : isLargeFont
+      ? STANDBY_PHOTO_LARGE_FONT_H
+      : STANDBY_PHOTO_DEFAULT_H;
 
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
@@ -208,7 +223,7 @@ export function StandByDeskFrameView({
             <HybridPhotoMat
               testID="standby-photo"
               source={entry.photo}
-              height={318}
+              height={photoHeight}
               radius={GHDS_RADIUS.oledPhoto}
               objectPosition="center 54%"
               nightDim
@@ -264,29 +279,31 @@ export function StandByDeskFrameView({
             handleTogglePlay().catch(() => {});
           }}
         />
-        <View style={styles.belowRow}>
+        <View
+          testID="standby-below-row"
+          style={[styles.belowRow, isLargeFont ? styles.belowRowLargeFont : null]}>
           <HybridCapsule
             testID="standby-prev"
-            variant="oledGhost"
+            variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
             icon="back"
             label="이전 사진"
             onPress={handlePrev}
-            style={styles.flexOne}
+            style={isLargeFont ? styles.belowBtnLargeFont : styles.flexOne}
           />
           <HybridCapsule
             testID="standby-hide-controls"
-            variant="oledGhost"
+            variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
             label="대기 숨기기"
             onPress={() => setControlsOpen(false)}
-            style={styles.flexOne}
+            style={isLargeFont ? styles.belowBtnLargeFont : styles.flexOne}
           />
           <HybridCapsule
             testID="standby-next"
-            variant="oledGhost"
+            variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
             label="다음 사진"
             trailingIcon="next"
             onPress={handleNext}
-            style={styles.flexOne}
+            style={isLargeFont ? styles.belowBtnLargeFont : styles.flexOne}
           />
         </View>
       </View>
@@ -314,8 +331,10 @@ const styles = StyleSheet.create({
   topBar: {
     minHeight: GHDS_SPACING.touchMin,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: GHDS_SPACING.s2,
   },
   modeTag: {
     flexDirection: 'row',
@@ -325,6 +344,7 @@ const styles = StyleSheet.create({
     paddingVertical: GHDS_SPACING.s1,
     borderRadius: GHDS_RADIUS.capsule,
     backgroundColor: GHDS_COLORS.nightOled.bgSecondary,
+    flexShrink: 1,
   },
   clockWrap: {
     alignItems: 'center',
@@ -332,6 +352,7 @@ const styles = StyleSheet.create({
   },
   clockLine: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'center',
     gap: 10,
@@ -364,5 +385,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  belowRowLargeFont: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   flexOne: {flex: 1, minWidth: 100},
+  belowBtnLargeFont: {
+    width: '100%',
+    minHeight: GHDS_SPACING.touchElderPrimary,
+    backgroundColor: GHDS_COLORS.nightOled.bgSecondary,
+    borderColor: GHDS_COLORS.nightOled.inkTrack,
+    paddingHorizontal: GHDS_SPACING.s4,
+  },
 });

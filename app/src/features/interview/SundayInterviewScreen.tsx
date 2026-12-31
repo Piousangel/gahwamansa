@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_DEMO_VOICE_URI, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {
@@ -24,6 +24,7 @@ import {
   stopStageAVoice,
 } from '../../shared/stageAMedia';
 import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
+import {roundScale} from '../../ui/bigText';
 import {
   StageAButton,
   StageACard,
@@ -49,6 +50,8 @@ export interface SundayInterviewProps {
 }
 
 const MAX_INTERVIEW_SEC = GHDS_DURATIONS.interviewMaxDurationMs / GHDS_DURATIONS.interviewTickMs;
+const SUNDAY_LARGE_FONT_PHOTO_H = 116;
+const SUNDAY_COMPACT_MAX_W = 520;
 
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -70,6 +73,9 @@ export function SundayInterviewScreen({
   onBack,
   onOpenArchive,
 }: SundayInterviewProps) {
+  const {width: winW, fontScale: rawFontScale} = useWindowDimensions();
+  const fontScale = roundScale(rawFontScale);
+  const isLargeFont = fontScale >= 1.5 && winW > 0 && winW < SUNDAY_COMPACT_MAX_W;
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [week, setWeek] = useState(() =>
     initialWeek === undefined
@@ -202,20 +208,20 @@ export function SundayInterviewScreen({
         label="액자로"
         icon="chevronLeft"
         variant="paper"
-        minHeight={GHDS_SPACING.touchElderSecondary}
+        minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
         elder
         onPress={onBack}
-        style={styles.topBtn}
+        style={[styles.topBtn, isLargeFont ? styles.topBtnLargeFont : null]}
       />
       <StageAButton
         testID="sunday-archive-btn"
         label="지난 기록"
         trailingIcon="chevronRight"
         variant="sage"
-        minHeight={GHDS_SPACING.touchElderSecondary}
+        minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
         elder
         onPress={onOpenArchive}
-        style={styles.topBtn}
+        style={[styles.topBtn, isLargeFont ? styles.topBtnLargeFont : null]}
       />
     </View>
   );
@@ -230,17 +236,19 @@ export function SundayInterviewScreen({
         <StageAText role="elderLabel" tone="pine" testID="sunday-chapter-heading">
           {`일요일 인생 이야기 · ${week} / ${SUNDAY_LIFE_QUESTIONS_52.length}주`}
         </StageAText>
-        <View style={styles.chapterGrid}>
+        <View
+          testID="sunday-chapter-grid"
+          style={[styles.chapterGrid, isLargeFont ? styles.chapterGridLargeFont : null]}>
           {LIFE_STORY_CHAPTERS.map(ch => (
             <StageATouchChip
               key={ch.id}
               testID={`sunday-chapter-${ch.id}`}
               label={ch.seasonLabel}
               selected={currentStory.chapterId === ch.id}
-              minHeight={GHDS_SPACING.touchElderSecondary}
+              minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
               elder
               onPress={() => handleSelectChapter(ch.id)}
-              style={styles.chapterCell}
+              style={isLargeFont ? styles.chapterCellLargeFont : styles.chapterCell}
             />
           ))}
         </View>
@@ -250,7 +258,8 @@ export function SundayInterviewScreen({
         <StageAPhoto
           testID="sunday-editorial-photo"
           source={STAGE_A_PHOTOS.sundayMorningTeacup}
-          aspectRatio={2.4}
+          aspectRatio={isLargeFont ? undefined : 2.4}
+          height={isLargeFont ? SUNDAY_LARGE_FONT_PHOTO_H : undefined}
           accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
         />
       ) : null}
@@ -275,26 +284,26 @@ export function SundayInterviewScreen({
         <StageAText role="elderBody" tone="muted" testID="sunday-guilt-free-note">
           어느 질문이든 건너뛰고 편한 계절부터 들려주세요
         </StageAText>
-        <View style={styles.weekNavRow}>
+        <View style={[styles.weekNavRow, isLargeFont ? styles.stackedRowLargeFont : null]}>
           <StageAButton
             testID="sunday-prev-week"
             label="이전 질문"
             icon="chevronLeft"
             variant="paper"
-            minHeight={GHDS_SPACING.touchElderSecondary}
+            minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
             elder
             onPress={handlePrevWeek}
-            style={styles.weekNavBtn}
+            style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
           />
           <StageAButton
             testID="sunday-next-week"
             label="다른 질문"
             trailingIcon="chevronRight"
             variant="paper"
-            minHeight={GHDS_SPACING.touchElderSecondary}
+            minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
             elder
             onPress={handleNextWeek}
-            style={styles.weekNavBtn}
+            style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
           />
         </View>
       </StageACard>
@@ -305,14 +314,21 @@ export function SundayInterviewScreen({
         gap={GHDS_SPACING.touchGapMin}
         testID="sunday-recorder-card">
         <View style={styles.recorderTopRow}>
-          <StageAText role="elderLabel" tone={recordState === 'recording' ? 'record' : 'pine'}>
+          <StageAText
+            role="elderLabel"
+            tone={recordState === 'recording' ? 'record' : 'pine'}
+            style={styles.shrinkText}>
             {recordState === 'recording'
               ? '이야기를 듣고 있어요'
               : recordState === 'saved'
                 ? '가족 책자에 영구 보관됐어요'
                 : '편하게 말씀해 주세요'}
           </StageAText>
-          <StageAText role="elderCounter" tone="walnut" testID="sunday-timer">
+          <StageAText
+            role="elderCounter"
+            tone="walnut"
+            testID="sunday-timer"
+            style={styles.shrinkText}>
             {`${formatDuration(durationSec)} / 3:00`}
           </StageAText>
         </View>
@@ -367,7 +383,7 @@ export function SundayInterviewScreen({
 
         {recordState === 'recorded' ? (
           <View style={styles.actionStack}>
-            <View style={styles.twoColRow}>
+            <View style={[styles.twoColRow, isLargeFont ? styles.stackedRowLargeFont : null]}>
               <StageAButton
                 testID="sunday-listen-btn"
                 label={playing ? '멈추기' : '목소리 듣기'}
@@ -378,7 +394,7 @@ export function SundayInterviewScreen({
                 onPress={() => {
                   handleTogglePlay().catch(() => {});
                 }}
-                style={styles.weekNavBtn}
+                style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
               />
               <StageAButton
                 testID="sunday-retry-btn"
@@ -390,7 +406,7 @@ export function SundayInterviewScreen({
                 onPress={() => {
                   handleStartRecord().catch(() => {});
                 }}
-                style={styles.weekNavBtn}
+                style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
               />
             </View>
             <StageAButton
@@ -464,15 +480,23 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   topBtn: {paddingHorizontal: 14},
+  topBtnLargeFont: {flexGrow: 1, minWidth: 140},
   chapterBlock: {gap: 12},
   chapterGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
   },
+  chapterGridLargeFont: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   chapterCell: {
     minWidth: 140,
     flexGrow: 1,
+  },
+  chapterCellLargeFont: {
+    width: '100%',
   },
   weekNavRow: {
     flexDirection: 'row',
@@ -480,7 +504,12 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingTop: 4,
   },
+  stackedRowLargeFont: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   weekNavBtn: {flex: 1, minWidth: 140, paddingHorizontal: 10},
+  fullWidthBtnLargeFont: {width: '100%', paddingHorizontal: 14},
   recorderTopRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -488,6 +517,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  shrinkText: {flexShrink: 1},
   actionStack: {gap: 12},
   savedRecordBtn: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   twoColRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},

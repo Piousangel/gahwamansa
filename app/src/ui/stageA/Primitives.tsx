@@ -101,6 +101,8 @@ export function StageAText({
   tone = 'primary',
   serif,
   align,
+  numberOfLines,
+  maxFontSizeMultiplier,
   style,
   testID,
   accessibilityRole,
@@ -111,6 +113,8 @@ export function StageAText({
   tone?: StageATextTone;
   serif?: boolean;
   align?: 'left' | 'center' | 'right';
+  numberOfLines?: number;
+  maxFontSizeMultiplier?: number;
   style?: StyleProp<TextStyle>;
   testID?: string;
   accessibilityRole?: 'header' | 'text';
@@ -126,7 +130,8 @@ export function StageAText({
       testID={testID}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={resolvedA11yLabel}
-      maxFontSizeMultiplier={ELDER_STAGE_A_ROLES.has(role) ? 2.0 : 1.5}
+      numberOfLines={numberOfLines}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? (ELDER_STAGE_A_ROLES.has(role) ? 2.0 : 1.5)}
       style={[
         ROLE_STYLES[role],
         {color: TONE_COLOR[tone]},
@@ -361,7 +366,11 @@ export function StageAButton({
         style,
       ]}>
       {icon ? <StageAIcon name={icon} size={elder ? 23 : 20} color={iconColor} accentColor={iconAccent} /> : null}
-      <StageAText role={elder ? 'elderButton' : 'childButton'} tone={textTone} align="center">
+      <StageAText
+        role={elder ? 'elderButton' : 'childButton'}
+        tone={textTone}
+        align="center"
+        style={styles.buttonLabel}>
         {label}
       </StageAText>
       {trailingIcon ? (
@@ -694,7 +703,11 @@ export function StageATouchChip({
         pressed ? styles.buttonPressed : null,
         style,
       ]}>
-      <StageAText role={elder ? 'elderLabel' : 'childMeta'} tone={tone}>
+      <StageAText
+        role={elder ? 'elderLabel' : 'childMeta'}
+        tone={tone}
+        align="center"
+        style={styles.chipLabel}>
         {label}
       </StageAText>
     </Pressable>
@@ -816,7 +829,9 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     paddingHorizontal: 18,
     paddingVertical: 10,
+    maxWidth: '100%',
   },
+  buttonLabel: {flexShrink: 1},
   buttonPressed: {opacity: 0.88},
   buttonDisabled: {opacity: 0.45},
   cardBase: {
@@ -888,6 +903,7 @@ const styles = StyleSheet.create({
   chipRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center'},
   chipBase: {
     minWidth: 48,
+    maxWidth: '100%',
     borderRadius: hybridRadii.capsule,
     borderWidth: 0,
     paddingHorizontal: 16,
@@ -895,6 +911,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  chipLabel: {flexShrink: 1},
   tabBar: {
     flexDirection: 'row',
     backgroundColor: hybridColors.pressedPaper,

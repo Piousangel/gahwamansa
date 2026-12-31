@@ -7,6 +7,7 @@ import {
   buildMonthlyBookletCuration,
   type BookletCurationScope,
   type CalendarSeasonId,
+  type FamilyCalendarSeasonSummary,
   type FamilyCalendarSelection,
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
@@ -20,6 +21,26 @@ import {
 } from '../../ui/hybrid/HybridPrimitives';
 import {StageAProgressBar} from '../../ui/stageA/Primitives';
 import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
+
+function pickPreferredSeasonMonth(
+  season: FamilyCalendarSeasonSummary | undefined,
+  fallbackMonth?: number,
+): number {
+  if (!season || season.months.length === 0) {
+    return fallbackMonth ?? 12;
+  }
+  if (fallbackMonth !== undefined) {
+    const exact = season.months.find(m => m.month === fallbackMonth);
+    if (exact && exact.totalMoments > 0) {
+      return exact.month;
+    }
+  }
+  const preferred =
+    season.months.find(m => m.photoCount > 0 && m.sundayStoryCount > 0) ??
+    season.months.find(m => m.totalMoments > 0) ??
+    season.months[0];
+  return preferred.month;
+}
 
 export interface FamilySeasonalCalendarSectionProps {
   readonly mode?: 'album' | 'print';
@@ -68,9 +89,15 @@ export function FamilySeasonalCalendarSection({
   const [selectedSeasonId, setSelectedSeasonId] = useState<CalendarSeasonId>(
     initialSelection?.seasonId ?? calendar.referenceSeasonId,
   );
-  const [selectedMonth, setSelectedMonth] = useState<number>(
-    initialSelection?.month ?? calendar.referenceMonth,
-  );
+  const [selectedMonth, setSelectedMonth] = useState<number>(() => {
+    if (initialSelection?.month !== undefined) {
+      return initialSelection.month;
+    }
+    const initSeason = calendar.seasons.find(
+      s => s.id === (initialSelection?.seasonId ?? calendar.referenceSeasonId),
+    );
+    return pickPreferredSeasonMonth(initSeason, calendar.referenceMonth);
+  });
   const [curationScope, setCurationScope] = useState<BookletCurationScope>(
     initialSelection?.scope ?? 'month',
   );
@@ -119,9 +146,7 @@ export function FamilySeasonalCalendarSection({
     setSelectionYearOverride(undefined);
     const targetSeason = calendar.seasons.find(s => s.id === seasonId);
     if (targetSeason) {
-      const preferred =
-        targetSeason.months.find(m => m.totalMoments > 0) ?? targetSeason.months[0];
-      setSelectedMonth(preferred.month);
+      setSelectedMonth(pickPreferredSeasonMonth(targetSeason));
     }
   };
 
@@ -164,7 +189,7 @@ export function FamilySeasonalCalendarSection({
       testID="family-seasonal-calendar-section"
       padding={18}
       gap={14}
-      accessibilityLabel="우리 집 계절 달력 및 월간 15쪽 소책자 자동 큐레이션">
+      accessibilityLabel="우리 집 계절 달력 및 월간 16쪽 A5 한지 소책자 자동 큐레이션">
       {/* ① 헤더: 4계절 12달 통합 안내 */}
       <View style={styles.headerBlock}>
         <HybridText variant="eyebrow">우리 집 계절 달력 · 4계절 12달</HybridText>
@@ -198,11 +223,42 @@ export function FamilySeasonalCalendarSection({
         })}
       </View>
 
-      {/* ③ 선택한 계절의 3개월 선택 + 계절 전체 묶기 */}
-      <View style={styles.seasonSubHeader}>
+      {/* ③ 선택한 계절 한지 톤 리프트 요약 카드 (사진·목소리·일요 구술 즉각 표시) + 3개월 선택 */}
+      <View
+        testID="seasonal-calendar-active-season-card"
+        style={styles.seasonLiftCard}>
         <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
           {`${activeSeason.label} (${activeSeason.periodLabel}) · ${activeSeason.subtitle}`}
         </HybridText>
+        <View style={styles.seasonCountsRow} testID="seasonal-calendar-season-counts">
+          <View style={styles.seasonCountBadge}>
+            <View style={styles.pineDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
+              testID="seasonal-calendar-season-photo-count">
+              {`사진 ${activeSeason.photoCount}장`}
+            </HybridText>
+          </View>
+          <View style={styles.seasonCountBadge}>
+            <View style={styles.waxDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
+              testID="seasonal-calendar-season-voice-count">
+              {`목소리 ${activeSeason.voiceCount}편`}
+            </HybridText>
+          </View>
+          <View style={styles.seasonCountBadge}>
+            <View style={styles.pineDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
+              testID="seasonal-calendar-season-sunday-count">
+              {`일요 구술 ${activeSeason.sundayStoryCount}편`}
+            </HybridText>
+          </View>
+        </View>
         <HybridText variant="cardMeta" testID="seasonal-calendar-season-summary">
           {activeSeason.warmSummary}
         </HybridText>
@@ -302,11 +358,13 @@ export function FamilySeasonalCalendarSection({
 
       <HybridHairline />
 
-      {/* ⑤ 월간 15쪽 A5 면지 소책자 자동 큐레이션 보드 */}
+      {/* ⑤ 월간 16쪽 A5 한지 소책자 자동 큐레이션 보드 */}
       <View style={styles.curationBoard} testID="seasonal-calendar-curation-board">
         <View style={styles.curationHeadRow}>
           <View style={styles.curationTitleCol}>
-            <HybridText variant="eyebrow">{curation.title}</HybridText>
+            <HybridText testID="seasonal-calendar-curation-title" variant="eyebrow">
+              {curation.title}
+            </HybridText>
             <HybridText
               variant="cardTitle"
               colorOverride={GHDS_COLORS.hanji.textAccent}
@@ -317,7 +375,7 @@ export function FamilySeasonalCalendarSection({
           <HybridText
             variant="b3ProgressCount"
             testID="seasonal-calendar-curated-count">
-            {`${curation.curatedCount} / 15쪽 구성됨`}
+            {`16쪽 중 ${curation.curatedCount}쪽 구성됨`}
           </HybridText>
         </View>
 
@@ -387,9 +445,26 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minWidth: 74,
   },
-  seasonSubHeader: {
-    gap: 4,
+  seasonLiftCard: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.s2,
     flexShrink: 1,
+  },
+  seasonCountsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.touchGapMin,
+  },
+  seasonCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingVertical: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s3,
   },
   monthTabsRow: {
     flexDirection: 'row',

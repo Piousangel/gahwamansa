@@ -32,6 +32,7 @@ import {
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useResolvedReduceMotion} from '../../ui/motion';
 import {
   StageAInput,
   StageAPhoto,
@@ -85,6 +86,7 @@ export function ChildHome({
   onSwitchToParent,
 }: ChildHomeProps) {
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+  const resolvedReduceMotion = useResolvedReduceMotion();
   const [playingReply, setPlayingReply] = useState(false);
   const [polishSheetOpen, setPolishSheetOpen] = useState(initialEditorOpen);
   const [transcriptSaved, setTranscriptSaved] = useState(false);
@@ -104,6 +106,9 @@ export function ChildHome({
   const [recordedVoiceSec, setRecordedVoiceSec] = useState<number>(15);
   const [recordingMemo, setRecordingMemo] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
+  const [uploadSealVisible, setUploadSealVisible] = useState(false);
+  const [uploadSealSeq, setUploadSealSeq] = useState(0);
+  const uploadingRef = useRef(false);
   const [inviteCopied, setInviteCopied] = useState(false);
   const inviteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [inviteBannerVisible, setInviteBannerVisible] = useState(false);
@@ -145,6 +150,7 @@ export function ChildHome({
     setPickedPhotoSource(null);
     setMemo(found.defaultMemo);
     setSentNotice(null);
+    setUploadSealVisible(false);
   };
 
   const handlePickCustomPhoto = async () => {
@@ -152,6 +158,7 @@ export function ChildHome({
     if (picked) {
       setPickedPhotoSource({uri: picked.uri});
       setSentNotice(null);
+      setUploadSealVisible(false);
       return;
     }
     const nextIdx = (selectedPhotoIdx + 1) % recentPhotos.length;
@@ -159,6 +166,7 @@ export function ChildHome({
     setPickedPhotoSource(null);
     setMemo(recentPhotos[nextIdx].caption.replace(/\n/g, ' '));
     setSentNotice('가족 사진첩에서 다음 사진을 골랐어요');
+    setUploadSealVisible(false);
   };
 
   const handleTogglePlayReply = async () => {
@@ -198,37 +206,49 @@ export function ChildHome({
   };
 
   const handleUploadToFrame = async () => {
-    childLetterSubmitSeq += 1;
-    const key = `child-letter-${selectedPhotoIdx}-${Date.now()}-${childLetterSubmitSeq}`;
-    const localPhotoUri =
-      pickedPhotoSource &&
-      typeof pickedPhotoSource === 'object' &&
-      !Array.isArray(pickedPhotoSource) &&
-      'uri' in pickedPhotoSource &&
-      typeof pickedPhotoSource.uri === 'string'
-        ? pickedPhotoSource.uri
-        : undefined;
-    const res = await adapter.sendFamilyLetter({
-      idempotencyKey: key,
-      familyId: 'family-gahwa-1',
-      senderName: '수진',
-      senderRoleLabel: '큰딸',
-      caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
-      hasVoice: voiceAttached,
-      voiceDurationSec: voiceAttached ? recordedVoiceSec : undefined,
-      voiceUri: voiceAttached ? recordedVoiceUri ?? chosenEntry.voiceUri : undefined,
-      bundledPhotoIndex: localPhotoUri ? undefined : selectedPhotoIdx,
-      localPhotoUri,
-    });
-    if (res.status === 'queued') {
-      setSentNotice('오프라인 대기열에 안전하게 담겼어요. 연결되면 엄마 액자에 바로 올라가요');
+    if (uploadingRef.current) {
       return;
     }
-    setSentNotice(
-      voiceAttached
-        ? `엄마 거실 액자에 사진과 ${recordedVoiceSec}초 목소리를 올렸어요`
-        : '엄마 거실 액자에 사진과 한 줄 메모를 올렸어요',
-    );
+    uploadingRef.current = true;
+    try {
+      childLetterSubmitSeq += 1;
+      const key = `child-letter-${selectedPhotoIdx}-${Date.now()}-${childLetterSubmitSeq}`;
+      const localPhotoUri =
+        pickedPhotoSource &&
+        typeof pickedPhotoSource === 'object' &&
+        !Array.isArray(pickedPhotoSource) &&
+        'uri' in pickedPhotoSource &&
+        typeof pickedPhotoSource.uri === 'string'
+          ? pickedPhotoSource.uri
+          : undefined;
+      const res = await adapter.sendFamilyLetter({
+        idempotencyKey: key,
+        familyId: 'family-gahwa-1',
+        senderName: '수진',
+        senderRoleLabel: '큰딸',
+        caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
+        hasVoice: voiceAttached,
+        voiceDurationSec: voiceAttached ? recordedVoiceSec : undefined,
+        voiceUri: voiceAttached ? recordedVoiceUri ?? chosenEntry.voiceUri : undefined,
+        bundledPhotoIndex: localPhotoUri ? undefined : selectedPhotoIdx,
+        localPhotoUri,
+      });
+      if (res.status === 'queued') {
+        setSentNotice('오프라인 대기열에 안전하게 담겼어요. 연결되면 엄마 액자에 바로 올라가요');
+        setUploadSealSeq(seq => seq + 1);
+        setUploadSealVisible(true);
+        return;
+      }
+      setSentNotice(
+        voiceAttached
+          ? `엄마 거실 액자에 사진과 ${recordedVoiceSec}초 목소리를 올렸어요`
+          : '엄마 거실 액자에 사진과 한 줄 메모를 올렸어요',
+      );
+      setUploadSealSeq(seq => seq + 1);
+      setUploadSealVisible(true);
+    } finally {
+      uploadingRef.current = false;
+    }
   };
 
   const handleInvite = () => {
@@ -309,6 +329,7 @@ export function ChildHome({
             kind="invite_ready"
             visible
             triggerKey={inviteBannerSeq}
+            reduceMotionOverride={resolvedReduceMotion ?? undefined}
             onSettled={() => setInviteBannerVisible(false)}
           />
         ) : null}
@@ -425,6 +446,7 @@ export function ChildHome({
                     setPickedPhotoSource(null);
                     setMemo(item.caption.replace(/\n/g, ' '));
                     setSentNotice(null);
+                    setUploadSealVisible(false);
                   }}
                 />
               );
@@ -498,7 +520,7 @@ export function ChildHome({
           />
         </HybridToneSurface>
 
-        {/* ⑤ 단일 채움 조각형 CTA (58px) */}
+        {/* ⑤ 단일 채움 조각형 CTA (58px) + 따뜻한 한지 인장 확인 리본 및 1탭 부모님 액자 안내 */}
         <View style={styles.ctaWrap}>
           <HybridCapsule
             testID="child-home-submit-btn"
@@ -509,20 +531,67 @@ export function ChildHome({
               handleUploadToFrame().catch(() => {});
             }}
           />
-          {sentNotice ? (
-            <StageAText role="childMeta" tone="pine" align="center" testID="child-home-sent-notice">
-              {sentNotice}
-            </StageAText>
-          ) : null}
-          {onSwitchToParent ? (
-            <HybridCapsule
-              testID="child-home-switch-parent-btn"
-              variant="ghost"
-              icon="book"
-              label="부모님 액자 화면으로 바꾸기"
-              onPress={onSwitchToParent}
-            />
-          ) : null}
+          {uploadSealVisible ? (
+            <HybridToneSurface
+              testID="child-home-upload-confirmation"
+              padding={GHDS_SPACING.s35}
+              gap={GHDS_SPACING.s3}>
+              <WarmSealCelebrationBanner
+                testID="child-home-upload-seal-banner"
+                kind="letter_sent"
+                visible
+                triggerKey={uploadSealSeq}
+                reduceMotionOverride={resolvedReduceMotion ?? undefined}
+              />
+              {sentNotice ? (
+                <StageAText
+                  role="childMeta"
+                  tone="pine"
+                  align="center"
+                  testID="child-home-sent-notice">
+                  {sentNotice}
+                </StageAText>
+              ) : null}
+              {onSwitchToParent ? (
+                <View style={styles.switchParentHighlight}>
+                  <HybridText
+                    testID="child-home-switch-parent-guide"
+                    variant="cardMeta"
+                    align="center">
+                    방금 올린 사진이 부모님 액자에 어떻게 보이는지 한 번에 확인해 보세요
+                  </HybridText>
+                  <HybridCapsule
+                    testID="child-home-switch-parent-btn"
+                    variant="wax"
+                    icon="book"
+                    label="부모님 액자 화면으로 바꾸기"
+                    onPress={onSwitchToParent}
+                  />
+                </View>
+              ) : null}
+            </HybridToneSurface>
+          ) : (
+            <>
+              {sentNotice ? (
+                <StageAText
+                  role="childMeta"
+                  tone="pine"
+                  align="center"
+                  testID="child-home-sent-notice">
+                  {sentNotice}
+                </StageAText>
+              ) : null}
+              {onSwitchToParent ? (
+                <HybridCapsule
+                  testID="child-home-switch-parent-btn"
+                  variant="ghost"
+                  icon="book"
+                  label="부모님 액자 화면으로 바꾸기"
+                  onPress={onSwitchToParent}
+                />
+              ) : null}
+            </>
+          )}
         </View>
       </StageAScreen>
 
@@ -601,5 +670,6 @@ const styles = StyleSheet.create({
   },
   selectedThumbWrap: {width: 56, minHeight: 56},
   composeMeta: {flex: 1, gap: 2},
-  ctaWrap: {gap: 8, paddingTop: 2},
+  ctaWrap: {gap: 10, paddingTop: 2},
+  switchParentHighlight: {gap: GHDS_SPACING.s2},
 });

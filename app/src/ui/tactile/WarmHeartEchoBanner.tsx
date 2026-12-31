@@ -205,6 +205,7 @@ const styles = StyleSheet.create({
   },
   copyCol: {
     flex: 1,
-    minWidth: GHDS_SPACING.copyColMinWidthDp,
+    flexShrink: 1,
+    minWidth: 0,
   },
 });

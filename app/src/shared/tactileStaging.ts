@@ -135,7 +135,8 @@ export interface HanjiSpreadTransitionSpec {
 export type FamilySealCelebrationKind =
   | 'invite_ready'
   | 'family_connected'
-  | 'sunday_saved';
+  | 'sunday_saved'
+  | 'letter_sent';
 
 export interface HanjiPetalSpec {
   readonly id: string;
@@ -208,7 +209,12 @@ function resolveDirection(direction: unknown): HanjiTransitionDirection {
 }
 
 function resolveCelebrationKind(kind: unknown): FamilySealCelebrationKind {
-  if (kind === 'invite_ready' || kind === 'family_connected' || kind === 'sunday_saved') {
+  if (
+    kind === 'invite_ready' ||
+    kind === 'family_connected' ||
+    kind === 'sunday_saved' ||
+    kind === 'letter_sent'
+  ) {
     return kind;
   }
   return 'family_connected';
@@ -490,6 +496,11 @@ const SEAL_COPY: Record<
     title: '일요일 이야기에 낙관을 찍어 두었어요',
     subtitle: '들려주신 목소리를 가족 모두가 오래 간직할 수 있게 보관했어요',
     accessibilityLabel: '일요일 이야기가 가족 책자에 소중히 보관되었어요',
+  },
+  letter_sent: {
+    title: '엄마 액자에 한지 인장을 찍어 올렸어요',
+    subtitle: '사진과 마음이 부모님 거실 액자에 단정하게 놓였어요',
+    accessibilityLabel: '엄마 액자에 사진과 마음을 올렸어요. 부모님 액자 화면에서 바로 확인하실 수 있어요',
   },
 };
 
