@@ -115,29 +115,50 @@ export interface GhdsEasingProvider {
   readonly bezier: (x1: number, y1: number, x2: number, y2: number) => (t: number) => number;
 }
 
+const LINEAR_EASING = (t: number): number => t;
+
 /**
  * React Native Easing 객체를 주입받아 GHDS 정본 이징 함수를 반환한다.
- * 컴포넌트 내부에 매직 베지어·이징 조합이 흩어지지 않도록 단일 진입점으로 통합한다.
+ * 컴포넌트 내부에 매직 베지어·이징 조합이 흩어지지 않도록 단일 진입점으로 통합하며,
+ * 비정상 또는 null 공급자 주입 시 예외 없이 선형 이징으로 안전 폴백한다.
  */
 export function resolveGhdsEasing(
-  easingApi: GhdsEasingProvider,
+  easingApi: GhdsEasingProvider | null | undefined,
   key: GhdsEasingKey,
 ): (t: number) => number {
+  if (!easingApi || typeof easingApi !== 'object') {
+    return LINEAR_EASING;
+  }
   switch (key) {
     case 'hanjiUnfold': {
+      if (typeof easingApi.bezier !== 'function') {
+        return LINEAR_EASING;
+      }
       const [x1, y1, x2, y2] = GHDS_EASINGS.hanjiUnfold;
       return easingApi.bezier(x1, y1, x2, y2);
     }
     case 'reduceFade': {
+      if (typeof easingApi.bezier !== 'function') {
+        return LINEAR_EASING;
+      }
       const [x1, y1, x2, y2] = GHDS_EASINGS.reduceFade;
       return easingApi.bezier(x1, y1, x2, y2);
     }
     case 'breathSine':
+      if (typeof easingApi.inOut !== 'function' || typeof easingApi.sin !== 'function') {
+        return LINEAR_EASING;
+      }
       return easingApi.inOut(easingApi.sin);
     case 'sealLanding':
+      if (typeof easingApi.out !== 'function' || typeof easingApi.cubic !== 'function') {
+        return LINEAR_EASING;
+      }
       return easingApi.out(easingApi.cubic);
     case 'gentleOut':
     default:
+      if (typeof easingApi.out !== 'function' || typeof easingApi.quad !== 'function') {
+        return LINEAR_EASING;
+      }
       return easingApi.out(easingApi.quad);
   }
 }

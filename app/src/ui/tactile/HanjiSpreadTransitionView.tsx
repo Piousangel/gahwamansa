@@ -66,6 +66,7 @@ export function HanjiSpreadTransitionView({
     }
 
     const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
+    const reduceFade = resolveGhdsEasing(Easing, 'reduceFade');
 
     if (spec.reduceMotion) {
       translateX.setValue(0);
@@ -75,7 +76,7 @@ export function HanjiSpreadTransitionView({
       const fade = Animated.timing(opacity, {
         toValue: spec.arc.glide.toOpacity,
         duration: spec.totalDurationMs,
-        easing: gentleOut,
+        easing: reduceFade,
         useNativeDriver: true,
       });
       activeAnimRef.current = fade;

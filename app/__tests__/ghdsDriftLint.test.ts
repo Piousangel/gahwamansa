@@ -101,22 +101,32 @@ export function lintGhdsSource(
   const violations: GhdsDriftViolation[] = [];
   const code = stripComments(rawSource);
 
-  // 1) Raw Hex / RGBA / OKLCH 리터럴 금지 (ghdsTokens.ts 외부)
+  // 1) Raw Hex / RGBA / OKLCH 및 템플릿 리터럴 동적 색상 보간 금지 (ghdsTokens.ts 외부)
   if (!options.allowRawColors) {
     const hexHits = code.match(/['"`]#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['"`]/g) ?? [];
     for (const hit of hexHits) {
       violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `raw-hex:${hit}`});
     }
+    const tplHexHits =
+      code.match(/`#\$\{[^}]+\}[^`]*`|`#[0-9a-fA-F]{1,8}\$\{[^}]+\}[^`]*`/g) ?? [];
+    for (const hit of tplHexHits) {
+      violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `template-hex:${hit}`});
+    }
     const fnColorHits = code.match(/\b(?:rgba?|hsla?|oklch)\(\s*[\d.,%\s/]+\)/gi) ?? [];
     for (const hit of fnColorHits) {
       violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `raw-color-fn:${hit}`});
     }
+    const tplFnColorHits =
+      code.match(/`[^`]*\b(?:rgba?|hsla?|oklch)\(\s*[^)`]*\$\{[^}]+\}[^)`]*\)[^`]*`/gi) ?? [];
+    for (const hit of tplFnColorHits) {
+      violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `template-color-fn:${hit}`});
+    }
   }
 
-  // 2) 비규격 Magic Duration / Easing 금지 (ghdsMotion.ts 외부)
+  // 2) 비규격 Magic Duration / delay / Easing 금지 (ghdsMotion.ts 외부)
   if (!options.allowMotionPrimitives) {
     const magicDurationRe =
-      /\b(?:duration|durationMs|periodMs|delayMs|autoSettleAfterMs|anticipationMs|impactMs|settleMs|glideMs|firstTenSecDurationMs)\s*:\s*([1-9]\d*)\b/g;
+      /\b(?:duration|durationMs|periodMs|delay|delayMs|autoSettleAfterMs|anticipationMs|impactMs|settleMs|glideMs|firstTenSecDurationMs)\s*:\s*([1-9]\d*)\b/g;
     for (const m of code.matchAll(magicDurationRe)) {
       violations.push({rule: 'MAGIC_MOTION', file: fileLabel, detail: `magic-duration:${m[0]}`});
     }
@@ -169,32 +179,32 @@ export function lintGhdsSource(
     }
   }
 
-  // 4) 시니어 안전 수치 회귀 금지 (fontSize < 18, 호흡 주기 < 2200ms, useNativeDriver: false / 비호환 속성)
-  const seniorStyleBlockRe =
-    /\b(?:elder\w*|guidance|ack\w*|senior\w*)\s*:\s*\{([^{}]*)\}/gi;
-  for (const m of code.matchAll(seniorStyleBlockRe)) {
-    const body = m[1];
-    for (const fm of body.matchAll(/\bfontSize\s*:\s*(\d+(?:\.\d+)?)\b/g)) {
-      const size = Number(fm[1]);
-      if (size < 18) {
-        violations.push({
-          rule: 'SENIOR_SAFETY_REGRESSION',
-          file: fileLabel,
-          detail: `senior-fontSize-too-small:${size}`,
-        });
-      }
+  // 4) 시니어 안전 수치 회귀 금지 (fontSize < 18, 호흡 주기 < 2200ms, useNativeDriver: false / 비호환 속성 바인딩)
+  const fontSizeMatches = [...code.matchAll(/\bfontSize\s*:\s*(\d+(?:\.\d+)?)\b/g)];
+  for (const fm of fontSizeMatches) {
+    const size = Number(fm[1]);
+    if (size >= 18) {
+      continue;
     }
-  }
-  if (options.seniorStrictFile) {
-    for (const fm of code.matchAll(/\bfontSize\s*:\s*(\d+(?:\.\d+)?)\b/g)) {
-      const size = Number(fm[1]);
-      if (size < 18) {
-        violations.push({
-          rule: 'SENIOR_SAFETY_REGRESSION',
-          file: fileLabel,
-          detail: `strict-senior-fontSize-too-small:${size}`,
-        });
-      }
+    if (options.seniorStrictFile) {
+      violations.push({
+        rule: 'SENIOR_SAFETY_REGRESSION',
+        file: fileLabel,
+        detail: `strict-senior-fontSize-too-small:${size}`,
+      });
+      continue;
+    }
+    // 직전 객체 키를 역추적해 child* 또는 sealGlyph 전용 역할만 예외 허용
+    const before = code.slice(0, fm.index ?? 0);
+    const openBraceIdx = before.lastIndexOf('{');
+    const prefixBeforeBrace = openBraceIdx >= 0 ? before.slice(Math.max(0, openBraceIdx - 60), openBraceIdx) : '';
+    const isExemptChildOrSeal = /\b(?:child\w*|sealGlyph)\s*:\s*$/.test(prefixBeforeBrace);
+    if (!isExemptChildOrSeal) {
+      violations.push({
+        rule: 'SENIOR_SAFETY_REGRESSION',
+        file: fileLabel,
+        detail: `senior-fontSize-too-small:${size}`,
+      });
     }
   }
   for (const pm of code.matchAll(
@@ -216,14 +226,47 @@ export function lintGhdsSource(
       detail: 'useNativeDriver-false',
     });
   }
-  const nonNativeAnimatedRe =
-    /\bAnimated\.(?:timing|spring)\(\s*(?:width|height|top|left|right|bottom|margin\w*|padding\w*|backgroundColor|borderColor|borderWidth)\b/g;
-  for (const m of code.matchAll(nonNativeAnimatedRe)) {
-    violations.push({
-      rule: 'SENIOR_SAFETY_REGRESSION',
-      file: fileLabel,
-      detail: `non-native-driver-prop:${m[0]}`,
-    });
+  const nonNativePropNames =
+    'width|height|minWidth|maxWidth|minHeight|maxHeight|top|left|right|bottom|margin\\w*|padding\\w*|backgroundColor|borderColor|borderWidth|borderTopWidth|borderBottomWidth|borderLeftWidth|borderRightWidth|borderRadius|fontSize|lineHeight|color|flex|gap';
+  const nonNativeAnimatedTargetRe = new RegExp(
+    `\\bAnimated\\.(?:timing|spring|decay)\\(\\s*([A-Za-z_$][\\w$]*)`,
+    'g',
+  );
+  const animatedVars = new Set<string>();
+  const layoutNameRe =
+    /(?:width|height|top|left|right|bottom|margin|padding|backgroundColor|bgColor|borderColor|borderWidth)/i;
+  for (const m of code.matchAll(nonNativeAnimatedTargetRe)) {
+    const targetVar = m[1];
+    animatedVars.add(targetVar);
+    if (layoutNameRe.test(targetVar)) {
+      violations.push({
+        rule: 'SENIOR_SAFETY_REGRESSION',
+        file: fileLabel,
+        detail: `non-native-driver-prop:${m[0]}`,
+      });
+    }
+  }
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*new\s+Animated\.Value/g)) {
+    animatedVars.add(m[1]);
+  }
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)\.interpolate\s*\(/g)) {
+    if (animatedVars.has(m[2])) {
+      animatedVars.add(m[1]);
+    }
+  }
+  if (animatedVars.size > 0) {
+    const varGroup = [...animatedVars].join('|');
+    const styleBindingRe = new RegExp(
+      `\\b(${nonNativePropNames})\\s*:\\s*(?:${varGroup})\\b`,
+      'g',
+    );
+    for (const m of code.matchAll(styleBindingRe)) {
+      violations.push({
+        rule: 'SENIOR_SAFETY_REGRESSION',
+        file: fileLabel,
+        detail: `non-native-style-binding:${m[0]}`,
+      });
+    }
   }
 
   // 5) 금지어 ("구독"/"매월"/"양장본"/"프리뷰"/"!" 및 38종 금지어) 0건
@@ -554,6 +597,245 @@ describe('GHDS v1.0 — Heirloom Senior Warmth Design & Motion System 드리프�
       const src = fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8');
       expect({rel, forbidden: forbiddenImports.test(src)}).toEqual({rel, forbidden: false});
     }
+  });
+
+  test('[GHDS-06][H-01][M-02] 5종 상태 opacity 알파 합성 WCAG AAA(>=7.0:1) & inkTrack SC 1.4.11(>=3.0:1) 전수 검증', () => {
+    for (const themeName of ['hanji', 'nightOled'] as readonly GhdsThemeName[]) {
+      const colors = GHDS_COLORS[themeName];
+      for (const stateSpec of Object.values(GHDS_COMPONENT_STATES)) {
+        const fg = colors[stateSpec.textToken];
+        const bg = colors[stateSpec.surfaceToken];
+        const alpha = stateSpec.opacity;
+
+        // 1) 텍스트만 state.opacity 적용 시 알파 합성 명암비
+        const effTextOnSurface = compositeHex(fg, bg, alpha);
+        const textCr = contrastRatio(effTextOnSurface, bg);
+        expect({
+          themeName,
+          state: stateSpec.state,
+          mode: 'text-opacity',
+          cr: Number(textCr.toFixed(2)),
+          pass: textCr >= 7.0,
+        }).toEqual({
+          themeName,
+          state: stateSpec.state,
+          mode: 'text-opacity',
+          cr: expect.any(Number),
+          pass: true,
+        });
+
+        // 2) 컨테이너 전체(배경+텍스트)에 state.opacity 적용해 bgPrimary 위 합성 시 명암비
+        const effBgOnPrimary = compositeHex(bg, colors.bgPrimary, alpha);
+        const effFgOnPrimary = compositeHex(fg, effBgOnPrimary, alpha);
+        const containerCr = contrastRatio(effFgOnPrimary, effBgOnPrimary);
+        expect({
+          themeName,
+          state: stateSpec.state,
+          mode: 'container-opacity',
+          cr: Number(containerCr.toFixed(2)),
+          pass: containerCr >= 7.0,
+        }).toEqual({
+          themeName,
+          state: stateSpec.state,
+          mode: 'container-opacity',
+          cr: expect.any(Number),
+          pass: true,
+        });
+      }
+
+      // M-02: inkTrack 진행 트랙 SC 1.4.11 >= 3.0:1 (bgPrimary & bgSecondary 양면)
+      for (const bgKey of ['bgPrimary', 'bgSecondary'] as const) {
+        const cr = contrastRatio(colors.inkTrack, colors[bgKey]);
+        expect({
+          themeName,
+          pair: `inkTrack on ${bgKey}`,
+          cr: Number(cr.toFixed(2)),
+          pass: cr >= 3.0,
+        }).toEqual({
+          themeName,
+          pair: `inkTrack on ${bgKey}`,
+          cr: expect.any(Number),
+          pass: true,
+        });
+      }
+    }
+  });
+
+  test('[GHDS-07][H-02] 드리프트 린터 4종 적대적 우회 차단 (템플릿 색상 · RN delay · useNativeDriver+비네이티브 스타일 · 비-elder fontSize<18)', () => {
+    // 1) 템플릿 리터럴 동적 색상 보간
+    const tplColor =
+      'const a = `#${r}ff00`; const b = `#F5EFE6${alpha}`; const c = `rgba(10, 20, 30, ${alpha})`;';
+    const tplHits = lintGhdsSource(tplColor, 'probe/tplColor.tsx');
+    expect(tplHits.filter(v => v.rule === 'RAW_COLOR').length).toBeGreaterThanOrEqual(3);
+
+    // 2) RN 표준 Animated.timing({ delay: 300 }) 매직 숫자
+    const rnDelay =
+      'Animated.timing(val, { toValue: 1, duration: GHDS_DURATIONS.pageTurnGlideMs, delay: 300, useNativeDriver: true });';
+    const delayHits = lintGhdsSource(rnDelay, 'probe/rnDelay.tsx');
+    expect(delayHits.some(v => v.rule === 'MAGIC_MOTION' && v.detail.includes('delay: 300'))).toBe(
+      true,
+    );
+
+    // 3) useNativeDriver: true + 비-네이티브 스타일 바인딩 (backgroundColor / width / height / borderWidth / boxWidth)
+    const nonNativeStyle1 = `
+      const progress = new Animated.Value(0);
+      Animated.timing(progress, { toValue: 1, duration: GHDS_DURATIONS.pageTurnGlideMs, useNativeDriver: true });
+      const bg = progress.interpolate({ inputRange: [0, 1], outputRange: [GHDS_COLORS.hanji.bgPrimary, GHDS_COLORS.hanji.bgSecondary] });
+      const el = <Animated.View style={{ backgroundColor: bg }} />;
+    `;
+    const nnHits1 = lintGhdsSource(nonNativeStyle1, 'probe/nn1.tsx');
+    expect(nnHits1.some(v => v.rule === 'SENIOR_SAFETY_REGRESSION')).toBe(true);
+
+    const nonNativeStyle2 = `
+      const anim = new Animated.Value(0);
+      Animated.timing(anim, { toValue: 100, duration: GHDS_DURATIONS.pageTurnGlideMs, useNativeDriver: true });
+      const el = <Animated.View style={{ width: anim, height: anim, borderWidth: anim }} />;
+    `;
+    const nnHits2 = lintGhdsSource(nonNativeStyle2, 'probe/nn2.tsx');
+    expect(nnHits2.filter(v => v.rule === 'SENIOR_SAFETY_REGRESSION').length).toBeGreaterThanOrEqual(
+      3,
+    );
+
+    const nonNativeStyle3 = `
+      Animated.timing(boxWidth, { toValue: 100, duration: GHDS_DURATIONS.pageTurnGlideMs, useNativeDriver: true });
+    `;
+    const nnHits3 = lintGhdsSource(nonNativeStyle3, 'probe/nn3.tsx');
+    expect(nnHits3.some(v => v.rule === 'SENIOR_SAFETY_REGRESSION')).toBe(true);
+
+    // 4) 기본 옵션에서 비-elder* 스타일 키 및 인라인 <Text style={{ fontSize: 14 }}> 탐지 (child*/sealGlyph만 예외)
+    const sneakFont = `
+      const styles = StyleSheet.create({
+        title: { fontSize: 14 },
+        childNote: { fontSize: 14 },
+        sealGlyph: { fontSize: 16 },
+      });
+      const inline = <Text style={{ fontSize: 15 }}>안내</Text>;
+    `;
+    const fontHits = lintGhdsSource(sneakFont, 'probe/sneakFont.tsx');
+    expect(
+      fontHits.filter(v => v.rule === 'SENIOR_SAFETY_REGRESSION' && v.detail.includes('fontSize'))
+        .length,
+    ).toBe(2);
+  });
+
+  test('[GHDS-08][M-01][L-03] GHDS-v1.md ↔ 코드 SSOT 1:1 정합 · 전 52토큰 OKLCH 수학 검산 · 문서 일반 서술 금지어 0건', () => {
+    const srgbToLinear = (c: number) =>
+      c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    const hexToOklch = (hex: string): string => {
+      const [r, g, b] = hexToRgb(hex).map(v => srgbToLinear(v / 255));
+      const l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
+      const m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
+      const s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b;
+      const cbrt = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), 1 / 3);
+      const l_ = cbrt(l);
+      const m_ = cbrt(m);
+      const s_ = cbrt(s);
+      const L = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_;
+      const a = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_;
+      const b_ = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_;
+      const C = Math.sqrt(a * a + b_ * b_);
+      const H = C < 1e-6 ? 0 : ((Math.atan2(b_, a) * 180) / Math.PI + 360) % 360;
+      return `oklch(${L.toFixed(4)} ${C.toFixed(4)} ${H.toFixed(1)})`;
+    };
+
+    const docPath = path.resolve(SRC_ROOT, '../../docs/design-system/GHDS-v1.md');
+    expect(fs.existsSync(docPath)).toBe(true);
+    const doc = fs.readFileSync(docPath, 'utf8');
+    const hanjiSectionStart = doc.indexOf('### 3.1');
+    const nightSectionStart = doc.indexOf('### 3.2');
+    const section4Start = doc.indexOf('## 4.');
+    expect(hanjiSectionStart).toBeGreaterThan(-1);
+    expect(nightSectionStart).toBeGreaterThan(hanjiSectionStart);
+    expect(section4Start).toBeGreaterThan(nightSectionStart);
+    const themeSections: Record<GhdsThemeName, string> = {
+      hanji: doc.slice(hanjiSectionStart, nightSectionStart),
+      nightOled: doc.slice(nightSectionStart, section4Start),
+    };
+
+    // 1) 전 52개 컬러 토큰 OKLCH 수학 1:1 일치 + 각 테마 섹션 내 27/27 키 1:1 등재 확인
+    for (const themeName of ['hanji', 'nightOled'] as readonly GhdsThemeName[]) {
+      const theme = GHDS_THEMES[themeName];
+      const section = themeSections[themeName];
+      for (const [key, val] of Object.entries(theme)) {
+        if (key === 'name' || key === 'displayName') {
+          continue;
+        }
+        expect({themeName, key, inDoc: section.includes(`\`${key}\``)}).toEqual({
+          themeName,
+          key,
+          inDoc: true,
+        });
+        if (typeof val === 'object' && val !== null && 'hex' in val) {
+          const expectedOklch = hexToOklch(val.hex);
+          expect({themeName, key, oklch: val.oklch}).toEqual({
+            themeName,
+            key,
+            oklch: expectedOklch,
+          });
+          expect({themeName, key, oklchInDoc: section.includes(expectedOklch)}).toEqual({
+            themeName,
+            key,
+            oklchInDoc: true,
+          });
+        }
+      }
+    }
+
+    // 2) GHDS_SPRINGS(voiceBreath 포함) · GHDS_SPACING · GHDS_DURATIONS 핵심 키 문서 등재
+    for (const springKey of Object.keys(GHDS_SPRINGS)) {
+      expect({springKey, inDoc: doc.includes(`GHDS_SPRINGS.${springKey}`)}).toEqual({
+        springKey,
+        inDoc: true,
+      });
+    }
+    for (const spacingKey of Object.keys(GHDS_SPACING)) {
+      expect({spacingKey, inDoc: doc.includes(spacingKey)}).toEqual({
+        spacingKey,
+        inDoc: true,
+      });
+    }
+    for (const durationKey of [
+      'petalDurationMinMs',
+      'petalDurationMaxMs',
+      'calmArrivalFirstTenSecMs',
+    ]) {
+      expect({durationKey, inDoc: doc.includes(durationKey)}).toEqual({
+        durationKey,
+        inDoc: true,
+      });
+    }
+
+    // 3) L-03: 문서 일반 서술(금지어 정책 인용 줄 제외)에 '테스트'/'깜빡' 잔존 0건
+    const nonPolicyLines = doc
+      .split('\n')
+      .filter(line => !line.includes('구독·압박 카피 및 금지어'));
+    const bodyText = nonPolicyLines.join('\n');
+    expect(bodyText.includes('테스트')).toBe(false);
+    expect(bodyText.includes('깜빡')).toBe(false);
+  });
+
+  test('[GHDS-09][L-01][L-02] reduceFade 실전 적용 · resolveGhdsEasing null 방어 · ackButtonPressed surfacePressed 정합', () => {
+    // L-01a: resolveGhdsEasing 적대적/null 공급자 방어 (TypeError 0건)
+    const fallbackFn1 = resolveGhdsEasing(null as never, 'hanjiUnfold');
+    const fallbackFn2 = resolveGhdsEasing({} as never, 'reduceFade');
+    expect(fallbackFn1(0.5)).toBe(0.5);
+    expect(fallbackFn2(0.25)).toBe(0.25);
+
+    // L-01b: 3개 촉각 컴포넌트의 reduceMotion 분기가 reduceFade를 사용
+    for (const rel of [
+      'ui/tactile/HanjiSpreadTransitionView.tsx',
+      'ui/tactile/WarmSealCelebrationBanner.tsx',
+      'ui/tactile/ElderCalmArrivalCue.tsx',
+    ]) {
+      const src = fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8');
+      expect({rel, usesReduceFade: src.includes("resolveGhdsEasing(Easing, 'reduceFade')")}).toEqual(
+        {rel, usesReduceFade: true},
+      );
+    }
+
+    // L-02: ElderCalmArrivalCue ackButtonPressed가 surfacePressed 정본 사용
+    const cueSrc = fs.readFileSync(path.join(SRC_ROOT, 'ui/tactile/ElderCalmArrivalCue.tsx'), 'utf8');
+    expect(cueSrc).toMatch(/ackButtonPressed:\s*\{\s*backgroundColor:\s*GHDS_COLORS\.hanji\.surfacePressed/);
   });
 });
 

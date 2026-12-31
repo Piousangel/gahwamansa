@@ -85,6 +85,7 @@ export function ElderCalmArrivalFrame({
     playedKeyRef.current = transitionKey;
 
     const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
+    const reduceFade = resolveGhdsEasing(Easing, 'reduceFade');
 
     if (spec.reduceMotion) {
       translateY.setValue(0);
@@ -93,7 +94,7 @@ export function ElderCalmArrivalFrame({
       const fade = Animated.timing(opacity, {
         toValue: 1,
         duration: spec.settleArc.glideMs,
-        easing: gentleOut,
+        easing: reduceFade,
         useNativeDriver: true,
       });
       activeAnimRef.current = fade;
@@ -327,7 +328,7 @@ const styles = StyleSheet.create({
     paddingVertical: GHDS_SPACING.s3,
   },
   ackButtonPressed: {
-    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    backgroundColor: GHDS_COLORS.hanji.surfacePressed,
   },
   ackLabel: {
     fontSize: GHDS_TYPOGRAPHY.roles.elderButton.fontSize,

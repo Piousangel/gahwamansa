@@ -100,13 +100,14 @@ export function WarmSealCelebrationBanner({
     }
 
     const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
+    const reduceFade = resolveGhdsEasing(Easing, 'reduceFade');
     const sealLanding = resolveGhdsEasing(Easing, 'sealLanding');
 
     const sealAnim = spec.reduceMotion
       ? Animated.timing(sealOpacity, {
           toValue: spec.sealMotion.toOpacity,
           duration: spec.arc.impactMs,
-          easing: gentleOut,
+          easing: reduceFade,
           useNativeDriver: true,
         })
       : Animated.sequence([

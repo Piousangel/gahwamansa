@@ -171,9 +171,9 @@ export const GHDS_THEMES: Record<GhdsThemeName, GhdsColorTheme> = {
       usage: '한지 책등 전개 음영',
     },
     inkTrack: {
-      hex: '#D9CEBD',
-      oklch: 'oklch(0.8557 0.0261 78.9)',
-      usage: '만년필 잉크 얇은 구분선 및 진행 트랙',
+      hex: '#786652',
+      oklch: 'oklch(0.5220 0.0378 69.8)',
+      usage: '만년필 잉크 고대비 진행 트랙 및 구분선',
     },
     statusError: {
       hex: '#7A1C10',
@@ -207,7 +207,7 @@ export const GHDS_THEMES: Record<GhdsThemeName, GhdsColorTheme> = {
     },
     surfacePressed: {
       hex: '#1F1814',
-      oklch: 'oklch(0.2141 0.0149 52.8)',
+      oklch: 'oklch(0.2161 0.0136 51.4)',
       usage: '야간 누름 상태 표면',
     },
     surfaceDisabled: {
@@ -237,7 +237,7 @@ export const GHDS_THEMES: Record<GhdsThemeName, GhdsColorTheme> = {
     },
     textWarm: {
       hex: '#F0D5C2',
-      oklch: 'oklch(0.8855 0.0414 55.6)',
+      oklch: 'oklch(0.8904 0.0396 57.3)',
       usage: '야간 큰글씨 자막',
     },
     textAccent: {
@@ -306,9 +306,9 @@ export const GHDS_THEMES: Record<GhdsThemeName, GhdsColorTheme> = {
       usage: '야간 한지 책등 여운',
     },
     inkTrack: {
-      hex: '#382E26',
-      oklch: 'oklch(0.3096 0.0202 60.6)',
-      usage: '야간 진행 트랙',
+      hex: '#8F7A67',
+      oklch: 'oklch(0.5938 0.0382 64.1)',
+      usage: '야간 고대비 진행 트랙',
     },
     statusError: {
       hex: '#FF8C7D',
@@ -592,7 +592,7 @@ export const GHDS_COMPONENT_STATES: Record<GhdsComponentStateName, GhdsComponent
   },
   disabled: {
     state: 'disabled',
-    opacity: 0.72,
+    opacity: 1,
     scale: 1,
     interactive: false,
     surfaceToken: 'surfaceDisabled',
@@ -602,7 +602,7 @@ export const GHDS_COMPONENT_STATES: Record<GhdsComponentStateName, GhdsComponent
   },
   loading: {
     state: 'loading',
-    opacity: 0.92,
+    opacity: 1,
     scale: 1,
     interactive: false,
     surfaceToken: 'surfaceRecording',
