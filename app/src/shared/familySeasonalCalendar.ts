@@ -1018,7 +1018,7 @@ export function buildFamilySeasonalCalendar(
     totalSundayStoryCount,
     totalMoments,
     activeMonthCount,
-    localDemoNotice: '이 기기에 담긴 예시 기록과 가족 앨범 소식을 계절별로 정리해 보여드려요',
+    localDemoNotice: '모인 사진과 일요일 이야기를 계절별로 차곡차곡 엮어 드려요',
   };
 }
 

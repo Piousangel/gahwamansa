@@ -47,8 +47,7 @@ describe('Wave 2B-1 — 5× 비주얼·시니어 촉각·소책자/표지·Andro
       <WarmHeartEchoBanner visible senderLine="큰딸 수진" triggerKey={1} reduceMotionOverride={false} />,
     );
     expect(fullMotion.getByTestId('warm-heart-echo-banner')).toBeTruthy();
-    expect(fullMotion.getByText('따뜻한 마음을 전했어요')).toBeTruthy();
-    expect(fullMotion.getByText('큰딸 수진에게 반가운 마음이 바로 전해졌어요')).toBeTruthy();
+    expect(fullMotion.getByText('큰딸 수진에게 따뜻한 마음이 전해졌어요')).toBeTruthy();
     expect(timingSpy.mock.calls.length).toBeGreaterThanOrEqual(4);
     for (const call of timingSpy.mock.calls) {
       expect((call[1] as {useNativeDriver?: boolean}).useNativeDriver).toBe(true);

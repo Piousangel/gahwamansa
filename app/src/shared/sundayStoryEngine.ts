@@ -244,7 +244,7 @@ export const SUNDAY_STORIES_52: readonly SundayStoryWeekMeta[] = SUNDAY_LIFE_QUE
       seasonLabel,
       chapterId: q.chapterId,
       chapterTitle: q.chapter,
-      bookletChapterTitle: season.bookletChapterTitle,
+      bookletChapterTitle: `${q.chapterId}부 · ${CHAPTER_THEME_SHORT[q.chapterId]}`,
       bookletPageNumber: 15,
       holidayTag: SUNDAY_HOLIDAY_TAGS_52[idx] ?? seasonLabel,
       parentQuestion: q.parentQuestion,
@@ -464,7 +464,7 @@ export function summarizeSundayShelfProgress(
     }
     seenWeeks.add(wk);
     const meta = getSundayStoryMeta(wk);
-    bySeason[meta.seasonId] += 1;
+    bySeason[meta.calendarSeasonId] += 1;
   }
 
   const recordedCount = seenWeeks.size;

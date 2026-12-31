@@ -163,7 +163,7 @@ export function WarmHeartEchoBanner({
       accessible
       accessibilityRole="text"
       accessibilityLiveRegion="polite"
-      accessibilityLabel={`따뜻한 마음을 전했어요. ${senderLine}에게 반가운 마음이 전해졌어요`}
+      accessibilityLabel={`따뜻한 마음을 전했어요. ${senderLine}에게 따뜻한 마음이 전해졌어요`}
       style={[styles.card, cardAnimStyle]}>
       <Animated.View
         testID={`${testID}-seal`}
@@ -175,10 +175,7 @@ export function WarmHeartEchoBanner({
       </Animated.View>
       <View style={styles.copyCol}>
         <GhdsText testID={`${testID}-title`} role="elderHeading" tone="accent">
-          따뜻한 마음을 전했어요
-        </GhdsText>
-        <GhdsText testID={`${testID}-body`} role="elderBody" tone="primary">
-          {`${senderLine}에게 반가운 마음이 바로 전해졌어요`}
+          {`${senderLine}에게 따뜻한 마음이 전해졌어요`}
         </GhdsText>
       </View>
     </Animated.View>
@@ -190,12 +187,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: GHDS_SPACING.s35,
-    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    gap: GHDS_SPACING.s3,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     borderRadius: GHDS_RADIUS.surface,
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
-    paddingHorizontal: GHDS_SPACING.s4,
-    paddingVertical: GHDS_SPACING.s35,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s2,
   },
   sealBadge: {
     minWidth: GHDS_SPACING.touchMin,
@@ -209,6 +206,5 @@ const styles = StyleSheet.create({
   copyCol: {
     flex: 1,
     minWidth: GHDS_SPACING.copyColMinWidthDp,
-    gap: GHDS_SPACING.s1,
   },
 });

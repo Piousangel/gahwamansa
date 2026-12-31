@@ -254,7 +254,7 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     expect(summary.recordedCount).toBe(2);
     expect(summary.totalWeeks).toBe(52);
     expect(summary.seasonsStartedCount).toBe(2);
-    expect(summary.bySeason).toEqual({spring: 1, summer: 1, autumn: 0, winter: 0});
+    expect(summary.bySeason).toEqual({spring: 1, summer: 0, autumn: 0, winter: 1});
     expect(summary.headline).toBe('4계절 중 2편의 이야기가 책장에 모였어요');
     expect(auditSundayStoryCopy(summary.headline).passed).toBe(true);
     expect(auditSundayStoryCopy(summary.subline).passed).toBe(true);

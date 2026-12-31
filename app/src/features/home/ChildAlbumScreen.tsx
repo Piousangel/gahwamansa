@@ -162,8 +162,8 @@ export function ChildAlbumScreen({
         ) : null}
 
         {/* 첫인상 핵심: 52주 일요일 구술 진행 현황(무죄책감 서사) + 1탭 16쪽 한지 책자 15쪽 미리보기 */}
-        <HybridToneSurface testID="child-album-sunday-progress-card" padding={18} gap={12}>
-          <HybridText variant="eyebrow">52주 일요일 구술 책장 · 16쪽 한지 책자 15쪽</HybridText>
+        <HybridToneSurface testID="child-album-sunday-progress-card" padding={16} gap={10}>
+          <HybridText variant="eyebrow">52주 일요일 구술 책장</HybridText>
           <HybridText variant="sectionHeading" testID="child-album-sunday-progress-headline">
             {shelfProgress.headline}
           </HybridText>
@@ -171,9 +171,9 @@ export function ChildAlbumScreen({
 
           <View style={styles.seasonGrid} testID="child-album-season-counts">
             {SUNDAY_STORY_SEASONS.map(season => (
-              <View key={season.id} style={styles.seasonChip}>
+              <View key={season.id} style={styles.seasonStatCol}>
                 <HybridText variant="eyebrow">{season.shortLabel}</HybridText>
-                <HybridText variant="cardMeta">
+                <HybridText variant="cardTitle">
                   {`${shelfProgress.bySeason[season.id]}편`}
                 </HybridText>
               </View>
@@ -184,11 +184,10 @@ export function ChildAlbumScreen({
 
           <View style={styles.chapterPreviewMeta}>
             <HybridText variant="eyebrow">
-              {`15쪽 수록 챕터 · ${activeBookPreview.bookletChapterTitle} · ${activeBookPreview.holidayTag}`}
+              {`수록 챕터 · ${activeBookPreview.bookletChapterTitle} · ${activeBookPreview.holidayTag}`}
             </HybridText>
             <HybridText variant="cardTitle">{activeBookPreview.question}</HybridText>
             <HybridText variant="cardMeta">{activeBookPreview.voiceQrLabel}</HybridText>
-            <HybridText variant="cardMeta">{activeBookPreview.singleCopyOrderNotice}</HybridText>
           </View>
 
           <HybridCapsule
@@ -303,17 +302,13 @@ const styles = StyleSheet.create({
   },
   seasonGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: GHDS_SPACING.s1,
   },
-  seasonChip: {
+  seasonStatCol: {
     flex: 1,
-    minWidth: 70,
     alignItems: 'center',
-    paddingVertical: GHDS_SPACING.s2,
-    paddingHorizontal: 6,
-    borderRadius: GHDS_RADIUS.sheet,
-    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
     gap: 2,
   },
   chapterPreviewMeta: {gap: 4},

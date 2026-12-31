@@ -39,7 +39,6 @@ import {
   StageAScreen,
   StageATabBar,
   StageAText,
-  StageATouchChip,
   StageAWaveform,
   type StageAIconName,
 } from '../../ui/stageA/Primitives';
@@ -278,6 +277,7 @@ export function ChildHome({
             testID="child-home-settings-btn"
             variant="ghost"
             icon="settings"
+            label="설정"
             accessibilityLabel="설정"
             onPress={onOpenSettings}
           />
@@ -313,7 +313,7 @@ export function ChildHome({
           />
         ) : null}
         {/* ② 엄마 목소리 답장 + 정직 소식 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
-        <HybridToneSurface testID="child-home-presence-card" padding={18} gap={13}>
+        <HybridToneSurface testID="child-home-presence-card" padding={14} gap={10}>
           <View style={styles.presenceTop}>
             <View style={styles.rowBetween}>
               <HybridText variant="eyebrow">엄마 액자 소식</HybridText>
@@ -352,8 +352,25 @@ export function ChildHome({
           </View>
 
           {playingReply ? <StageAWaveform active tone="pine" /> : null}
+        </HybridToneSurface>
 
-          <HybridHairline />
+        {/* 가족 릴레이 & 10초 오타 다듬기 컴팩트 스트립 */}
+        <View style={styles.compactMetaStrip}>
+          <View style={styles.relayRow} testID="child-home-family-relay">
+            {STAGE_A_FAMILY_RELAY.map(member => (
+              <View key={member.id} style={styles.relayChip}>
+                <HybridText
+                  variant={member.isNextTurn ? 'eyebrow' : 'cardMeta'}
+                  colorOverride={
+                    member.isNextTurn
+                      ? GHDS_COLORS.hanji.textAccent
+                      : GHDS_COLORS.hanji.textSecondary
+                  }>
+                  {`${member.name} ${member.statusText}`}
+                </HybridText>
+              </View>
+            ))}
+          </View>
 
           <View style={styles.dialectRow} testID="child-home-dialect-section">
             <HybridText variant="cardMeta">
@@ -371,24 +388,7 @@ export function ChildHome({
               style={styles.alignStart}
             />
           </View>
-
-          <HybridHairline />
-
-          <View style={styles.relayRow} testID="child-home-family-relay">
-            {STAGE_A_FAMILY_RELAY.map((member, idx) => (
-              <HybridText
-                key={member.id}
-                variant={member.isNextTurn ? 'eyebrow' : 'cardMeta'}
-                colorOverride={
-                  member.isNextTurn
-                    ? GHDS_COLORS.hanji.textAccent
-                    : GHDS_COLORS.hanji.textSecondary
-                }>
-                {`${idx > 0 ? '·  ' : ''}${member.name} ${member.statusText}`}
-              </HybridText>
-            ))}
-          </View>
-        </HybridToneSurface>
+        </View>
 
         {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 소식 4종 */}
         <View style={styles.openSection} testID="child-home-picker-card">
@@ -430,12 +430,12 @@ export function ChildHome({
           <HybridText variant="eyebrow">바로 보내는 소식</HybridText>
           <View style={styles.missionGrid}>
             {STAGE_A_QUICK_MISSIONS.map(m => (
-              <StageATouchChip
+              <HybridCapsule
                 key={m.id}
                 testID={`child-home-mission-${m.id}`}
-                label={m.title}
+                variant={selectedMissionId === m.id ? 'waxMini' : 'pill'}
                 selected={selectedMissionId === m.id}
-                minHeight={GHDS_SPACING.touchChildMin}
+                label={m.title}
                 onPress={() => handleSelectMission(m.id)}
                 style={styles.missionCell}
               />
@@ -565,14 +565,20 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   voiceReplyText: {flex: 1, gap: 2},
+  compactMetaStrip: {gap: 8},
   dialectRow: {gap: 2},
   alignStart: {alignSelf: 'flex-start'},
   relayRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: 8,
-    rowGap: 4,
+    gap: 8,
+  },
+  relayChip: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s1,
   },
   thumbGrid: {flexDirection: 'row', gap: 8},
   missionGrid: {
@@ -581,8 +587,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   missionCell: {
-    width: '47.5%',
-    flexGrow: 1,
+    width: '48%',
+    flexGrow: 0,
   },
   selectedPreviewRow: {
     flexDirection: 'row',

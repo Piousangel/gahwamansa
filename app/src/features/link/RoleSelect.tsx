@@ -281,6 +281,8 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
     );
   }
 
+  const spotHeight = Math.max(260, Math.min(340, Math.round(winH * 0.34)));
+
   return (
     <Screen
       fill
@@ -310,6 +312,7 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
               testID="welcome-hero-frame"
               photoTestID="welcome-hero-photo"
               source={HYBRID_ASSETS.spotBotanicalAlpha}
+              height={spotHeight}
               accessibilityLabel="코튼 한지 위에 그려진 펼친 책과 찻잔과 매화 가지 수채 일러스트"
             />
           </Animated.View>
@@ -358,7 +361,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
   },
-  capsuleStack: {gap: 12},
+  capsuleStack: {gap: 14},
   bottomArea: {marginTop: 2, gap: 4},
   exploreRow: {
     flexDirection: 'row',

@@ -454,6 +454,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
     return (
       <Screen
         key="failed"
+        backgroundColor={GHDS_COLORS.hanji.bgPrimary}
         top={
           <GhdsBackBar
             onBack={state.step === 'redeem' ? other : back}
@@ -512,7 +513,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
       </GhdsText>
     </View>
   );
-  // 링크 두 개: 가운데 정렬, 간격 24, 64 터치(시안 P1_connect_v4)
+  // 링크 두 개: 가운데 정렬, 간격 24, 64 터치(시안 P1_connect_v4) + 시각 구분자
   const links = (
     <View testID="connect-links" style={styles.links}>
       <TextLink
@@ -520,6 +521,11 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
         touch={GHDS_SPACING.touchElderRecord}
         onPress={() => setHelp(h => !h)}
       />
+      <View accessible={false} importantForAccessibility="no-hide-descendants">
+        <GhdsText testID="connect-links-sep" role="elderBody" tone="secondary">
+          ·
+        </GhdsText>
+      </View>
       {/* 미연결 '코스 보기'도 거실 액자로 자연스럽게 복귀 */}
       <TextLink
         label={copy.connect.view_course}
@@ -532,6 +538,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
   return (
     <Screen
       key="entry"
+      backgroundColor={GHDS_COLORS.hanji.bgPrimary}
       fill={!scroll}
       scrollEnabled
       fillScrollable // 안전망: 0·1단계(fill)도 내용이 창보다 크면 스크롤(맞으면 스크롤이 생기지 않는다)
@@ -582,6 +589,40 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
             />
           </View>
         </View>
+        <View testID="connect-paste-section" style={styles.pasteSection}>
+          <HybridCapsule
+            testID="connect-paste-toggle"
+            variant="pressed"
+            label="받은 문자·카톡 번호 붙여넣기"
+            accessibilityLabel="받은 문자나 카톡 번호 붙여넣기"
+            onPress={() => setPasteOpen(o => !o)}
+          />
+          {pasteOpen ? (
+            <HybridToneSurface tone="pressed" padding={GHDS_SPACING.s4} gap={GHDS_SPACING.touchGapMin}>
+              <HybridTextInput
+                testID="connect-paste-input"
+                value={pasteRaw}
+                onChangeText={onPasteText}
+                hintText="카톡이나 문자 문구를 그대로 붙여 넣으세요"
+                accessibilityLabel="받은 초대 번호 붙여넣기 칸"
+              />
+              {pasteFormatted || state.code.length > 0 ? (
+                <HybridText testID="connect-paste-formatted" variant="sectionHeading">
+                  {`확인된 번호 · ${pasteFormatted ?? formatSeniorInviteCode(state.code)}`}
+                </HybridText>
+              ) : null}
+              {pasteError ? (
+                <HybridText
+                  testID="connect-paste-error"
+                  variant="b2Body"
+                  colorOverride={GHDS_COLORS.hanji.textAccent}
+                  accessibilityLiveRegion="polite">
+                  {pasteError}
+                </HybridText>
+              ) : null}
+            </HybridToneSurface>
+          ) : null}
+        </View>
       </View>
       {/* 스크롤 단계: 읽기·시선 순서 제목 → 안전 안내 줄 → 칸 → 키 → 링크 → 약관(talkback 기준표 P1) */}
       {noDock ? links : null}
@@ -618,40 +659,6 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
           </View>
         </HybridToneSurface>
       ) : null}
-      <View testID="connect-paste-section" style={styles.pasteSection}>
-        <HybridCapsule
-          testID="connect-paste-toggle"
-          variant="pressed"
-          label="받은 문자·카톡 번호 붙여넣기"
-          accessibilityLabel="받은 문자나 카톡 번호 붙여넣기"
-          onPress={() => setPasteOpen(o => !o)}
-        />
-        {pasteOpen ? (
-          <HybridToneSurface tone="pressed" padding={GHDS_SPACING.s4} gap={GHDS_SPACING.touchGapMin}>
-            <HybridTextInput
-              testID="connect-paste-input"
-              value={pasteRaw}
-              onChangeText={onPasteText}
-              hintText="카톡이나 문자 문구를 그대로 붙여 넣으세요"
-              accessibilityLabel="받은 초대 번호 붙여넣기 칸"
-            />
-            {pasteFormatted || state.code.length > 0 ? (
-              <HybridText testID="connect-paste-formatted" variant="sectionHeading">
-                {`확인된 번호 · ${pasteFormatted ?? formatSeniorInviteCode(state.code)}`}
-              </HybridText>
-            ) : null}
-            {pasteError ? (
-              <HybridText
-                testID="connect-paste-error"
-                variant="b2Body"
-                colorOverride={GHDS_COLORS.hanji.textAccent}
-                accessibilityLiveRegion="polite">
-                {pasteError}
-              </HybridText>
-            ) : null}
-          </HybridToneSurface>
-        ) : null}
-      </View>
       {legalInBody ? <LegalLine legal={legal} /> : null}
       {/* 재확인 6 L27·L23: 약관 링크 확인 중 줄·오프라인 Banner 는 늘 본문(하단 고정을 키우지 않아 키패드 판정을 흔들지 않음) */}
       {legal.busy ? (

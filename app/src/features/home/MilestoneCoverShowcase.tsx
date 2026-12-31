@@ -142,27 +142,17 @@ export function MilestoneCoverShowcase({
 
           <View style={styles.coverContent}>
             <View style={styles.coverTopRow}>
-              <View style={styles.badgeSealGroup}>
-                {/* 2글자 세로 낙관 인장 (장식용, TalkBack 분절 방지) */}
-                <View
-                  testID="milestone-cover-vertical-seal"
-                  accessible={false}
-                  style={[styles.verticalSealBox, {backgroundColor: palette.sealBg}]}>
-                  <HybridText
-                    variant="eyebrow"
-                    align="center"
-                    colorOverride={palette.sealInk}>
-                    {coverSpec.sealStamp}
-                  </HybridText>
-                </View>
-                <View style={[styles.sealBadge, {backgroundColor: palette.sealBg}]}>
-                  <HybridText
-                    variant="eyebrow"
-                    testID="milestone-cover-card-badge"
-                    colorOverride={palette.sealInk}>
-                    {coverSpec.theme.shortBadge}
-                  </HybridText>
-                </View>
+              {/* 2글자 세로 낙관 인장 (장식용, TalkBack 분절 방지 · 중복 배지 제거) */}
+              <View
+                testID="milestone-cover-vertical-seal"
+                accessible={false}
+                style={[styles.verticalSealBox, {backgroundColor: palette.sealBg}]}>
+                <HybridText
+                  variant="eyebrow"
+                  align="center"
+                  colorOverride={palette.sealInk}>
+                  {coverSpec.sealStamp}
+                </HybridText>
               </View>
               <HybridText
                 variant="sectionHeading"
@@ -254,11 +244,12 @@ const styles = StyleSheet.create({
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: 12,
   },
   chipBtn: {
-    flexGrow: 1,
-    minWidth: 74,
+    width: '48%',
+    flexGrow: 0,
   },
   coverCard: {
     flexDirection: 'row',
@@ -285,13 +276,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s3,
   },
-  badgeSealGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: GHDS_SPACING.s2,
-    flexShrink: 1,
-  },
   verticalSealBox: {
     borderRadius: GHDS_RADIUS.sealMini,
     paddingHorizontal: 7,
@@ -299,11 +283,6 @@ const styles = StyleSheet.create({
     minWidth: 28,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sealBadge: {
-    borderRadius: GHDS_RADIUS.capsule,
-    paddingHorizontal: GHDS_SPACING.s3,
-    paddingVertical: 6,
   },
   verticalTitleSpacing: {
     letterSpacing: 1.4,

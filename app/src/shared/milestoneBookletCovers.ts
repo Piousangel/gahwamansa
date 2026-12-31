@@ -215,7 +215,7 @@ export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
     defaultDedication: '새해에도 건강하고 평안한 나날을 기원하며 온 가족의 마음을 한 권에 담았습니다',
     editorialToneNote: '동백 먹빛 · 한지 아이보리',
     paperColophon: 'A5 16쪽 무광 코튼 한지 · 큰글씨 20pt 명조 · 단권 제작',
-    recommendationReason: '다가오는 설날, 세배와 함께 부모님께 건네기 좋은 새해 첫 권이에요',
+    recommendationReason: '설날, 세배와 함께 부모님께 건네기 좋은 새해 첫 권이에요',
     heroPhoto: STAGE_A_PHOTOS.sundayMorningTeacup,
     heroPhotoAlt: '새해 아침 햇살과 따뜻한 찻잔이 놓인 가족 식탁 사진',
     palette: {
@@ -249,7 +249,7 @@ export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
     defaultDedication: '늘 곁에서 든든한 버팀목이 되어 주신 부모님께 감사의 마음을 전합니다',
     editorialToneNote: '매화 적갈 · 코튼 면지',
     paperColophon: 'A5 16쪽 무광 코튼 한지 · 큰글씨 20pt 명조 · 단권 제작',
-    recommendationReason: '다가오는 어버이날, 카네이션 곁에 놓아드리기 좋은 감사 한 권이에요',
+    recommendationReason: '어버이날, 카네이션 곁에 놓아드리기 좋은 감사 한 권이에요',
     heroPhoto: STAGE_A_PHOTOS.motherDaughterTangerines,
     heroPhotoAlt: '따뜻한 거실에서 가족이 함께 미소 짓는 사진',
     palette: {
@@ -283,7 +283,7 @@ export const MILESTONE_BOOKLET_COVERS: readonly MilestoneBookletCoverTheme[] = [
     defaultDedication: '보름달처럼 넉넉하고 따뜻한 한가위, 멀리서도 마음만은 한 상에 모여 있습니다',
     editorialToneNote: '호박 달빛 · 에스프레소 린넨',
     paperColophon: 'A5 16쪽 무광 코튼 한지 · 큰글씨 20pt 명조 · 단권 제작',
-    recommendationReason: '다가오는 추석, 온 가족이 둘러앉아 함께 넘겨보기 좋은 한가위 한 권이에요',
+    recommendationReason: '추석, 온 가족이 둘러앉아 함께 넘겨보기 좋은 한가위 한 권이에요',
     heroPhoto: STAGE_A_PHOTOS.ginkgoPark,
     heroPhotoAlt: '가을빛 은행나무 아래 가족이 함께 걷는 공원 사진',
     palette: {

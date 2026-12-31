@@ -4,6 +4,7 @@
 // 지금은 동작을 바꾸지 않는다(리드 11-19): 두 플랫폼 모두 native-stack 기본값 그대로(gestureEnabled 를 넣지 않음).
 // TODO(빌드 2 iOS): 화면이 onBack 을 정한 경우 gestureEnabled:false 또는 usePreventRemove 로 같은 동작에 묶기, VoiceOver accessibilityEscape 도
 import type {NativeStackNavigationOptions} from '@react-navigation/native-stack';
+import {GHDS_COLORS} from '../design-system';
 
 /** 스와이프 뒤로 설정(지금은 빈 값 = 기본 동작). iOS 분기는 빌드 2에서 여기만 */
 export function backGestureOptions(_os: string = ''): Pick<NativeStackNavigationOptions, 'gestureEnabled'> {
@@ -12,5 +13,9 @@ export function backGestureOptions(_os: string = ''): Pick<NativeStackNavigation
 
 /** 어르신·자녀 스택이 함께 쓰는 화면 옵션 */
 export function stackScreenOptions(os?: string): NativeStackNavigationOptions {
-  return {headerShown: false, ...backGestureOptions(os)};
+  return {
+    headerShown: false,
+    contentStyle: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
+    ...backGestureOptions(os),
+  };
 }

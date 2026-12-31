@@ -2,7 +2,6 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
@@ -63,7 +62,6 @@ const BOOK_EXTRA_COPY = 40000;
 const SINGLE_ISSUE_PRICE = 14900;
 const EXTRA_RECIPIENT_PRICE = 8000;
 const TARGET_ISSUE_PHOTOS = 18;
-const DEFAULT_VIEWPORT_H = 844;
 const STANDALONE_HERO_PHOTO_H = 266;
 const FULL_HERO_PHOTO_H = 274;
 
@@ -96,7 +94,6 @@ export function ChildPrintStoreScreen({
   onOpenSettings,
   onOpenPgPolicy,
 }: ChildPrintStoreProps) {
-  const {height: winH} = useWindowDimensions();
   const insets = useSafeInsetsOptional();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
@@ -163,8 +160,6 @@ export function ChildPrintStoreScreen({
   const resolvedPhotoCount = collectedPhotoCount ?? snapshot.letters.length;
   const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, resolvedPhotoCount));
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
-  const viewportH = winH > 0 ? winH : DEFAULT_VIEWPORT_H;
-  const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
   const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
   const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
   const activeIssueMasthead = useMemo(() => {
@@ -192,32 +187,36 @@ export function ChildPrintStoreScreen({
 
   return (
     <View style={styles.rootFlex} testID="child-print-store">
+      <View
+        testID="print-top-safe-bar"
+        style={[styles.topSafeBar, {paddingTop: safeTopPad}]}>
+        <View style={styles.topRow}>
+          <HybridCapsule
+            testID="print-back-album"
+            variant="ghost"
+            icon="back"
+            iconSize={22}
+            label="사진첩으로"
+            onPress={() => (onBackToAlbum ? onBackToAlbum() : onSelectTab?.('album'))}
+          />
+          <HybridCapsule
+            testID="print-settings-btn"
+            variant="ghost"
+            icon="settings"
+            iconSize={22}
+            label="제작 설정"
+            onPress={onOpenSettings}
+          />
+        </View>
+      </View>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* 첫 화면(390x844): Gate 0 Option B3 킨포크 월간 종이 소식지 1:1 */}
-        <View style={[styles.firstFold, {minHeight: firstFoldMinH, paddingTop: safeTopPad}]}>
+        {/* 첫 화면: 자연 흐름 배치 (200dp 빈 공백 0dp) */}
+        <View style={styles.firstFold}>
           <View>
-            <View style={styles.topRow}>
-              <HybridCapsule
-                testID="print-back-album"
-                variant="ghost"
-                icon="back"
-                iconSize={22}
-                label="사진첩으로"
-                onPress={() => (onBackToAlbum ? onBackToAlbum() : onSelectTab?.('album'))}
-              />
-              <HybridCapsule
-                testID="print-settings-btn"
-                variant="ghost"
-                icon="settings"
-                iconSize={22}
-                label="제작 설정"
-                onPress={onOpenSettings}
-              />
-            </View>
-
             <View style={styles.masthead}>
               <HybridText variant="b3Eyebrow" testID="print-active-issue-label">
                 {activeIssueMasthead}
@@ -561,11 +560,17 @@ const styles = StyleSheet.create({
   rootFlex: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   scroll: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   scrollContent: {flexGrow: 1},
+  topSafeBar: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingBottom: GHDS_SPACING.s2,
+    zIndex: 2,
+  },
   firstFold: {
-    paddingTop: GHDS_SPACING.s35,
+    paddingTop: GHDS_SPACING.s2,
     paddingBottom: GHDS_SPACING.s4,
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    justifyContent: 'space-between',
+    gap: GHDS_SPACING.s35,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   topRow: {

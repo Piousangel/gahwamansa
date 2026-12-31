@@ -246,12 +246,14 @@ export function SundayInterviewScreen({
         </View>
       </View>
 
-      <StageAPhoto
-        testID="sunday-editorial-photo"
-        source={STAGE_A_PHOTOS.sundayMorningTeacup}
-        aspectRatio={16 / 9}
-        accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
-      />
+      {recordState !== 'saved' ? (
+        <StageAPhoto
+          testID="sunday-editorial-photo"
+          source={STAGE_A_PHOTOS.sundayMorningTeacup}
+          aspectRatio={2.4}
+          accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
+        />
+      ) : null}
 
       <StageACard
         tone="white"
@@ -319,6 +321,9 @@ export function SundayInterviewScreen({
           testID="sunday-amber-breath-ring"
           mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
           intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
+          statusLabelOverride={
+            recordState === 'saved' ? '이야기가 소중히 보관되었어요' : undefined
+          }
           elder
           embedded
         />

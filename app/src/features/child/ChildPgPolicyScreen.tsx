@@ -62,7 +62,7 @@ export function ChildPgPolicyScreen({initialTab}: ChildPgPolicyScreenProps) {
 
   const header = (
     <View style={styles.headerWrap}>
-      <GhdsBackBar />
+      <GhdsBackBar audience="child" />
       <HybridText variant="eyebrow">가화만사성 · 전자상거래 정책 안내</HybridText>
       <HybridText variant="sectionHeading" accessibilityRole="header">
         환불·배송·사업자 정책 안내
@@ -190,11 +190,12 @@ const styles = StyleSheet.create({
   tabsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: GHDS_SPACING.touchGapMin,
   },
   tabBtn: {
-    flexGrow: 1,
-    minWidth: 112,
+    width: '48%',
+    flexGrow: 0,
     minHeight: GHDS_SPACING.touchChildMin,
     borderRadius: GHDS_RADIUS.capsule,
     paddingHorizontal: GHDS_SPACING.s35,
@@ -204,13 +205,11 @@ const styles = StyleSheet.create({
   },
   tabBtnActive: {
     backgroundColor: GHDS_COLORS.hanji.textPrimary,
-    borderWidth: 2,
-    borderColor: GHDS_COLORS.hanji.textPrimary,
+    borderWidth: 0,
   },
   tabBtnInactive: {
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
-    borderWidth: 2,
-    borderColor: GHDS_COLORS.hanji.inkTrack,
+    borderWidth: 0,
   },
   panelStack: {
     gap: GHDS_SPACING.s4,

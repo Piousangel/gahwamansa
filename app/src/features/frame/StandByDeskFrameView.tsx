@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
   ScrollView,
+  StatusBar,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -104,6 +105,7 @@ export function StandByDeskFrameView({
   const {meridiem, digits} = splitMeridiem(liveClock);
   const viewportH = winH > 0 ? winH : 844;
   const safeTopPad = Math.max(28, insets.top + GHDS_SPACING.s3);
+  const firstFoldBottomPad = Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s5);
   const safeBottomPad = Math.max(34, insets.bottom + GHDS_SPACING.s6);
 
   const handlePrev = () => {
@@ -164,7 +166,12 @@ export function StandByDeskFrameView({
       style={styles.root}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
-      <View style={[styles.firstFold, {minHeight: viewportH, paddingTop: safeTopPad}]}>
+      <StatusBar barStyle="light-content" />
+      <View
+        style={[
+          styles.firstFold,
+          {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
+        ]}>
         <View style={styles.topSection}>
           <View style={styles.topBar}>
             <HybridCapsule
@@ -175,11 +182,11 @@ export function StandByDeskFrameView({
               label="일반 화면"
               onPress={onExitStandBy}
             />
-            <View style={styles.modeTag}>
+            <View style={styles.modeTag} accessible={false}>
               <NightMoon
-                size={21}
-                color={GHDS_COLORS.nightOled.accentPrimary}
-                accentColor={GHDS_COLORS.nightOled.textSecondary}
+                size={16}
+                color={GHDS_COLORS.nightOled.textSecondary}
+                accentColor={GHDS_COLORS.nightOled.accentPrimary}
               />
               <HybridText variant="a3ModeTag">야간 액자</HybridText>
             </View>
@@ -313,7 +320,11 @@ const styles = StyleSheet.create({
   modeTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s2,
+    paddingVertical: GHDS_SPACING.s1,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.nightOled.bgSecondary,
   },
   clockWrap: {
     alignItems: 'center',

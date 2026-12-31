@@ -205,8 +205,11 @@ export function ParentLivingFrameScreen({
   };
 
   const viewportH = winH > 0 ? winH : 844;
-  const heroHeight = Math.max(360, Math.round(viewportH * 0.54));
+  const heroHeight = heartSent
+    ? Math.max(300, Math.min(395, Math.round(viewportH * 0.43)))
+    : Math.max(360, Math.min(450, Math.round(viewportH * 0.49)));
   const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
+  const firstFoldBottomPad = Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s4);
   const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
 
   return (
@@ -215,7 +218,11 @@ export function ParentLivingFrameScreen({
       style={styles.root}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
-      <View style={[styles.firstFold, {minHeight: viewportH, paddingTop: safeTopPad}]}>
+      <View
+        style={[
+          styles.firstFold,
+          {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
+        ]}>
         {/* 상단 무테두리 폴리오 */}
         <View style={styles.folioBar}>
           <HybridText variant="b2Folio" accessibilityRole="header">
@@ -224,14 +231,14 @@ export function ParentLivingFrameScreen({
           <View style={styles.folioRight}>
             <HybridCapsule
               testID="living-frame-standby-btn"
-              variant="elderGhost"
+              variant="elderTopPill"
               label="탁상 액자"
               onPress={() => onOpenStandBy?.(entry, safeIndex)}
             />
             {onOpenSettings ? (
               <HybridCapsule
                 testID="living-frame-settings-btn"
-                variant="elderGhost"
+                variant="elderTopPill"
                 label="설정"
                 onPress={onOpenSettings}
               />

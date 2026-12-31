@@ -17,6 +17,7 @@ import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEdit
 import {GHDS_COLORS} from '../../design-system';
 import {hybridColors, hybridRadii, hybridShadows} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
+import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useSafeInsetsOptional} from '../safeInsets';
 import {stageAColors, stageARadii, stageASpace} from './stageATokens';
 
@@ -103,6 +104,7 @@ export function StageAText({
   style,
   testID,
   accessibilityRole,
+  accessibilityLabel,
   children,
 }: {
   role: StageATextRole;
@@ -112,12 +114,18 @@ export function StageAText({
   style?: StyleProp<TextStyle>;
   testID?: string;
   accessibilityRole?: 'header' | 'text';
+  accessibilityLabel?: string;
   children: React.ReactNode;
 }) {
+  const resolvedA11yLabel =
+    accessibilityLabel ??
+    (Platform.OS === 'android' && typeof children === 'string' ? children : undefined);
   return (
     <RNText
+      {...koreanTextProps}
       testID={testID}
       accessibilityRole={accessibilityRole}
+      accessibilityLabel={resolvedA11yLabel}
       maxFontSizeMultiplier={ELDER_STAGE_A_ROLES.has(role) ? 2.0 : 1.5}
       style={[
         ROLE_STYLES[role],
@@ -126,7 +134,7 @@ export function StageAText({
         align ? {textAlign: align} : null,
         style,
       ]}>
-      {children}
+      {keepAllChildren(children)}
     </RNText>
   );
 }
@@ -552,21 +560,27 @@ export function StageAScreen({
 }) {
   const insets = useSafeInsetsOptional();
   const topPad = Math.max(14, insets.top + 8);
-  const bottomScrollPad = footer ? 24 : Math.max(28, insets.bottom + 24);
+  const bottomGuardHeight = Math.max(12, insets.bottom);
+  const bottomScrollPad = footer ? 24 : 24;
   const footerBottomPad = insets.bottom > 0 ? insets.bottom : 0;
-  const scrollTopPad = header ? 6 : topPad;
+  const scrollTopPad = header ? 12 : topPad;
   const staticTopPad = header ? 0 : topPad;
   const staticBottomPad = footer ? 0 : insets.bottom;
+  const rootBg = dark ? hybridColors.oledBlack : hybridColors.cottonHanji;
 
   return (
     <View
       testID={testID}
       style={[
         styles.screenRoot,
-        {backgroundColor: dark ? hybridColors.oledBlack : hybridColors.cottonHanji},
+        {backgroundColor: rootBg},
       ]}>
       {header ? (
-        <View style={[styles.screenHeader, {paddingTop: topPad, paddingHorizontal: contentPadding}]}>
+        <View
+          style={[
+            styles.screenHeader,
+            {paddingTop: topPad, paddingHorizontal: contentPadding, backgroundColor: rootBg},
+          ]}>
           {header}
         </View>
       ) : null}
@@ -603,7 +617,13 @@ export function StageAScreen({
       )}
       {footer ? (
         <View style={[styles.screenFooter, {paddingBottom: footerBottomPad}]}>{footer}</View>
-      ) : null}
+      ) : (
+        <View
+          testID="stage-a-bottom-safe-guard"
+          accessible={false}
+          style={{height: bottomGuardHeight, backgroundColor: rootBg}}
+        />
+      )}
     </View>
   );
 }
@@ -734,11 +754,10 @@ export function StageAPhotoTile({
       accessibilityState={{selected}}
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={[
-        styles.photoTile,
-        selected ? styles.photoTileActive : null,
-      ]}>
-      <StageAPhoto source={source} aspectRatio={4 / 3} radius={10} accessibilityLabel={accessibilityLabel} />
+      style={styles.photoTile}>
+      <View style={[styles.photoTileRing, selected ? styles.photoTileRingActive : null]}>
+        <StageAPhoto source={source} aspectRatio={4 / 3} radius={10} accessibilityLabel={accessibilityLabel} />
+      </View>
       <StageAText role="childMeta" tone={selected ? 'pine' : 'muted'} align="center">
         {caption}
       </StageAText>
@@ -768,7 +787,7 @@ export function StageAProgressBar({
 
 const styles = StyleSheet.create({
   screenRoot: {flex: 1},
-  screenHeader: {paddingTop: 14, paddingBottom: 6},
+  screenHeader: {paddingTop: 14, paddingBottom: 12, zIndex: 2},
   screenScroll: {flex: 1, minHeight: 0},
   screenStaticBody: {flex: 1, justifyContent: 'space-between'},
   screenContent: {paddingTop: 6, paddingBottom: 28},
@@ -901,13 +920,17 @@ const styles = StyleSheet.create({
   photoTile: {
     flex: 1,
     gap: 6,
-    padding: 5,
-    borderRadius: hybridRadii.tile,
-    borderWidth: 0,
-    backgroundColor: hybridColors.cottonHanji,
+    padding: 0,
+    backgroundColor: 'transparent',
   },
-  photoTileActive: {
-    backgroundColor: hybridColors.pressedPaper,
+  photoTileRing: {
+    padding: 2,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  photoTileRingActive: {
+    borderColor: hybridColors.waxCta,
   },
 });
 

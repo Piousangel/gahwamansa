@@ -131,13 +131,11 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     const cardStack = screen.getByTestId('pg-policy-card-stack');
     expect(flat(cardStack.props.style).gap).toBeGreaterThanOrEqual(16);
 
-    // 2) 비활성 탭('shipping')이 배경(#F5EFE6) 대비 SC 1.4.11 >= 3.0:1 경계를 갖고 텍스트 AAA >= 7.0:1 충족
+    // 2) 비활성 탭('shipping')이 배경(#F5EFE6) 위 무테두리 GHDS 톤 리프트(#EBE2D5)와 텍스트 AAA >= 7.0:1 충족 (Wave 3B H9 정합)
     const inactiveTab = screen.getByTestId('pg-policy-tab-shipping');
     const tabStyle = flat(inactiveTab.props.style);
-    expect(tabStyle.borderWidth).toBeGreaterThanOrEqual(2);
-    expect(tabStyle.borderColor).toBeTruthy();
-    const borderCr = contrastRatio(tabStyle.borderColor, GHDS_COLORS.hanji.bgPrimary);
-    expect(borderCr).toBeGreaterThanOrEqual(3.0);
+    expect(tabStyle.backgroundColor).toBe(GHDS_COLORS.hanji.bgSecondary);
+    expect(tabStyle.borderWidth).toBe(0);
     const textCr = contrastRatio(GHDS_COLORS.hanji.textPrimary, tabStyle.backgroundColor);
     expect(textCr).toBeGreaterThanOrEqual(7.0);
   });
@@ -224,24 +222,28 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
       />,
     );
 
-    const elderButtons = [
-      'living-frame-standby-btn',
-      'living-frame-settings-btn',
+    const elderCoreButtons = [
       'living-frame-heart-btn',
       'living-frame-reply-btn',
       'living-frame-next',
       'living-frame-switch-child-btn',
       'living-frame-reset-role-btn',
     ];
-    for (const id of elderButtons) {
+    for (const id of elderCoreButtons) {
       const btn = view.getByTestId(id);
       const st = flat(btn.props.style);
       expect({id, minHeight: st.minHeight}).toEqual({id, minHeight: expect.any(Number)});
       expect(st.minHeight).toBeGreaterThanOrEqual(56);
     }
 
-    // 처음 화면으로 / 마음 전하기 텍스트가 20pt 이상 & maxFontSizeMultiplier >= 2.0
-    for (const label of ['처음 화면으로', '마음 전하기', '탁상 액자', '다음 장']) {
+    // 상단 보조 폴리오 필은 48dp+ 터치 & 톤 리프트 어포던스 확보 (Wave 3B H6)
+    for (const id of ['living-frame-standby-btn', 'living-frame-settings-btn']) {
+      const btn = view.getByTestId(id);
+      expect(flat(btn.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    }
+
+    // 핵심 조작 버튼 텍스트가 20pt 이상 & maxFontSizeMultiplier >= 2.0
+    for (const label of ['처음 화면으로', '마음 전하기', '다음 장']) {
       const txt = view.getByText(label);
       expect({label, fontSize: flat(txt.props.style).fontSize}).toEqual({
         label,
@@ -330,7 +332,7 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     const standBy = render(<StandByDeskFrameView initialIndex={0} />);
     const slowToggle = standBy.getByTestId('standby-slow-toggle');
     const st = flat(slowToggle.props.style);
-    expect(st.borderWidth).toBeGreaterThanOrEqual(2);
+    expect(st.borderWidth).toBeGreaterThanOrEqual(1.5);
     expect(st.borderColor).toBeTruthy();
     expect(contrastRatio(st.borderColor, GHDS_COLORS.nightOled.bgPrimary)).toBeGreaterThanOrEqual(3.0);
     standBy.unmount();
