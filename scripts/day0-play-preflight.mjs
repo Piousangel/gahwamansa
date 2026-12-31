@@ -118,7 +118,16 @@ const LEGAL_REQUIRED_LINKS = {
 
 const PUBLISHED_STATIC_FILES = new Set([
   'index.html',
+  'privacy.html',
+  'privacy/index.html',
   'terms.html',
+  'terms/index.html',
+  'refund.html',
+  'refund/index.html',
+  'shipping.html',
+  'shipping/index.html',
+  'business.html',
+  'business/index.html',
   'delete-account.html',
   '404.html',
   'style.css',

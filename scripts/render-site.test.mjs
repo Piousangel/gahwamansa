@@ -243,6 +243,13 @@ test('[H-05] 심링크 경로로 render-site.mjs CLI 실행 시 무음 종료 �
     assert.ok(fs.existsSync(path.join(outDir, 'index.html')), '심링크 CLI 실행 후 index.html 이 생성되어야 함');
     assert.ok(fs.existsSync(path.join(outDir, 'v/index.html')), '심링크 CLI 실행 후 v/index.html 이 생성되어야 함');
     assert.ok(fs.existsSync(path.join(outDir, 'privacy/index.html')), '심링크 CLI 실행 후 privacy/index.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'terms/index.html')), '심링크 CLI 실행 후 terms/index.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'refund/index.html')), '심링크 CLI 실행 후 refund/index.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'refund.html')), '심링크 CLI 실행 후 refund.html 별칭이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'shipping/index.html')), '심링크 CLI 실행 후 shipping/index.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'shipping.html')), '심링크 CLI 실행 후 shipping.html 별칭이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'business/index.html')), '심링크 CLI 실행 후 business/index.html 이 생성되어야 함');
+    assert.ok(fs.existsSync(path.join(outDir, 'business.html')), '심링크 CLI 실행 후 business.html 별칭이 생성되어야 함');
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

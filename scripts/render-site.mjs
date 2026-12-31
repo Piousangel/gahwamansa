@@ -18,6 +18,7 @@ export const PLACEHOLDER_KEYS = [
   ['상호', 'bizName'],
   ['대표자 성명', 'ceoName'],
   ['사업자등록번호', 'bizRegNo'],
+  ['통신판매업신고번호', 'mailOrderRegNo'],
   ['사업장 주소', 'bizAddress'],
   ['문의 메일', 'contactEmail'],
   ['업무용 전화번호', 'contactPhone'],
@@ -58,6 +59,35 @@ const escapeHtml = (s) =>
 // 주석·<style> 안의 중괄호는 자리표시가 아니므로 건드리지 않는다.
 const SKIP = /<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g;
 const PLACEHOLDER = /\{[^{}]*\}/g;
+
+// PG 정책 페이지(/refund/, /shipping/, /business/)의 사전 고지 대괄호 자리표시 → values 키 매핑
+const POLICY_BRACKET_MAP = [
+  ['[사업자등록 및 결제대행사 심사 완료 후 확정 기입 예정]', 'effectiveDate'],
+  ['[사업자등록 확정 후 기입 예정]', 'bizName'],
+  ['[대표자명 기입 예정]', 'ceoName'],
+  ['[개업 승인 후 기입 예정]', 'bizRegNo'],
+  ['[통신판매업 신고 완료 후 기입 예정]', 'mailOrderRegNo'],
+  ['[사업장 소재지 확정 후 기입 예정]', 'bizAddress'],
+  ['[대표 전화번호 개통 후 기입 예정]', 'contactPhone'],
+];
+const BRACKET_PLACEHOLDER_RE = /\[[^\[\]]*기입 예정\]/g;
+
+export function fillPolicyPlaceholders(html, values) {
+  let out = html;
+  for (const [token, key] of POLICY_BRACKET_MAP) {
+    const rawVal = values[key];
+    if (typeof rawVal !== 'string' || rawVal.trim() === '') continue;
+    const safe = escapeHtml(rawVal.trim());
+    const spanWrapped = `<span class="placeholder">${token}</span>`;
+    out = out.split(spanWrapped).join(safe).split(token).join(safe);
+  }
+  if (typeof values.contactEmail === 'string' && values.contactEmail.trim()) {
+    const safeEmail = escapeHtml(values.contactEmail.trim());
+    out = out.split('support@gahwamansa.com').join(safeEmail);
+  }
+  const remaining = out.replace(SKIP, '').match(BRACKET_PLACEHOLDER_RE) || [];
+  return { html: out, remaining };
+}
 
 export function fillPlaceholders(html, values) {
   const used = new Set();
@@ -167,8 +197,19 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
       fs.mkdirSync(privacySubdir, { recursive: true });
       const subHtml = r.html
         .replace(/href="style\.css"/g, 'href="../style.css"')
-        .replace(/href="(index|terms|delete-account)\.html"/g, 'href="../$1.html"');
+        .replace(/href="(index|terms|delete-account|privacy|refund|shipping|business)\.html"/g, 'href="../$1.html"')
+        .replace(/href="(privacy|terms|refund|shipping|business)\/"/g, 'href="../$1/"');
       fs.writeFileSync(path.join(privacySubdir, 'index.html'), subHtml);
+    }
+    if (src === 'terms.html') {
+      // PG 심사 및 클린 URL (/terms/ 및 /terms.html) 200 OK 보장
+      const termsSubdir = path.join(outDir, 'terms');
+      fs.mkdirSync(termsSubdir, { recursive: true });
+      const subHtml = r.html
+        .replace(/href="style\.css"/g, 'href="../style.css"')
+        .replace(/href="(index|terms|delete-account|privacy|refund|shipping|business)\.html"/g, 'href="../$1.html"')
+        .replace(/href="(privacy|terms|refund|shipping|business)\/"/g, 'href="../$1/"');
+      fs.writeFileSync(path.join(termsSubdir, 'index.html'), subHtml);
     }
   }
   const skipped = {};
@@ -210,6 +251,30 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
       recursive: true,
       filter: (p) => !/\.test\.m?js$/.test(p),
     });
+  }
+  // 토스페이먼츠 PG 심사 필수 정책 디렉터리(/refund/, /shipping/, /business/) 및 루트 .html 별칭 복사·실값 일관 치환
+  for (const policyDir of ['refund', 'shipping', 'business']) {
+    const srcPolicyDir = path.join(SITE, policyDir);
+    if (!fs.existsSync(srcPolicyDir)) continue;
+    const dstPolicyDir = path.join(outDir, policyDir);
+    fs.cpSync(srcPolicyDir, dstPolicyDir, {
+      recursive: true,
+      filter: (p) => !/\.test\.m?js$/.test(p),
+    });
+    const policyIndex = path.join(srcPolicyDir, 'index.html');
+    if (fs.existsSync(policyIndex)) {
+      const rawPolicyHtml = fs.readFileSync(policyIndex, 'utf8');
+      const filled = fillPolicyPlaceholders(rawPolicyHtml, values);
+      fs.writeFileSync(path.join(dstPolicyDir, 'index.html'), filled.html);
+      if (filled.remaining.length > 0) {
+        report[`${policyDir}/index.html`] = filled.remaining;
+      }
+      const rootAliasHtml = filled.html
+        .replace(/href="\.\.\/style\.css"/g, 'href="style.css"')
+        .replace(/href="\.\.\/(privacy|terms|refund|shipping|business)\/"/g, 'href="$1/"')
+        .replace(/href="\.\.\/(index|terms|delete-account|privacy|refund|shipping|business)\.html"/g, 'href="$1.html"');
+      fs.writeFileSync(path.join(outDir, `${policyDir}.html`), rootAliasHtml);
+    }
   }
   if (fs.existsSync(path.join(SITE, '404.html'))) {
     fs.copyFileSync(path.join(SITE, '404.html'), path.join(outDir, '404.html'));

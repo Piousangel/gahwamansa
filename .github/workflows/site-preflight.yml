@@ -9,6 +9,7 @@ on:
       - 'scripts/sync-copy.sh'
       - 'docs/team/copy.ko.json'
       - 'app/src/copy/copy.ko.json'
+      - 'app/src/design-system/ghdsTokens.ts'
       - 'docs/team/legal/publish-drafts/**'
       - 'docs/team/marketing/**'
       - 'supabase/ops/remote-checks.sql'
@@ -23,6 +24,7 @@ on:
       - 'scripts/sync-copy.sh'
       - 'docs/team/copy.ko.json'
       - 'app/src/copy/copy.ko.json'
+      - 'app/src/design-system/ghdsTokens.ts'
       - 'docs/team/legal/publish-drafts/**'
       - 'docs/team/marketing/**'
       - 'supabase/ops/remote-checks.sql'
@@ -55,5 +57,7 @@ jobs:
         run: node site/c/no-external.test.js && node site/c/platform.test.js
       - name: Day-0 프리플라이트·사이트 렌더 단위/변이 테스트
         run: node --test scripts/day0-play-preflight.test.mjs scripts/render-site.test.mjs
+      - name: 토스 PG 정책 페이지·GHDS v1.2·render-site 출력 감사
+        run: node --test site/policy/policy.test.mjs
       - name: Day-0 발사 프리플라이트(기본 check 모드)
         run: node scripts/day0-play-preflight.mjs
