@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Modal, ScrollView, StyleSheet, View} from 'react-native';
 import {
   GHDS_COLORS,
@@ -138,17 +138,25 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
                 {milestoneCover.verticalTitle}
               </GhdsText>
             </View>
-            <GhdsText role="childMetaLabel" colorOverride={mcPalette.accentInk}>
-              {page.issueLabel}
+            <GhdsText
+              testID="magazine-cover-edition-mark"
+              role="childMetaLabel"
+              colorOverride={mcPalette.accentInk}
+              style={styles.folioTextShrink}>
+              {`${page.familyName} · ${page.issueLabel}`}
             </GhdsText>
             <GhdsText
               testID="magazine-cover-milestone-title"
               role="elderTitle"
               accessibilityRole="header"
-              colorOverride={mcPalette.titleInk}>
+              colorOverride={mcPalette.titleInk}
+              style={styles.folioTextShrink}>
               {page.title}
             </GhdsText>
-            <GhdsText role="childSubtitle" colorOverride={mcPalette.bodyInk}>
+            <GhdsText
+              role="childSubtitle"
+              colorOverride={mcPalette.bodyInk}
+              style={styles.folioTextShrink}>
               {page.subtitle}
             </GhdsText>
             <StageAPhoto
@@ -164,12 +172,18 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               <GhdsText
                 testID="magazine-cover-milestone-dedication"
                 role="elderSerifBody"
-                colorOverride={mcPalette.bodyInk}>
+                colorOverride={mcPalette.bodyInk}
+                style={styles.folioTextShrink}>
                 {milestoneCover.dedication}
               </GhdsText>
             </View>
-            <View style={[styles.coverColophon, {backgroundColor: mcPalette.innerMat}]}>
-              <GhdsText role="childCaption" colorOverride={mcPalette.bodyInk}>
+            <View
+              testID="magazine-cover-colophon"
+              style={[styles.coverColophon, {backgroundColor: mcPalette.innerMat}]}>
+              <GhdsText
+                role="childCaption"
+                colorOverride={mcPalette.bodyInk}
+                style={styles.folioTextShrink}>
                 {`${milestoneCover.editorialToneNote} · ${page.paperSpecLabel}`}
               </GhdsText>
             </View>
@@ -178,26 +192,41 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       ) : null}
 
       {page.kind === 'cover' && !milestoneCover ? (
-        <View style={styles.coverBody}>
-          <StageAText role="childMeta" tone="pine">
-            {page.issueLabel}
-          </StageAText>
-          <StageAText role={compact ? 'childHeading' : 'elderQuestion'} tone="primary" serif>
-            {page.title}
-          </StageAText>
-          <StageAText role={compact ? 'childBody' : 'elderBody'} tone="muted">
-            {page.subtitle}
-          </StageAText>
-          <StageAPhoto
-            source={page.heroPhoto}
-            aspectRatio={4 / 3}
-            radius={10}
-            accessibilityLabel={page.heroPhotoAlt}
-          />
-          <View style={styles.coverColophon}>
-            <StageAText role="childMeta" tone="walnut">
-              {page.paperSpecLabel}
+        <View style={styles.milestoneCoverWrap}>
+          <View accessible={false} style={styles.standardSpineBar} />
+          <View style={styles.coverBodyFlex}>
+            <StageAText
+              testID="magazine-cover-edition-mark"
+              role="childMeta"
+              tone="pine"
+              style={styles.folioTextShrink}>
+              {`${page.familyName} · ${page.issueLabel}`}
             </StageAText>
+            <StageAText
+              role={compact ? 'childHeading' : 'elderQuestion'}
+              tone="primary"
+              serif
+              accessibilityRole="header"
+              style={styles.folioTextShrink}>
+              {page.title}
+            </StageAText>
+            <StageAText
+              role={compact ? 'childBody' : 'elderBody'}
+              tone="muted"
+              style={styles.folioTextShrink}>
+              {page.subtitle}
+            </StageAText>
+            <StageAPhoto
+              source={page.heroPhoto}
+              aspectRatio={4 / 3}
+              radius={GHDS_RADIUS.chip}
+              accessibilityLabel={page.heroPhotoAlt}
+            />
+            <View testID="magazine-cover-colophon" style={styles.coverColophon}>
+              <StageAText role="childMeta" tone="walnut" style={styles.folioTextShrink}>
+                {page.paperSpecLabel}
+              </StageAText>
+            </View>
           </View>
         </View>
       ) : null}
@@ -256,23 +285,27 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
           </StageAText>
           {page.slots.length > 0 ? (
             page.slots.map(slot => (
-              <View key={slot.id} style={styles.photoSlot}>
+              <View key={slot.id} testID={`magazine-photo-slot-${slot.id}`} style={styles.photoSlot}>
                 <StageAPhoto
                   source={slot.photo}
                   aspectRatio={compact ? 16 / 9 : 16 / 10}
-                  radius={10}
+                  radius={GHDS_RADIUS.chip}
                   accessibilityLabel={slot.photoAlt}
                 />
                 <View style={styles.captionAndQr}>
                   <View style={styles.captionCol}>
-                    <StageAText role="childMeta" tone="pine">
+                    <StageAText role="childMeta" tone="pine" style={styles.folioTextShrink}>
                       {`${slot.senderLine} · ${slot.dateLabel}`}
                     </StageAText>
-                    <StageAText role={compact ? 'childTitle' : 'elderCaption'} tone="primary" serif>
+                    <StageAText
+                      role={compact ? 'childTitle' : 'elderCaption'}
+                      tone="primary"
+                      serif
+                      style={styles.folioTextShrink}>
                       {slot.caption}
                     </StageAText>
                     {slot.voiceUrl ? (
-                      <StageAText role="childMeta" tone="muted">
+                      <StageAText role="childMeta" tone="muted" style={styles.folioTextShrink}>
                         {`목소리 듣기${slot.voiceDurationLabel ? ` (${slot.voiceDurationLabel})` : ''} · 카메라로 QR 비추기`}
                       </StageAText>
                     ) : null}
@@ -301,35 +334,50 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       ) : null}
 
       {page.kind === 'sunday_story' ? (
-        <View style={styles.sundayBody}>
-          <StageAText role="childMeta" tone="pine">
-            {`이달의 일요일 인생 이야기 · ${page.week}주차`}
-          </StageAText>
-          {page.seasonLabel || page.holidayTag ? (
-            <StageAText role="childMeta" tone="pine" testID="magazine-sunday-season-tag">
-              {[page.seasonLabel, page.holidayTag].filter(Boolean).join(' · ')}
+        <View style={styles.sundayBody} testID="magazine-p15-sunday-story">
+          <View style={styles.sundayHeaderBand}>
+            <StageAText role="childMeta" tone="pine" style={styles.folioTextShrink}>
+              {`52주 일요일 인생 이야기 · ${page.week}주차`}
             </StageAText>
-          ) : null}
-          <StageAText role="childMeta" tone="walnut">
+            {page.seasonLabel || page.holidayTag ? (
+              <StageAText
+                role="childMeta"
+                tone="pine"
+                testID="magazine-sunday-season-tag"
+                style={styles.folioTextShrink}>
+                {[page.seasonLabel, page.holidayTag].filter(Boolean).join(' · ')}
+              </StageAText>
+            ) : null}
+          </View>
+          <StageAText role="childMeta" tone="walnut" style={styles.folioTextShrink}>
             {`${page.chapterTitle} · ${page.recordedDate} · ${page.durationLabel}`}
           </StageAText>
-          <StageAText role={compact ? 'childHeading' : 'elderCaption'} tone="primary" serif>
+          <StageAText
+            role={compact ? 'childHeading' : 'elderCaption'}
+            tone="primary"
+            serif
+            accessibilityRole="header"
+            style={styles.folioTextShrink}>
             {page.question}
           </StageAText>
           <View style={styles.transcriptQuote}>
             <View style={styles.transcriptAccentBar} accessible={false} />
             <View style={styles.transcriptQuoteBody}>
-              <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
+              <StageAText
+                role={compact ? 'childBody' : 'elderBody'}
+                tone="primary"
+                serif
+                style={styles.folioTextShrink}>
                 {page.editedTranscript}
               </StageAText>
             </View>
           </View>
           <View style={styles.sundayQrRow}>
-            <View style={styles.flexOne}>
-              <StageAText role="childTitle" tone="pine">
+            <View style={styles.sundayQrTextCol}>
+              <StageAText role="childTitle" tone="pine" style={styles.folioTextShrink}>
                 부모님 육성 그대로 다시 듣기
               </StageAText>
-              <StageAText role="childMeta" tone="muted">
+              <StageAText role="childMeta" tone="muted" style={styles.folioTextShrink}>
                 휴대폰 카메라로 QR을 비추면 원본 목소리가 바로 재생됩니다
               </StageAText>
             </View>
@@ -347,7 +395,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       ) : null}
 
       {page.kind === 'sunday_story_rest' ? (
-        <View style={styles.sundayBody}>
+        <View style={styles.sundayBody} testID="magazine-p15-sunday-story">
           <StageAText role="childMeta" tone="pine">
             이달의 일요일 인생 이야기 · 한지 여백
           </StageAText>
@@ -377,36 +425,65 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       ) : null}
 
       {page.kind === 'back_cover' ? (
-        <View style={styles.backCoverBody}>
-          <StageAText role="childMeta" tone="pine">
+        <View style={styles.backCoverBody} testID="magazine-p16-colophon">
+          <StageAText role="childMeta" tone="pine" style={styles.folioTextShrink}>
             {`${page.familyName} · ${page.issueLabel}`}
           </StageAText>
-          <StageAText role={compact ? 'childHeading' : 'elderCaption'} tone="walnut" serif>
+          <StageAText
+            role={compact ? 'childHeading' : 'elderCaption'}
+            tone="walnut"
+            serif
+            accessibilityRole="header"
+            style={styles.folioTextShrink}>
             가화만사성 3대 영구 가족 약속
           </StageAText>
           <View style={styles.guaranteeBox}>
-            <StageAText role="childTitle" tone="pine">
+            <StageAText role="childTitle" tone="pine" style={styles.folioTextShrink}>
               {page.lifetimeGuaranteeLine}
             </StageAText>
           </View>
           <View style={styles.promiseList}>
             {page.promises.map((p, i) => (
-              <View key={p.id} style={styles.promiseItem}>
-                <StageAText role="childTitle" tone="primary">
+              <View key={p.id} style={styles.promiseCard}>
+                <StageAText role="childTitle" tone="primary" style={styles.folioTextShrink}>
                   {`${i + 1}. ${p.title}`}
                 </StageAText>
-                <StageAText role="childMeta" tone="muted">
+                <StageAText role="childMeta" tone="muted" style={styles.folioTextShrink}>
                   {p.body}
                 </StageAText>
               </View>
             ))}
           </View>
           <StageADivider />
-          <StageAText role="childMeta" tone="muted">
-            {page.colophon}
-          </StageAText>
+          <View style={styles.colophonCard} testID="magazine-p16-colophon-box">
+            <StageAText role="childMeta" tone="pine" style={styles.folioTextShrink}>
+              가족 판권 · 발행 정보
+            </StageAText>
+            <StageAText role="childTitle" tone="primary" serif style={styles.folioTextShrink}>
+              {`${page.familyName} · ${page.issueLabel}`}
+            </StageAText>
+            <StageAText role="childMeta" tone="muted" style={styles.folioTextShrink}>
+              {page.colophon}
+            </StageAText>
+          </View>
         </View>
       ) : null}
+
+      <View style={styles.folioBottom} testID={`magazine-folio-bottom-${page.pageNumber}`}>
+        {mcPalette ? (
+          <GhdsText
+            role="childCaption"
+            align="center"
+            colorOverride={mcPalette.bodyInk}
+            style={styles.folioTextShrink}>
+            {`— ${page.pageNumber} —`}
+          </GhdsText>
+        ) : (
+          <StageAText role="childMeta" tone="walnut" align="center" style={styles.folioTextShrink}>
+            {`— ${page.pageNumber} —`}
+          </StageAText>
+        )}
+      </View>
     </View>
   );
 }
@@ -485,6 +562,7 @@ export function MagazineSpreadModal({
   const doc = useMemo(() => document ?? createDefaultMonthlyMagazine(), [document]);
   const spreads = useMemo(() => groupMagazineSpreads(doc), [doc]);
   const insets = useSafeInsetsOptional();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [spreadIdx, setSpreadIdx] = useState(
     Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)),
   );
@@ -496,6 +574,12 @@ export function MagazineSpreadModal({
       setSpreadIdx(Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)));
     }
   }, [visible, initialSpreadIndex, spreads.length]);
+
+  useEffect(() => {
+    if (visible) {
+      scrollRef.current?.scrollTo({y: 0, animated: false});
+    }
+  }, [visible, spreadIdx]);
 
   if (!visible) {
     return null;
@@ -538,6 +622,7 @@ export function MagazineSpreadModal({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             style={styles.modalScroll}
             contentContainerStyle={styles.modalScrollContent}
             showsVerticalScrollIndicator={false}>
@@ -573,7 +658,12 @@ export function MagazineSpreadModal({
               }}
               style={styles.pagerBtn}
             />
-            <StageAText role="childMeta" tone="walnut" testID="magazine-spread-indicator">
+            <StageAText
+              role="childMeta"
+              tone="walnut"
+              align="center"
+              testID="magazine-spread-indicator"
+              style={styles.folioTextShrink}>
               {`${spreadIdx + 1} / ${spreads.length} (${current.label})`}
             </StageAText>
             <StageAButton
@@ -697,7 +787,10 @@ const styles = StyleSheet.create({
   folioTextShrink: {
     flexShrink: 1,
   },
-  coverBody: {gap: GHDS_SPACING.s3},
+  folioBottom: {
+    paddingTop: GHDS_SPACING.s2,
+    alignItems: 'center',
+  },
   milestoneDivider: {
     height: 2,
     width: '100%',
@@ -711,8 +804,14 @@ const styles = StyleSheet.create({
     width: 6,
     borderRadius: 3,
   },
+  standardSpineBar: {
+    width: 5,
+    borderRadius: 3,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
   coverBodyFlex: {
     flex: 1,
+    minWidth: 0,
     gap: GHDS_SPACING.s3,
   },
   milestoneTopRow: {
@@ -760,9 +859,10 @@ const styles = StyleSheet.create({
   tocList: {gap: GHDS_SPACING.s2},
   tocRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: GHDS_SPACING.s2,
     paddingVertical: GHDS_SPACING.s1,
   },
   participantGrid: {
@@ -772,7 +872,9 @@ const styles = StyleSheet.create({
   },
   participantChip: {
     width: '47%',
+    minWidth: 120,
     flexGrow: 1,
+    flexShrink: 1,
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     borderRadius: GHDS_RADIUS.chip,
     padding: 10,
@@ -783,11 +885,11 @@ const styles = StyleSheet.create({
   captionAndQr: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s35,
   },
-  captionCol: {flex: 1, minWidth: 160, gap: 6},
+  captionCol: {flex: 1, minWidth: 140, flexShrink: 1, gap: 6},
   qrCol: {alignItems: 'center', justifyContent: 'center'},
   quietSlot: {
     paddingVertical: GHDS_SPACING.s8,
@@ -796,6 +898,13 @@ const styles = StyleSheet.create({
     borderRadius: GHDS_RADIUS.sheet,
   },
   sundayBody: {gap: GHDS_SPACING.s3},
+  sundayHeaderBand: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: GHDS_SPACING.s2,
+  },
   transcriptQuote: {
     flexDirection: 'row',
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
@@ -808,6 +917,7 @@ const styles = StyleSheet.create({
   },
   transcriptQuoteBody: {
     flex: 1,
+    minWidth: 0,
     padding: GHDS_SPACING.s35,
   },
   sundayQrRow: {
@@ -821,6 +931,12 @@ const styles = StyleSheet.create({
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
     padding: GHDS_SPACING.s35,
   },
+  sundayQrTextCol: {
+    flex: 1,
+    minWidth: 140,
+    flexShrink: 1,
+    gap: GHDS_SPACING.s1,
+  },
   backCoverBody: {gap: GHDS_SPACING.s3},
   guaranteeBox: {
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
@@ -829,6 +945,17 @@ const styles = StyleSheet.create({
     padding: GHDS_SPACING.s3,
   },
   promiseList: {gap: 10},
-  promiseItem: {gap: 3},
+  promiseCard: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.chip,
+    padding: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s1,
+  },
+  colophonCard: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.sheet,
+    padding: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.s1,
+  },
   flexOne: {flex: 1},
 });

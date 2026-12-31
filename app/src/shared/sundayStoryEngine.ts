@@ -1,4 +1,8 @@
-import {STAGE_A_SUNDAY_ARCHIVE, type SundayInterviewArchiveItem} from '../data/stageADemoData';
+import {
+  STAGE_A_SUNDAY_ARCHIVE,
+  type LivingFrameEntry,
+  type SundayInterviewArchiveItem,
+} from '../data/stageADemoData';
 import {
   LIFE_STORY_CHAPTERS,
   SUNDAY_LIFE_QUESTIONS_52,
@@ -9,6 +13,7 @@ import {
   buildVoiceQrUrl,
   createDefaultMonthlyMagazine,
   MAGAZINE_PAGE_COUNT,
+  type MagazinePhotoInput,
   type MonthlyMagazineDocument,
 } from './magazineLayoutCore';
 
@@ -501,6 +506,7 @@ export function buildSundayChapterBookPreview(
     readonly selectedWeek?: number;
     readonly familyName?: string;
     readonly issueLabel?: string;
+    readonly photos?: readonly LivingFrameEntry[];
   },
 ): SundayChapterBookPreview {
   const validItems = extractValidArchiveItems(archiveItems);
@@ -538,9 +544,25 @@ export function buildSundayChapterBookPreview(
     MAX_LARGE_PRINT_SUMMARY_CHARS,
   );
 
+  const mappedPhotos: readonly MagazinePhotoInput[] | undefined =
+    options?.photos && options.photos.length >= 11
+      ? options.photos.map((entry, idx) => ({
+          id: entry.id || `family-photo-${idx + 1}`,
+          senderName: entry.senderName,
+          senderRoleLabel: entry.senderRoleLabel,
+          dateLabel: entry.dateLabel,
+          caption: entry.caption.replace(/\n/g, ' '),
+          photo: entry.photo,
+          photoAlt: entry.photoAlt,
+          voiceToken: entry.voiceDurationSec > 0 ? `letter-${entry.id || idx + 1}` : undefined,
+          voiceDurationSec: entry.voiceDurationSec > 0 ? entry.voiceDurationSec : undefined,
+        }))
+      : undefined;
+
   const magazineDocument = createDefaultMonthlyMagazine({
     familyName: options?.familyName,
     issueLabel: options?.issueLabel,
+    photos: mappedPhotos,
     sundayHighlight: {
       week: meta.week,
       chapterTitle: safeChapterTitle,

@@ -21,7 +21,7 @@ import {useConnectFlow} from './useConnectFlow';
 import {LegalText} from '../../ui/LegalText';
 import {Banner} from '../../ui/Banner';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
-import {isBigText} from '../../ui/bigText';
+import {isBigText, roundScale} from '../../ui/bigText';
 import {legalLinks, useLegalOpen} from '../../shared/legalLinks';
 import {consumeInvite, subscribeInvite} from '../../lib/linkSources';
 import {formatInviteGreeting, titleKeyFromLabel, type InviteGreetingKey, type InviteTitleKey} from '../../shared/inviteGreeting';
@@ -205,6 +205,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
   // 사후 검증(재확인 4 H5): 그린 뒤 첫 화면 묶음이 예정 높이보다 크면(넘침) ① 잰 넘침만큼 키 높이를 줄이고(64 이상이면 그 단계 유지)
   //   ② 64로도 안 되면 한 단계 올리고 ③ 그래도 넘치면 4단계. 올리기만 하고 최대 2회라 진동이 없다. 이벤트가 안 와도 지금 단계 그대로(안전망이 받친다).
   const {height: winH, width: winW, fontScale} = useWindowDimensions();
+  const isLargeFont = roundScale(fontScale) >= 1.5;
   const insets = useSafeAreaInsets();
   const input = {
     windowH: winH,
@@ -594,6 +595,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
                 label="받은 문자·카톡 번호 붙여넣기"
                 accessibilityLabel="받은 문자나 카톡 번호 붙여넣기"
                 onPress={() => setPasteOpen(o => !o)}
+                style={isLargeFont ? styles.pasteToggleLargeFont : undefined}
               />
               {pasteOpen ? (
                 <HybridToneSurface tone="pressed" padding={GHDS_SPACING.s4} gap={GHDS_SPACING.touchGapMin}>
@@ -883,7 +885,7 @@ const styles = StyleSheet.create({
   first: {gap: GHDS_SPACING.s4},
   firstDense: {gap: GHDS_SPACING.touchGapMin},
   fillFirst: {flexGrow: 1}, // 0·1단계: 창을 채우되 내용보다 작아지지 않는다(넘치면 본문 스크롤)
-  links: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: GHDS_SPACING.s6},
+  links: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: GHDS_SPACING.s6, rowGap: GHDS_SPACING.s2},
   title: {color: GHDS_COLORS.hanji.textPrimary},
   sub: {color: GHDS_COLORS.hanji.textSecondary},
   invalid: {color: GHDS_COLORS.hanji.textError},
@@ -902,8 +904,8 @@ const styles = StyleSheet.create({
     padding: GHDS_SPACING.s5,
     gap: 10,
   },
-  center: {textAlign: 'center', color: GHDS_COLORS.hanji.textPrimary},
-  code: {textAlign: 'center', color: GHDS_COLORS.hanji.textPrimary},
+  center: {textAlign: 'center', color: GHDS_COLORS.hanji.textPrimary, flexShrink: 1},
+  code: {textAlign: 'center', color: GHDS_COLORS.hanji.textPrimary, flexShrink: 1},
   cardOneLine: {paddingHorizontal: GHDS_SPACING.s3}, // 한 줄 번호 칸 폭(320 폭에서 '123 456' 이 한 줄에 들게)
   greetingHeadRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6},
   greetingHeadCol: {flexDirection: 'column', alignItems: 'flex-start', rowGap: 6},
@@ -916,4 +918,5 @@ const styles = StyleSheet.create({
   recoveryActions: {gap: GHDS_SPACING.touchGapMin},
   recoverySecondaryCap: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   pasteSection: {gap: GHDS_SPACING.touchGapMin, marginTop: GHDS_SPACING.s2},
+  pasteToggleLargeFont: {minHeight: GHDS_SPACING.touchElderPrimary, paddingVertical: GHDS_SPACING.s3},
 });

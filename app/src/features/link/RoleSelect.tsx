@@ -58,6 +58,7 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
   const insets = useSafeAreaInsets();
   const showPhoto = fontScale < 1.3;
   const showSub = fontScale < 1.5;
+  const isLargeFont = fontScale >= 1.5;
   const askFirst = isBigText(fontScale);
   const fold = useFoldGap(2, ASK_GAP, 1);
   const replay = useRef(firstScreenPlayed).current;
@@ -224,14 +225,14 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
       <HybridHairline />
 
       <View style={styles.bottomArea}>
-        <View style={styles.exploreRow}>
+        <View style={[styles.exploreRow, isLargeFont ? styles.exploreRowLargeFont : null]}>
           <HybridCapsule
             testID="onboarding-explore-btn"
             variant="ghost"
             label="먼저 펼쳐보기"
             trailingIcon="next"
             onPress={() => (onExplore ? onExplore() : onChoose('parent'))}
-            style={styles.exploreBtn}
+            style={isLargeFont ? styles.exploreBtnLargeFont : styles.exploreBtn}
           />
           {onExploreChild ? (
             <HybridCapsule
@@ -240,7 +241,7 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
               label="자녀 화면 둘러보기"
               trailingIcon="next"
               onPress={onExploreChild}
-              style={styles.exploreBtn}
+              style={isLargeFont ? styles.exploreBtnLargeFont : styles.exploreBtn}
             />
           ) : null}
         </View>
@@ -336,15 +337,18 @@ const styles = StyleSheet.create({
   flexOne: {flex: 1},
   brandRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: GHDS_SPACING.s2,
   },
   brandLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flexShrink: 1,
   },
-  brandTextCol: {gap: 2},
+  brandTextCol: {gap: 2, flexShrink: 1},
   intro: {marginTop: 16},
   leadGap: {marginTop: 8},
   spotWrap: {
@@ -370,8 +374,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  exploreRowLargeFont: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   exploreBtn: {
     flexGrow: 1,
     minWidth: 140,
+  },
+  exploreBtnLargeFont: {
+    width: '100%',
+    minHeight: GHDS_SPACING.touchElderSecondary,
   },
 });

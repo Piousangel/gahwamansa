@@ -443,6 +443,8 @@ export function groupMagazineSpreads(doc: MonthlyMagazineDocument): readonly Mag
 export function createDefaultMonthlyMagazine(overrides?: {
   readonly familyName?: string;
   readonly issueLabel?: string;
+  readonly photos?: readonly MagazinePhotoInput[];
+  readonly participants?: readonly MagazineParticipantInput[];
   readonly sundayTranscript?: string;
   readonly sundayHighlight?: Partial<MagazineSundayHighlightInput>;
 }): MonthlyMagazineDocument {
@@ -594,10 +596,12 @@ export function createDefaultMonthlyMagazine(overrides?: {
 
   const sunday = STAGE_A_SUNDAY_ARCHIVE[0];
   const highlightOverride = overrides?.sundayHighlight;
+  const resolvedPhotos =
+    overrides?.photos && overrides.photos.length > 0 ? overrides.photos : extendedCaptions;
   return buildMonthlyMagazine({
     familyName: overrides?.familyName ?? '박영자 어머니 가족',
     issueLabel: overrides?.issueLabel ?? '2026년 12월호',
-    photos: extendedCaptions,
+    photos: resolvedPhotos,
     sundayHighlight: {
       week: highlightOverride?.week ?? sunday.week,
       chapterTitle: highlightOverride?.chapterTitle ?? sunday.chapterTitle,
@@ -610,14 +614,15 @@ export function createDefaultMonthlyMagazine(overrides?: {
         highlightOverride?.editedTranscript ?? overrides?.sundayTranscript ?? sunday.editedTranscript,
       voiceToken: highlightOverride?.voiceToken ?? 'sunday-w01-2612',
     },
-    participants: [
-      {id: 'p-1', name: '박영자', roleLabel: '어머니', contributionNote: '일요일 구술 1편'},
-      {id: 'p-2', name: '김철수', roleLabel: '아버지', contributionNote: '함께 감상'},
-      {id: 'p-3', name: '수진', roleLabel: '큰딸', contributionNote: '사진 3장 · 목소리'},
-      {id: 'p-4', name: '민수', roleLabel: '아들', contributionNote: '사진 2장 · 목소리'},
-      {id: 'p-5', name: '현우', roleLabel: '사위', contributionNote: '사진 3장 · 목소리'},
-      {id: 'p-6', name: '지은', roleLabel: '며느리', contributionNote: '사진 2장 · 목소리'},
-      {id: 'p-7', name: '서준', roleLabel: '손자', contributionNote: '사진 2장 · 목소리'},
-    ],
+    participants:
+      overrides?.participants ?? [
+        {id: 'p-1', name: '박영자', roleLabel: '어머니', contributionNote: '일요일 구술 1편'},
+        {id: 'p-2', name: '김철수', roleLabel: '아버지', contributionNote: '함께 감상'},
+        {id: 'p-3', name: '수진', roleLabel: '큰딸', contributionNote: '사진 3장 · 목소리'},
+        {id: 'p-4', name: '민수', roleLabel: '아들', contributionNote: '사진 2장 · 목소리'},
+        {id: 'p-5', name: '현우', roleLabel: '사위', contributionNote: '사진 3장 · 목소리'},
+        {id: 'p-6', name: '지은', roleLabel: '며느리', contributionNote: '사진 2장 · 목소리'},
+        {id: 'p-7', name: '서준', roleLabel: '손자', contributionNote: '사진 2장 · 목소리'},
+      ],
   });
 }

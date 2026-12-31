@@ -24,6 +24,7 @@ import {
   stopStageAVoice,
 } from '../../shared/stageAMedia';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {roundScale} from '../../ui/bigText';
 import {GhdsText} from '../../ui/ghds/GhdsText';
 import {
   HybridCapsule,
@@ -41,6 +42,11 @@ import {WarmHeartEchoBanner} from '../../ui/tactile/WarmHeartEchoBanner';
 
 const HERO_RESERVED_VERTICAL_DP_BASE = 410;
 const HERO_RESERVED_VERTICAL_DP_HEART = 482;
+const COMPACT_LARGE_FONT_MAX_W = 520;
+const HERO_LARGE_FONT_BASE = 280;
+const HERO_LARGE_FONT_HEART = 248;
+const HERO_XL_FONT_BASE = 240;
+const HERO_XL_FONT_HEART = 216;
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -92,7 +98,11 @@ export function ParentLivingFrameScreen({
   onSwitchToChild,
   onResetRole,
 }: ParentLivingFrameProps) {
-  const {height: winH} = useWindowDimensions();
+  const {width: winW, height: winH, fontScale: rawFontScale} = useWindowDimensions();
+  const fontScale = roundScale(rawFontScale);
+  const isCompactPhone = winW > 0 && winW < COMPACT_LARGE_FONT_MAX_W;
+  const isLargeFont = fontScale >= 1.5 && isCompactPhone;
+  const isExtraLargeFont = fontScale >= 1.8 && isCompactPhone;
   const insets = useSafeInsetsOptional();
   const resolvedReduceMotion = useResolvedReduceMotion();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
@@ -217,9 +227,18 @@ export function ParentLivingFrameScreen({
     ? HERO_RESERVED_VERTICAL_DP_HEART
     : HERO_RESERVED_VERTICAL_DP_BASE;
   const availableHeroH = viewportH - safeTopPad - firstFoldBottomPad - reservedVerticalDp;
-  const heroHeight = heartSent
-    ? Math.max(300, Math.min(344, Math.round(availableHeroH)))
-    : Math.max(360, Math.min(404, Math.round(availableHeroH)));
+  const largeFontHeroHeight = isExtraLargeFont
+    ? heartSent
+      ? HERO_XL_FONT_HEART
+      : HERO_XL_FONT_BASE
+    : heartSent
+      ? HERO_LARGE_FONT_HEART
+      : HERO_LARGE_FONT_BASE;
+  const heroHeight = isLargeFont
+    ? largeFontHeroHeight
+    : heartSent
+      ? Math.max(300, Math.min(344, Math.round(availableHeroH)))
+      : Math.max(360, Math.min(404, Math.round(availableHeroH)));
 
   return (
     <ScrollView
@@ -230,10 +249,11 @@ export function ParentLivingFrameScreen({
       <View
         style={[
           styles.firstFold,
+          isLargeFont ? styles.firstFoldLargeFont : null,
           {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
         ]}>
         {/* 상단 무테두리 폴리오 */}
-        <View style={styles.folioBar}>
+        <View style={[styles.folioBar, isLargeFont ? styles.folioBarLargeFont : null]}>
           <HybridText variant="b2Folio" accessibilityRole="header">
             가화만사성
           </HybridText>
@@ -357,37 +377,39 @@ export function ParentLivingFrameScreen({
               </HybridToneSurface>
             )}
 
-            <View style={styles.gestureBar}>
+            <View
+              testID="living-frame-gesture-bar"
+              style={[styles.gestureBar, isLargeFont ? styles.gestureBarLargeFont : null]}>
               <HybridCapsule
                 testID="living-frame-heart-btn"
                 variant={heartSent ? 'elderGhostWax' : 'elderGhost'}
                 icon="heart"
                 iconSize={22}
-                stacked
+                stacked={!isLargeFont}
                 selected={heartSent}
                 label={heartSent ? '마음 전함' : '마음 전하기'}
                 onPress={handleToggleHeart}
-                style={styles.gestureFlex}
+                style={isLargeFont ? styles.gestureLargeFontBtn : styles.gestureFlex}
               />
               <HybridCapsule
                 testID="living-frame-reply-btn"
                 variant="elderGhost"
                 icon="mic"
                 iconSize={22}
-                stacked
+                stacked={!isLargeFont}
                 label="목소리 답장"
                 onPress={() => onOpenVoiceReply?.(entry)}
-                style={styles.gestureFlex}
+                style={isLargeFont ? styles.gestureLargeFontBtn : styles.gestureFlex}
               />
               <HybridCapsule
                 testID="living-frame-next"
                 variant="elderGhost"
                 icon="next"
                 iconSize={22}
-                stacked
+                stacked={!isLargeFont}
                 label="다음 장"
                 onPress={handleNext}
-                style={styles.gestureFlex}
+                style={isLargeFont ? styles.gestureLargeFontBtn : styles.gestureFlex}
               />
             </View>
           </View>
@@ -466,7 +488,7 @@ export function ParentLivingFrameScreen({
               <HybridText variant="b2Body">
                 자녀 화면이나 처음 화면으로 편하게 이동할 수 있어요
               </HybridText>
-              <View style={styles.roleSwitchRow}>
+              <View style={[styles.roleSwitchRow, isLargeFont ? styles.roleSwitchRowLargeFont : null]}>
                 {onSwitchToChild ? (
                   <HybridCapsule
                     testID="living-frame-switch-child-btn"
@@ -474,7 +496,7 @@ export function ParentLivingFrameScreen({
                     icon="family"
                     label="자녀 화면으로 바꾸기"
                     onPress={onSwitchToChild}
-                    style={styles.roleSwitchBtn}
+                    style={isLargeFont ? styles.roleSwitchBtnLargeFont : styles.roleSwitchBtn}
                   />
                 ) : null}
                 {onResetRole ? (
@@ -484,7 +506,7 @@ export function ParentLivingFrameScreen({
                     icon="back"
                     label="처음 화면으로"
                     onPress={onResetRole}
-                    style={styles.roleSwitchBtn}
+                    style={isLargeFont ? styles.roleSwitchBtnLargeFont : styles.roleSwitchBtn}
                   />
                 ) : null}
               </View>
@@ -510,6 +532,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
+  firstFoldLargeFont: {
+    justifyContent: 'flex-start',
+    gap: GHDS_SPACING.s3,
+  },
   folioBar: {
     minHeight: GHDS_SPACING.touchMin,
     paddingHorizontal: GHDS_SPACING.screenPadX,
@@ -519,11 +545,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s2,
   },
+  folioBarLargeFont: {
+    marginBottom: GHDS_SPACING.s1,
+  },
   folioRight: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 12,
+    flexShrink: 1,
   },
   photoMat: {
     paddingHorizontal: GHDS_SPACING.s35,
@@ -547,7 +577,18 @@ const styles = StyleSheet.create({
     gap: 12,
     width: '100%',
   },
+  gestureBarLargeFont: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: GHDS_SPACING.touchGapMin,
+  },
   gestureFlex: {flex: 1, minWidth: 100},
+  gestureLargeFontBtn: {
+    width: '100%',
+    minHeight: GHDS_SPACING.touchElderPrimary,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    paddingHorizontal: GHDS_SPACING.s4,
+  },
   belowFold: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
     paddingTop: GHDS_SPACING.s3,
@@ -564,8 +605,16 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: GHDS_SPACING.touchGapMin,
   },
+  roleSwitchRowLargeFont: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   roleSwitchBtn: {
     flexGrow: 1,
     minWidth: 140,
+  },
+  roleSwitchBtnLargeFont: {
+    width: '100%',
+    minHeight: GHDS_SPACING.touchElderPrimary,
   },
 });

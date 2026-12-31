@@ -21,6 +21,11 @@ import {keepAllChildren, koreanTextProps} from '../koreanText';
 const HYBRID_FONT_SCALE_MAX = 1.5;
 const HYBRID_FONT_SCALE_MAX_BODY = 2.0;
 
+const VARIANT_FONT_SCALE_MAX: Partial<Record<HybridTextVariant, number>> = {
+  a3Clock: 1.15,
+  a3Meridiem: 1.35,
+};
+
 const BODY_SCALING_VARIANTS = new Set<HybridTextVariant>([
   'b2Caption',
   'b2Body',
@@ -125,6 +130,9 @@ export function HybridText({
   const resolvedA11yLabel =
     accessibilityLabel ??
     (Platform.OS === 'android' && typeof children === 'string' ? children : undefined);
+  const resolvedMaxScale =
+    VARIANT_FONT_SCALE_MAX[variant] ??
+    (BODY_SCALING_VARIANTS.has(variant) ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX);
   return (
     <Text
       {...koreanTextProps}
@@ -132,7 +140,7 @@ export function HybridText({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={resolvedA11yLabel}
       accessibilityLiveRegion={accessibilityLiveRegion}
-      maxFontSizeMultiplier={BODY_SCALING_VARIANTS.has(variant) ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX}
+      maxFontSizeMultiplier={resolvedMaxScale}
       style={[
         TEXT_VARIANTS[variant],
         colorOverride ? {color: colorOverride} : null,

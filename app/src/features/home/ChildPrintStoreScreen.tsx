@@ -121,11 +121,11 @@ export function ChildPrintStoreScreen({
   );
   const sundayBookPreview = useMemo(
     () =>
-      buildSundayChapterBookPreview(
-        sundayArchive,
-        selectedChapterWeek !== undefined ? {selectedWeek: selectedChapterWeek} : undefined,
-      ),
-    [sundayArchive, selectedChapterWeek],
+      buildSundayChapterBookPreview(sundayArchive, {
+        ...(selectedChapterWeek !== undefined ? {selectedWeek: selectedChapterWeek} : {}),
+        ...(snapshot.letters.length >= 11 ? {photos: snapshot.letters} : {}),
+      }),
+    [sundayArchive, selectedChapterWeek, snapshot.letters],
   );
   const magazineDoc = sundayBookPreview.magazineDocument;
 

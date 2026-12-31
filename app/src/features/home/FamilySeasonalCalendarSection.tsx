@@ -120,7 +120,9 @@ export function FamilySeasonalCalendarSection({
     const targetSeason = calendar.seasons.find(s => s.id === seasonId);
     if (targetSeason) {
       const preferred =
-        targetSeason.months.find(m => m.totalMoments > 0) ?? targetSeason.months[0];
+        targetSeason.months.find(m => m.photoCount > 0 && m.sundayStoryCount > 0) ??
+        targetSeason.months.find(m => m.totalMoments > 0) ??
+        targetSeason.months[0];
       setSelectedMonth(preferred.month);
     }
   };
@@ -198,11 +200,42 @@ export function FamilySeasonalCalendarSection({
         })}
       </View>
 
-      {/* ③ 선택한 계절의 3개월 선택 + 계절 전체 묶기 */}
-      <View style={styles.seasonSubHeader}>
+      {/* ③ 선택한 계절 한지 톤 리프트 요약 카드 (사진·목소리·일요 구술 즉각 표시) + 3개월 선택 */}
+      <View
+        testID="seasonal-calendar-active-season-card"
+        style={styles.seasonLiftCard}>
         <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
           {`${activeSeason.label} (${activeSeason.periodLabel}) · ${activeSeason.subtitle}`}
         </HybridText>
+        <View style={styles.seasonCountsRow} testID="seasonal-calendar-season-counts">
+          <View style={styles.seasonCountBadge}>
+            <View style={styles.pineDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
+              testID="seasonal-calendar-season-photo-count">
+              {`사진 ${activeSeason.photoCount}장`}
+            </HybridText>
+          </View>
+          <View style={styles.seasonCountBadge}>
+            <View style={styles.waxDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
+              testID="seasonal-calendar-season-voice-count">
+              {`목소리 ${activeSeason.voiceCount}편`}
+            </HybridText>
+          </View>
+          <View style={styles.seasonCountBadge}>
+            <View style={styles.pineDot} />
+            <HybridText
+              variant="cardMeta"
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
+              testID="seasonal-calendar-season-sunday-count">
+              {`일요 구술 ${activeSeason.sundayStoryCount}편`}
+            </HybridText>
+          </View>
+        </View>
         <HybridText variant="cardMeta" testID="seasonal-calendar-season-summary">
           {activeSeason.warmSummary}
         </HybridText>
@@ -387,9 +420,26 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minWidth: 74,
   },
-  seasonSubHeader: {
-    gap: 4,
+  seasonLiftCard: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.s2,
     flexShrink: 1,
+  },
+  seasonCountsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.touchGapMin,
+  },
+  seasonCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingVertical: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s3,
   },
   monthTabsRow: {
     flexDirection: 'row',
