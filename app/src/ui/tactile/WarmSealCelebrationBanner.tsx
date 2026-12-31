@@ -1,10 +1,17 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, StyleSheet, Text, View, type ViewStyle} from 'react-native';
 import {
+  GHDS_ELEVATION,
+  GHDS_RADIUS,
+  GHDS_SENIOR_SAFETY_LIMITS,
+  GHDS_SPACING,
+  GHDS_TYPOGRAPHY,
+  resolveGhdsEasing,
+} from '../../design-system';
+import {
   computeFamilySealCelebration,
   type FamilySealCelebrationKind,
 } from '../../shared/tactileStaging';
-import {hybridRadii} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
 import {useResolvedReduceMotion} from '../motion';
 
@@ -19,9 +26,9 @@ export interface WarmSealCelebrationBannerProps {
 }
 
 /**
- * 초대·첫 연결·구술 저장 완료 따뜻한 매화 낙관 인장 여운 배너 (순수 비-상업 공용 UI).
- * - 매화 적갈(#762A18) 낙관 착지 + 솔잎(#56614E)·닥나무 한지(#78634B)·호박빛(#8C4718) 절제 종이꽃(최대 6조각).
- * - 모든 비텍스트 그래픽 요소가 배경(#FAF6F0) 대비 WCAG SC 1.4.11 >= 3.0:1 명암비를 충족한다.
+ * 초대·첫 연결·구술 저장 완료 따뜻한 매화 낙관 인장 여운 배너 (GHDS v1.0 SSOT 적용, 순수 비-상업 공용 UI).
+ * - 매화 적갈 낙관 착지 + 솔잎·닥나무 한지·호박빛 절제 종이꽃(최대 6조각).
+ * - 모든 비텍스트 그래픽 요소가 크림 배경 대비 SC 1.4.11 >= 3.0:1 명암비를 충족한다.
  * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류하며, 언마운트 시 애니메이션·타이머를 즉시 정리한다.
  */
 export function WarmSealCelebrationBanner({
@@ -46,7 +53,7 @@ export function WarmSealCelebrationBanner({
   const sealScale = useRef(new Animated.Value(1)).current;
   const sealOpacity = useRef(new Animated.Value(1)).current;
   const petalProgressRef = useRef<Animated.Value[]>(
-    Array.from({length: 6}, () => new Animated.Value(0)),
+    Array.from({length: GHDS_SENIOR_SAFETY_LIMITS.maxPetalCount}, () => new Animated.Value(0)),
   );
   const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,11 +99,15 @@ export function WarmSealCelebrationBanner({
       v.setValue(0);
     }
 
+    const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
+    const reduceFade = resolveGhdsEasing(Easing, 'reduceFade');
+    const sealLanding = resolveGhdsEasing(Easing, 'sealLanding');
+
     const sealAnim = spec.reduceMotion
       ? Animated.timing(sealOpacity, {
           toValue: spec.sealMotion.toOpacity,
           duration: spec.arc.impactMs,
-          easing: Easing.out(Easing.quad),
+          easing: reduceFade,
           useNativeDriver: true,
         })
       : Animated.sequence([
@@ -105,13 +116,13 @@ export function WarmSealCelebrationBanner({
             Animated.timing(sealScale, {
               toValue: spec.sealMotion.toScale,
               duration: spec.arc.impactMs,
-              easing: Easing.out(Easing.cubic),
+              easing: sealLanding,
               useNativeDriver: true,
             }),
             Animated.timing(sealOpacity, {
               toValue: spec.sealMotion.toOpacity,
               duration: spec.arc.impactMs,
-              easing: Easing.out(Easing.quad),
+              easing: gentleOut,
               useNativeDriver: true,
             }),
           ]),
@@ -125,7 +136,7 @@ export function WarmSealCelebrationBanner({
         Animated.timing(progress, {
           toValue: 1,
           duration: petal.durationMs,
-          easing: Easing.out(Easing.cubic),
+          easing: sealLanding,
           useNativeDriver: true,
         }),
       ]);
@@ -215,7 +226,7 @@ export function WarmSealCelebrationBanner({
           testID={`${testID}-seal`}
           style={[styles.sealStamp, sealBgStyle, sealAnimatedStyle]}>
           <Text
-            maxFontSizeMultiplier={1.2}
+            maxFontSizeMultiplier={GHDS_TYPOGRAPHY.invariants.sealGlyphMaxFontScale}
             style={[styles.sealGlyph, sealGlyphColorStyle]}>
             {spec.sealGlyph}
           </Text>
@@ -225,13 +236,21 @@ export function WarmSealCelebrationBanner({
       <View style={styles.copyCol}>
         <Text
           testID={`${testID}-title`}
-          maxFontSizeMultiplier={elder ? 2.0 : 1.5}
+          maxFontSizeMultiplier={
+            elder
+              ? GHDS_TYPOGRAPHY.invariants.elderMaxFontScale
+              : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
+          }
           style={[elder ? styles.elderTitle : styles.childTitle, titleColorStyle]}>
           {spec.title}
         </Text>
         <Text
           testID={`${testID}-subtitle`}
-          maxFontSizeMultiplier={elder ? 2.0 : 1.5}
+          maxFontSizeMultiplier={
+            elder
+              ? GHDS_TYPOGRAPHY.invariants.elderMaxFontScale
+              : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
+          }
           style={[elder ? styles.elderBody : styles.childBody, bodyColorStyle]}>
           {spec.subtitle}
         </Text>
@@ -245,30 +264,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 14,
-    borderRadius: hybridRadii.surface,
-    borderWidth: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    gap: GHDS_SPACING.s35,
+    borderRadius: GHDS_RADIUS.surface,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s35,
   },
   sealCluster: {
-    width: 60,
-    height: 60,
+    width: GHDS_SPACING.sealClusterSizeDp,
+    height: GHDS_SPACING.sealClusterSizeDp,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   sealStamp: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
+    width: GHDS_SPACING.sealStampSizeDp,
+    height: GHDS_SPACING.sealStampSizeDp,
+    borderRadius: GHDS_RADIUS.sealStamp,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sealGlyph: {
-    fontSize: 16,
-    lineHeight: 20,
-    letterSpacing: 1.5,
+    fontSize: GHDS_TYPOGRAPHY.roles.sealGlyph.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.sealGlyph.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.sealGlyph.letterSpacing,
     ...hybridFontStyle('serifBold'),
   },
   petal: {
@@ -276,31 +295,31 @@ const styles = StyleSheet.create({
   },
   copyCol: {
     flex: 1,
-    minWidth: 170,
-    gap: 4,
+    minWidth: GHDS_SPACING.copyColMinWidthDp,
+    gap: GHDS_SPACING.s1,
   },
   elderTitle: {
-    fontSize: 20,
-    lineHeight: 28,
-    letterSpacing: -0.3,
+    fontSize: GHDS_TYPOGRAPHY.roles.elderHeading.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.elderHeading.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.elderHeading.letterSpacing,
     ...hybridFontStyle('serifBold'),
   },
   elderBody: {
-    fontSize: 20,
-    lineHeight: 29,
-    letterSpacing: -0.2,
+    fontSize: GHDS_TYPOGRAPHY.roles.elderBody.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.elderBody.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.elderBody.letterSpacing,
     ...hybridFontStyle('sansRegular'),
   },
   childTitle: {
-    fontSize: 16,
-    lineHeight: 23,
-    letterSpacing: -0.25,
+    fontSize: GHDS_TYPOGRAPHY.roles.childTitle.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.childTitle.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.childTitle.letterSpacing,
     ...hybridFontStyle('serifBold'),
   },
   childBody: {
-    fontSize: 14,
-    lineHeight: 21,
-    letterSpacing: -0.1,
+    fontSize: GHDS_TYPOGRAPHY.roles.childBody.fontSize,
+    lineHeight: GHDS_TYPOGRAPHY.roles.childBody.lineHeight,
+    letterSpacing: GHDS_TYPOGRAPHY.roles.childBody.letterSpacing,
     ...hybridFontStyle('sansRegular'),
   },
 });

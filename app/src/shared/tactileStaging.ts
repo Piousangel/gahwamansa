@@ -1,37 +1,46 @@
-import {hybridColors} from '../theme/hybridTokens';
+import {
+  GHDS_COLORS,
+  GHDS_DURATIONS,
+  GHDS_EASINGS,
+  GHDS_PETAL_TIMINGS,
+  GHDS_SENIOR_SAFETY_LIMITS,
+  GHDS_SPACING,
+  GHDS_TYPOGRAPHY,
+  resolveGhdsMotion,
+} from '../design-system';
 
 /**
- * 시니어 안전 감성 연출 순수 물리·이징 엔진.
- * - 3단계 연출 아크(Anticipation -> Impact/Breath -> Settle)를 순수 수치로 계산한다.
+ * 시니어 안전 감성 연출 순수 물리·이징 엔진 (GHDS v1.0 SSOT 위임).
+ * - 3단계 연출 아크(Anticipation -> Impact/Breath -> Settle)를 GHDS 정본 토큰·모션 규격으로 계산한다.
  * - 느린 호흡 주기(2200~2800ms), 최대 진폭 상한, 0-점멸(< 0.5Hz), 0도 과회전,
- *   동작 줄이기(reduceMotion) 정적 온기·크로스페이드 폴백, WCAG 비텍스트 명암비(>= 3.0:1)를 보장한다.
+ *   동작 줄이기(reduceMotion) 정적 온기·크로스페이드 폴백, 비텍스트 명암비(>= 3.0:1)를 보장한다.
  * - 순수 비-상업 공통 모션 모듈로 부모·자녀 화면 모두에서 안전하게 사용한다.
  */
 export const SENIOR_MOTION_SAFETY = {
-  minBreathPeriodMs: 2200,
-  maxBreathPeriodMs: 2800,
-  maxFlashFrequencyHz: 0.5,
-  maxScaleAmplitude: 0.08,
-  maxTranslateDp: 14,
-  maxRotationDeg: 0,
-  reduceMotionFadeMs: 160,
-  maxConfettiPieces: 6,
-  orbSlotSizeDp: 84,
-  maxSafeBookletPages: 10000,
+  minBreathPeriodMs: GHDS_SENIOR_SAFETY_LIMITS.minBreathCycleMs,
+  maxBreathPeriodMs: GHDS_SENIOR_SAFETY_LIMITS.maxBreathCycleMs,
+  maxFlashFrequencyHz: GHDS_SENIOR_SAFETY_LIMITS.maxSafeCycleHz,
+  maxScaleAmplitude: GHDS_SENIOR_SAFETY_LIMITS.maxScaleAmplitude,
+  maxTranslateDp: GHDS_SENIOR_SAFETY_LIMITS.maxTranslateDp,
+  maxRotationDeg: GHDS_SENIOR_SAFETY_LIMITS.maxRotationDeg,
+  reduceMotionFadeMs: GHDS_DURATIONS.reduceMotionFadeMs,
+  maxConfettiPieces: GHDS_SENIOR_SAFETY_LIMITS.maxPetalCount,
+  orbSlotSizeDp: GHDS_SPACING.orbSlotSizeDp,
+  maxSafeBookletPages: GHDS_SENIOR_SAFETY_LIMITS.maxSafeBookletPages,
 } as const;
 
 export const TACTILE_PALETTE = {
-  amberCore: '#8C4718',
-  amberGlow: '#7A431D',
-  plumSeal: '#762A18',
-  pinePetal: '#56614E',
-  hanjiPetal: '#78634B',
-  hanjiSpine: '#5D4A36',
-  warmCream: hybridColors.warmCream,
-  waxInk: hybridColors.waxInk,
-  espresso: hybridColors.espresso,
-  pressedPaper: hybridColors.pressedPaper,
-  recordSoft: hybridColors.recordSoft,
+  amberCore: GHDS_COLORS.hanji.voiceAmberCore,
+  amberGlow: GHDS_COLORS.hanji.voiceAmberGlow,
+  plumSeal: GHDS_COLORS.hanji.accentPrimary,
+  pinePetal: GHDS_COLORS.hanji.accentSecondary,
+  hanjiPetal: GHDS_COLORS.hanji.hanjiPetal,
+  hanjiSpine: GHDS_COLORS.hanji.hanjiSpine,
+  warmCream: GHDS_COLORS.hanji.surfaceElevated,
+  waxInk: GHDS_COLORS.hanji.textAccent,
+  espresso: GHDS_COLORS.hanji.textPrimary,
+  pressedPaper: GHDS_COLORS.hanji.bgSecondary,
+  recordSoft: GHDS_COLORS.hanji.surfaceRecording,
 } as const;
 
 const CONCENTRIC_DIAMETERS_DP = [42, 58, 74] as const;
@@ -218,17 +227,24 @@ export function computeAmberBreathRings(
   const clampedIntensity = clampUnit(intensity, defaultIntensity);
   const safeReduce = Boolean(reduceMotion);
 
-  const periodMs =
+  const requestedPeriodMs =
     safeMode === 'recording'
-      ? 2200
+      ? GHDS_DURATIONS.breathRecordingMs
       : safeMode === 'playing'
-        ? 2600
-        : SENIOR_MOTION_SAFETY.maxBreathPeriodMs;
+        ? GHDS_DURATIONS.breathPlayingMs
+        : GHDS_DURATIONS.breathIdleMs;
 
-  const anticipationMs = Math.round(periodMs * 0.18);
-  const breathPeakMs = Math.round(periodMs * 0.44);
-  const settleMs = periodMs - anticipationMs - breathPeakMs;
-  const maxFrequencyHz = Number((1000 / periodMs).toFixed(3));
+  const resolvedMotion = resolveGhdsMotion('voiceBreath', {
+    reduceMotion: false,
+    durationOverrideMs: requestedPeriodMs,
+    intensity: clampedIntensity,
+  });
+
+  const periodMs = resolvedMotion.cyclePeriodMs ?? GHDS_DURATIONS.breathIdleMs;
+  const anticipationMs = resolvedMotion.anticipationMs;
+  const breathPeakMs = resolvedMotion.mainMs;
+  const settleMs = resolvedMotion.settleMs;
+  const maxFrequencyHz = resolvedMotion.maxFrequencyHz;
   const animated = !safeReduce && safeMode !== 'idle';
 
   const scaledAmp = Number(
@@ -260,7 +276,7 @@ export function computeAmberBreathRings(
       diameterDp,
       maxPeakDiameterDp,
       strokeWidth: idx === 0 ? 3 : 2,
-      phaseDelayMs: animated ? idx * 320 : 0,
+      phaseDelayMs: animated ? idx * GHDS_DURATIONS.breathStaggerStepMs : 0,
       baseScale,
       peakScale,
       baseOpacity: baseOpacities[idx] ?? 0.72,
@@ -330,6 +346,7 @@ export function computeHanjiSpreadTransition(
   const pageIndicatorLabel = `${safePageIndex + 1} / ${safeTotalPages}`;
 
   if (safeReduce) {
+    const reducedMotion = resolveGhdsMotion('pageTurn', {reduceMotion: true});
     return {
       direction: safeDirection,
       safePageIndex,
@@ -337,7 +354,7 @@ export function computeHanjiSpreadTransition(
       progressRatio,
       reduceMotion: true,
       fallbackKind: 'crossfade',
-      totalDurationMs: SENIOR_MOTION_SAFETY.reduceMotionFadeMs,
+      totalDurationMs: reducedMotion.totalDurationMs,
       preservesLayoutGeometry: true,
       pageIndicatorLabel,
       spineColor: TACTILE_PALETTE.hanjiSpine,
@@ -359,10 +376,10 @@ export function computeHanjiSpreadTransition(
           scale: 1,
         },
         glide: {
-          durationMs: SENIOR_MOTION_SAFETY.reduceMotionFadeMs,
+          durationMs: reducedMotion.mainMs,
           fromTranslateX: 0,
           toTranslateX: 0,
-          bezier: [0.25, 0.1, 0.25, 1],
+          bezier: GHDS_EASINGS.reduceFade,
           shadowShiftDp: 0,
           fromOpacity: 0.45,
           toOpacity: 1,
@@ -378,9 +395,15 @@ export function computeHanjiSpreadTransition(
     };
   }
 
-  const anticipationMs = 60;
-  const glideMs = safeDirection === 'open' ? 200 : 220;
-  const settleMs = safeDirection === 'open' ? 80 : 100;
+  const anticipationMs = GHDS_DURATIONS.pageTurnAnticipationMs;
+  const glideMs =
+    safeDirection === 'open'
+      ? GHDS_DURATIONS.pageTurnOpenGlideMs
+      : GHDS_DURATIONS.pageTurnGlideMs;
+  const settleMs =
+    safeDirection === 'open'
+      ? GHDS_DURATIONS.pageTurnOpenSettleMs
+      : GHDS_DURATIONS.pageTurnSettleMs;
   const totalDurationMs = anticipationMs + glideMs + settleMs;
 
   const sign = safeDirection === 'next' ? 1 : safeDirection === 'prev' ? -1 : 0;
@@ -429,7 +452,7 @@ export function computeHanjiSpreadTransition(
         durationMs: glideMs,
         fromTranslateX: anticipationToX,
         toTranslateX: glideToX,
-        bezier: [0.22, 1, 0.36, 1],
+        bezier: GHDS_EASINGS.hanjiUnfold,
         shadowShiftDp: safeDirection === 'open' ? 2 : 6,
         fromOpacity: safeDirection === 'open' ? 0.84 : 0.86,
         toOpacity: 0.98,
@@ -471,12 +494,66 @@ const SEAL_COPY: Record<
 };
 
 const RESTRAINED_PETAL_SEEDS: readonly Omit<HanjiPetalSpec, 'id'>[] = [
-  {color: TACTILE_PALETTE.pinePetal, sizeDp: 8, startX: -36, driftX: -8, driftY: -12, delayMs: 80, durationMs: 620, maxOpacity: 0.9},
-  {color: TACTILE_PALETTE.hanjiPetal, sizeDp: 10, startX: 34, driftX: 9, driftY: -10, delayMs: 140, durationMs: 660, maxOpacity: 0.92},
-  {color: TACTILE_PALETTE.amberCore, sizeDp: 7, startX: -18, driftX: -6, driftY: -14, delayMs: 200, durationMs: 680, maxOpacity: 0.88},
-  {color: TACTILE_PALETTE.pinePetal, sizeDp: 9, startX: 20, driftX: 7, driftY: -11, delayMs: 260, durationMs: 640, maxOpacity: 0.88},
-  {color: TACTILE_PALETTE.hanjiPetal, sizeDp: 8, startX: -46, driftX: -5, driftY: -8, delayMs: 310, durationMs: 700, maxOpacity: 0.9},
-  {color: TACTILE_PALETTE.pinePetal, sizeDp: 7, startX: 46, driftX: 6, driftY: -9, delayMs: 350, durationMs: 700, maxOpacity: 0.86},
+  {
+    color: TACTILE_PALETTE.pinePetal,
+    sizeDp: 8,
+    startX: -36,
+    driftX: -8,
+    driftY: -12,
+    delayMs: GHDS_PETAL_TIMINGS[0].delayMs,
+    durationMs: GHDS_PETAL_TIMINGS[0].durationMs,
+    maxOpacity: 0.9,
+  },
+  {
+    color: TACTILE_PALETTE.hanjiPetal,
+    sizeDp: 10,
+    startX: 34,
+    driftX: 9,
+    driftY: -10,
+    delayMs: GHDS_PETAL_TIMINGS[1].delayMs,
+    durationMs: GHDS_PETAL_TIMINGS[1].durationMs,
+    maxOpacity: 0.92,
+  },
+  {
+    color: TACTILE_PALETTE.amberCore,
+    sizeDp: 7,
+    startX: -18,
+    driftX: -6,
+    driftY: -14,
+    delayMs: GHDS_PETAL_TIMINGS[2].delayMs,
+    durationMs: GHDS_PETAL_TIMINGS[2].durationMs,
+    maxOpacity: 0.88,
+  },
+  {
+    color: TACTILE_PALETTE.pinePetal,
+    sizeDp: 9,
+    startX: 20,
+    driftX: 7,
+    driftY: -11,
+    delayMs: GHDS_PETAL_TIMINGS[3].delayMs,
+    durationMs: GHDS_PETAL_TIMINGS[3].durationMs,
+    maxOpacity: 0.88,
+  },
+  {
+    color: TACTILE_PALETTE.hanjiPetal,
+    sizeDp: 8,
+    startX: -46,
+    driftX: -5,
+    driftY: -8,
+    delayMs: GHDS_PETAL_TIMINGS[4].delayMs,
+    durationMs: GHDS_PETAL_TIMINGS[4].durationMs,
+    maxOpacity: 0.9,
+  },
+  {
+    color: TACTILE_PALETTE.pinePetal,
+    sizeDp: 7,
+    startX: 46,
+    driftX: 6,
+    driftY: -9,
+    delayMs: GHDS_PETAL_TIMINGS[5].delayMs,
+    durationMs: GHDS_PETAL_TIMINGS[5].durationMs,
+    maxOpacity: 0.86,
+  },
 ];
 
 /**
@@ -489,6 +566,7 @@ export function computeFamilySealCelebration(
   const safeKind = resolveCelebrationKind(kind);
   const safeReduce = Boolean(reduceMotion);
   const text = SEAL_COPY[safeKind];
+  const resolvedMotion = resolveGhdsMotion('waxSealStamp', {reduceMotion: safeReduce});
 
   const petals: readonly HanjiPetalSpec[] = safeReduce
     ? []
@@ -510,10 +588,10 @@ export function computeFamilySealCelebration(
     subtitle: text.subtitle,
     accessibilityLabel: text.accessibilityLabel,
     arc: {
-      anticipationMs: safeReduce ? 0 : 120,
-      impactMs: safeReduce ? SENIOR_MOTION_SAFETY.reduceMotionFadeMs : 280,
-      settleMs: safeReduce ? 0 : 420,
-      autoSettleAfterMs: 3600,
+      anticipationMs: resolvedMotion.anticipationMs,
+      impactMs: resolvedMotion.mainMs,
+      settleMs: resolvedMotion.settleMs,
+      autoSettleAfterMs: GHDS_DURATIONS.sealAutoSettleMs,
     },
     sealMotion: safeReduce
       ? {
@@ -620,25 +698,19 @@ export function computeElderCalmArrivalSpec(
   const copyEntry = ELDER_ARRIVAL_COPY[safeStage];
   const breathMode: AmberBreathMode = safeStage === 'entry' ? 'idle' : 'playing';
   const breathSpec = computeAmberBreathRings(breathMode, copyEntry.intensity, safeReduce);
-  const settleArc = safeReduce
-    ? {
-        anticipationMs: 0,
-        glideMs: SENIOR_MOTION_SAFETY.reduceMotionFadeMs,
-        settleMs: 0,
-        totalDurationMs: SENIOR_MOTION_SAFETY.reduceMotionFadeMs,
-      }
-    : {
-        anticipationMs: 60,
-        glideMs: 220,
-        settleMs: 100,
-        totalDurationMs: 380,
-      };
+  const arrivalMotion = resolveGhdsMotion('calmArrival', {reduceMotion: safeReduce});
+  const settleArc = {
+    anticipationMs: arrivalMotion.anticipationMs,
+    glideMs: arrivalMotion.mainMs,
+    settleMs: arrivalMotion.settleMs,
+    totalDurationMs: arrivalMotion.totalDurationMs,
+  };
 
   return {
     stage: safeStage,
     reduceMotion: safeReduce,
     preservesLayoutGeometry: true,
-    firstTenSecDurationMs: 10000,
+    firstTenSecDurationMs: GHDS_DURATIONS.calmArrivalFirstTenSecMs,
     breathMode,
     breathIntensity: copyEntry.intensity,
     breathPeriodMs: breathSpec.periodMs,
@@ -649,10 +721,10 @@ export function computeElderCalmArrivalSpec(
     accessibilityLabel: `${copyEntry.headline}. ${copyEntry.guidance}`,
     settleArc,
     typography: {
-      minFontSizePt: 20,
-      maxFontSizeMultiplier: 2.0,
-      minButtonHeightDp: 52,
-      minGapDp: 12,
+      minFontSizePt: GHDS_TYPOGRAPHY.invariants.elderRecommendedBodyPt,
+      maxFontSizeMultiplier: GHDS_TYPOGRAPHY.invariants.elderMaxFontScale,
+      minButtonHeightDp: GHDS_SPACING.touchElderSecondary,
+      minGapDp: GHDS_SPACING.touchGapMin,
     },
     colors: {
       surface: TACTILE_PALETTE.pressedPaper,
