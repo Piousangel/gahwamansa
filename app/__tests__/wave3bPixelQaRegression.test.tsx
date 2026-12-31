@@ -1,8 +1,14 @@
 import React from 'react';
 import {Platform, StyleSheet} from 'react-native';
-import {fireEvent, render} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import {AppRoot} from '../src/app/AppRoot';
+import {
+  FOUR_SEASON_FAMILY_LETTERS,
+  FOUR_SEASON_SUNDAY_ARCHIVE,
+} from '../src/data/fourSeasonFamilySeed';
 import {GHDS_COLORS} from '../src/design-system';
 import {ChildPgPolicyScreen} from '../src/features/child/ChildPgPolicyScreen';
+import {createFakeApi} from '../src/features/fakeApi';
 import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
 import {StandByDeskFrameView} from '../src/features/frame/StandByDeskFrameView';
 import {ChildHome} from '../src/features/home/ChildHome';
@@ -10,9 +16,18 @@ import {ChildAlbumScreen} from '../src/features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../src/features/home/ChildPrintStoreScreen';
 import {MilestoneCoverShowcase} from '../src/features/home/MilestoneCoverShowcase';
 import {SundayInterviewScreen} from '../src/features/interview/SundayInterviewScreen';
-import {buildFamilySeasonalCalendar} from '../src/shared/familySeasonalCalendar';
+import {
+  createFamilySyncAdapter,
+  getSharedFamilySyncAdapter,
+  resetSharedFamilySyncAdapterForTest,
+} from '../src/lib/syncConfig';
+import {
+  auditFamilyCalendarCopy,
+  buildFamilySeasonalCalendar,
+} from '../src/shared/familySeasonalCalendar';
 import {MAGAZINE_PAPER_SPEC} from '../src/shared/magazineLayoutCore';
 import {summarizeSundayShelfProgress, getSundayStoryMeta} from '../src/shared/sundayStoryEngine';
+import {setupWarmAppRoot} from '../testUtils/warm';
 import {HybridText, HybridCapsule} from '../src/ui/hybrid/HybridPrimitives';
 import {WORD_JOINER} from '../src/ui/koreanText';
 import {MagazineSpreadModal} from '../src/ui/stageA/MagazineSpreadModal';
@@ -419,5 +434,76 @@ describe('Wave 3B-8 R3.1 Surgical Pixel Fix Regression (02 hero vertical fit & 0
     );
     expect(standalone.getByTestId('stage-a-bottom-safe-guard')).toBeTruthy();
     standalone.unmount();
+  });
+});
+
+describe('Wave 3B-9 Four-Season Boot Seed Regression (11 photos · 5 stories · 0 empty seasons)', () => {
+  setupWarmAppRoot();
+
+  afterEach(() => {
+    resetSharedFamilySyncAdapterForTest(null);
+  });
+
+  test('[R3.2-boot-seed] AppRoot boot auto-configures 4-season seed (11 photos & 봄2·여름1·가을1·겨울1 = 5 stories) in mock mode before ParentStack/ChildStack mount', async () => {
+    resetSharedFamilySyncAdapterForTest(null);
+    const view = render(<AppRoot api={createFakeApi({demoSeed: true})} />);
+
+    // 1) 별도 configureSharedFamilySyncAdapter 호출 없이 바로 어르신 액자 진입 → 1 / 11 노출
+    await act(async () => {
+      fireEvent.press(view.getByTestId('onboarding-explore-btn'));
+    });
+    await waitFor(() => view.getByTestId('parent-living-frame'));
+    expect(String(view.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
+
+    // 2) 자녀 화면 전환 → 가족 앨범 탭 진입 → 11장 모임 & 4계절 5편(봄2·여름1·가을1·겨울1, 빈 계절 0개)
+    await act(async () => {
+      fireEvent.press(view.getByTestId('living-frame-switch-child-btn'));
+    });
+    await waitFor(() => view.getByTestId('child-home-screen'));
+    await act(async () => {
+      fireEvent.press(view.getByText('가족 앨범'));
+    });
+    await waitFor(() => view.getByTestId('child-album-screen'));
+
+    expect(view.getByText('11장 모임')).toBeTruthy();
+    expect(
+      String(view.getByTestId('child-album-sunday-progress-headline').props.children),
+    ).toContain('4계절 중 5편');
+
+    const shelf = summarizeSundayShelfProgress(
+      getSharedFamilySyncAdapter().getSnapshot().sundayArchive,
+    );
+    expect(shelf.recordedCount).toBe(5);
+    expect(shelf.seasonsStartedCount).toBe(4);
+    expect(shelf.bySeason).toEqual({spring: 2, summer: 1, autumn: 1, winter: 1});
+    view.unmount();
+  });
+
+  test('[R3.2-unit-default-preserved] Direct createFamilySyncAdapter default stays 5 letters / 3 stories while FOUR_SEASON seed has 0 empty seasons & 0 banned words', () => {
+    resetSharedFamilySyncAdapterForTest(null);
+    const directAdapter = createFamilySyncAdapter();
+    expect(directAdapter.getSnapshot().letters.length).toBe(5);
+    expect(directAdapter.getSnapshot().sundayArchive.length).toBe(3);
+
+    const shelf = summarizeSundayShelfProgress(FOUR_SEASON_SUNDAY_ARCHIVE);
+    expect(shelf.recordedCount).toBe(5);
+    expect(shelf.seasonsStartedCount).toBe(4);
+    expect(shelf.bySeason).toEqual({spring: 2, summer: 1, autumn: 1, winter: 1});
+
+    const cal = buildFamilySeasonalCalendar({
+      photos: FOUR_SEASON_FAMILY_LETTERS,
+      sundayStories: FOUR_SEASON_SUNDAY_ARCHIVE,
+      referenceNowMs: Date.UTC(2026, 11, 29, 3, 0, 0),
+    });
+    expect(cal.totalPhotoCount).toBe(11);
+    expect(cal.totalSundayStoryCount).toBe(5);
+    for (const season of cal.seasons) {
+      expect(season.photoCount).toBeGreaterThanOrEqual(1);
+      expect(season.sundayStoryCount).toBeGreaterThanOrEqual(1);
+    }
+    for (const story of FOUR_SEASON_SUNDAY_ARCHIVE) {
+      const combined = `${story.chapterTitle} ${story.question} ${story.recordedDate} ${story.rawTranscript} ${story.editedTranscript}`;
+      expect(auditFamilyCalendarCopy(combined).hits).toEqual([]);
+    }
   });
 });

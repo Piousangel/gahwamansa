@@ -35,6 +35,7 @@ import {trackOnce} from '../features/track';
 import {configureCoverQueue} from '../ui/ds/coverQueue';
 import {prefs} from '../lib/prefs';
 import {isFeatureOn} from '../lib/features';
+import {ensureAppFourSeasonSeedAdapter} from '../lib/syncConfig';
 import {flushFamilyMediaOutbox} from '../shared/familyMediaOutbox';
 
 // 덮개 하루 하나(A8): 마지막으로 보인 날을 이 기기에 남긴다(ui 는 저장소를 모르므로 조립 계층에서 붙인다)
@@ -48,6 +49,11 @@ const FRAME_SUB_ROUTES = new Set(['StandByFrame', 'VoiceReply', 'SundayInterview
 // 역할에 따라 어르신 스택 / 자녀 스택 분기. role 을 주지 않으면 첫 화면에서 역할을 고른다(P0·C0).
 // restore: 시작 시 서버에서 이 기기 상태(연결된 어르신 / 로그인한 자녀 / 없음)를 확인해 첫 화면을 정한다(real 모드).
 export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; restore?: boolean}) {
+  // 실앱 부팅(staging/mock)에서 ParentStack·ChildStack 마운트 전에 4계절 11장·5편 시드를 1회 보장한다.
+  useState(() => {
+    ensureAppFourSeasonSeedAdapter();
+    return true;
+  });
   const [content, setContent] = useState<TodayContent | null | undefined>(undefined);
   const [who, setWho] = useState<Role | null | 'loading'>(role ?? (restore ? 'loading' : null));
   const [start, setStart] = useState<Start>(restore && role !== 'child' ? 'loading' : 'Connect');

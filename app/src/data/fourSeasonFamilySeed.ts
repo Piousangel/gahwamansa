@@ -141,23 +141,37 @@ export const FOUR_SEASON_FAMILY_LETTERS: readonly LivingFrameEntry[] = [
 ] as const;
 
 /**
- * 4계절 통합 52주 일요 구술 아카이브 (봄 1·2주 + 여름 15주 + 가을 36주 + 겨울 51주 = 5편).
+ * 4계절 통합 52주 일요 구술 아카이브 (양력 계절 100% 정합: 봄 11·15주 2편 + 여름 26주 1편 + 가을 36주 1편 + 겨울 51주 1편 = 5편, 빈 계절 0개).
  */
 export const FOUR_SEASON_SUNDAY_ARCHIVE: readonly SundayInterviewArchiveItem[] = [
   {
-    ...STAGE_A_SUNDAY_ARCHIVE[0],
+    week: 11,
+    chapterTitle: '1부 · 유년과 고향의 냄새',
+    question: '어릴 적 장날에 따라가면 제일 신나던 것은요?',
+    recordedDate: '3월 15일 일요일',
+    durationLabel: '1분 28초',
+    voiceDurationSec: 88,
+    voiceUri: STAGE_A_DEMO_VOICE_URI,
+    rawTranscript: '어릴 적 봄 장날이면 어머니 치맛자락을 붙잡고 읍내까지 따라갔지. 갓 튀겨 낸 뻥튀기 한 봉지 받아 들고 집에 오던 길이 지금도 선명하단다.',
+    editedTranscript: '어릴 적 봄 장날이면 어머니 치맛자락을 붙잡고 읍내까지 따라갔지. 갓 튀겨 낸 뻥튀기 한 봉지 받아 들고 집에 오던 길이 지금도 선명하단다.',
+    reviewedByChild: true,
+  },
+  {
+    ...STAGE_A_SUNDAY_ARCHIVE[2],
     recordedDate: '4월 19일 일요일',
     voiceUri: STAGE_A_DEMO_VOICE_URI,
   },
   {
-    ...STAGE_A_SUNDAY_ARCHIVE[1],
-    recordedDate: '5월 10일 일요일',
-    voiceUri: STAGE_A_DEMO_VOICE_URI,
-  },
-  {
-    ...STAGE_A_SUNDAY_ARCHIVE[2],
+    week: 26,
+    chapterTitle: '2부 · 스무 살, 내 청춘과 첫 일터',
+    question: '젊은 날의 나에게 고맙다고 말할 일은요?',
     recordedDate: '7월 19일 일요일',
+    durationLabel: '1분 44초',
+    voiceDurationSec: 104,
     voiceUri: STAGE_A_DEMO_VOICE_URI,
+    rawTranscript: '한여름 무더위 속에서도 묵묵히 일터에 나가 식구들 밥상을 차려 낸 젊은 날의 나에게 고맙다고 말해 주고 싶구나. 그 시절 덕분에 지금 이렇게 웃고 있단다.',
+    editedTranscript: '한여름 무더위 속에서도 묵묵히 일터에 나가 식구들 밥상을 차려 낸 젊은 날의 나에게 고맙다고 말해 주고 싶구나. 그 시절 덕분에 지금 이렇게 웃고 있단다.',
+    reviewedByChild: true,
   },
   ...FOUR_SEASON_EXTRA_SUNDAY_STORIES,
 ] as const;
