@@ -9,6 +9,7 @@ import {ChildHome} from '../src/features/home/ChildHome';
 import {ChildAlbumScreen} from '../src/features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../src/features/home/ChildPrintStoreScreen';
 import {STAGE_A_LIVING_FRAME_ENTRIES} from '../src/data/stageADemoData';
+import {createFamilySyncAdapter} from '../src/features/sync/familySyncAdapter';
 
 describe('Stage A 실구동 화면 인터랙션 검증', () => {
   test('1. 부모님 통합 액자: 이전/다음 탐색, 목소리 듣기, 설정·일요일 이야기 진입, 내부 스펙 문구 0건', async () => {
@@ -56,7 +57,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
 
   test('2. 충전 탁상 액자 + 시니어 청력 모드: 0.85x 토글, 1탭 숨김/열기, 정돈된 야간 UI', () => {
     const {getByTestId, getByText, queryByTestId, queryByText} = render(
-      <StandByDeskFrameView initialControlsOpen clockLabel="오전 9:12" />,
+      <StandByDeskFrameView initialControlsOpen initialSlowClear clockLabel="오전 9:12" />,
     );
 
     expect(getByTestId('standby-clock').props.children).toBe('9:12');
@@ -154,7 +155,10 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
 
   test('5. 자녀 6단 경량 홈: 정직 안부, quiet_48h 데이터 분기(예시 토글 0건), 설정 진입, 10초 오타 교정 시트 연동', async () => {
     const onOpenSettings = jest.fn();
-    const activeView = render(<ChildHome showStandaloneTabs onOpenSettings={onOpenSettings} />);
+    const isolatedAdapter = createFamilySyncAdapter({modeOverride: 'mock'});
+    const activeView = render(
+      <ChildHome showStandaloneTabs syncAdapter={isolatedAdapter} onOpenSettings={onOpenSettings} />,
+    );
 
     expect(activeView.getByText('오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요')).toBeTruthy();
     expect(activeView.queryByTestId('child-home-fallback-toggle')).toBeNull();
@@ -171,7 +175,8 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     });
     expect(activeView.getByTestId('dialect-polish-saved-notice')).toBeTruthy();
     fireEvent.press(activeView.getByTestId('dialect-polish-close'));
-    expect(activeView.getByText('일요일 이야기 1주 · 원고 다듬기 완료')).toBeTruthy();
+    // v3 A-M01: 미검수 구술 교정 저장 완료 후 조건부 리본 자동 소멸
+    expect(activeView.queryByTestId('child-home-dialect-section')).toBeNull();
 
     fireEvent.press(activeView.getByTestId('child-home-mission-lunch_table'));
     await act(async () => {

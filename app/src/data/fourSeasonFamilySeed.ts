@@ -154,7 +154,7 @@ export const FOUR_SEASON_SUNDAY_ARCHIVE: readonly SundayInterviewArchiveItem[] =
     voiceUri: STAGE_A_DEMO_VOICE_URI,
     rawTranscript: '어릴 적 봄 장날이면 어머니 치맛자락을 붙잡고 읍내까지 따라갔지. 갓 튀겨 낸 뻥튀기 한 봉지 받아 들고 집에 오던 길이 지금도 선명하단다.',
     editedTranscript: '어릴 적 봄 장날이면 어머니 치맛자락을 붙잡고 읍내까지 따라갔지. 갓 튀겨 낸 뻥튀기 한 봉지 받아 들고 집에 오던 길이 지금도 선명하단다.',
-    reviewedByChild: true,
+    reviewedByChild: false,
   },
   {
     ...STAGE_A_SUNDAY_ARCHIVE[2],

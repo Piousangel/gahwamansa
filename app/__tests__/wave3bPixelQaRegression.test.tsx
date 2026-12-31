@@ -158,10 +158,10 @@ describe('Wave 3B-3 Real-Pixel QA Fail-Before-Fix Regression (10C/10H/8M/4L -> 0
     const interview = render(
       <SundayInterviewScreen initialWeek={1} initialRecordState="saved" initialDurationSec={121} />,
     );
-    // H1: saved 상태에서 AmberBreathRing이 "준비되었어요"가 아닌 보관 완료 문구 표시
-    const ringStatus = interview.getByTestId('sunday-amber-breath-ring-status').props.children;
-    expect(String(ringStatus)).toContain('보관');
-    expect(String(ringStatus)).not.toContain('준비');
+    // H1 + v3 G3-04: saved 상태에서 녹음 UI를 접고 단일 인장 배너 1문장만 표시
+    expect(interview.getByTestId('sunday-saved-seal-banner')).toBeTruthy();
+    expect(interview.getByText('일요일 이야기를 잘 담아 두었어요.')).toBeTruthy();
+    expect(interview.queryByTestId('sunday-amber-breath-ring')).toBeNull();
     // C3: saved 상태에서는 상단 찻잔 사진을 접어 1폴드 공간 확보
     expect(interview.queryByTestId('sunday-editorial-photo')).toBeNull();
     interview.unmount();
@@ -256,7 +256,7 @@ describe('Wave 3B-3 Real-Pixel QA Fail-Before-Fix Regression (10C/10H/8M/4L -> 0
     expect(modalSrc).toMatch(/statusBarTranslucent/);
     expect(modalSrc).toMatch(/navigationBarTranslucent/);
     expect(modalSrc).toMatch(/showsVerticalScrollIndicator=\{false\}/);
-    expect(modalSrc).toMatch(/showHeader=\{false\}/);
+    expect(modalSrc).toMatch(/<MagazinePageSheet\s+page=\{currentPage\}/);
 
     // H10: 오해 유발 '185g 이하 무광 코튼지' 문구 제거
     expect(MAGAZINE_PAPER_SPEC.paperStock).not.toContain('185g 이하');

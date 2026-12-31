@@ -8,7 +8,6 @@ import {
   HybridCapsule,
   HybridHairline,
   HybridText,
-  HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 
@@ -113,11 +112,7 @@ export function ParentMoreSheet({
             {!isLinked && onOpenConnect ? (
               <>
                 <HybridHairline />
-                <HybridToneSurface
-                  testID="living-frame-connect-bridge"
-                  tone="pressed"
-                  padding={GHDS_SPACING.s4}
-                  gap={GHDS_SPACING.touchGapMin}>
+                <View testID="living-frame-connect-bridge" style={styles.menuGroup}>
                   <HybridText testID="living-frame-connect-guide" variant="b2Body">
                     가족에게 받은 6자리 번호로 바로 연결해 우리 집 사진을 받아 보세요
                   </HybridText>
@@ -129,7 +124,7 @@ export function ParentMoreSheet({
                     onPress={() => runAndClose(onOpenConnect)}
                     style={styles.primaryMenuBtn}
                   />
-                </HybridToneSurface>
+                </View>
               </>
             ) : null}
 

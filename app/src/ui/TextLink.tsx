@@ -2,6 +2,7 @@ import React from 'react';
 import {Pressable, StyleSheet, Text} from 'react-native';
 import {color, FONT_SCALE_MAX, size} from './tokens';
 import {Icon, IconName} from './assets/icons';
+import {keepAllChildren, koreanTextProps} from './koreanText';
 
 // 하단 고정 영역 안의 보조 링크(주 버튼 위). 글자 20, 터치 높이 48(자녀 화면 기준).
 // 공용으로 올림(AU-04 N1 이 쓰려고, 계획 AU-10 'TextLink → ui'의 첫 단계). features/link/TextLink 는 이 파일을 다시 내보낸다.
@@ -33,9 +34,10 @@ export function TextLink({
       style={[styles.link, touch ? {minHeight: touch} : null]}>
       {icon ? <Icon name={icon} size={28} color={color.ink} /> : null}
       <Text
+        {...koreanTextProps}
         maxFontSizeMultiplier={FONT_SCALE_MAX}
         style={[styles.text, noUnderline ? styles.plain : null, disabled ? styles.off : null]}>
-        {label}
+        {keepAllChildren(label)}
       </Text>
     </Pressable>
   );

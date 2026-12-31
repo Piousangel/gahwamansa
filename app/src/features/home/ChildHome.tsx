@@ -5,10 +5,9 @@ import {
   STAGE_A_LIVING_FRAME_ENTRIES,
   STAGE_A_QUICK_MISSIONS,
   STAGE_A_SUNDAY_ARCHIVE,
+  type SundayInterviewArchiveItem,
 } from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
-import {copyText} from '../../ui/clipboard';
-import {buildChildInviteShareMessage} from '../../shared/inviteCodeFlow';
 import {
   cancelStageARecording,
   createSafeStageAPlayer,
@@ -34,7 +33,6 @@ import {
 import {useResolvedReduceMotion} from '../../ui/motion';
 import {
   StageAInput,
-  StageAPhoto,
   StageAPhotoTile,
   StageAScreen,
   StageATabBar,
@@ -43,6 +41,7 @@ import {
   type StageAIconName,
 } from '../../ui/stageA/Primitives';
 import {ChildDialectPolishSheet} from './ChildDialectPolishSheet';
+import {ChildFamilyInviteSheet} from './ChildFamilyInviteSheet';
 import {WarmSealCelebrationBanner} from '../../ui/tactile/WarmSealCelebrationBanner';
 
 export type ChildTabKey = 'send' | 'album' | 'print';
@@ -91,7 +90,10 @@ export function ChildHome({
   const resolvedReduceMotion = useResolvedReduceMotion();
   const [playingReply, setPlayingReply] = useState(false);
   const [polishSheetOpen, setPolishSheetOpen] = useState(initialEditorOpen);
-  const [transcriptSaved, setTranscriptSaved] = useState(false);
+  const [polishingStory, setPolishingStory] = useState<SundayInterviewArchiveItem | null>(null);
+  const [inviteSheetOpen, setInviteSheetOpen] = useState(false);
+  const [sundayArchive, setSundayArchive] = useState(() => adapter.getSnapshot().sundayArchive);
+  const [members, setMembers] = useState(() => adapter.getSnapshot().members);
   const [outboxQueuedCount, setOutboxQueuedCount] = useState(
     () => adapter.getOutboxEntries().filter(e => e.state === 'queued').length,
   );
@@ -122,9 +124,13 @@ export function ChildHome({
     const initialSnap = adapter.getSnapshot();
     setOutboxQueuedCount(initialSnap.outbox.filter(e => e.state === 'queued').length);
     setParentSentHeart(initialSnap.presenceEvents[0]?.eventType === 'sent_heart');
+    setSundayArchive(initialSnap.sundayArchive);
+    setMembers(initialSnap.members);
     const unsub = adapter.subscribe(snap => {
       setOutboxQueuedCount(snap.outbox.filter(e => e.state === 'queued').length);
       setParentSentHeart(snap.presenceEvents[0]?.eventType === 'sent_heart');
+      setSundayArchive(snap.sundayArchive);
+      setMembers(snap.members);
     });
     return () => {
       unsub();
@@ -140,7 +146,8 @@ export function ChildHome({
 
   const recentPhotos = STAGE_A_LIVING_FRAME_ENTRIES.slice(0, 3);
   const chosenEntry = recentPhotos[selectedPhotoIdx] ?? recentPhotos[0];
-  const activePhotoSource = pickedPhotoSource ?? chosenEntry.photo;
+  const unreviewedStories = sundayArchive.filter(s => !s.reviewedByChild);
+  const activeUnreviewedStory = unreviewedStories[0] ?? null;
 
   const handleSelectMission = (missionId: string) => {
     const found = STAGE_A_QUICK_MISSIONS.find(m => m.id === missionId);
@@ -148,9 +155,13 @@ export function ChildHome({
       return;
     }
     setSelectedMissionId(found.id);
-    setSelectedPhotoIdx(found.photoIndex);
-    setPickedPhotoSource(null);
-    setMemo(found.defaultMemo);
+    if (found.id === 'voice_10s') {
+      handleToggleVoiceMemo().catch(() => {});
+    } else {
+      setSelectedPhotoIdx(found.photoIndex);
+      setPickedPhotoSource(null);
+      setMemo(found.defaultMemo);
+    }
     setSentNotice(null);
     setUploadSealVisible(false);
   };
@@ -253,30 +264,21 @@ export function ChildHome({
     }
   };
 
+  const handleInviteCopied = () => {
+    setInviteCopied(true);
+    if (inviteTimerRef.current) {
+      clearTimeout(inviteTimerRef.current);
+    }
+    inviteTimerRef.current = setTimeout(() => {
+      setInviteCopied(false);
+      inviteTimerRef.current = null;
+    }, GHDS_DURATIONS.copyFeedbackMs);
+    setInviteBannerSeq(seq => seq + 1);
+    setInviteBannerVisible(true);
+  };
+
   const handleInvite = () => {
-    let copied = false;
-    if (inviteCode) {
-      const shareText = buildChildInviteShareMessage({
-        code: inviteCode,
-        parentTitle,
-      });
-      if (shareText && copyText(shareText)) {
-        copied = true;
-        setInviteCopied(true);
-        if (inviteTimerRef.current) {
-          clearTimeout(inviteTimerRef.current);
-        }
-        inviteTimerRef.current = setTimeout(() => {
-          setInviteCopied(false);
-          inviteTimerRef.current = null;
-        }, GHDS_DURATIONS.copyFeedbackMs);
-      }
-    }
-    if (!inviteCode || copied) {
-      setInviteBannerSeq(seq => seq + 1);
-      setInviteBannerVisible(true);
-    }
-    onInviteFamily?.();
+    setInviteSheetOpen(true);
   };
 
   const header = (
@@ -288,7 +290,7 @@ export function ChildHome({
         <HybridCapsule
           testID="child-home-invite-btn"
           variant="pill"
-          label={inviteCopied ? '초대 링크 복사됨' : '초대 4/8'}
+          label={inviteCopied ? '초대 링크 복사됨' : `초대 ${members.length}/8`}
           onPress={handleInvite}
         />
         {onOpenSettings ? (
@@ -384,26 +386,27 @@ export function ChildHome({
           {playingReply ? <StageAWaveform active tone="pine" /> : null}
         </HybridToneSurface>
 
-        {/* ② 미검수 일요 구술 1줄 리본 (3+1 가족 상태 칩 제거) */}
-        <HybridToneSurface
-          testID="child-home-dialect-section"
-          padding={GHDS_SPACING.s3}
-          gap={0}
-          style={styles.dialectRibbon}>
-          <HybridCapsule
-            testID="child-home-dialect-toggle"
-            variant="ghostWax"
-            icon="edit"
-            iconSize={18}
-            label={
-              transcriptSaved
-                ? '일요일 이야기 1주 · 원고 다듬기 완료'
-                : '엄마 일요일 이야기 1편 · 오타 다듬기 ›'
-            }
-            onPress={() => setPolishSheetOpen(true)}
-            style={styles.alignStart}
-          />
-        </HybridToneSurface>
+        {/* ② 미검수 일요 구술 1줄 리본 (미검수 건이 있을 때만 조건부 표시) */}
+        {activeUnreviewedStory ? (
+          <HybridToneSurface
+            testID="child-home-dialect-section"
+            padding={GHDS_SPACING.s3}
+            gap={0}
+            style={styles.dialectRibbon}>
+            <HybridCapsule
+              testID="child-home-dialect-toggle"
+              variant="ghostWax"
+              icon="edit"
+              iconSize={18}
+              label={`엄마 일요일 이야기 ${unreviewedStories.length}편 · 오타 다듬기 ›`}
+              onPress={() => {
+                setPolishingStory(activeUnreviewedStory);
+                setPolishSheetOpen(true);
+              }}
+              style={styles.alignStart}
+            />
+          </HybridToneSurface>
+        ) : null}
 
         {/* ③ 오늘 사진 고르기 */}
         <View style={styles.openSection} testID="child-home-picker-card">
@@ -444,40 +447,8 @@ export function ChildHome({
           </View>
         </View>
 
-        {/* ④ 한 줄 메모 & 가로 1줄 퀵 주제 */}
+        {/* ④ 한 줄 메모 & 가로 1줄 퀵 주제 (10초 목소리 칩에 음성 토글 통합) */}
         <View style={styles.composeSection} testID="child-home-compose-card">
-          <View style={styles.selectedPreviewRow}>
-            <View style={styles.selectedThumbWrap}>
-              <StageAPhoto
-                source={activePhotoSource}
-                aspectRatio={1}
-                radius={GHDS_RADIUS.sheet}
-                accessibilityLabel={chosenEntry.photoAlt}
-              />
-            </View>
-            <View style={styles.composeMeta}>
-              <HybridText variant="cardTitle">사진과 함께 전할 한 마디</HybridText>
-              <HybridText variant="cardMeta">
-                {recordingMemo
-                  ? '15초 목소리를 녹음하고 있어요'
-                  : voiceAttached
-                    ? '15초 목소리 함께 담김'
-                    : '글 메모만 보내기'}
-              </HybridText>
-            </View>
-            <HybridCapsule
-              testID="child-home-voice-toggle"
-              variant={voiceAttached ? 'ghostWax' : 'ghost'}
-              icon="mic"
-              iconSize={20}
-              selected={voiceAttached}
-              label={recordingMemo ? '녹음 마침' : voiceAttached ? '음성 켜짐' : '음성 담기'}
-              onPress={() => {
-                handleToggleVoiceMemo().catch(() => {});
-              }}
-            />
-          </View>
-
           <StageAInput
             testID="child-home-memo-input"
             value={memo}
@@ -491,20 +462,33 @@ export function ChildHome({
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.missionRow}>
-            {STAGE_A_QUICK_MISSIONS.map(m => (
-              <HybridCapsule
-                key={m.id}
-                testID={`child-home-mission-${m.id}`}
-                variant={selectedMissionId === m.id ? 'waxMini' : 'pill'}
-                selected={selectedMissionId === m.id}
-                label={m.title}
-                onPress={() => handleSelectMission(m.id)}
-              />
-            ))}
+            {STAGE_A_QUICK_MISSIONS.map(m => {
+              const isVoiceChip = m.id === 'voice_10s';
+              const isSelected = isVoiceChip
+                ? voiceAttached || recordingMemo
+                : selectedMissionId === m.id;
+              const chipLabel = isVoiceChip
+                ? recordingMemo
+                  ? '녹음 마침'
+                  : voiceAttached
+                    ? '10초 목소리 · 켜짐'
+                    : m.title
+                : m.title;
+              return (
+                <HybridCapsule
+                  key={m.id}
+                  testID={`child-home-mission-${m.id}`}
+                  variant={isSelected ? 'waxMini' : 'pill'}
+                  selected={isSelected}
+                  label={chipLabel}
+                  onPress={() => handleSelectMission(m.id)}
+                />
+              );
+            })}
           </ScrollView>
         </View>
 
-        {/* ⑤ 단일 메인 CTA + 한지 인장 확인 + 1탭 어르신 액자 전환 */}
+        {/* ⑤ 단일 메인 CTA + 1레벨 한지 인장 확인 (3중 중첩 0건 · 발송 전 중복 전환 버튼 제거) */}
         <View style={styles.ctaWrap}>
           <HybridCapsule
             testID="child-home-submit-btn"
@@ -516,10 +500,7 @@ export function ChildHome({
             }}
           />
           {uploadSealVisible ? (
-            <HybridToneSurface
-              testID="child-home-upload-confirmation"
-              padding={GHDS_SPACING.s35}
-              gap={GHDS_SPACING.s3}>
+            <View testID="child-home-upload-confirmation" style={styles.uploadConfirmFlat}>
               <WarmSealCelebrationBanner
                 testID="child-home-upload-seal-banner"
                 kind="letter_sent"
@@ -553,39 +534,40 @@ export function ChildHome({
                   />
                 </View>
               ) : null}
-            </HybridToneSurface>
-          ) : (
-            <>
-              {sentNotice ? (
-                <StageAText
-                  role="childMeta"
-                  tone="pine"
-                  align="center"
-                  testID="child-home-sent-notice">
-                  {sentNotice}
-                </StageAText>
-              ) : null}
-              {onSwitchToParent ? (
-                <HybridCapsule
-                  testID="child-home-switch-parent-btn"
-                  variant="ghost"
-                  icon="book"
-                  label="어르신 액자 보기"
-                  onPress={onSwitchToParent}
-                />
-              ) : null}
-            </>
-          )}
+            </View>
+          ) : sentNotice ? (
+            <StageAText
+              role="childMeta"
+              tone="pine"
+              align="center"
+              testID="child-home-sent-notice">
+              {sentNotice}
+            </StageAText>
+          ) : null}
         </View>
       </StageAScreen>
 
+      <ChildFamilyInviteSheet
+        visible={inviteSheetOpen}
+        members={members}
+        inviteCode={inviteCode}
+        parentTitle={parentTitle}
+        onClose={() => setInviteSheetOpen(false)}
+        onCopiedInvite={handleInviteCopied}
+        onOpenInviteFlow={() => {
+          setInviteBannerSeq(seq => seq + 1);
+          setInviteBannerVisible(true);
+          onInviteFamily?.();
+        }}
+      />
+
       <ChildDialectPolishSheet
         visible={polishSheetOpen}
-        story={STAGE_A_SUNDAY_ARCHIVE[0]}
+        story={polishingStory ?? activeUnreviewedStory ?? sundayArchive[0] ?? STAGE_A_SUNDAY_ARCHIVE[0]}
         syncAdapter={adapter}
-        onClose={() => setPolishSheetOpen(false)}
-        onSaved={() => {
-          setTranscriptSaved(true);
+        onClose={() => {
+          setPolishSheetOpen(false);
+          setPolishingStory(null);
         }}
       />
     </View>
@@ -634,13 +616,7 @@ const styles = StyleSheet.create({
     gap: GHDS_SPACING.s2,
     paddingVertical: 2,
   },
-  selectedPreviewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: GHDS_SPACING.s3,
-  },
-  selectedThumbWrap: {width: 52, minHeight: 52},
-  composeMeta: {flex: 1, gap: 2},
   ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 4},
+  uploadConfirmFlat: {gap: GHDS_SPACING.s3},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
 });

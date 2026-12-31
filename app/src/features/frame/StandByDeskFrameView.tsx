@@ -34,6 +34,15 @@ const STANDBY_PHOTO_DEFAULT_H = 328;
 const STANDBY_PHOTO_LARGE_FONT_H = 256;
 const STANDBY_PHOTO_XL_FONT_H = 220;
 const STANDBY_COMPACT_MAX_W = 520;
+const OLED_BURN_IN_DRIFT_MS = 900_000;
+const OLED_DRIFT_OFFSETS: readonly {readonly x: number; readonly y: number}[] = [
+  {x: 0, y: 0},
+  {x: 2, y: 0},
+  {x: 2, y: 2},
+  {x: -2, y: 2},
+  {x: -2, y: -2},
+  {x: 0, y: -2},
+];
 
 export interface StandByDeskFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -62,7 +71,7 @@ export function StandByDeskFrameView({
   entries,
   initialIndex = 0,
   initialControlsOpen = true,
-  initialSlowClear = true,
+  initialSlowClear,
   clockLabel,
   onExitStandBy,
 }: StandByDeskFrameProps) {
@@ -76,31 +85,50 @@ export function StandByDeskFrameView({
   const [sharedLetters, setSharedLetters] = useState<readonly LivingFrameEntry[]>(
     () => adapter.getSnapshot().letters,
   );
+  const [slowClear, setSlowClear] = useState<boolean>(
+    () => initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref,
+  );
+  const [driftStep, setDriftStep] = useState(0);
 
   useEffect(() => {
-    if (entries !== undefined) {
-      return undefined;
+    const initSnap = adapter.getSnapshot();
+    if (entries === undefined) {
+      setSharedLetters(initSnap.letters);
     }
-    setSharedLetters(adapter.getSnapshot().letters);
-    return adapter.subscribe(snap => setSharedLetters(snap.letters));
-  }, [adapter, entries]);
+    if (initialSlowClear === undefined) {
+      setSlowClear(initSnap.elderAudioClarityPref);
+    }
+    return adapter.subscribe(snap => {
+      if (entries === undefined) {
+        setSharedLetters(snap.letters);
+      }
+      setSlowClear(snap.elderAudioClarityPref);
+    });
+  }, [adapter, entries, initialSlowClear]);
+
+  useEffect(() => {
+    const driftTimer = setInterval(() => {
+      setDriftStep(step => (step + 1) % OLED_DRIFT_OFFSETS.length);
+    }, OLED_BURN_IN_DRIFT_MS);
+    return () => clearInterval(driftTimer);
+  }, []);
 
   const resolvedEntries = entries ?? sharedLetters;
   const safeList = resolvedEntries.length > 0 ? resolvedEntries : STAGE_A_LIVING_FRAME_ENTRIES;
   const clampedInit = Math.max(0, Math.min(safeList.length - 1, initialIndex));
   const [index, setIndex] = useState(clampedInit);
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
-  const [slowClear, setSlowClear] = useState(initialSlowClear);
   const [playing, setPlaying] = useState(false);
   const [liveClock, setLiveClock] = useState(() => clockLabel ?? kstClockLabel());
   const playerRef = useRef<VoicePlayer | null>(null);
   const clarityRef = useRef<AudioClarityController | null>(null);
+  const resolvedInitClarity = initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref;
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
     clarityRef.current = createAudioClarityController({
-      playbackRate: initialSlowClear ? 0.85 : 1.0,
-      consonantBoostDb: initialSlowClear ? 4 : 0,
+      playbackRate: resolvedInitClarity ? 0.85 : 1.0,
+      consonantBoostDb: resolvedInitClarity ? 4 : 0,
       speakerphone: true,
     });
     return () => {
@@ -109,7 +137,7 @@ export function StandByDeskFrameView({
       playerRef.current = null;
       clarityRef.current = null;
     };
-  }, [initialSlowClear]);
+  }, [resolvedInitClarity]);
 
   useEffect(() => {
     if (clockLabel) {
@@ -160,13 +188,14 @@ export function StandByDeskFrameView({
   };
 
   const handleToggleSlow = () => {
-    setSlowClear(prev => {
-      const next = !prev;
-      playerRef.current?.setRate?.(next ? 0.85 : 1.0);
-      clarityRef.current?.setSlowClearMode(next).catch(() => {});
-      return next;
-    });
+    const next = !slowClear;
+    setSlowClear(next);
+    adapter.setElderAudioClarityPref(next);
+    playerRef.current?.setRate?.(next ? 0.85 : 1.0);
+    clarityRef.current?.setSlowClearMode(next).catch(() => {});
   };
+
+  const driftOffset = OLED_DRIFT_OFFSETS[driftStep] ?? OLED_DRIFT_OFFSETS[0];
 
   const handleTogglePlay = async () => {
     if (playing) {
@@ -203,7 +232,12 @@ export function StandByDeskFrameView({
           styles.firstFold,
           {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
         ]}>
-        <View style={styles.topSection}>
+        <View
+          testID="standby-oled-drift"
+          style={[
+            styles.topSection,
+            {transform: [{translateX: driftOffset.x}, {translateY: driftOffset.y}]},
+          ]}>
           <View style={styles.topBar}>
             <HybridCapsule
               testID="standby-exit-btn"
@@ -395,7 +429,6 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: GHDS_SPACING.touchElderPrimary,
     backgroundColor: GHDS_COLORS.nightOled.bgSecondary,
-    borderColor: GHDS_COLORS.nightOled.inkTrack,
     paddingHorizontal: GHDS_SPACING.s4,
   },
 });

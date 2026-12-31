@@ -465,7 +465,7 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     );
     expect(compSrc).not.toMatch(/borderWidth:\s*1\b/);
     expect(compSrc).not.toMatch(/HybridToneSurface[^>]*tone="hanji"/);
-    for (const rowStyle of ['seasonTabsRow', 'monthTabsRow', 'metricsRow', 'slotGrid']) {
+    for (const rowStyle of ['seasonTabsRow', 'monthTabsRow', 'slotGrid']) {
       const m = compSrc.match(new RegExp(`${rowStyle}:\\s*\\{([^}]*)\\}`));
       expect(m).not.toBeNull();
       expect(m![1]).toMatch(/flexWrap:\s*'wrap'/);
@@ -528,7 +528,7 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
 
     fireEvent.press(view.getByTestId('seasonal-calendar-season-spring'));
     fireEvent.press(view.getByTestId('seasonal-calendar-month-4'));
-    expect(view.getByTestId('seasonal-calendar-metric-sunday').props.children).toBe('일요 구술 1편');
+    expect(view.getByTestId('seasonal-calendar-season-sunday-count').props.children).toBe('일요 구술 1편');
     expect(view.getByTestId('seasonal-calendar-slot-15-status').props.children).toBe('수록됨');
   });
 
@@ -544,11 +544,14 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     fireEvent.press(album.getByTestId('seasonal-calendar-open-print-btn'));
     expect(onSelectTab).toHaveBeenCalledWith('print');
 
-    // 2) ChildPrintStoreScreen에 계절 달력 실배선 + 큐레이션 펼침면 열기
-    const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
-    expect(printStore.getByTestId('family-seasonal-calendar-section')).toBeTruthy();
-    fireEvent.press(printStore.getByTestId('seasonal-calendar-open-print-btn'));
-    expect(printStore.getByTestId('magazine-spread-modal')).toBeTruthy();
+    // 2) ChildPrintStoreScreen(P1-6): Tab 2 단일 소유 → 1줄 링크('계절별 기록 보기 ›')로 앨범 탭 이동
+    const onSelectPrintTab = jest.fn();
+    const printStore = render(
+      <ChildPrintStoreScreen syncAdapter={adapter} onSelectTab={onSelectPrintTab} />,
+    );
+    expect(printStore.queryByTestId('family-seasonal-calendar-section')).toBeNull();
+    fireEvent.press(printStore.getByTestId('print-open-seasonal-calendar-link'));
+    expect(onSelectPrintTab).toHaveBeenCalledWith('album');
 
     // 3) ChildStack AlbumTab -> onSelectTab 실배선 확인
     const childStackSrc = fs.readFileSync(path.join(SRC_ROOT, 'app/ChildStack.tsx'), 'utf8');
@@ -650,17 +653,15 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
       month: 4,
     });
 
-    // 2) 전달된 선택 컨텍스트를 ChildPrintStoreScreen이 수신해 4월 큐레이션 및 마스트헤드에 즉시 반영
+    // 2) 전달된 선택 컨텍스트를 ChildPrintStoreScreen이 수신해 4월 마스트헤드 및 1줄 계절 링크에 반영
     const printStore = render(
       <ChildPrintStoreScreen
         syncAdapter={adapter}
         initialCalendarSelection={capturedSelections[0] as never}
       />,
     );
-    expect(printStore.getByTestId('seasonal-calendar-readiness-label').props.children).toBe(
-      '천천히 모으는 중',
-    );
     expect(String(printStore.getByTestId('print-active-issue-label').props.children)).toContain('4월호');
+    expect(printStore.getByTestId('print-open-seasonal-calendar-link')).toBeTruthy();
 
     // 3) ChildStack AlbumTab -> PrintTab params.selection 실배선 확인
     const childStackSrc = fs.readFileSync(path.join(SRC_ROOT, 'app/ChildStack.tsx'), 'utf8');
@@ -1031,8 +1032,8 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     );
 
     fireEvent.press(view.getByTestId('seasonal-calendar-scope-season'));
-    expect(view.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 3장');
-    expect(view.getByTestId('seasonal-calendar-metric-voice').props.children).toBe('목소리 3편');
+    expect(view.getByTestId('seasonal-calendar-season-photo-count').props.children).toBe('사진 3장');
+    expect(view.getByTestId('seasonal-calendar-season-voice-count').props.children).toBe('목소리 3편');
     expect(view.getByTestId('seasonal-calendar-curated-count').props.children).toBe('16쪽 중 5쪽 구성됨');
 
     fireEvent.press(view.getByTestId('seasonal-calendar-open-print-btn'));
@@ -1050,7 +1051,7 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
       />,
     );
     fireEvent.press(decView.getByTestId('seasonal-calendar-scope-season'));
-    expect(decView.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 1장');
+    expect(decView.getByTestId('seasonal-calendar-season-photo-count').props.children).toBe('사진 1장');
     expect(decView.getByTestId('seasonal-calendar-curated-count').props.children).toBe('16쪽 중 3쪽 구성됨');
   });
 

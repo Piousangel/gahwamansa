@@ -3,6 +3,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
@@ -41,7 +42,6 @@ import {
   StageAText,
 } from '../../ui/stageA/Primitives';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
-import {FamilySeasonalCalendarSection} from './FamilySeasonalCalendarSection';
 import {MilestoneCoverShowcase} from './MilestoneCoverShowcase';
 
 export interface ChildPrintStoreProps {
@@ -95,6 +95,7 @@ export function ChildPrintStoreScreen({
   onOpenPgPolicy,
 }: ChildPrintStoreProps) {
   const insets = useSafeInsetsOptional();
+  const {height: winH, fontScale} = useWindowDimensions();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
@@ -162,6 +163,12 @@ export function ChildPrintStoreScreen({
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
   const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
   const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
+  const topBarEstH = safeTopPad + GHDS_SPACING.touchChildMin + GHDS_SPACING.s2 + 1;
+  const tabBarEstH = GHDS_SPACING.tabBarHeight + insets.bottom;
+  const viewportMinHeight =
+    fontScale < 1.3 && winH > 0
+      ? Math.max(580, Math.round(winH - topBarEstH - tabBarEstH))
+      : undefined;
   const activeIssueMasthead = useMemo(() => {
     if (!initialCalendarSelection) {
       return '2026년 12월호 · 제1권';
@@ -216,8 +223,15 @@ export function ChildPrintStoreScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* 첫 화면: 자연 흐름 배치 (200dp 빈 공백 0dp) */}
-        <View style={styles.firstFold}>
+        {/* 첫 화면: 가용 뷰포트 높이 보장 → 하단 탭바 위 반 잘린 카드 0px */}
+        <View
+          testID="print-first-fold"
+          style={[
+            styles.firstFold,
+            viewportMinHeight !== undefined
+              ? [styles.firstFoldBalanced, {minHeight: viewportMinHeight}]
+              : null,
+          ]}>
           <View>
             <View style={styles.masthead}>
               <HybridText variant="b3Eyebrow" testID="print-active-issue-label">
@@ -343,16 +357,22 @@ export function ChildPrintStoreScreen({
             </HybridToneSurface>
           </HanjiSpreadTransitionView>
 
-          <FamilySeasonalCalendarSection
-            mode="print"
-            syncAdapter={adapter}
-            initialSelection={initialCalendarSelection}
-            onOpenCuratedSpread={doc => {
-              setCustomMagazineDoc(doc);
-              setSpreadStartIndex(0);
-              setSpreadPreviewOpen(true);
-            }}
-          />
+          {/* [P1-6] Tab 2 계절 달력 단일 소유: 중복 내장 제거 → 1줄 링크로 치환 */}
+          <View style={styles.seasonalLinkRow}>
+            <HybridCapsule
+              testID="print-open-seasonal-calendar-link"
+              variant="ghostWax"
+              label="계절별 기록 보기 ›"
+              onPress={() => {
+                if (onSelectTab) {
+                  onSelectTab('album');
+                } else {
+                  _onBackToAlbum?.();
+                }
+              }}
+              style={styles.alignStart}
+            />
+          </View>
 
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
@@ -572,6 +592,9 @@ const styles = StyleSheet.create({
     gap: GHDS_SPACING.s4,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
+  firstFoldBalanced: {
+    justifyContent: 'space-between',
+  },
   topRow: {
     minHeight: GHDS_SPACING.touchChildMin,
     flexDirection: 'row',
@@ -607,6 +630,7 @@ const styles = StyleSheet.create({
   },
   editorialNotes: {gap: 4, paddingVertical: 2},
   alignStart: {alignSelf: 'flex-start'},
+  seasonalLinkRow: {paddingVertical: GHDS_SPACING.s1},
   storyProgress: {gap: 8},
   tierChoiceRow: {flexDirection: 'row', gap: 8},
   flexOne: {flex: 1, paddingHorizontal: 10},

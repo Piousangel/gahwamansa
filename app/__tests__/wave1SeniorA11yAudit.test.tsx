@@ -99,7 +99,9 @@ describe('Wave 1 Pod B — ParentStack 20pt+ 시니어 타이포·터치타겟·
     expect(flatStyle(listenText.props.style).fontSize).toBeGreaterThanOrEqual(20);
 
     // 야간 OLED 액자
-    const standby = render(<StandByDeskFrameView initialControlsOpen clockLabel="오전 9:12" />);
+    const standby = render(
+      <StandByDeskFrameView initialControlsOpen initialSlowClear clockLabel="오전 9:12" />,
+    );
     const subtitleNode = standby.getByTestId('standby-subtitle');
     expect(flatStyle(subtitleNode.props.style).fontSize).toBeGreaterThanOrEqual(20);
     expect(subtitleNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);

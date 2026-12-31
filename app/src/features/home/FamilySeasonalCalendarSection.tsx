@@ -298,35 +298,11 @@ export function FamilySeasonalCalendarSection({
         totalPages={12}
         style={styles.hanjiTransitionWrap}>
         <View style={styles.summaryBlock} testID="seasonal-calendar-month-summary">
-          <View style={styles.summaryTitleRow}>
-            <HybridText variant="eyebrow">
-              {curationScope === 'season'
-                ? `${activeSeason.label} 계절 통합 기록`
-                : `${activeMonthSummary.monthLabel} · ${activeMonthSummary.solarTermLabel}`}
-            </HybridText>
-            <View style={styles.metricsRow} testID="seasonal-calendar-metrics">
-              <HybridText
-                variant="cardMeta"
-                colorOverride={GHDS_COLORS.hanji.textSecondary}
-                testID="seasonal-calendar-metric-photo">
-                {`사진 ${curation.sourcePhotos.length}장`}
-              </HybridText>
-              <HybridText variant="cardMeta">·</HybridText>
-              <HybridText
-                variant="cardMeta"
-                colorOverride={GHDS_COLORS.hanji.textSecondary}
-                testID="seasonal-calendar-metric-voice">
-                {`목소리 ${curation.voiceCount}편`}
-              </HybridText>
-              <HybridText variant="cardMeta">·</HybridText>
-              <HybridText
-                variant="cardMeta"
-                colorOverride={GHDS_COLORS.hanji.textSecondary}
-                testID="seasonal-calendar-metric-sunday">
-                {`일요 구술 ${curation.sourceSundayStories.length}편`}
-              </HybridText>
-            </View>
-          </View>
+          <HybridText variant="eyebrow">
+            {curationScope === 'season'
+              ? `${activeSeason.label} 계절 통합 기록`
+              : `${activeMonthSummary.monthLabel} · ${activeMonthSummary.solarTermLabel}`}
+          </HybridText>
 
           {activeMonthSummary.highlightCaption && curationScope === 'month' ? (
             <View style={styles.highlightFlat}>
@@ -454,19 +430,6 @@ const styles = StyleSheet.create({
   summaryBlock: {
     gap: GHDS_SPACING.s3,
     flexShrink: 1,
-  },
-  summaryTitleRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 12,
   },
   pineDot: {
     width: 8,

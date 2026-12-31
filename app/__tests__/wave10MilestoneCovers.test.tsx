@@ -377,9 +377,9 @@ describe('Wave 10B-2 — 한국 가족 4대 기념일 특별 16쪽 한지 표지
     fireEvent.press(printStore.getByTestId('milestone-chip-chuseok'));
     fireEvent.press(printStore.getByTestId('milestone-open-booklet-btn'));
 
-    // MagazineSpreadModal 이 Spread 1 (1–2쪽)로 열리고 1쪽 표지에 추석 테마·제목·헌사 실제 반영
+    // MagazineSpreadModal 이 Page 1 (1 / 16쪽)로 열리고 1쪽 표지에 추석 테마·제목·헌사 실제 반영
     expect(printStore.getByTestId('magazine-spread-modal')).toBeTruthy();
-    expect(printStore.getByTestId('magazine-spread-indicator').props.children).toContain('1–2쪽');
+    expect(printStore.getByTestId('magazine-spread-indicator').props.children).toContain('1 / 16');
     const page1 = printStore.getByTestId('magazine-page-1');
     expect(flatStyle(page1.props.style).backgroundColor).toBe('#231D19');
     expect(printStore.getByTestId('magazine-cover-milestone-badge').props.children).toBe('추석 특별판');

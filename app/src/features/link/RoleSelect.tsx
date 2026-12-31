@@ -215,6 +215,7 @@ export function RoleSelect({onChoose, codeFound}: RoleSelectProps) {
           variant="pressed"
           icon="family"
           label="자녀 화면 열기"
+          labelFontSize={18}
           onPress={() => onChoose('child')}
           style={styles.childEntryBtn}
         />

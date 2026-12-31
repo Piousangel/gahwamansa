@@ -121,20 +121,28 @@ export function ParentLivingFrameScreen({
   const [sharedLetters, setSharedLetters] = useState<readonly LivingFrameEntry[]>(
     () => adapter.getSnapshot().letters,
   );
+  const [slowClarity, setSlowClarity] = useState<boolean>(
+    () => adapter.getSnapshot().elderAudioClarityPref,
+  );
 
   useEffect(() => {
-    if (entries !== undefined) {
-      return undefined;
+    const initSnap = adapter.getSnapshot();
+    if (entries === undefined) {
+      setSharedLetters(initSnap.letters);
     }
-    setSharedLetters(adapter.getSnapshot().letters);
-    return adapter.subscribe(snap => setSharedLetters(snap.letters));
+    setSlowClarity(initSnap.elderAudioClarityPref);
+    return adapter.subscribe(snap => {
+      if (entries === undefined) {
+        setSharedLetters(snap.letters);
+      }
+      setSlowClarity(snap.elderAudioClarityPref);
+    });
   }, [adapter, entries]);
 
   const resolvedEntries = entries ?? sharedLetters;
   const safeList = resolvedEntries.length > 0 ? resolvedEntries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
-  const [slowClarity, setSlowClarity] = useState(false);
   const [heartSent, setHeartSent] = useState(false);
   const [heartSeq, setHeartSeq] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -215,12 +223,11 @@ export function ParentLivingFrameScreen({
   );
 
   const handleToggleClarity = () => {
-    setSlowClarity(prev => {
-      const next = !prev;
-      playerRef.current?.setRate?.(next ? 0.85 : 1.0);
-      clarityRef.current?.setSlowClearMode(next).catch(() => {});
-      return next;
-    });
+    const next = !slowClarity;
+    setSlowClarity(next);
+    adapter.setElderAudioClarityPref(next);
+    playerRef.current?.setRate?.(next ? 0.85 : 1.0);
+    clarityRef.current?.setSlowClearMode(next).catch(() => {});
   };
 
   const handleTogglePlay = async () => {
@@ -341,7 +348,7 @@ export function ParentLivingFrameScreen({
                 testID="living-frame-photo"
                 source={entry.photo}
                 height={heroHeight}
-                radius={GHDS_RADIUS.photo}
+                radius={22}
                 objectPosition="center 22%"
                 accessibilityLabel={entry.photoAlt}
               />
@@ -625,6 +632,7 @@ const styles = StyleSheet.create({
   voiceMainPillExtraLarge: {
     flexWrap: 'wrap',
     justifyContent: 'center',
+    borderRadius: GHDS_RADIUS.surface,
     paddingVertical: GHDS_SPACING.s2,
   },
   voiceListenArea: {
@@ -648,7 +656,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inlineClarityOff: {
-    backgroundColor: GHDS_COLORS.hanji.textPrimary,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.surfaceElevated,
   },
   inlineClarityActive: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,

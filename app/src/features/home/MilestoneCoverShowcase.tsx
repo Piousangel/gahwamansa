@@ -11,7 +11,7 @@ import {
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {GHDS_ELEVATION, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {hybridFontStyle} from '../../theme/typography';
-import {HybridCapsule, HybridText, HybridToneSurface} from '../../ui/hybrid/HybridPrimitives';
+import {HybridCapsule, HybridHairline, HybridText} from '../../ui/hybrid/HybridPrimitives';
 import {StageAPhoto} from '../../ui/stageA/Primitives';
 import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
 
@@ -84,7 +84,7 @@ export function MilestoneCoverShowcase({
   const {palette} = coverSpec.theme;
 
   return (
-    <HybridToneSurface testID="milestone-cover-showcase" padding={18} gap={14}>
+    <View testID="milestone-cover-showcase" style={styles.showcaseRoot}>
       <View style={styles.headerBlock}>
         <HybridText variant="eyebrow">
           한국 가족 4대 기념일 특별 표지 · 16쪽 A5 한지
@@ -134,12 +134,6 @@ export function MilestoneCoverShowcase({
               ? ({boxShadow: GHDS_ELEVATION.milestoneCoverCard.webShadow} as ViewStyle)
               : styles.coverCardElevation,
           ]}>
-          {/* 좌철 한지 제본 책등 라인 */}
-          <View
-            accessible={false}
-            style={[styles.spineRibbon, {backgroundColor: palette.spineAccent}]}
-          />
-
           <View style={styles.coverContent}>
             <View style={styles.coverTopRow}>
               {/* 2글자 세로 낙관 인장 (장식용, TalkBack 분절 방지 · 중복 배지 제거) */}
@@ -199,7 +193,9 @@ export function MilestoneCoverShowcase({
               accessibilityLabel={coverSpec.heroPhotoAlt}
             />
 
-            <View style={[styles.dedicationMat, {backgroundColor: palette.innerMat}]}>
+            <HybridHairline />
+
+            <View style={styles.dedicationFlat}>
               <HybridText variant="eyebrow" colorOverride={palette.accentInk}>
                 가족의 헌사 · 1쪽 표지 수록
               </HybridText>
@@ -232,11 +228,14 @@ export function MilestoneCoverShowcase({
         label="이 표지로 16쪽 소책자 펼쳐보기"
         onPress={() => onOpenMilestoneBooklet?.(coverSpec)}
       />
-    </HybridToneSurface>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  showcaseRoot: {
+    gap: 14,
+  },
   headerBlock: {
     gap: 6,
     flexShrink: 1,
@@ -260,9 +259,6 @@ const styles = StyleSheet.create({
   },
   coverCardElevation: {
     elevation: GHDS_ELEVATION.milestoneCoverCard.androidElevation,
-  },
-  spineRibbon: {
-    minWidth: GHDS_SPACING.s2,
   },
   coverContent: {
     flex: 1,
@@ -297,9 +293,8 @@ const styles = StyleSheet.create({
   coverTitleSerif: {
     ...hybridFontStyle('serifBold'),
   },
-  dedicationMat: {
-    borderRadius: GHDS_RADIUS.tile,
-    padding: GHDS_SPACING.s35,
+  dedicationFlat: {
+    paddingVertical: GHDS_SPACING.s2,
     gap: 6,
   },
   dedicationSerif: {

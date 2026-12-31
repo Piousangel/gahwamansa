@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Modal, ScrollView, StyleSheet, View} from 'react-native';
+import {Modal, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {
   GHDS_COLORS,
   GHDS_ELEVATION,
@@ -8,7 +8,6 @@ import {
 } from '../../design-system';
 import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
 import {
-  groupMagazineSpreads,
   selectMagazineTruthSummary,
   type MagazinePage,
   type MagazineSpread,
@@ -118,15 +117,13 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
                   </GhdsText>
                 </View>
               ) : null}
-              <View style={[styles.milestoneSealBadge, {backgroundColor: mcPalette.sealBg}]}>
-                <GhdsText
-                  testID="magazine-cover-milestone-badge"
-                  role="childCaption"
-                  colorOverride={mcPalette.sealInk}
-                  style={styles.folioTextShrink}>
-                  {milestoneCover.badgeLabel}
-                </GhdsText>
-              </View>
+              <GhdsText
+                testID="magazine-cover-milestone-badge"
+                role="childCaption"
+                colorOverride={mcPalette.accentInk}
+                style={styles.folioTextShrink}>
+                {milestoneCover.badgeLabel}
+              </GhdsText>
             </View>
             <GhdsText
               testID="magazine-cover-milestone-vertical"
@@ -161,7 +158,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
           <StageAPhoto
             source={page.heroPhoto}
             aspectRatio={4 / 3}
-            radius={GHDS_RADIUS.chip}
+            radius={4}
             accessibilityLabel={page.heroPhotoAlt}
           />
           <View style={[styles.milestoneDedicationBox, {backgroundColor: mcPalette.innerMat}]}>
@@ -214,7 +211,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
           <StageAPhoto
             source={page.heroPhoto}
             aspectRatio={4 / 3}
-            radius={GHDS_RADIUS.chip}
+            radius={4}
             accessibilityLabel={page.heroPhotoAlt}
           />
           <View testID="magazine-cover-colophon" style={styles.coverColophonFlat}>
@@ -283,7 +280,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
                 <StageAPhoto
                   source={slot.photo}
                   aspectRatio={compact ? 16 / 9 : 16 / 10}
-                  radius={GHDS_RADIUS.chip}
+                  radius={4}
                   accessibilityLabel={slot.photoAlt}
                 />
                 <View style={styles.captionAndQr}>
@@ -355,16 +352,13 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             {page.question}
           </StageAText>
           <View style={styles.transcriptQuote}>
-            <View style={styles.transcriptAccentBar} accessible={false} />
-            <View style={styles.transcriptQuoteBody}>
-              <StageAText
-                role={compact ? 'childBody' : 'elderBody'}
-                tone="primary"
-                serif
-                style={styles.folioTextShrink}>
-                {page.editedTranscript}
-              </StageAText>
-            </View>
+            <StageAText
+              role={compact ? 'childBody' : 'elderBody'}
+              tone="primary"
+              serif
+              style={styles.folioTextShrink}>
+              {`“${page.editedTranscript}”`}
+            </StageAText>
           </View>
           <View style={styles.sundayQrRow}>
             <View style={styles.sundayQrTextCol}>
@@ -400,12 +394,9 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             {page.question}
           </StageAText>
           <View style={styles.transcriptQuote}>
-            <View style={styles.transcriptAccentBar} accessible={false} />
-            <View style={styles.transcriptQuoteBody}>
-              <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
-                {page.editedTranscript}
-              </StageAText>
-            </View>
+            <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
+              {`“${page.editedTranscript}”`}
+            </StageAText>
           </View>
           <View style={styles.quietSlot}>
             <StageAText role="childMeta" tone="muted">
@@ -570,33 +561,34 @@ export function MagazineSpreadModal({
       ...(snap.letters.length > 0 ? {photos: snap.letters} : {}),
     }).magazineDocument;
   }, [document]);
-  const spreads = useMemo(() => groupMagazineSpreads(doc), [doc]);
+  const pages = doc.pages;
+  const resolveInitialPage = (spreadIndex: number) =>
+    Math.max(0, Math.min(pages.length - 1, spreadIndex * 2));
+  const {fontScale} = useWindowDimensions();
   const actualQrSummary = useMemo(() => selectMagazineTruthSummary(doc), [doc]);
   const insets = useSafeInsetsOptional();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [spreadIdx, setSpreadIdx] = useState(
-    Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)),
-  );
+  const [pageIdx, setPageIdx] = useState(() => resolveInitialPage(initialSpreadIndex));
   const [spreadDirection, setSpreadDirection] = useState<HanjiTransitionDirection>('open');
 
   useEffect(() => {
     if (visible) {
       setSpreadDirection('open');
-      setSpreadIdx(Math.max(0, Math.min(spreads.length - 1, initialSpreadIndex)));
+      setPageIdx(Math.max(0, Math.min(pages.length - 1, initialSpreadIndex * 2)));
     }
-  }, [visible, initialSpreadIndex, spreads.length]);
+  }, [visible, initialSpreadIndex, pages.length]);
 
   useEffect(() => {
     if (visible) {
       scrollRef.current?.scrollTo?.({y: 0, animated: false});
     }
-  }, [visible, spreadIdx]);
+  }, [visible, pageIdx]);
 
   if (!visible) {
     return null;
   }
 
-  const current = spreads[spreadIdx] ?? spreads[0];
+  const currentPage = pages[pageIdx] ?? pages[0];
   const scrimSafeStyle = {
     paddingTop: Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s2),
     paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom + GHDS_SPACING.s2),
@@ -621,11 +613,11 @@ export function MagazineSpreadModal({
                 testID="magazine-spread-meta"
                 role="childMeta"
                 tone="pine"
-                numberOfLines={1}
+                numberOfLines={fontScale >= 1.3 ? 2 : 1}
                 style={styles.folioTextShrink}>
                 {actualQrSummary.photoCount > 0
-                  ? `${current.label} · 사진 ${actualQrSummary.photoCount}장 · 음성 QR ${actualQrSummary.totalQrCount}개`
-                  : `${current.label} · 음성 QR ${actualQrSummary.totalQrCount}개`}
+                  ? `${currentPage.pageNumber}쪽 · 사진 ${actualQrSummary.photoCount}장 · 음성 QR ${actualQrSummary.totalQrCount}개`
+                  : `${currentPage.pageNumber}쪽 · 음성 QR ${actualQrSummary.totalQrCount}개`}
               </StageAText>
             </View>
             <StageAButton
@@ -646,18 +638,11 @@ export function MagazineSpreadModal({
             showsVerticalScrollIndicator={false}>
             <HanjiSpreadTransitionView
               testID="magazine-hanji-spread-transition"
-              transitionKey={`${doc.issueLabel}-${spreadIdx}`}
+              transitionKey={`${doc.issueLabel}-${pageIdx}`}
               direction={spreadDirection}
-              pageIndex={spreadIdx}
-              totalPages={spreads.length}>
-              <MagazineSpreadCanvas
-                spread={current}
-                document={doc}
-                sideBySide={false}
-                showHeader={false}
-                flatCanvas
-                qrSize={72}
-              />
+              pageIndex={pageIdx}
+              totalPages={pages.length}>
+              <MagazinePageSheet page={currentPage} compact qrSize={72} />
             </HanjiSpreadTransitionView>
           </ScrollView>
 
@@ -666,15 +651,15 @@ export function MagazineSpreadModal({
           <View style={styles.pagerRow}>
             <StageAButton
               testID="magazine-spread-prev"
-              label="이전 펼침면"
+              label="이전"
               icon="chevronLeft"
               variant="paper"
               minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
-              disabled={spreadIdx <= 0}
+              disabled={pageIdx <= 0}
               onPress={() => {
                 setSpreadDirection('prev');
-                setSpreadIdx(i => Math.max(0, i - 1));
+                setPageIdx(i => Math.max(0, i - 1));
               }}
               style={styles.pagerBtn}
             />
@@ -684,19 +669,19 @@ export function MagazineSpreadModal({
               align="center"
               testID="magazine-spread-indicator"
               style={styles.folioTextShrink}>
-              {`${spreadIdx + 1} / ${spreads.length} (${current.label})`}
+              {`${pageIdx + 1} / ${pages.length}쪽`}
             </StageAText>
             <StageAButton
               testID="magazine-spread-next"
-              label="다음 펼침면"
+              label="다음"
               trailingIcon="chevronRight"
               variant="pine"
               minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
-              disabled={spreadIdx >= spreads.length - 1}
+              disabled={pageIdx >= pages.length - 1}
               onPress={() => {
                 setSpreadDirection('next');
-                setSpreadIdx(i => Math.min(spreads.length - 1, i + 1));
+                setPageIdx(i => Math.min(pages.length - 1, i + 1));
               }}
               style={styles.pagerBtn}
             />
@@ -770,7 +755,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
-    borderRadius: GHDS_RADIUS.sheet,
+    borderRadius: GHDS_RADIUS.sealMini,
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
     elevation: 2,
     overflow: 'hidden',
@@ -795,7 +780,7 @@ const styles = StyleSheet.create({
   },
   paperSheetCompact: {
     padding: GHDS_SPACING.s4,
-    borderRadius: GHDS_RADIUS.sheet,
+    borderRadius: GHDS_RADIUS.sealMini,
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
   },
   folioTop: {
@@ -850,11 +835,6 @@ const styles = StyleSheet.create({
     minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  milestoneSealBadge: {
-    borderRadius: GHDS_RADIUS.capsule,
-    paddingHorizontal: GHDS_SPACING.s3,
-    paddingVertical: 5,
   },
   milestoneVerticalText: {
     letterSpacing: 1.2,
@@ -919,19 +899,10 @@ const styles = StyleSheet.create({
     gap: GHDS_SPACING.s2,
   },
   transcriptQuote: {
-    flexDirection: 'row',
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-    borderRadius: GHDS_SPACING.s2,
-    overflow: 'hidden',
-  },
-  transcriptAccentBar: {
-    width: 3,
-    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
-  },
-  transcriptQuoteBody: {
-    flex: 1,
-    minWidth: 0,
-    padding: GHDS_SPACING.s35,
+    borderRadius: GHDS_RADIUS.sealMini,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s35,
   },
   sundayQrRow: {
     flexDirection: 'row',

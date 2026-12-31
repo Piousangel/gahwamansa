@@ -426,25 +426,25 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     expect(String(headline.props.children)).toBe('4계절 중 3편의 이야기가 책장에 모였어요');
     expect(album.queryByText(/연속|미완료|못했|숙제/)).toBeNull();
 
-    // 1탭으로 16쪽 한지 책자 15쪽 펼침면(8/8, 15–16쪽) 즉시 열기
+    // 1탭으로 16쪽 한지 책자 15쪽(15 / 16쪽) 즉시 열기
     fireEvent.press(album.getByTestId('child-album-open-p15-preview'));
     expect(album.getByTestId('magazine-spread-modal')).toBeTruthy();
-    expect(album.getByTestId('magazine-spread-indicator').props.children).toBe('8 / 8 (15–16쪽)');
+    expect(album.getByTestId('magazine-spread-indicator').props.children).toBe('15 / 16쪽');
     expect(album.getByTestId('magazine-qr-sunday-story')).toBeTruthy();
     expect(album.queryByText(/구독|매월|양장본/)).toBeNull();
 
     // 닫고 15주차 개별 이야기 15쪽 미리보기 열기
     fireEvent.press(album.getByTestId('magazine-spread-close'));
     fireEvent.press(album.getByTestId('child-album-story-preview-15'));
-    expect(album.getByTestId('magazine-spread-indicator').props.children).toBe('8 / 8 (15–16쪽)');
+    expect(album.getByTestId('magazine-spread-indicator').props.children).toBe('15 / 16쪽');
     expect(album.getAllByText('첫 월급을 받아 가장 먼저 산 것은 무엇인가요?').length).toBeGreaterThanOrEqual(1);
 
-    // ChildPrintStoreScreen: 15쪽 일요일 구술 챕터 요약 + 1탭 15쪽 펼침면 직행
+    // ChildPrintStoreScreen: 15쪽 일요일 구술 챕터 요약 + 1탭 15쪽 직행
     const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     expect(printStore.getByTestId('print-sunday-chapter-summary')).toBeTruthy();
     fireEvent.press(printStore.getByTestId('print-open-sunday-p15-preview'));
     expect(printStore.getByTestId('magazine-spread-modal')).toBeTruthy();
-    expect(printStore.getByTestId('magazine-spread-indicator').props.children).toBe('8 / 8 (15–16쪽)');
+    expect(printStore.getByTestId('magazine-spread-indicator').props.children).toBe('15 / 16쪽');
     expect(printStore.queryByText(/구독|매월|양장본/)).toBeNull();
   });
 

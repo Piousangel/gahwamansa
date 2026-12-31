@@ -96,7 +96,11 @@ describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
-    // 3) 자녀 홈 → 어르신 액자 보기 → 어르신 액자 즉시 복귀
+    // 3) 자녀 홈 → 사진 올리기 → 확인 카드의 '어르신 액자에서 확인하기' → 어르신 액자 즉시 복귀 (v3 A-H03: 발송 전 중복 전환 버튼 제거)
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('child-home-submit-btn'));
+    });
+    await waitFor(() => screen.getByTestId('child-home-switch-parent-btn'));
     await act(async () => {
       fireEvent.press(screen.getByTestId('child-home-switch-parent-btn'));
     });
