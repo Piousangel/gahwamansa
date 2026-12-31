@@ -1,5 +1,5 @@
 /**
- * 가화만사성 모션·연출 문법 정본 (GHDS v1.0 Motion & Staging Grammar).
+ * 가화만사성 모션·연출 문법 정본 (GHDS v1.1 Motion & Staging Grammar).
  * - 100% 비-상업 순수 TS 모듈: 부모·자녀 화면 및 단위 검증 환경 어디서나 안전하게 사용한다.
  * - 시니어 안전 불변식: 호흡 주기 >= 2200ms, 점멸 0Hz(maxFlashHz = 0), 과회전 0도,
  *   종이꽃 최대 6조각, 동작 줄이기(reduceMotion) <= 220ms 정적 온기·투명도 폴백,
@@ -85,6 +85,9 @@ export const GHDS_DURATIONS = {
   calmArrivalGlideMs: 220,
   calmArrivalSettleMs: 100,
   calmArrivalFirstTenSecMs: 10000,
+  interviewTickMs: 1000,
+  interviewMaxDurationMs: 180000,
+  standByClockPollMs: 30000,
   reduceMotionFadeMs: 160,
   reduceMotionMaxFadeMs: 220,
 } as const;

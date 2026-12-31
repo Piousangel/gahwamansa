@@ -34,6 +34,7 @@ const path: {join(...p: string[]): string; relative(a: string, b: string): strin
 // L2-v4 P4·P5(ui/ds, 11-19, #87·#93 병합 뒤): 168 → 154 (text20Size −11·rnImport −2·fontScale −1)
 // P4 사진 원본 비율(오너 S25 11-24, #234): fixedBox 10 → 11 — features/course/photoFrame.ts 가 계산한 사진 틀 {width, height} 1건.
 // 글자 상자가 아니라 이미지 틀이라 R-09(글자 상자는 고정 높이 금지, minHeight 로)의 예외에 해당
+// GHDS v1.1 ConnectScreen 이관(2026-12-31): text20Size −5·v3Color −1, D-14 v3Tokens −1·Text20 −1, V5 radiusAlias −1
 const BASELINE: Record<string, number> = {
   fontSize: 4,
   fontWeight: 3,
@@ -44,10 +45,10 @@ const BASELINE: Record<string, number> = {
   numberOfLines: 0,
   fontScale: 6,
   placeholder: 0,
-  text20Size: 28,
+  text20Size: 23,
   rnImport: 14,
   ellipsis: 0,
-  v3Color: 10,
+  v3Color: 9,
   sign: 0,
 };
 
@@ -80,12 +81,12 @@ test('DS 위반 수가 기준선과 같다(늘면 ui/ds 로, 줄면 숫자를 �
 // src/ 전체(ui/ 포함)에서 v3 토큰(ui/tokens)과 옛 컴포넌트 5종을 import·re-export 하는 문장 수를 센다. **완료 = 모두 0.**
 // 늘면 실패(새 코드는 ui/ds·tokensV4), 줄면 실패(숫자를 내린다). ui/ds/Screen 이 ui/Screen 을 감싸는 것도 센다(완료 전에 풀어야 할 의존).
 const LEGACY_BASELINE: Record<string, number> = {
-  v3Tokens: 37,
+  v3Tokens: 36,
   Screen: 8,
   BigButton: 7,
   ChoiceGrid: 0,
   BottomSheet: 1,
-  Text20: 20,
+  Text20: 19,
 };
 const LEGACY_MODULE: Record<string, string> = {v3Tokens: 'ui/tokens', Screen: 'ui/Screen', BigButton: 'ui/BigButton', ChoiceGrid: 'ui/ChoiceGrid', BottomSheet: 'ui/BottomSheet', Text20: 'ui/Text20'};
 
@@ -176,7 +177,7 @@ test('가로·세로 고정 상자는 height 로 세지 않는다(오탐 제외,
 // #179 리뷰 M1: v3 color.ink(= v5 action 파랑)는 누를 수 있는 것에만 — 쓰는 파일·횟수 화이트리스트(읽는 글은 inkBody·inkTitle)
 const V5_LEFTOVER: Record<string, number> = {
   deprecatedColor: 7,
-  radiusAlias: 34,
+  radiusAlias: 33,
 };
 const INK_PRESSABLE: Record<string, number> = {
   'app/BackBar.tsx': 1,

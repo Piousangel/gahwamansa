@@ -23,6 +23,7 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
 import {
   StageAButton,
   StageACard,
@@ -47,7 +48,7 @@ export interface SundayInterviewProps {
   readonly onOpenArchive?: () => void;
 }
 
-const MAX_INTERVIEW_SEC = 180;
+const MAX_INTERVIEW_SEC = GHDS_DURATIONS.interviewMaxDurationMs / GHDS_DURATIONS.interviewTickMs;
 
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -128,7 +129,7 @@ export function SundayInterviewScreen({
         }
         return prev + 1;
       });
-    }, 1000);
+    }, GHDS_DURATIONS.interviewTickMs);
     return () => clearInterval(timer);
   }, [recordState]);
 
@@ -163,7 +164,7 @@ export function SundayInterviewScreen({
     recordSeqRef.current += 1;
     recordedAtMsRef.current = Date.now();
     setRecordState('recording');
-    await startStageARecording(MAX_INTERVIEW_SEC * 1000);
+    await startStageARecording(GHDS_DURATIONS.interviewMaxDurationMs);
   };
 
   const handleStopRecord = async () => {
@@ -196,7 +197,7 @@ export function SundayInterviewScreen({
         label="액자로"
         icon="chevronLeft"
         variant="paper"
-        minHeight={52}
+        minHeight={GHDS_SPACING.touchElderSecondary}
         elder
         onPress={onBack}
         style={styles.topBtn}
@@ -206,7 +207,7 @@ export function SundayInterviewScreen({
         label="지난 기록"
         trailingIcon="chevronRight"
         variant="sage"
-        minHeight={52}
+        minHeight={GHDS_SPACING.touchElderSecondary}
         elder
         onPress={onOpenArchive}
         style={styles.topBtn}
@@ -215,7 +216,11 @@ export function SundayInterviewScreen({
   );
 
   return (
-    <StageAScreen testID="parent-sunday-interview" header={header} contentPadding={20} gap={16}>
+    <StageAScreen
+      testID="parent-sunday-interview"
+      header={header}
+      contentPadding={GHDS_SPACING.s5}
+      gap={GHDS_SPACING.s4}>
       <View style={styles.chapterBlock}>
         <StageAText role="elderLabel" tone="pine" testID="sunday-chapter-heading">
           {`일요일 인생 이야기 · ${week} / ${SUNDAY_LIFE_QUESTIONS_52.length}주`}
@@ -227,7 +232,7 @@ export function SundayInterviewScreen({
               testID={`sunday-chapter-${ch.id}`}
               label={ch.seasonLabel}
               selected={currentStory.chapterId === ch.id}
-              minHeight={52}
+              minHeight={GHDS_SPACING.touchElderSecondary}
               elder
               onPress={() => handleSelectChapter(ch.id)}
               style={styles.chapterCell}
@@ -243,7 +248,11 @@ export function SundayInterviewScreen({
         accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
       />
 
-      <StageACard tone="white" padding={18} gap={12} testID="sunday-question-card">
+      <StageACard
+        tone="white"
+        padding={GHDS_SPACING.s45}
+        gap={GHDS_SPACING.touchGapMin}
+        testID="sunday-question-card">
         <StageAText role="elderLabel" tone="pine" testID="sunday-season-holiday-badge">
           {`${currentStory.seasonLabel} · ${currentStory.holidayTag}`}
         </StageAText>
@@ -265,7 +274,7 @@ export function SundayInterviewScreen({
             label="이전 질문"
             icon="chevronLeft"
             variant="paper"
-            minHeight={52}
+            minHeight={GHDS_SPACING.touchElderSecondary}
             elder
             onPress={handlePrevWeek}
             style={styles.weekNavBtn}
@@ -275,7 +284,7 @@ export function SundayInterviewScreen({
             label="다른 질문"
             trailingIcon="chevronRight"
             variant="paper"
-            minHeight={52}
+            minHeight={GHDS_SPACING.touchElderSecondary}
             elder
             onPress={handleNextWeek}
             style={styles.weekNavBtn}
@@ -285,8 +294,8 @@ export function SundayInterviewScreen({
 
       <StageACard
         tone={recordState === 'recording' ? 'recordSoft' : 'sage'}
-        padding={18}
-        gap={12}
+        padding={GHDS_SPACING.s45}
+        gap={GHDS_SPACING.touchGapMin}
         testID="sunday-recorder-card">
         <View style={styles.recorderTopRow}>
           <StageAText role="elderLabel" tone={recordState === 'recording' ? 'record' : 'pine'}>
@@ -324,7 +333,7 @@ export function SundayInterviewScreen({
             label="이야기 녹음 시작"
             icon="mic"
             variant="pine"
-            minHeight={64}
+            minHeight={GHDS_SPACING.touchElderRecord}
             elder
             onPress={() => {
               handleStartRecord().catch(() => {});
@@ -338,7 +347,7 @@ export function SundayInterviewScreen({
             label="이야기 마침"
             icon="check"
             variant="record"
-            minHeight={64}
+            minHeight={GHDS_SPACING.touchElderRecord}
             elder
             onPress={() => {
               handleStopRecord().catch(() => {});
@@ -354,7 +363,7 @@ export function SundayInterviewScreen({
                 label={playing ? '멈추기' : '목소리 듣기'}
                 icon={playing ? 'pause' : 'volume'}
                 variant="paper"
-                minHeight={58}
+                minHeight={GHDS_SPACING.touchElderPrimary}
                 elder
                 onPress={() => {
                   handleTogglePlay().catch(() => {});
@@ -366,7 +375,7 @@ export function SundayInterviewScreen({
                 label="다시 말하기"
                 icon="rotateCcw"
                 variant="paper"
-                minHeight={58}
+                minHeight={GHDS_SPACING.touchElderPrimary}
                 elder
                 onPress={() => {
                   handleStartRecord().catch(() => {});
@@ -379,7 +388,7 @@ export function SundayInterviewScreen({
               label="영구 보관하기"
               icon="check"
               variant="pine"
-              minHeight={64}
+              minHeight={GHDS_SPACING.touchElderRecord}
               elder
               onPress={() => {
                 stopStageAVoice(playerRef.current).catch(() => {});
@@ -418,7 +427,7 @@ export function SundayInterviewScreen({
               label="이야기 더 보태기"
               icon="mic"
               variant="outline"
-              minHeight={58}
+              minHeight={GHDS_SPACING.touchElderPrimary}
               elder
               onPress={() => {
                 handleStartRecord().catch(() => {});

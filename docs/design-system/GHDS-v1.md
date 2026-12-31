@@ -1,10 +1,11 @@
-# GHDS v1.0 — 가화만사성 Heirloom Senior Warmth Design & Motion System 정본 명세서
+# GHDS v1.1 — 가화만사성 Heirloom Senior Warmth Design & Motion System 정본 명세서
 
-- **버전**: `GHDS v1.0.0` (`GHDS_VERSION = '1.0.0'`)
+- **버전**: `GHDS v1.1.0` (`GHDS_VERSION = '1.1.0'`)
 - **코드 정본(SSOT)**:
   - 컬러·타이포·간격·반경·고도·상태 토큰: `app/src/design-system/ghdsTokens.ts`
   - 모션·스프링·이징·안전 상한 해석기: `app/src/design-system/ghdsMotion.ts`
   - 배럴 진입점: `app/src/design-system/index.ts`
+  - 비-상업 공용 프리미티브: `app/src/ui/ghds/GhdsText.tsx`, `app/src/ui/ghds/GhdsBackBar.tsx`
   - 자동 드리프트 린트 게이트: `app/__tests__/ghdsDriftLint.test.ts`
 - **아키텍처 방화벽**: 100% 비-상업 순수 디자인 시스템 계층. `ParentStack`(어르신 영구 무상업·무결제 영역)과 `ChildStack`(자녀 기록·단권 소책자 영역) 양쪽 모두에서 상업 침투 없이 안전하게 참조한다 (`ParentStack BFS 0 violations`).
 
@@ -116,7 +117,11 @@ GHDS v1.0의 모든 시니어 대면 화면 및 공용 촉각 컴포넌트는 �
 - **Android 네이티브 규칙**: 커스텀 폰트 파일명(`MaruBuri-Bold`, `Pretendard-SemiBold` 등)을 `hybridFontStyle()`로 직접 매핑하고 `fontWeight`를 생략해 Roboto 폴백 및 페이크 볼드를 차단한다.
 - **역할 위계 (`GHDS_TYPOGRAPHY.roles`)**:
   - `nightClock`: `64 / 68pt` (`Pretendard SemiBold`, `tabular-nums`, `1.5x`)
+  - `elderCodeDisplay`: `52 / 64pt` (`Pretendard Bold`, `letterSpacing: 6`, `1.5x`) — 6자리 초대 번호 확인 카드 대형 숫자
+  - `elderCodeDisplayOneLine`: `52 / 64pt` (`Pretendard Bold`, `letterSpacing: 1`, `1.2x`) — 좁은 폭·200% 큰글씨 한 줄 초대 번호
+  - `elderTitleLarge`: `30 / 40pt` (`MaruBuri Bold`, `1.5x`) — 초대 번호 확인 화면 주 제호
   - `elderDisplay`: `29 / 38pt` (`MaruBuri SemiBold`, `2.0x`)
+  - `elderTitleCompact`: `28 / 38pt` (`MaruBuri Bold`, `1.5x`) — 초대 번호 입력 0단계·오류 복구 화면 제호
   - `elderTitle`: `22 / 30pt` (`MaruBuri Bold`, `2.0x`)
   - `elderHeading`: `20 / 28pt` (`MaruBuri Bold`, `2.0x`)
   - `elderStatus` / `elderBody`: `20 / 29pt` (`Pretendard SemiBold` / `Regular`, `2.0x`)
@@ -126,8 +131,8 @@ GHDS v1.0의 모든 시니어 대면 화면 및 공용 촉각 컴포넌트는 �
   - `sealGlyph` (`16 / 20pt`, `1.2x`, `MaruBuri Bold`) — 2글자 낙관 인장 전용
 
 ### 4.2 간격(4dp Grid) · 반경 · 고도 (`GHDS_SPACING`, `GHDS_RADIUS`, `GHDS_ELEVATION`)
-- **4dp 기본 격자**: `gridUnit=4`, `s1=4`, `s2=8`, `s3=12`, `s35=14`, `s4=16`, `s5=20`, `s6=24`, `s8=32`.
-- **터치·슬롯 치수 불변식**: `touchMin=48`, `touchElderSecondary=52`, `touchElderPrimary=58`, `touchGapMin=12`, `orbSlotSizeDp=84`, `sealClusterSizeDp=60`, `sealStampSizeDp=52`, `coreDotSizeDp=18`, `checkingDotSizeDp=14`, `edgeCueWidthDp=4`, `edgeCueInsetDp=8`, `textColMinWidthDp=160`, `copyColMinWidthDp=170`.
+- **4dp 기본 격자**: `gridUnit=4`, `s1=4`, `s2=8`, `s3=12`, `s35=14`, `s4=16`, `s45=18`, `s5=20`, `screenPadX=22`, `s6=24`, `s8=32`, `bodyTopInset=4`, `bodyBottomInset=8`, `bodyGap=16`.
+- **터치·슬롯 치수 불변식**: `touchMin=48`, `touchElderSecondary=52`, `touchElderPrimary=58`, `touchElderRecord=64`, `touchGapMin=12`, `orbSlotSizeDp=84`, `sealClusterSizeDp=60`, `sealStampSizeDp=52`, `coreDotSizeDp=18`, `checkingDotSizeDp=14`, `edgeCueWidthDp=4`, `edgeCueInsetDp=8`, `textColMinWidthDp=160`, `copyColMinWidthDp=170`.
 - **반경**: `edgeCue=2`, `checkingDot=7`, `coreDot=9`, `emblem=11`, `photo/tile/sealStamp=14`, `surface=16`, `oledPhoto/row=18`, `capsule=999`.
 - **고도 & 0px 보더 원칙**: 카드와 매트는 1px 테두리 박스 대신 **면지 톤 리프트(`borderWidth: 0`)**로 구분한다. 주 CTA 캡슐에만 조각형 부드러운 그림자(`espressoCapsule` / `waxCapsule` / `oledCapsule`)를 허용한다.
 
@@ -191,3 +196,33 @@ GHDS v1.0의 모든 시니어 대면 화면 및 공용 촉각 컴포넌트는 �
 5. **`ParentStack` 상업 침투**: 부모 화면 경로에 결제·단권 소책자 상점·자녀 스택 모듈 단 1줄도 유입 금지.
 6. **불법 React Native 보더 혼합**: 동일 스타일 객체 내 `borderWidth` + 단면 보더(`borderTopWidth` / `borderBottomWidth` / `borderLeftWidth` / `borderRightWidth`) + `borderRadius` 혼합 금지 (Android 렌더링 크래시·아티팩트 원천 차단).
 7. **Raw Hex/RGBA/템플릿 색상 · Magic Duration/delay · 비-네이티브 드라이버 애니메이션 드리프트**: GHDS 적용 컴포넌트 내 `ghdsTokens.ts` 외부 원시·보간 색상 리터럴, `ghdsMotion.ts` 외부 매직 `duration`/`delay`/베지어 리터럴, `useNativeDriver: true`에 비-네이티브 스타일(`backgroundColor`/`width`/`height`/`borderWidth` 등) 바인딩 전면 금지.
+
+---
+
+## 7. GHDS v1.1 이관 부록 (버전 `1.1.0` · 레거시 핵심 3화면 + 야간 OLED 스택 이관)
+
+### 7.1 버전 `1.1.0` 신규 비-상업 SSOT 토큰 정본
+
+v1.1은 기존 2테마 52종 정밀 OKLCH+Hex 컬러(오차 `0.0000`, 전 텍스트 WCAG AAA `>= 7.23:1`, 전 비텍스트 SC 1.4.11 `>= 3.17:1`)를 100% 그대로 재사용하며, 핵심 3화면과 야간 OLED 동반 화면 이관에 필요한 타이포·간격·타이머 토큰만 비-상업 SSOT로 확장했다.
+
+| 구분 | 신규 토큰 키 | 정본 값 | 용도 및 적용 화면 |
+| --- | --- | :---: | --- |
+| **타이포 (`GHDS_TYPOGRAPHY.roles`)** | `elderTitleLarge` | `30 / 40pt`, `MaruBuri Bold`, `1.5x` | `ConnectScreen` 연결 확인 주 제호 |
+| **타이포 (`GHDS_TYPOGRAPHY.roles`)** | `elderTitleCompact` | `28 / 38pt`, `MaruBuri Bold`, `1.5x` | `ConnectScreen` 0단계 입력·오류 복구 제호 |
+| **타이포 (`GHDS_TYPOGRAPHY.roles`)** | `elderCodeDisplay` | `52 / 64pt`, `Pretendard Bold`, 자간 `6`, `1.5x` | `ConnectScreen` 6자리 초대 번호 확인 카드 |
+| **타이포 (`GHDS_TYPOGRAPHY.roles`)** | `elderCodeDisplayOneLine` | `52 / 64pt`, `Pretendard Bold`, 자간 `1`, `1.2x` | `ConnectScreen` 좁은 폭·200% 큰글씨 한 줄 초대 번호 |
+| **간격 (`GHDS_SPACING`)** | `s45` / `screenPadX` | `18dp` / `22dp` | 카드 내부 여백(`SundayInterviewScreen`, `ConnectScreen`) · 화면 좌우 여백(`ParentLivingFrameScreen`, `StandByDeskFrameView`) |
+| **간격 (`GHDS_SPACING`)** | `touchElderRecord` | `64dp` | `SundayInterviewScreen` 녹음 주 버튼 · `ConnectScreen` 돌아가기 캡슐(`GhdsBackBar`) 및 하단 링크 터치 영역 |
+| **간격 (`GHDS_SPACING`)** | `bodyTopInset` / `bodyBottomInset` / `bodyGap` | `4dp` / `8dp` / `16dp` | `ConnectScreen` 첫 화면 접힘 계산 및 섹션 간격 |
+| **시간 (`GHDS_DURATIONS`)** | `interviewTickMs` | `1000ms` | `SundayInterviewScreen` 구술 녹음 경과 초 시계 간격 |
+| **시간 (`GHDS_DURATIONS`)** | `interviewMaxDurationMs` | `180000ms` | `SundayInterviewScreen` 일요 구술 3분 녹음 상한 |
+| **시간 (`GHDS_DURATIONS`)** | `standByClockPollMs` | `30000ms` | `StandByDeskFrameView` 야간 OLED 시계 갱신 간격 |
+
+### 7.2 레거시 핵심 3화면 + 야간 OLED 동반 화면 이관 매트릭스 (드리프트 0건)
+
+| 화면 구분 | 대상 파일 | 이관 전 레거시 참조 (제거) | 이관 후 GHDS v1.1 정본 토큰 (OKLCH+Hex) | 보존된 핵심 기능 |
+| --- | --- | --- | --- | --- |
+| **홈 (거실 액자)** | `app/src/features/frame/ParentLivingFrameScreen.tsx` | `hybridColors.cottonHanji`, `hybridColors.waxInk`, `hybridRadii.photo` | `GHDS_COLORS.hanji.bgPrimary` (`#F5EFE6` · `oklch(0.9543 0.0136 78.3)`), `textAccent` (`#682312` · `oklch(0.3587 0.1031 35.0)`), `GHDS_RADIUS.photo`, `GHDS_SPACING` | `0.85x` 또렷 듣기 · `AmberBreathRing` · `ElderCalmArrivalCue` · `ElderCalmArrivalFrame` · 위젯 동기화 |
+| **홈 동반 (야간 OLED)** | `app/src/features/frame/StandByDeskFrameView.tsx` | `hybridColors.oledBlack/oledAmber/oledAmberMeta`, `hybridRadii.oledPhoto`, `30_000` 리터럴 | `GHDS_COLORS.nightOled.bgPrimary` (`#000000` · `oklch(0.0000 0.0000 0.0)`), `accentPrimary` (`#E89872` · `oklch(0.7516 0.1096 46.0)`), `textSecondary` (`#DE9A78` · `oklch(0.7449 0.0944 47.4)`), `GHDS_RADIUS.oledPhoto`, `GHDS_DURATIONS.standByClockPollMs` | True Black OLED 야간 시계 · `0.85x` 또렷 듣기 · 충전 대기 접힘 |
+| **음성 녹음 (일요 구술)** | `app/src/features/interview/SundayInterviewScreen.tsx` | `1000` 타이머 리터럴, 하드코딩 `minHeight={52/58/64}`, GHDS 미참조 | `GHDS_DURATIONS.interviewTickMs` (`1000ms`), `interviewMaxDurationMs` (`180000ms`), `GHDS_SPACING.touchElderSecondary`/`touchElderPrimary`/`touchElderRecord`/`s45`/`s5`/`s4`/`touchGapMin` | 52주 일요 구술 · 4계절 챕터 · `AmberBreathRing` · `WarmSealCelebrationBanner` · `syncAdapter` 멱등 저장 |
+| **가족 초대 (6자리 연결)** | `app/src/features/link/ConnectScreen.tsx` | `ui/tokens` (`color.*`, `layout.*`, `radius.*`), `ui/ds/roles`, `hybridTokens`, `<Text20 size={...}>` 5건, `../../app/*` 3건, 주석 금지어 3건 | `GHDS_COLORS.hanji.bgPrimary`/`bgSecondary`/`surfaceElevated`/`textPrimary` (`#231D19` · `oklch(0.2363 0.0120 55.7)`)/`textSecondary` (`#433931` · `oklch(0.3526 0.0195 60.8)`)/`textAccent`/`textError` (`#6E180C` · `oklch(0.3560 0.1217 31.2)`)/`accentPrimary` (`#762A18` · `oklch(0.3943 0.1110 34.6)`)/`statusError` (`#7A1C10` · `oklch(0.3838 0.1305 30.8)`), `GhdsText`, `GhdsBackBar`, `state/session` | 6대 에러 복구 · 초대 호스트 화이트리스트 붙여넣기 · `CheckingAmberDot` · `ElderCalmArrivalCue` · `Consent` 핸드오프 |

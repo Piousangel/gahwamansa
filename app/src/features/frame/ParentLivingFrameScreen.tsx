@@ -22,7 +22,7 @@ import {
   releaseStageAVoice,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
   HybridPhotoMat,
@@ -202,7 +202,7 @@ export function ParentLivingFrameScreen({
               testID="living-frame-photo"
               source={entry.photo}
               height={heroHeight}
-              radius={hybridRadii.photo}
+              radius={GHDS_RADIUS.photo}
               objectPosition="center 22%"
               accessibilityLabel={entry.photoAlt}
             />
@@ -221,7 +221,10 @@ export function ParentLivingFrameScreen({
           </View>
 
           {playing ? (
-            <HybridToneSurface testID="living-frame-playing" padding={12} gap={12}>
+            <HybridToneSurface
+              testID="living-frame-playing"
+              padding={GHDS_SPACING.s3}
+              gap={GHDS_SPACING.touchGapMin}>
               <AmberBreathRing
                 testID="living-frame-amber-breath-ring"
                 mode="playing"
@@ -235,7 +238,7 @@ export function ParentLivingFrameScreen({
                 embedded
               />
               <StageAWaveform active tone="pine" />
-              <HybridText variant="b2Body" colorOverride={hybridColors.waxInk} align="center">
+              <HybridText variant="b2Body" colorOverride={GHDS_COLORS.hanji.textAccent} align="center">
                 {entry.voiceTranscript}
               </HybridText>
             </HybridToneSurface>
@@ -298,7 +301,11 @@ export function ParentLivingFrameScreen({
           </View>
 
           {!isLinked && onOpenConnect ? (
-            <HybridToneSurface testID="living-frame-connect-bridge" tone="pressed" padding={16} gap={12}>
+            <HybridToneSurface
+              testID="living-frame-connect-bridge"
+              tone="pressed"
+              padding={GHDS_SPACING.s4}
+              gap={GHDS_SPACING.touchGapMin}>
               <HybridText testID="living-frame-connect-guide" variant="b2Body">
                 가족에게 받은 6자리 번호로 바로 연결해 우리 집 사진을 받아 보세요
               </HybridText>
@@ -333,11 +340,11 @@ export function ParentLivingFrameScreen({
           onPress={handlePrev}
         />
 
-        <HybridToneSurface testID="living-frame-sunday-card" padding={20} gap={10}>
+        <HybridToneSurface testID="living-frame-sunday-card" padding={GHDS_SPACING.s5} gap={10}>
           <HybridText
             testID="living-frame-sunday-badge"
             variant="b2Body"
-            colorOverride={hybridColors.waxInk}>
+            colorOverride={GHDS_COLORS.hanji.textAccent}>
             {`이번 주 일요일 이야기 · ${thisWeekSelection.seasonLabel} · ${thisWeekSelection.holidayTag}`}
           </HybridText>
           <HybridText variant="sectionHeading">{thisWeekQuestion.parentQuestion}</HybridText>
@@ -359,20 +366,20 @@ export function ParentLivingFrameScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: hybridColors.cottonHanji,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   scrollContent: {
     flexGrow: 1,
   },
   firstFold: {
-    paddingTop: 14,
-    paddingBottom: 18,
+    paddingTop: GHDS_SPACING.s35,
+    paddingBottom: GHDS_SPACING.s45,
     justifyContent: 'space-between',
-    backgroundColor: hybridColors.cottonHanji,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   folioBar: {
-    minHeight: 48,
-    paddingHorizontal: 22,
+    minHeight: GHDS_SPACING.touchMin,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -383,18 +390,18 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   photoMat: {
-    paddingHorizontal: 14,
+    paddingHorizontal: GHDS_SPACING.s35,
     paddingTop: 2,
   },
   editorialDock: {
     flex: 1,
-    paddingHorizontal: 22,
-    paddingTop: 12,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s3,
     justifyContent: 'space-between',
     gap: 10,
   },
   bookplateHead: {alignItems: 'center'},
-  metaGap: {marginTop: 4},
+  metaGap: {marginTop: GHDS_SPACING.s1},
   actionsBlock: {gap: 12},
   gestureBar: {
     flexDirection: 'row',
@@ -406,10 +413,10 @@ const styles = StyleSheet.create({
   },
   gestureFlex: {flex: 1, minWidth: 100},
   belowFold: {
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 32,
-    gap: 14,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s3,
+    paddingBottom: GHDS_SPACING.s8,
+    gap: GHDS_SPACING.s35,
   },
-  sundayBtnGap: {marginTop: 4},
+  sundayBtnGap: {marginTop: GHDS_SPACING.s1},
 });

@@ -4,18 +4,15 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Icon} from '../../ui/assets/icons';
 import {focusLater} from '../../ui/screenTitle';
 import {CommonActions} from '@react-navigation/native';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import type {ParentParams} from '../../app/ParentStack';
-import {useSession} from '../../app/session';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {useSession} from '../../state/session';
 import {MORE_SLACK, Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
 import {Button, Card, Text} from '../../ui/ds';
-import {ds} from '../../ui/ds/roles';
-import {color, layout, radius} from '../../ui/tokens';
-import {Text20} from '../../ui/Text20';
 import {BigButton} from '../../ui/BigButton';
+import {GhdsText} from '../../ui/ghds/GhdsText';
+import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
 import {CodeEntry} from './CodeEntry';
 import {TextLink} from './TextLink';
-import {BackBar} from '../../app/BackBar';
 import {formatCode} from '../../ui/codeInputLogic';
 import {firstBlockGuess, keyFor, pickStage, type Stage} from './p1Stage';
 import {KEY_MIN, KEYS_GAP_MAX} from './keypadFit';
@@ -29,7 +26,6 @@ import {legalLinks, useLegalOpen} from '../../shared/legalLinks';
 import {consumeInvite, subscribeInvite} from '../../lib/linkSources';
 import {formatInviteGreeting, titleKeyFromLabel, type InviteGreetingKey, type InviteTitleKey} from '../../shared/inviteGreeting';
 import {ReadAloudNotice, ttsText, useReadAloudAction} from '../../shared/ReadAloud';
-import {hybridColors} from '../../theme/hybridTokens';
 import {
   HybridCapsule,
   HybridText,
@@ -47,6 +43,22 @@ import {
 import {CheckingAmberDot, ElderCalmArrivalCue, ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
+
+export interface ConnectNavigation {
+  goBack(): void;
+  canGoBack(): boolean;
+  dispatch(action: ReturnType<typeof CommonActions.reset>): void;
+}
+
+export interface ConnectScreenProps {
+  readonly navigation: ConnectNavigation;
+  readonly route: {
+    readonly params?: {
+      readonly from?: 'course';
+      readonly prefill?: Prefill;
+    };
+  };
+}
 
 // 안내 패널 문구: 번호 문제는 기존 확정 문구(5절, copy-v3 11-3 "P1c 만료·사용됨" 재사용), 잠김은 rate_limited, 인터넷·서버는 공통
 function failMessage(reason: FailKind): Message {
@@ -67,13 +79,16 @@ function LegalShort() {
   return (
     <>
       <LegalText testID="legal-short" style={styles.legal} text={copy.legal.agree_parent_short} links={[{...terms, label: SHORT_TERMS_WORD, a11yLabel: terms.label}]} onOpen={legal.open} />
-      {legal.busy ? <Text20 testID="legal-busy" style={styles.legal} accessibilityLiveRegion="polite">{copy.app.loading}</Text20> : null}
+      {legal.busy ? (
+        <GhdsText testID="legal-busy" role="elderBody" style={styles.legal} accessibilityLiveRegion="polite">
+          {copy.app.loading}
+        </GhdsText>
+      ) : null}
       {legal.offline ? <Banner testID="legal-offline" kind="offline" text={copy.app_info.link_offline} /> : null}
     </>
   );
 }
 const SHORT_TERMS_WORD = '약관';
-const CODE_ONE_LINE_CAP = 1.2;
 // D-46: 이 폭보다 좁으면 글자 배율과 상관없이 한 줄 번호(320 폭 100%에서 '123 / 456' 두 줄 → 카드가 첫 화면 끝에 걸쳐 뒷줄이 가려졌다). 360 은 100%·130% 한 줄(실측)
 const CODE_ONE_LINE_BELOW_W = 360;
 
@@ -96,7 +111,11 @@ function LegalLine({legal: given}: {legal?: ReturnType<typeof useLegalOpen>}) {
     <>
       <LegalText testID="legal-line" style={styles.legal} text={copy.legal.agree_parent} links={legalLinks()} onOpen={legal.open} />
       {/* 재확인 6 L23: 연결 확인(최대 4초) 동안 진행 한 줄 */}
-      {!given && legal.busy ? <Text20 testID="legal-busy" style={styles.legal} accessibilityLiveRegion="polite">{copy.app.loading}</Text20> : null}
+      {!given && legal.busy ? (
+        <GhdsText testID="legal-busy" role="elderBody" style={styles.legal} accessibilityLiveRegion="polite">
+          {copy.app.loading}
+        </GhdsText>
+      ) : null}
       {!given && legal.offline ? <Banner testID="legal-offline" kind="offline" text={copy.app_info.link_offline} /> : null}
     </>
   );
@@ -105,7 +124,7 @@ function LegalLine({legal: given}: {legal?: ReturnType<typeof useLegalOpen>}) {
 // P1 번호 쓰기 v4 + P1c 연결 확인(시안 P1_connect_v4·P1c_confirm, ease-and-joy A④⑤). 문구는 copy-v3 11절 우선.
 // 6자리를 다 쓰면 300ms 뒤 저절로 확인("다음" 없음), 맞으면 누가 보낸 번호인지 보여 주고 [이 번호로 연결하기]를 눌러야 연결(자동 연결 금지).
 // 맞지 않으면 숫자는 그대로 두고 칸 아래 한 줄. 상태 전이는 connectMachine·useConnectFlow.
-export function ConnectScreen({navigation, route}: NativeStackScreenProps<ParentParams, 'Connect'>) {
+export function ConnectScreen({navigation, route}: ConnectScreenProps) {
   const {api, resetRole} = useSession();
   // 코스 홈·설정에서 "번호 쓰기"로 왔으면 이전은 그 화면으로, 처음 화면에서 왔으면 역할 선택으로(QA B2)
   const fromCourse = route.params?.from === 'course';
@@ -123,7 +142,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       }),
     );
   // 밖에서 들어온 번호: 처음엔 경로 값, 화면이 떠 있는 동안 새 링크가 오면 그 번호(AP-09, 리뷰 H1).
-  // initialParams 는 경로를 처음 만들 때만 쓰이므로 링크 저장소를 직접 구독한다. 지금 값(구독 즉시 1회)·지움(visible false)은 무시
+  // initialParams 는 경로를 처음 만들 때만 쓰이므로 링크 저장소 변경을 직접 수신한다. 지금 값(초기 1회)·지움(visible false)은 무시
   const [prefill, setPrefill] = useState<Prefill | undefined>(route.params?.prefill);
   useEffect(() => {
     let first = true;
@@ -257,11 +276,11 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   const viewH = bodyH > 0 ? (scroll ? Math.max(0, bodyH - bandInset) : bodyH) : 0;
   const firstH = viewH > 0 ? Math.max(0, viewH - FIRST_PAD) : firstBlockGuess(level, input);
   const fillExpected = viewH > 0 ? viewH - FIRST_PAD - BODY_BOTTOM : 0;
-  // 대기열 53(R-15): 2·3단계 묶음 아래 요소(약관 줄·링크)는 첫 화면 밖에서 시작한다 — 묶음이 창 아래 끝까지 채우고 그 뒤 본문 간격이라 저절로 지켜진다
+  // 대기열 53(R-15): 2·3단계 묶음 아래 요소(약관 줄·링크)는 첫 화면 밖에서 시작한다 — 묶음이 창 아래 끝까지 채우고 그 뒤 본문 간격이라 저절로 유지된다
   const onBodyArea = (h: number) => setBodyArea(v => (v && v.h === h && v.dock === dockConfig && v.for === inputKey ? v : {h, dock: dockConfig, for: inputKey}));
 
   // 재확인 5 M9: 넘침은 묶음 컨테이너 높이(minHeight·flexGrow 로 늘어난 값)가 아니라 **내용 높이**로 잰다.
-  //   내용 아래 끝 = 키패드 영역의 위치 y(제목·안심 줄 높이로만 정해짐) + 키패드 실제 높이(키 높이로만 정해짐).
+  //   내용 아래 끝 = 키패드 영역의 위치 y(제목·안전 안내 줄 높이로만 정해짐) + 키패드 실제 높이(키 높이로만 정해짐).
   //   둘 다 창 높이·어림 minHeight·하단 고정(오프라인 Banner 등)과 무관하므로, 창이 바뀌어도 옛 컨테이너 높이로 잘못 판정하지 않는다.
   // 재확인 6 L26: 영역 y 는 제목 크기(0단계 28 / 1단계 이상 22)·묶음 간격(4단계 12)에만 달려 있다 → 단계 대신 그 '모양'을 기록한다
   const areaShape = level === 0 ? 0 : level >= 4 ? 2 : 1;
@@ -433,11 +452,25 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       />
     );
     return (
-      <Screen key="failed" top={<BackBar onBack={state.step === 'redeem' ? other : back} to={state.step === 'redeem' ? copy.nav.to.Connect : backTo} />} bottom={<BigButton variant="secondary" label={m.button} onPress={onFailButton} />}>
+      <Screen
+        key="failed"
+        top={
+          <GhdsBackBar
+            onBack={state.step === 'redeem' ? other : back}
+            to={state.step === 'redeem' ? copy.nav.to.Connect : backTo}
+          />
+        }
+        bottom={<BigButton variant="secondary" label={m.button} onPress={onFailButton} />}>
         <View testID="connect-failed" accessibilityLiveRegion="polite" style={styles.failed}>
-          <Text20 size={28} weight="bold" accessibilityRole="header" style={styles.title}>{m.title}</Text20>
+          <GhdsText role="elderTitleCompact" accessibilityRole="header" style={styles.title}>
+            {m.title}
+          </GhdsText>
         </View>
-        <HybridToneSurface testID="connect-recovery-guide" tone="pressed" padding={18} gap={12}>
+        <HybridToneSurface
+          testID="connect-recovery-guide"
+          tone="pressed"
+          padding={GHDS_SPACING.s45}
+          gap={GHDS_SPACING.touchGapMin}>
           <HybridText testID="connect-recovery-title" variant="sectionHeading">
             {guide.title}
           </HybridText>
@@ -465,24 +498,34 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
   const below = (
     <View testID="connect-below" accessibilityLiveRegion="polite" style={styles.belowRow}>
       {invalid ? (
-        <Icon name="icon-warning" size={24} color={color.dangerInk} />
+        <Icon name="icon-warning" size={24} color={GHDS_COLORS.hanji.statusError} />
       ) : checking ? (
         <CheckingAmberDot testID="connect-checking-amber-dot" />
       ) : null}
-      <Text20
+      <GhdsText
         testID={checking ? 'connect-checking' : invalid ? 'connect-invalid' : 'connect-hint'}
-        weight={checking || invalid ? 'bold' : undefined}
+        role="elderBody"
+        emphasis={checking || invalid ? 'bold' : undefined}
+        tone={checking ? 'primary' : invalid ? 'error' : 'secondary'}
         style={[styles.flex, checking ? styles.title : invalid ? styles.invalid : styles.sub]}>
         {checking ? copy.connect.checking : invalid ? copy.connect.invalid_inline : copy.connect.auto_hint}
-      </Text20>
+      </GhdsText>
     </View>
   );
   // 링크 두 개: 가운데 정렬, 간격 24, 64 터치(시안 P1_connect_v4)
   const links = (
     <View testID="connect-links" style={styles.links}>
-      <TextLink label={copy.connect.no_code_link} touch={64} onPress={() => setHelp(h => !h)} />
+      <TextLink
+        label={copy.connect.no_code_link}
+        touch={GHDS_SPACING.touchElderRecord}
+        onPress={() => setHelp(h => !h)}
+      />
       {/* 미연결 '코스 보기'도 거실 액자로 자연스럽게 복귀 */}
-      <TextLink label={copy.connect.view_course} touch={64} onPress={goPreview} />
+      <TextLink
+        label={copy.connect.view_course}
+        touch={GHDS_SPACING.touchElderRecord}
+        onPress={goPreview}
+      />
     </View>
   );
 
@@ -495,7 +538,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       dense={overflow}
       onBodyArea={onBodyArea}
       scrollRef={scrollRef}
-      top={<BackBar onBack={back} to={backTo} />}
+      top={<GhdsBackBar onBack={back} to={backTo} />}
       bottom={
         noDock ? undefined : (
           <>
@@ -508,11 +551,17 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       <View
         testID="connect-first"
         style={[styles.first, overflow ? styles.firstDense : null, scroll && !overflow ? {minHeight: firstH} : null, !scroll ? styles.fillFirst : null]}>
-        <Text20 size={level >= 1 ? 22 : 28} weight="bold" accessibilityRole="header" textBreakStrategy="balanced" style={styles.title}>
+        <GhdsText
+          role={level >= 1 ? 'elderTitle' : 'elderTitleCompact'}
+          accessibilityRole="header"
+          textBreakStrategy="balanced"
+          style={styles.title}>
           {TITLE}
-        </Text20>
-        {/* 안심 줄은 모든 글자 크기·좁은 화면에서도 유지(UX U4, 동결 시안 P1_connect_v4) */}
-        <Text20 testID="connect-safe">{copy.safe.money}</Text20>
+        </GhdsText>
+        {/* 안전 안내 줄은 모든 글자 크기·좁은 화면에서도 유지(UX U4, 동결 시안 P1_connect_v4) */}
+        <GhdsText testID="connect-safe" role="elderBody">
+          {copy.safe.money}
+        </GhdsText>
         {/* 키패드는 보통 배치(띄우지 않음, 잘라 내지 않음): 남는 높이를 차지하되 키패드보다 작아지지 않는다 → 넘치면 본문이 스크롤된다(안전망) */}
         <View testID="keypad-area" style={overflow ? null : styles.area} onLayout={onArea}>
           {/* 키패드 내용 높이(늘어나지 않는 감싸개)로 넘침을 잰다(재확인 5 M9) */}
@@ -534,17 +583,25 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
           </View>
         </View>
       </View>
-      {/* 스크롤 단계: 읽기·시선 순서 제목 → 안심 줄 → 칸 → 키 → 링크 → 약관(talkback 기준표 P1) */}
+      {/* 스크롤 단계: 읽기·시선 순서 제목 → 안전 안내 줄 → 칸 → 키 → 링크 → 약관(talkback 기준표 P1) */}
       {noDock ? links : null}
       {/* 재리뷰 L2·재확인 4 M6: '번호가 없어요' 안내는 어느 단계에서도 묶음 밖(키패드 아래)에 두고, 열면 보이게 스크롤한다(키 공간을 줄이지 않음) */}
       {help ? (
         // showRange 의 y 는 본문 contentContainer 기준 — 이 줄은 본문 바로 아래 자식이어야 한다(재확인 2 L9)
-        <Text20 testID="connect-help" accessibilityLiveRegion="polite" onLayout={e => scrollRef.current?.showRange(e.nativeEvent.layout.y, e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+        <GhdsText
+          testID="connect-help"
+          role="elderBody"
+          accessibilityLiveRegion="polite"
+          onLayout={e => scrollRef.current?.showRange(e.nativeEvent.layout.y, e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           {copy.connect.no_code_help}
-        </Text20>
+        </GhdsText>
       ) : null}
       {invalid ? (
-        <HybridToneSurface testID="connect-inline-recovery" tone="pressed" padding={18} gap={12}>
+        <HybridToneSurface
+          testID="connect-inline-recovery"
+          tone="pressed"
+          padding={GHDS_SPACING.s45}
+          gap={GHDS_SPACING.touchGapMin}>
           <HybridText variant="sectionHeading">
             {formatInviteErrorGuide('invalid_code').title}
           </HybridText>
@@ -570,7 +627,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
           onPress={() => setPasteOpen(o => !o)}
         />
         {pasteOpen ? (
-          <HybridToneSurface tone="pressed" padding={16} gap={12}>
+          <HybridToneSurface tone="pressed" padding={GHDS_SPACING.s4} gap={GHDS_SPACING.touchGapMin}>
             <HybridTextInput
               testID="connect-paste-input"
               value={pasteRaw}
@@ -587,7 +644,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
               <HybridText
                 testID="connect-paste-error"
                 variant="b2Body"
-                colorOverride={hybridColors.waxInk}
+                colorOverride={GHDS_COLORS.hanji.textAccent}
                 accessibilityLiveRegion="polite">
                 {pasteError}
               </HybridText>
@@ -597,7 +654,11 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
       </View>
       {legalInBody ? <LegalLine legal={legal} /> : null}
       {/* 재확인 6 L27·L23: 약관 링크 확인 중 줄·오프라인 Banner 는 늘 본문(하단 고정을 키우지 않아 키패드 판정을 흔들지 않음) */}
-      {legal.busy ? <Text20 testID="legal-busy" style={styles.legal} accessibilityLiveRegion="polite">{copy.app.loading}</Text20> : null}
+      {legal.busy ? (
+        <GhdsText testID="legal-busy" role="elderBody" style={styles.legal} accessibilityLiveRegion="polite">
+          {copy.app.loading}
+        </GhdsText>
+      ) : null}
       {legal.offline ? (
         <View onLayout={e => scrollRef.current?.showRange(e.nativeEvent.layout.y, e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           <Banner testID="legal-offline" kind="offline" text={copy.app_info.link_offline} />
@@ -608,7 +669,7 @@ export function ConnectScreen({navigation, route}: NativeStackScreenProps<Parent
 }
 
 // P1c 연결 확인(시안 P1c_confirm + B2 프리필 편지 카드):
-// 제목 · (프리필 인사말이 있으면 따뜻한 편지 카드 + 64dp 크게 듣기) · 카드({호칭} 폰으로 보낸 번호예요 + 큰 번호) · 안심 줄 / 주 CTA · 약관 줄 · 다른 번호 쓰기
+// 제목 · (프리필 인사말이 있으면 따뜻한 편지 카드 + 64dp 크게 듣기) · 카드({호칭} 폰으로 보낸 번호예요 + 큰 번호) · 안전 안내 줄 / 주 CTA · 약관 줄 · 다른 번호 쓰기
 // typed: 손으로 쓴 번호(링크로 받은 번호가 아님) → 제목 '이 번호가 맞나요?', 단서 줄은 '{호칭} 폰으로 만든 번호예요'(copy 11-19, 감사 L6)
 function ConfirmView({
   state,
@@ -646,17 +707,21 @@ function ConfirmView({
   // 약관 고지는 누르는 순간 보여야 한다(리드 결정 #274 QA-2 M1): 모든 배율에서 Dock 안 주 버튼 바로 위. 본문 스크롤 아래 금지
   const other = (
     <View style={styles.links}>
-      <TextLink label={c.other} touch={64} disabled={busy} onPress={onOther} />
+      <TextLink label={c.other} touch={GHDS_SPACING.touchElderRecord} disabled={busy} onPress={onOther} />
     </View>
   );
   const a11y = copy.code.show_a11y.split('{앞}').join(state.code.slice(0, 3).split('').join(' ')).split('{뒤}').join(state.code.slice(3).split('').join(' '));
-  const title = <Text20 size={30} weight="bold" accessibilityRole="header" style={styles.title}>{typed ? c.title_typed : c.title}</Text20>;
+  const title = (
+    <GhdsText role="elderTitleLarge" accessibilityRole="header" style={styles.title}>
+      {typed ? c.title_typed : c.title}
+    </GhdsText>
+  );
   const greetingCard = greetingText ? (
     <Card tone="outlined" testID="confirm-greeting-card">
       <View style={compact ? styles.greetingHeadCol : styles.greetingHeadRow}>
         {compact ? null : (
           <View style={styles.greetingBadge} testID="confirm-greeting-icon">
-            <Icon name="icon-mail" size={24} color={ds.color.info} />
+            <Icon name="icon-mail" size={24} color={GHDS_COLORS.hanji.accentPrimary} />
           </View>
         )}
         <Text role="sub" tone="muted" testID="confirm-greeting-title">
@@ -683,18 +748,23 @@ function ConfirmView({
     </Card>
   ) : null;
   const from = state.title ? (
-    <Text20 testID="confirm-from" size={22} style={styles.center}>{withTitle(typed ? c.from_typed : c.from, state.title)}</Text20>
+    <GhdsText testID="confirm-from" role="elderTitle" align="center" style={styles.center}>
+      {withTitle(typed ? c.from_typed : c.from, state.title)}
+    </GhdsText>
   ) : null;
   const code = (
     <View testID="confirm-code" accessible accessibilityLabel={a11y}>
       {/* 짧은 고지(1.6 이상)로 Dock 이 커진 만큼 본문 창이 줄어(280dp) 두 줄 번호 카드(190)가 걸쳤다(실측) → 번호를 한 줄로(확대 상한 1.2 = 62dp, 100%의 52보다 크다) */}
-      <Text20 size={52} weight="bold" style={[styles.code, oneLine ? styles.codeOneLine : null]} {...(oneLine ? {maxFontSizeMultiplier: CODE_ONE_LINE_CAP} : null)}>
+      <GhdsText
+        role={oneLine ? 'elderCodeDisplayOneLine' : 'elderCodeDisplay'}
+        align="center"
+        style={styles.code}>
         {formatCode(state.code)}
-      </Text20>
+      </GhdsText>
     </View>
   );
-  const safe = <Text20>{copy.safe.money}</Text20>;
-  // 큰 글자 본문(대기열 44 H1): 제목 → 번호 카드(번호만) → (편지 카드) → 단서 줄 → 안심 줄 → 약관 줄·다른 번호 쓰기.
+  const safe = <GhdsText role="elderBody">{copy.safe.money}</GhdsText>;
+  // 큰 글자 본문(대기열 44 H1): 제목 → 번호 카드(번호만) → (편지 카드) → 단서 줄 → 안전 안내 줄 → 약관 줄·다른 번호 쓰기.
   //   320×640 200%에서 단서 줄(3줄)이 카드 안 번호 위에 있으면 번호 둘째 줄이 첫 화면 끝에 걸렸다(에뮬레이터 실측). 번호를 카드 첫 자리로 두고
   //   단서 줄은 카드 바로 아래로. 첫 화면 끝에 걸친 요소는 R-15 로 통째로 민다(제목·카드는 밀지 않음)
   const items: {key: string; node: React.ReactNode}[] = [
@@ -735,17 +805,17 @@ function ConfirmView({
       ),
     },
   ];
-  const fold = useFoldGap(items.length, layout.bodyPadding.gap, 2);
+  const fold = useFoldGap(items.length, GHDS_SPACING.bodyGap, 2);
   return (
     <Screen
-      top={<BackBar onBack={busy ? noop : onOther} to={copy.nav.to.Connect} />}
+      top={<GhdsBackBar onBack={busy ? noop : onOther} to={copy.nav.to.Connect} />}
       // 작은 글자 배치에서도 창 높이를 받아 둔다(쓰지는 않음): 넘침으로 큰 글자 배치가 된 뒤 Dock 이 상한 그대로면 본문 창이 다시 재지지 않는다(D-48 리뷰 I2)
       // D-05 후속(12-17): 큰 글자 배치는 옛 흐림 대신 ds '더 있음' 띠(D-42 의 P1 과 같이). 320×640·200% 첫 화면은 번호 카드 아래가 민 빈칸이라 흐림이 보이지 않았다.
       //   접힘 기준은 본문 영역 − 띠(Dock 이 있어 띠 아래 여백 0). 스크롤 창으로 재면 띠가 나오고 사라질 때 기준이 흔들린다.
       //   접힘은 큰 글자 배치에서만 쓰므로 늘 띠 자리를 뺀다(D-48 로 배치가 바뀌어도 본문 영역은 다시 재지지 않는다 — 리뷰 I2).
       //   작은 글자 배치는 예전 흐림: 접힘 규칙이 없어 띠(24)만큼 창이 줄면 320×640 100%에서 번호 카드 아래 끝이 띠에 걸렸다(에뮬레이터 실측)
       //   묶음이 본문 영역에 들어가면(내용 = 묶음 끝 + 아래 여백이 넘침 판정 안) 띠가 안 나오므로 밀지 않는다(리뷰 high I1)
-      onBodyArea={h => fold.onViewport(Math.max(0, h), undefined, h - layout.bodyPadding.bottom + MORE_SLACK)}
+      onBodyArea={h => fold.onViewport(Math.max(0, h), undefined, h - GHDS_SPACING.s6 + MORE_SLACK)}
       dockMoreBand={false}
       onDockOverflow={over => {
         // 연결 중(로딩 문구)에 잠깐 넘친 값으로는 바꾸지 않는다 — 고정되면 확인 화면으로 돌아와도 풀리지 않는다(D-48 리뷰 I3)
@@ -794,39 +864,49 @@ function ConfirmView({
 const TITLE = copy.connect.title.replace('써 주세요', '써\u00A0주세요');
 // 연결 중 이전(리뷰 M1): 화면을 바꾸지 않고 하드웨어 뒤로도 삼킨다
 const noop = () => {};
-// 본문 위 여백(layout.bodyPadding.top). 첫 화면 묶음 = 창 높이 − 이 여백
-const FIRST_PAD = layout.bodyPadding.top;
-// 0·1단계(Screen fill) 본문 아래 여백 8(ui/Screen styles.fill). 묶음 예정 높이 = 창 − 위 여백 − 이것
-const BODY_BOTTOM = 8;
+// 본문 위 여백(GHDS_SPACING.bodyTopInset = 4). 첫 화면 묶음 = 창 높이 − 이 여백
+const FIRST_PAD = GHDS_SPACING.bodyTopInset;
+// 0·1단계(Screen fill) 본문 아래 여백 8(GHDS_SPACING.bodyBottomInset). 묶음 예정 높이 = 창 − 위 여백 − 이것
+const BODY_BOTTOM = GHDS_SPACING.bodyBottomInset;
 /** P1c 큰 글자 배치(번호 먼저·Dock 은 주 버튼만) 문턱 */
 export const P1C_BIG_SCALE = 1.5;
 
 const styles = StyleSheet.create({
   area: {flexGrow: 1, justifyContent: 'center'}, // 남는 높이를 차지하되 키패드보다 작아지지 않는다(줄어들지 않음). 칸·키 사이 여백 뒤 남는 높이는 위·아래 반씩
-  first: {gap: 16},
-  firstDense: {gap: 12},
+  first: {gap: GHDS_SPACING.s4},
+  firstDense: {gap: GHDS_SPACING.touchGapMin},
   fillFirst: {flexGrow: 1}, // 0·1단계: 창을 채우되 내용보다 작아지지 않는다(넘치면 본문 스크롤)
-  links: {flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 24},
-  title: {color: color.inkTitle},
-  sub: {color: color.inkSub},
-  invalid: {color: color.dangerInk},
-  legal: {textAlign: 'center', color: color.inkBody, marginBottom: 4},
-  belowRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  links: {flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: GHDS_SPACING.s6},
+  title: {color: GHDS_COLORS.hanji.textPrimary},
+  sub: {color: GHDS_COLORS.hanji.textSecondary},
+  invalid: {color: GHDS_COLORS.hanji.textError},
+  legal: {textAlign: 'center', color: GHDS_COLORS.hanji.textPrimary, marginBottom: GHDS_SPACING.s1},
+  belowRow: {flexDirection: 'row', alignItems: 'center', gap: GHDS_SPACING.s2},
   flex: {flex: 1},
-  failed: {gap: 8},
-  restBody: {gap: 8},
-  safeStack: {gap: 12},
-  bigBlock: {gap: layout.bodyPadding.gap},
-  card: {backgroundColor: color.card, borderWidth: 3, borderColor: color.action, borderRadius: radius.card, padding: 20, gap: 10},
-  center: {textAlign: 'center', color: color.inkTitle},
-  code: {letterSpacing: 6, textAlign: 'center', color: color.inkTitle},
-  codeOneLine: {letterSpacing: 1},
-  cardOneLine: {paddingHorizontal: 12}, // 한 줄 번호 칸 폭(320 폭에서 '123 456' 이 한 줄에 들게)
+  failed: {gap: GHDS_SPACING.s2},
+  restBody: {gap: GHDS_SPACING.s2},
+  safeStack: {gap: GHDS_SPACING.touchGapMin},
+  bigBlock: {gap: GHDS_SPACING.bodyGap},
+  card: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderWidth: 3,
+    borderColor: GHDS_COLORS.hanji.accentPrimary,
+    borderRadius: GHDS_RADIUS.surface,
+    padding: GHDS_SPACING.s5,
+    gap: 10,
+  },
+  center: {textAlign: 'center', color: GHDS_COLORS.hanji.textPrimary},
+  code: {textAlign: 'center', color: GHDS_COLORS.hanji.textPrimary},
+  cardOneLine: {paddingHorizontal: GHDS_SPACING.s3}, // 한 줄 번호 칸 폭(320 폭에서 '123 456' 이 한 줄에 들게)
   greetingHeadRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6},
   greetingHeadCol: {flexDirection: 'column', alignItems: 'flex-start', rowGap: 6},
-  greetingBadge: {backgroundColor: ds.color.actionSoft, borderRadius: ds.radius.row, padding: 8},
-  greetingListenWrap: {gap: 8, marginTop: 4},
-  recoveryActions: {gap: 12},
-  recoverySecondaryCap: {backgroundColor: hybridColors.cottonHanji},
-  pasteSection: {gap: 12, marginTop: 4},
+  greetingBadge: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.row,
+    padding: GHDS_SPACING.s2,
+  },
+  greetingListenWrap: {gap: GHDS_SPACING.s2, marginTop: GHDS_SPACING.s1},
+  recoveryActions: {gap: GHDS_SPACING.touchGapMin},
+  recoverySecondaryCap: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
+  pasteSection: {gap: GHDS_SPACING.touchGapMin, marginTop: GHDS_SPACING.s1},
 });
