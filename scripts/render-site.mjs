@@ -167,8 +167,19 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
       fs.mkdirSync(privacySubdir, { recursive: true });
       const subHtml = r.html
         .replace(/href="style\.css"/g, 'href="../style.css"')
-        .replace(/href="(index|terms|delete-account)\.html"/g, 'href="../$1.html"');
+        .replace(/href="(index|terms|delete-account|privacy|refund|shipping|business)\.html"/g, 'href="../$1.html"')
+        .replace(/href="(privacy|terms|refund|shipping|business)\/"/g, 'href="../$1/"');
       fs.writeFileSync(path.join(privacySubdir, 'index.html'), subHtml);
+    }
+    if (src === 'terms.html') {
+      // PG 심사 및 클린 URL (/terms/ 및 /terms.html) 200 OK 보장
+      const termsSubdir = path.join(outDir, 'terms');
+      fs.mkdirSync(termsSubdir, { recursive: true });
+      const subHtml = r.html
+        .replace(/href="style\.css"/g, 'href="../style.css"')
+        .replace(/href="(index|terms|delete-account|privacy|refund|shipping|business)\.html"/g, 'href="../$1.html"')
+        .replace(/href="(privacy|terms|refund|shipping|business)\/"/g, 'href="../$1/"');
+      fs.writeFileSync(path.join(termsSubdir, 'index.html'), subHtml);
     }
   }
   const skipped = {};
@@ -210,6 +221,25 @@ export function render({ values, outDir: outDirArg, allowRemaining = false }) {
       recursive: true,
       filter: (p) => !/\.test\.m?js$/.test(p),
     });
+  }
+  // 토스페이먼츠 PG 심사 필수 정책 디렉터리(/refund/, /shipping/, /business/) 및 루트 .html 별칭 복사
+  for (const policyDir of ['refund', 'shipping', 'business']) {
+    const srcPolicyDir = path.join(SITE, policyDir);
+    if (!fs.existsSync(srcPolicyDir)) continue;
+    const dstPolicyDir = path.join(outDir, policyDir);
+    fs.cpSync(srcPolicyDir, dstPolicyDir, {
+      recursive: true,
+      filter: (p) => !/\.test\.m?js$/.test(p),
+    });
+    const policyIndex = path.join(srcPolicyDir, 'index.html');
+    if (fs.existsSync(policyIndex)) {
+      const rootAliasHtml = fs
+        .readFileSync(policyIndex, 'utf8')
+        .replace(/href="\.\.\/style\.css"/g, 'href="style.css"')
+        .replace(/href="\.\.\/(privacy|terms|refund|shipping|business)\/"/g, 'href="$1/"')
+        .replace(/href="\.\.\/(index|terms|delete-account|privacy|refund|shipping|business)\.html"/g, 'href="$1.html"');
+      fs.writeFileSync(path.join(outDir, `${policyDir}.html`), rootAliasHtml);
+    }
   }
   if (fs.existsSync(path.join(SITE, '404.html'))) {
     fs.copyFileSync(path.join(SITE, '404.html'), path.join(outDir, '404.html'));
