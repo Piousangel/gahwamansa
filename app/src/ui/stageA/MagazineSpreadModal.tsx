@@ -1,5 +1,11 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Modal, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {Modal, ScrollView, StyleSheet, View} from 'react-native';
+import {
+  GHDS_COLORS,
+  GHDS_ELEVATION,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+} from '../../design-system';
 import {
   createDefaultMonthlyMagazine,
   groupMagazineSpreads,
@@ -8,7 +14,7 @@ import {
   type MonthlyMagazineDocument,
 } from '../../shared/magazineLayoutCore';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
-import {hybridFontStyle} from '../../theme/typography';
+import {GhdsText} from '../ghds/GhdsText';
 import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
 import {
   StageAButton,
@@ -17,7 +23,6 @@ import {
   StageAText,
 } from './Primitives';
 import {QrCodeSvg} from './QrCodeSvg';
-import {stageAColors, stageARadii} from './stageATokens';
 
 export interface MagazinePageSheetProps {
   readonly page: MagazinePage;
@@ -45,18 +50,20 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       <View style={styles.folioTop} testID={`magazine-folio-top-${page.pageNumber}`}>
         {mcPalette ? (
           <>
-            <Text
+            <GhdsText
               testID={`magazine-folio-label-${page.pageNumber}`}
-              maxFontSizeMultiplier={1.5}
-              style={[styles.milestoneFolioText, {color: mcPalette.accentInk}]}>
+              role="childCaption"
+              colorOverride={mcPalette.accentInk}
+              style={styles.folioTextShrink}>
               가화만사성 특별판 소책자
-            </Text>
-            <Text
+            </GhdsText>
+            <GhdsText
               testID={`magazine-folio-page-${page.pageNumber}`}
-              maxFontSizeMultiplier={1.5}
-              style={[styles.milestoneFolioText, {color: mcPalette.bodyInk}]}>
+              role="childCaption"
+              colorOverride={mcPalette.bodyInk}
+              style={styles.folioTextShrink}>
               {`${page.pageNumber} / 16쪽`}
-            </Text>
+            </GhdsText>
           </>
         ) : (
           <>
@@ -104,63 +111,66 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
                     testID="magazine-cover-milestone-seal"
                     accessible={false}
                     style={[styles.milestoneVerticalSeal, {backgroundColor: mcPalette.sealBg}]}>
-                    <Text
-                      maxFontSizeMultiplier={1.5}
-                      style={[styles.milestoneVerticalSealText, {color: mcPalette.sealInk}]}>
+                    <GhdsText
+                      role="childSealMicro"
+                      align="center"
+                      colorOverride={mcPalette.sealInk}>
                       {milestoneCover.sealStamp}
-                    </Text>
+                    </GhdsText>
                   </View>
                 ) : null}
                 <View style={[styles.milestoneSealBadge, {backgroundColor: mcPalette.sealBg}]}>
-                  <Text
+                  <GhdsText
                     testID="magazine-cover-milestone-badge"
-                    maxFontSizeMultiplier={1.5}
-                    style={[styles.milestoneSealText, {color: mcPalette.sealInk}]}>
+                    role="childCaption"
+                    colorOverride={mcPalette.sealInk}
+                    style={styles.folioTextShrink}>
                     {milestoneCover.badgeLabel}
-                  </Text>
+                  </GhdsText>
                 </View>
               </View>
-              <Text
+              <GhdsText
                 testID="magazine-cover-milestone-vertical"
-                maxFontSizeMultiplier={2.0}
-                style={[styles.milestoneVerticalText, {color: mcPalette.accentInk}]}>
+                role="elderHeading"
+                colorOverride={mcPalette.accentInk}
+                style={styles.milestoneVerticalText}>
                 {milestoneCover.verticalTitle}
-              </Text>
+              </GhdsText>
             </View>
-            <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneIssueText, {color: mcPalette.accentInk}]}>
+            <GhdsText role="childMetaLabel" colorOverride={mcPalette.accentInk}>
               {page.issueLabel}
-            </Text>
-            <Text
+            </GhdsText>
+            <GhdsText
               testID="magazine-cover-milestone-title"
+              role="elderTitle"
               accessibilityRole="header"
-              maxFontSizeMultiplier={2.0}
-              style={[styles.milestoneTitleText, {color: mcPalette.titleInk}]}>
+              colorOverride={mcPalette.titleInk}>
               {page.title}
-            </Text>
-            <Text maxFontSizeMultiplier={2.0} style={[styles.milestoneSubtitleText, {color: mcPalette.bodyInk}]}>
+            </GhdsText>
+            <GhdsText role="childSubtitle" colorOverride={mcPalette.bodyInk}>
               {page.subtitle}
-            </Text>
+            </GhdsText>
             <StageAPhoto
               source={page.heroPhoto}
               aspectRatio={4 / 3}
-              radius={10}
+              radius={GHDS_RADIUS.chip}
               accessibilityLabel={page.heroPhotoAlt}
             />
             <View style={[styles.milestoneDedicationBox, {backgroundColor: mcPalette.innerMat}]}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneDedicationLabel, {color: mcPalette.accentInk}]}>
+              <GhdsText role="childCaption" colorOverride={mcPalette.accentInk}>
                 가족의 헌사
-              </Text>
-              <Text
+              </GhdsText>
+              <GhdsText
                 testID="magazine-cover-milestone-dedication"
-                maxFontSizeMultiplier={2.0}
-                style={[styles.milestoneDedicationText, {color: mcPalette.bodyInk}]}>
+                role="elderSerifBody"
+                colorOverride={mcPalette.bodyInk}>
                 {milestoneCover.dedication}
-              </Text>
+              </GhdsText>
             </View>
             <View style={[styles.coverColophon, {backgroundColor: mcPalette.innerMat}]}>
-              <Text maxFontSizeMultiplier={1.5} style={[styles.milestoneColophonText, {color: mcPalette.bodyInk}]}>
+              <GhdsText role="childCaption" colorOverride={mcPalette.bodyInk}>
                 {`${milestoneCover.editorialToneNote} · ${page.paperSpecLabel}`}
-              </Text>
+              </GhdsText>
             </View>
           </View>
         </View>
@@ -449,7 +459,7 @@ export interface MagazineSpreadModalProps {
 /**
  * 16쪽 종이 소식지 펼침면 탐색 모달 (ChildPrintStoreScreen 실연동).
  * - p.1~16 전체 8개 펼침면을 좌/우 탐색하며 실제 사진·큰글씨 명조·스캔 가능 QR을 확인한다.
- * - "구독" 문구 0건, 디지털 패스 언급 0건.
+ * - 단권 주문형 안내만 표시, 디지털 패스 언급 0건.
  */
 export function MagazineSpreadModal({
   visible,
@@ -494,7 +504,7 @@ export function MagazineSpreadModal({
               testID="magazine-spread-close"
               label="닫기"
               variant="paper"
-              minHeight={44}
+              minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               onPress={onClose}
               style={styles.closeBtn}
@@ -518,7 +528,7 @@ export function MagazineSpreadModal({
               label="이전 펼침면"
               icon="chevronLeft"
               variant="paper"
-              minHeight={46}
+              minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               disabled={spreadIdx <= 0}
               onPress={() => {
@@ -535,7 +545,7 @@ export function MagazineSpreadModal({
               label="다음 펼침면"
               trailingIcon="chevronRight"
               variant="pine"
-              minHeight={46}
+              minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               disabled={spreadIdx >= spreads.length - 1}
               onPress={() => {
@@ -554,17 +564,17 @@ export function MagazineSpreadModal({
 const styles = StyleSheet.create({
   scrim: {
     flex: 1,
-    backgroundColor: stageAColors.scrim,
+    backgroundColor: GHDS_COLORS.hanji.scrim,
     justifyContent: 'center',
-    padding: 12,
+    padding: GHDS_SPACING.s3,
   },
   modalCard: {
     maxHeight: '92%',
-    backgroundColor: stageAColors.paper,
-    borderRadius: stageARadii.card,
-    borderWidth: 0,
-    padding: 16,
-    gap: 12,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.surface,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    padding: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s3,
   },
   modalTop: {
     flexDirection: 'row',
@@ -572,23 +582,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  closeBtn: {paddingHorizontal: 14},
+  closeBtn: {paddingHorizontal: GHDS_SPACING.s35},
   modalScroll: {flexGrow: 0},
-  modalScrollContent: {gap: 12, paddingBottom: 8},
+  modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s2},
   pagerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    paddingTop: 4,
+    gap: GHDS_SPACING.s2,
+    paddingTop: GHDS_SPACING.s1,
   },
   pagerBtn: {flex: 1, paddingHorizontal: 10},
   spreadCanvas: {
-    backgroundColor: stageAColors.paperSoft,
-    borderRadius: 16,
-    borderWidth: 0,
-    padding: 20,
-    gap: 16,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.surface,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    padding: GHDS_SPACING.s5,
+    gap: GHDS_SPACING.s4,
   },
   spreadHeader: {
     flexDirection: 'row',
@@ -599,69 +609,63 @@ const styles = StyleSheet.create({
   },
   spreadTitleCol: {gap: 3, flexShrink: 1},
   spreadBadge: {
-    backgroundColor: stageAColors.sage,
-    borderWidth: 0,
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    borderRadius: GHDS_RADIUS.chip,
+    paddingHorizontal: GHDS_SPACING.s3,
     paddingVertical: 6,
   },
   bookSpreadRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    backgroundColor: stageAColors.card,
-    borderRadius: 12,
-    borderWidth: 0,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.sheet,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
     elevation: 2,
     overflow: 'hidden',
   },
   bookSpreadStack: {
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
   bookHalfLeft: {flex: 1},
   bookHalfRight: {flex: 1},
   bookHalfStack: {width: '100%'},
   bookSpine: {
     width: 2,
-    backgroundColor: stageAColors.borderStrong,
+    backgroundColor: GHDS_COLORS.hanji.inkTrack,
   },
   paperSheet: {
-    backgroundColor: stageAColors.card,
-    gap: 12,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    gap: GHDS_SPACING.s3,
   },
   paperSheetWide: {
-    padding: 24,
+    padding: GHDS_SPACING.s6,
     minHeight: 720,
   },
   paperSheetCompact: {
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 0,
+    padding: GHDS_SPACING.s4,
+    borderRadius: GHDS_RADIUS.sheet,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
   },
   folioTop: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
   },
   folioTextShrink: {
     flexShrink: 1,
   },
-  coverBody: {gap: 12},
+  coverBody: {gap: GHDS_SPACING.s3},
   milestoneDivider: {
     height: 2,
     width: '100%',
-    borderRadius: 2,
-  },
-  milestoneFolioText: {
-    fontSize: 13,
-    lineHeight: 19,
-    flexShrink: 1,
-    ...hybridFontStyle('sansMedium'),
+    borderRadius: GHDS_RADIUS.edgeCue,
   },
   milestoneCoverWrap: {
     flexDirection: 'row',
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
   milestoneSpineBar: {
     width: 6,
@@ -669,157 +673,111 @@ const styles = StyleSheet.create({
   },
   coverBodyFlex: {
     flex: 1,
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
   milestoneTopRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
   milestoneBadgeGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
     flexShrink: 1,
   },
   milestoneVerticalSeal: {
-    borderRadius: 6,
+    borderRadius: GHDS_RADIUS.sealMini,
     paddingHorizontal: 7,
-    paddingVertical: 4,
+    paddingVertical: GHDS_SPACING.s1,
     minWidth: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  milestoneVerticalSealText: {
-    fontSize: 12,
-    lineHeight: 15,
-    textAlign: 'center',
-    ...hybridFontStyle('serifSemiBold'),
-  },
   milestoneSealBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 12,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s3,
     paddingVertical: 5,
   },
-  milestoneSealText: {
-    fontSize: 13,
-    lineHeight: 18,
-    flexShrink: 1,
-    ...hybridFontStyle('serifSemiBold'),
-  },
   milestoneVerticalText: {
-    fontSize: 20,
-    lineHeight: 26,
     letterSpacing: 1.2,
     flexShrink: 1,
-    ...hybridFontStyle('serifSemiBold'),
-  },
-  milestoneIssueText: {
-    fontSize: 13.5,
-    lineHeight: 20,
-    ...hybridFontStyle('sansSemiBold'),
-  },
-  milestoneTitleText: {
-    fontSize: 23,
-    lineHeight: 32,
-    letterSpacing: -0.45,
-    ...hybridFontStyle('serifBold'),
-  },
-  milestoneSubtitleText: {
-    fontSize: 16,
-    lineHeight: 24,
-    ...hybridFontStyle('sansRegular'),
   },
   milestoneDedicationBox: {
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: GHDS_RADIUS.chip,
+    padding: GHDS_SPACING.s3,
     gap: 6,
   },
-  milestoneDedicationLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    ...hybridFontStyle('serifSemiBold'),
-  },
-  milestoneDedicationText: {
-    fontSize: 20,
-    lineHeight: 28,
-    ...hybridFontStyle('serifRegular'),
-  },
-  milestoneColophonText: {
-    fontSize: 13,
-    lineHeight: 19,
-    ...hybridFontStyle('sansMedium'),
-  },
   coverColophon: {
-    backgroundColor: stageAColors.paperSoft,
-    borderRadius: 10,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.chip,
     padding: 10,
   },
-  tocBody: {gap: 12},
-  tocList: {gap: 8},
+  tocBody: {gap: GHDS_SPACING.s3},
+  tocList: {gap: GHDS_SPACING.s2},
   tocRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingVertical: 4,
+    paddingVertical: GHDS_SPACING.s1,
   },
   participantGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
   },
   participantChip: {
     width: '47%',
     flexGrow: 1,
-    backgroundColor: stageAColors.paperSoft,
-    borderRadius: 10,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.chip,
     padding: 10,
     gap: 2,
   },
-  photoPageBody: {gap: 14},
-  photoSlot: {gap: 12},
+  photoPageBody: {gap: GHDS_SPACING.s35},
+  photoSlot: {gap: GHDS_SPACING.s3},
   captionAndQr: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 14,
+    gap: GHDS_SPACING.s35,
   },
   captionCol: {flex: 1, gap: 6},
   qrCol: {alignItems: 'center', justifyContent: 'center'},
   quietSlot: {
-    paddingVertical: 32,
-    paddingHorizontal: 14,
-    backgroundColor: stageAColors.paperSoft,
-    borderRadius: 12,
+    paddingVertical: GHDS_SPACING.s8,
+    paddingHorizontal: GHDS_SPACING.s35,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.sheet,
   },
-  sundayBody: {gap: 12},
+  sundayBody: {gap: GHDS_SPACING.s3},
   transcriptQuote: {
-    backgroundColor: stageAColors.paper,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
     borderLeftWidth: 3,
-    borderLeftColor: stageAColors.pine,
-    borderRadius: 8,
-    padding: 14,
+    borderLeftColor: GHDS_COLORS.hanji.accentPrimary,
+    borderRadius: GHDS_SPACING.s2,
+    padding: GHDS_SPACING.s35,
   },
   sundayQrRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 14,
-    backgroundColor: stageAColors.sage,
-    borderRadius: 12,
-    borderWidth: 0,
-    padding: 14,
+    gap: GHDS_SPACING.s35,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.sheet,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    padding: GHDS_SPACING.s35,
   },
-  backCoverBody: {gap: 12},
+  backCoverBody: {gap: GHDS_SPACING.s3},
   guaranteeBox: {
-    backgroundColor: stageAColors.sage,
-    borderRadius: 10,
-    borderWidth: 0,
-    padding: 12,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.chip,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    padding: GHDS_SPACING.s3,
   },
   promiseList: {gap: 10},
   promiseItem: {gap: 3},

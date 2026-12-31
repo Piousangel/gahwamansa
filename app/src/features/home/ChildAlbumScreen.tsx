@@ -9,7 +9,7 @@ import {
   SUNDAY_STORY_SEASONS,
   summarizeSundayShelfProgress,
 } from '../../shared/sundayStoryEngine';
-import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
   HybridHairline,
@@ -129,7 +129,7 @@ export function ChildAlbumScreen({
             <HybridPhotoMat
               source={featuredLetter.photo}
               height={186}
-              radius={hybridRadii.photo}
+              radius={GHDS_RADIUS.photo}
               objectPosition="center 46%"
               accessibilityLabel={featuredLetter.photoAlt}
             />
@@ -149,11 +149,11 @@ export function ChildAlbumScreen({
                 <HybridPhotoMat
                   source={item.photo}
                   height={108}
-                  radius={12}
+                  radius={GHDS_RADIUS.sheet}
                   objectPosition="center 45%"
                   accessibilityLabel={item.photoAlt}
                 />
-                <HybridText variant="cardMeta" colorOverride={hybridColors.espresso}>
+                <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
                   {`${item.senderRoleLabel} ${item.senderName} · ${item.thumbLabel}`}
                 </HybridText>
               </View>
@@ -276,13 +276,13 @@ export function ChildAlbumScreen({
 }
 
 const styles = StyleSheet.create({
-  flexOne: {flex: 1, backgroundColor: hybridColors.cottonHanji},
+  flexOne: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    minHeight: 48,
+    minHeight: GHDS_SPACING.touchChildMin,
   },
   headerTitleCol: {gap: 2},
   sectionHeadRow: {
@@ -310,10 +310,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 70,
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: GHDS_SPACING.s2,
     paddingHorizontal: 6,
-    borderRadius: 12,
-    backgroundColor: hybridColors.cottonHanji,
+    borderRadius: GHDS_RADIUS.sheet,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
     gap: 2,
   },
   chapterPreviewMeta: {gap: 4},

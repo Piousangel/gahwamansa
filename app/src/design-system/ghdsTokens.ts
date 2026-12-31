@@ -1,10 +1,10 @@
 /**
- * 가화만사성 디자인·모션 시스템 정본 토큰 (GHDS v1.1 — Heirloom Senior Warmth Design System).
+ * 가화만사성 디자인·모션 시스템 정본 토큰 (GHDS v1.2 — Heirloom Senior Warmth Design System).
  * - 100% 비-상업 순수 디자인 시스템 SSOT 모듈로 부모 화면과 자녀 화면 모두에서 안전하게 참조한다.
  * - OKLCH 지각 균일 좌표와 sRGB Hex 정본 값을 2종 테마(hanji / nightOled)로 동시 제공한다.
  * - 시니어 접근성 불변식(18pt+ / 권장 20pt+, 48dp+ 터치, >= 12dp 간격, 2.0x 폰트 스케일링, 0px 톤 리프트 표면)을 코드 레벨에서 고정한다.
  */
-export const GHDS_VERSION = '1.1.0' as const;
+export const GHDS_VERSION = '1.2.0' as const;
 
 export type GhdsThemeName = 'hanji' | 'nightOled';
 
@@ -396,6 +396,7 @@ export const GHDS_TYPOGRAPHY = {
     elderMinFontSizePt: 18,
     elderRecommendedBodyPt: 20,
     elderMaxFontScale: 2.0,
+    elderFixedChromeMaxFontScale: 1.5,
     childMaxFontScale: 1.5,
     sealGlyphMaxFontScale: 1.2,
   },
@@ -470,6 +471,13 @@ export const GHDS_TYPOGRAPHY = {
       fontKey: 'sansRegular',
       maxFontSizeMultiplier: 2.0,
     },
+    elderSerifBody: {
+      fontSize: 20,
+      lineHeight: 28,
+      letterSpacing: -0.2,
+      fontKey: 'serifRegular',
+      maxFontSizeMultiplier: 2.0,
+    },
     elderButton: {
       fontSize: 20,
       lineHeight: 26,
@@ -491,6 +499,13 @@ export const GHDS_TYPOGRAPHY = {
       fontKey: 'serifBold',
       maxFontSizeMultiplier: 1.5,
     },
+    childSubtitle: {
+      fontSize: 16,
+      lineHeight: 24,
+      letterSpacing: -0.15,
+      fontKey: 'sansRegular',
+      maxFontSizeMultiplier: 2.0,
+    },
     childStatus: {
       fontSize: 15,
       lineHeight: 22,
@@ -503,6 +518,27 @@ export const GHDS_TYPOGRAPHY = {
       lineHeight: 21,
       letterSpacing: -0.1,
       fontKey: 'sansRegular',
+      maxFontSizeMultiplier: 1.5,
+    },
+    childMetaLabel: {
+      fontSize: 13.5,
+      lineHeight: 20,
+      letterSpacing: -0.1,
+      fontKey: 'sansSemiBold',
+      maxFontSizeMultiplier: 1.5,
+    },
+    childCaption: {
+      fontSize: 13,
+      lineHeight: 19,
+      letterSpacing: -0.1,
+      fontKey: 'sansMedium',
+      maxFontSizeMultiplier: 1.5,
+    },
+    childSealMicro: {
+      fontSize: 12,
+      lineHeight: 15,
+      letterSpacing: 0,
+      fontKey: 'serifSemiBold',
       maxFontSizeMultiplier: 1.5,
     },
     sealGlyph: {
@@ -531,10 +567,13 @@ export const GHDS_SPACING = {
   bodyBottomInset: 8,
   bodyGap: 16,
   touchMin: 48,
+  touchChildMin: 48,
+  touchChildPrimary: 56,
   touchElderSecondary: 52,
   touchElderPrimary: 58,
   touchElderRecord: 64,
   touchGapMin: 12,
+  tabBarHeight: 68,
   orbSlotSizeDp: 84,
   sealClusterSizeDp: 60,
   sealStampSizeDp: 52,
@@ -548,9 +587,12 @@ export const GHDS_SPACING = {
 
 export const GHDS_RADIUS = {
   edgeCue: 2,
+  sealMini: 6,
   checkingDot: 7,
   coreDot: 9,
+  chip: 10,
   emblem: 11,
+  sheet: 12,
   photo: 14,
   tile: 14,
   sealStamp: 14,
@@ -587,6 +629,10 @@ export const GHDS_ELEVATION = {
   waxCapsule: {
     androidElevation: 4,
     webShadow: '0px 2px 5px rgba(118, 42, 24, 0.20), 0px 14px 28px -8px rgba(118, 42, 24, 0.28)',
+  },
+  milestoneCoverCard: {
+    androidElevation: 3,
+    webShadow: '0px 8px 24px rgba(35, 29, 25, 0.14)',
   },
 } as const;
 

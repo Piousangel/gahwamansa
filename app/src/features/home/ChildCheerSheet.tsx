@@ -20,8 +20,14 @@ import {
 import {submitChildFamilyLetter} from '../../shared/familyMediaOutbox';
 import {announce} from '../../ui/a11y';
 import type {IconName} from '../../ui/assets/icons';
+import {
+  GHDS_COLORS,
+  GHDS_DURATIONS,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+} from '../../design-system';
 import {AudienceProvider, Button, Choice, Sheet, Text} from '../../ui/ds';
-import {ds} from '../../ui/ds/roles';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {FamilyMediaPhoto} from '../../ui/FamilyMediaPhoto';
 import {SegmentTabs, type SegmentTabItem} from '../../ui/SegmentTabs';
 import {useToast} from '../../ui/Toast';
@@ -30,7 +36,7 @@ import {CHILD_CHEER_KEYS, type Api, type CheerKey, type ChildParent} from '../ty
 
 const c = copy.child;
 const l = c.letter;
-const TICK_MS = 200;
+const TICK_MS = GHDS_DURATIONS.voiceRecordTickMs;
 
 export type CheerSheetTab = 'text' | 'photo' | 'voice';
 
@@ -440,9 +446,9 @@ export function ChildCheerSheet({
 
         {errorText ? (
           <View testID="cheer-media-error" style={styles.errorBox} accessibilityLiveRegion="polite">
-            <Text role="body" tone="danger">
+            <GhdsText role="childBody" tone="error">
               {errorText}
-            </Text>
+            </GhdsText>
           </View>
         ) : null}
 
@@ -521,10 +527,10 @@ export function ChildCheerSheet({
           <View style={styles.pane} testID="cheer-tab-panel-voice">
             {voiceScriptPrompt ? (
               <View style={styles.scriptBox} testID="cheer-voice-script">
-                <Text role="sub" tone="done">
+                <GhdsText role="childCaption" tone="accent">
                   {c.home.voice_script_label}
-                </Text>
-                <Text role="body">{`“${voiceScriptPrompt}”`}</Text>
+                </GhdsText>
+                <GhdsText role="childBody" tone="primary">{`“${voiceScriptPrompt}”`}</GhdsText>
               </View>
             ) : null}
             <Text role="sub" tone="muted">
@@ -541,9 +547,9 @@ export function ChildCheerSheet({
             ) : null}
             {recording ? (
               <View style={styles.recordingBox} testID="cheer-voice-recording">
-                <Text role="numeral" testID="cheer-voice-timer">
+                <GhdsText role="elderTitle" tone="primary" testID="cheer-voice-timer">
                   {`${formatVoiceTime(elapsedMs)} / ${formatVoiceTime(MAX_VOICE_DURATION_MS)}`}
-                </Text>
+                </GhdsText>
                 <Button
                   kind="primary"
                   size="dock"
@@ -602,7 +608,7 @@ export function ChildCheerSheet({
 const styles = StyleSheet.create({
   pane: {
     alignSelf: 'stretch',
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
   previewWrap: {
     alignSelf: 'stretch',
@@ -612,31 +618,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
   recordingBox: {
     alignSelf: 'stretch',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: ds.color.actionSoft,
-    borderRadius: ds.radius.row,
-    padding: 14,
+    gap: GHDS_SPACING.s3,
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    borderRadius: GHDS_RADIUS.row,
+    padding: GHDS_SPACING.s35,
   },
   errorBox: {
     alignSelf: 'stretch',
-    backgroundColor: ds.color.dangerSoft,
-    borderRadius: ds.radius.row,
+    backgroundColor: GHDS_COLORS.hanji.surfaceError,
+    borderRadius: GHDS_RADIUS.row,
     paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: GHDS_SPACING.s35,
   },
   scriptBox: {
     alignSelf: 'stretch',
-    backgroundColor: ds.color.doneSoft,
-    borderRadius: ds.radius.row,
-    borderWidth: 1.5,
-    borderColor: ds.color.doneInk,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.row,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.accentSecondary,
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    gap: 4,
+    paddingHorizontal: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s1,
   },
 });

@@ -22,7 +22,7 @@ import {
   buildSundayChapterBookPreview,
   summarizeSundayShelfProgress,
 } from '../../shared/sundayStoryEngine';
-import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
   HybridHairline,
@@ -57,7 +57,12 @@ export interface ChildPrintStoreProps {
 const BOOK_UNIT_SINGLE = 45000;
 const BOOK_PAIR_SET = 84000;
 const BOOK_EXTRA_COPY = 40000;
+const SINGLE_ISSUE_PRICE = 11900;
+const EXTRA_RECIPIENT_PRICE = 7900;
 const TARGET_ISSUE_PHOTOS = 18;
+const DEFAULT_VIEWPORT_H = 844;
+const STANDALONE_HERO_PHOTO_H = 266;
+const FULL_HERO_PHOTO_H = 274;
 
 export function calculateAutobiographyPrice(copies: number): number {
   const safe = Math.max(1, Math.trunc(copies));
@@ -148,12 +153,12 @@ export function ChildPrintStoreScreen({
   const lifetimePromise = PERMANENT_FAMILY_PROMISES[0];
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
   const totalBookPrice = calculateAutobiographyPrice(bookCopies);
-  const singleOrderTotal = 11900 + (extraRecipient ? 7900 : 0);
+  const singleOrderTotal = SINGLE_ISSUE_PRICE + (extraRecipient ? EXTRA_RECIPIENT_PRICE : 0);
   const resolvedStoryCount = recordedStoryCount ?? shelfProgress.recordedCount;
   const resolvedPhotoCount = collectedPhotoCount ?? snapshot.letters.length;
   const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, resolvedPhotoCount));
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
-  const viewportH = winH > 0 ? winH : 844;
+  const viewportH = winH > 0 ? winH : DEFAULT_VIEWPORT_H;
   const firstFoldMinH = showStandaloneTabs ? Math.max(720, viewportH - 66) : viewportH;
   const activeIssueMasthead = useMemo(() => {
     if (!initialCalendarSelection) {
@@ -218,8 +223,8 @@ export function ChildPrintStoreScreen({
             <HybridPhotoMat
               testID="print-magazine-photo"
               source={HYBRID_ASSETS.photoPhotobookStill}
-              height={showStandaloneTabs ? 266 : 274}
-              radius={hybridRadii.photo}
+              height={showStandaloneTabs ? STANDALONE_HERO_PHOTO_H : FULL_HERO_PHOTO_H}
+              radius={GHDS_RADIUS.photo}
               objectPosition="center 52%"
               accessibilityLabel="자연광 아래 펼쳐진 린넨 가족 사진책 정물"
               style={styles.heroGap}
@@ -419,7 +424,7 @@ export function ChildPrintStoreScreen({
                 label="1권 ₩45,000"
                 variant={bookCopies === 1 ? 'espresso' : 'paper'}
                 selected={bookCopies === 1}
-                minHeight={48}
+                minHeight={GHDS_SPACING.touchChildMin}
                 elder={false}
                 onPress={() => setBookCopies(1)}
                 style={styles.flexOne}
@@ -429,7 +434,7 @@ export function ChildPrintStoreScreen({
                 label="2권 선물 세트 ₩84,000"
                 variant={bookCopies === 2 ? 'espresso' : 'paper'}
                 selected={bookCopies === 2}
-                minHeight={48}
+                minHeight={GHDS_SPACING.touchChildMin}
                 elder={false}
                 onPress={() => setBookCopies(2)}
                 style={styles.flexOne}
@@ -446,7 +451,7 @@ export function ChildPrintStoreScreen({
                   testID="print-book-minus"
                   label="−"
                   variant="paper"
-                  minHeight={48}
+                  minHeight={GHDS_SPACING.touchChildMin}
                   elder={false}
                   disabled={bookCopies <= 1}
                   onPress={() => setBookCopies(c => Math.max(1, c - 1))}
@@ -459,7 +464,7 @@ export function ChildPrintStoreScreen({
                   testID="print-book-plus"
                   label="+"
                   variant="paper"
-                  minHeight={48}
+                  minHeight={GHDS_SPACING.touchChildMin}
                   elder={false}
                   onPress={() => setBookCopies(c => Math.min(10, c + 1))}
                   style={styles.stepBtn}
@@ -480,7 +485,7 @@ export function ChildPrintStoreScreen({
               label={`${bookCopies}권 ${formatWon(totalBookPrice)} 안전결제로 신청하기`}
               icon="book"
               variant="espresso"
-              minHeight={56}
+              minHeight={GHDS_SPACING.touchChildPrimary}
               elder={false}
               onPress={() =>
                 setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')
@@ -519,18 +524,18 @@ export function ChildPrintStoreScreen({
 }
 
 const styles = StyleSheet.create({
-  rootFlex: {flex: 1, backgroundColor: hybridColors.cottonHanji},
-  scroll: {flex: 1, backgroundColor: hybridColors.cottonHanji},
+  rootFlex: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
+  scroll: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   scrollContent: {flexGrow: 1},
   firstFold: {
-    paddingTop: 14,
-    paddingBottom: 16,
-    paddingHorizontal: 22,
+    paddingTop: GHDS_SPACING.s35,
+    paddingBottom: GHDS_SPACING.s4,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
     justifyContent: 'space-between',
-    backgroundColor: hybridColors.cottonHanji,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   topRow: {
-    minHeight: 48,
+    minHeight: GHDS_SPACING.touchChildMin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -555,10 +560,10 @@ const styles = StyleSheet.create({
   bottomCta: {marginTop: 14, gap: 10},
   noticePad: {paddingHorizontal: 6},
   belowFold: {
-    paddingHorizontal: 22,
-    paddingTop: 14,
-    paddingBottom: 32,
-    gap: 16,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s35,
+    paddingBottom: GHDS_SPACING.s8,
+    gap: GHDS_SPACING.s4,
   },
   panelTitleRow: {
     flexDirection: 'row',
@@ -584,7 +589,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  stepBtn: {minWidth: 48, paddingHorizontal: 12},
+  stepBtn: {minWidth: GHDS_SPACING.touchChildMin, paddingHorizontal: GHDS_SPACING.s3},
   chapterPagerRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

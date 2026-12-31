@@ -20,7 +20,12 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {hybridColors} from '../../theme/hybridTokens';
+import {
+  GHDS_COLORS,
+  GHDS_DURATIONS,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+} from '../../design-system';
 import {
   HybridCapsule,
   HybridHairline,
@@ -216,7 +221,7 @@ export function ChildHome({
         inviteTimerRef.current = setTimeout(() => {
           setInviteCopied(false);
           inviteTimerRef.current = null;
-        }, 2500);
+        }, GHDS_DURATIONS.copyFeedbackMs);
       }
     }
     if (!inviteCode || copied) {
@@ -232,7 +237,7 @@ export function ChildHome({
         <HybridText variant="sectionHeading" accessibilityRole="header">
           가화만사성
         </HybridText>
-        <HybridText variant="b1BrandSub">오늘의 가족 안부 보내기</HybridText>
+        <HybridText variant="b1BrandSub">오늘의 가족 소식 보내기</HybridText>
       </View>
       <View style={styles.headerActions}>
         <HybridCapsule
@@ -280,11 +285,11 @@ export function ChildHome({
             onSettled={() => setInviteBannerVisible(false)}
           />
         ) : null}
-        {/* ② 엄마 목소리 답장 + 정직 안부 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
+        {/* ② 엄마 목소리 답장 + 정직 소식 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
         <HybridToneSurface testID="child-home-presence-card" padding={18} gap={13}>
           <View style={styles.presenceTop}>
             <View style={styles.rowBetween}>
-              <HybridText variant="eyebrow">엄마 액자 안부</HybridText>
+              <HybridText variant="eyebrow">엄마 액자 소식</HybridText>
               <HybridText testID="child-home-outbox-status" variant="cardMeta">
                 {outboxQueuedCount > 0 ? `전송 대기 ${outboxQueuedCount}건` : '가족 액자 동기화 완료'}
               </HybridText>
@@ -301,7 +306,7 @@ export function ChildHome({
           <View style={styles.voiceReplyRow}>
             <View style={styles.voiceReplyText}>
               <HybridText variant="eyebrow">엄마 목소리 답장 · 0:11</HybridText>
-              <HybridText variant="cardBody" colorOverride={hybridColors.espresso}>
+              <HybridText variant="cardBody" colorOverride={GHDS_COLORS.hanji.textPrimary}>
                 서준이 많이 컸구나. 잘 봤다, 고맙다
               </HybridText>
             </View>
@@ -345,14 +350,18 @@ export function ChildHome({
               <HybridText
                 key={member.id}
                 variant={member.isNextTurn ? 'eyebrow' : 'cardMeta'}
-                colorOverride={member.isNextTurn ? hybridColors.waxInk : hybridColors.espressoMeta}>
+                colorOverride={
+                  member.isNextTurn
+                    ? GHDS_COLORS.hanji.textAccent
+                    : GHDS_COLORS.hanji.textSecondary
+                }>
                 {`${idx > 0 ? '·  ' : ''}${member.name} ${member.statusText}`}
               </HybridText>
             ))}
           </View>
         </HybridToneSurface>
 
-        {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 안부 4종 */}
+        {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 소식 4종 */}
         <View style={styles.openSection} testID="child-home-picker-card">
           <View style={styles.rowBetween}>
             <HybridText variant="sectionHeading">최근 사진 1탭 고르기</HybridText>
@@ -389,7 +398,7 @@ export function ChildHome({
             })}
           </View>
 
-          <HybridText variant="eyebrow">바로 보내는 안부</HybridText>
+          <HybridText variant="eyebrow">바로 보내는 소식</HybridText>
           <View style={styles.missionGrid}>
             {STAGE_A_QUICK_MISSIONS.map(m => (
               <StageATouchChip
@@ -397,7 +406,7 @@ export function ChildHome({
                 testID={`child-home-mission-${m.id}`}
                 label={m.title}
                 selected={selectedMissionId === m.id}
-                minHeight={48}
+                minHeight={GHDS_SPACING.touchChildMin}
                 onPress={() => handleSelectMission(m.id)}
                 style={styles.missionCell}
               />
@@ -412,7 +421,7 @@ export function ChildHome({
               <StageAPhoto
                 source={activePhotoSource}
                 aspectRatio={1}
-                radius={12}
+                radius={GHDS_RADIUS.sheet}
                 accessibilityLabel={chosenEntry.photoAlt}
               />
             </View>
@@ -489,13 +498,13 @@ export function ChildHome({
 }
 
 const styles = StyleSheet.create({
-  flexOne: {flex: 1, backgroundColor: hybridColors.cottonHanji},
+  flexOne: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
   tierHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    minHeight: 48,
+    gap: GHDS_SPACING.s2,
+    minHeight: GHDS_SPACING.touchChildMin,
   },
   headerActions: {
     flexDirection: 'row',

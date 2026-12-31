@@ -2,8 +2,9 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import {CommonActions, useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {useSession} from '../../app/session';
-import {useBackAction} from '../../app/BackBar';
+import {GHDS_DURATIONS, GHDS_SPACING, GHDS_TYPOGRAPHY} from '../../design-system';
+import {useSession} from '../../state/session';
+import {useGhdsBackAction} from '../../ui/ghds/GhdsBackBar';
 import {AudienceProvider, Banner, Button, Card, DsScreen, Field, Heading, Text} from '../../ui/ds';
 import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {copy, offlineMessage} from '../../copy/copy';
@@ -20,8 +21,8 @@ const t = copy.login;
 // 시안 C0 v4: '이런 앱이에요' 카드는 키가 큰 화면(760 이상)에서만, 브랜드 심볼·카드는 글자 150% 이상이면 숨긴다.
 // 키가 커도 첫 화면에 다 들지 않으면 뺀다(ChildLogin 안 previewOffAt)
 const PREVIEW_MIN_H = 760;
-const RESEND_WAIT_MS = 60 * 1000; // 다시 받기 대기(남용·연타 방지). 화면에는 숫자를 쓰지 않는다
-const CODE_VALID_MS = 10 * 60 * 1000; // 메일 템플릿 기준 유효 10분
+const RESEND_WAIT_MS = GHDS_DURATIONS.otpResendCooldownMs; // 다시 받기 대기(남용·연타 방지). 화면에는 숫자를 쓰지 않는다
+const CODE_VALID_MS = GHDS_DURATIONS.otpValidWindowMs; // 메일 템플릿 기준 유효 10분
 
 // 로그인 스택 경로(ChildStack ChildParams 와 같은 모양, features 는 app/ 를 import 하지 않는다)
 type LoginParams = {Login: undefined; LoginEmail: undefined; LoginCode: {email: string}};
@@ -65,9 +66,9 @@ export function ChildLogin() {
   const navigation = useNavigation<NativeStackNavigationProp<LoginParams>>();
   const legal = useLegalOpen();
   const {api, resetRole} = useSession();
-  useBackAction(resetRole);
+  useGhdsBackAction(resetRole);
   const {height, fontScale} = useWindowDimensions();
-  const big = fontScale >= 1.5;
+  const big = fontScale >= GHDS_TYPOGRAPHY.invariants.childMaxFontScale;
   const {busy, begin: beginBusy, end: endBusy} = useBusyLatch(); // 같은 틱 두 번 누름도 막는다(AP-14)
   const [note, setNote] = useState<string | null>(null);
 
@@ -337,10 +338,10 @@ export function ChildLoginCode() {
 }
 
 /** 본문 요소 간격(옛 Screen bodyPadding.gap 16)과 같게 — 묶음으로 감싸도 간격이 바뀌지 않는다 */
-const FOLD_GAP = 16;
+const FOLD_GAP = GHDS_SPACING.bodyGap;
 
 const styles = StyleSheet.create({
-  group: {gap: 8, alignSelf: 'stretch'},
+  group: {gap: GHDS_SPACING.s2, alignSelf: 'stretch'},
   fold: {gap: FOLD_GAP, alignSelf: 'stretch'},
   foldItem: {gap: FOLD_GAP, alignSelf: 'stretch'},
 });

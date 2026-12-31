@@ -2,7 +2,8 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Platform} from 'react-native';
 import {copy, withTitle} from '../../copy/copy';
 import {announce} from '../../ui/a11y';
-import {Dialog, Text} from '../../ui/ds';
+import {Dialog} from '../../ui/ds';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {focusTopScreenTitle} from '../../ui/screenTitle';
 import {childPromptState, declineChildPrompt, skipChildPromptToday} from '../../push/pushClient';
 import {pushDeps} from '../../push/runtime';
@@ -15,7 +16,7 @@ export type ChildAskMoment = 'wait' | 'done';
 
 /**
  * 자녀 시작 단계 '우리 말 한 장 → 시스템 창'(알림 권한 앞당김, 기획 v2.1 0.4 · 성장 리뷰 2.3). 어르신 N1 의 자녀판.
- * - 띄우는 때: 사용자가 방금 끝낸 행동의 연속일 때만 — 번호를 보낸 직후(부모님 연결 알림이 그 뒤에 오므로) 또는 연결 직후 화면
+ * - 띄우는 때: 사용자가 방금 끝낸 행동에 이어질 때만 — 번호를 보낸 직후(부모님 연결 알림이 그 뒤에 오므로) 또는 연결 직후 화면
  *   (첫 답 알림은 연결 뒤 한 번뿐, 0052). 화면에 들어오자마자·앱을 열 때는 묻지 않는다. 한 화면에서 한 번.
  * - 묻지 않는 경우: Android 가 아님(자녀 iOS 는 1.1 — APNs 전), 이미 답함·오늘 넘김·받는 중·프로필 없음(childPromptState, 어르신 N1 과 같은 키),
  *   확인 못 함(오프라인 — 이번 자리는 넘기고 다음 자리에서 다시).
@@ -103,7 +104,7 @@ export function useChildNotifyAsk(
     }
   };
 
-  // 13+ 이고 아직 허용 전이면 누른 뒤 휴대폰이 한 번 더 묻는다(12 이하·이미 허용이면 창이 없으므로 미리 알림도 없음)
+  // 13+ 이고 허용 전이면 누른 뒤 휴대폰이 한 번 더 묻는다(12 이하·이미 허용이면 창이 없으므로 미리 알림도 없음)
   const systemAsks = Number(Platform.Version) >= 33 && notify.state !== 'granted';
   const node = moment ? (
     <Dialog
@@ -116,10 +117,12 @@ export function useChildNotifyAsk(
       onDismiss={no}
       onBack={back}
       returnFocusRef={null}>
-      <Text role="body">{p.body}</Text>
-      <Text role="body" tone="muted">
+      <GhdsText role="childStatus" tone="primary">
+        {p.body}
+      </GhdsText>
+      <GhdsText role="childBody" tone="muted">
         {p.optional}
-      </Text>
+      </GhdsText>
     </Dialog>
   ) : null;
   return {offer, node};

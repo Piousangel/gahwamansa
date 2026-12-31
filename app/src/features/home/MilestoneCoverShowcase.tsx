@@ -9,7 +9,7 @@ import {
   type MilestoneBookletId,
 } from '../../shared/milestoneBookletCovers';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
-import {hybridRadii} from '../../theme/hybridTokens';
+import {GHDS_ELEVATION, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {hybridFontStyle} from '../../theme/typography';
 import {HybridCapsule, HybridText, HybridToneSurface} from '../../ui/hybrid/HybridPrimitives';
 import {StageAPhoto} from '../../ui/stageA/Primitives';
@@ -131,7 +131,7 @@ export function MilestoneCoverShowcase({
             styles.coverCard,
             {backgroundColor: palette.surface},
             Platform.OS === 'web'
-              ? ({boxShadow: '0px 8px 24px rgba(35, 29, 25, 0.14)'} as ViewStyle)
+              ? ({boxShadow: GHDS_ELEVATION.milestoneCoverCard.webShadow} as ViewStyle)
               : styles.coverCardElevation,
           ]}>
           {/* 좌철 한지 제본 책등 라인 */}
@@ -262,47 +262,47 @@ const styles = StyleSheet.create({
   },
   coverCard: {
     flexDirection: 'row',
-    borderRadius: hybridRadii.surface,
+    borderRadius: GHDS_RADIUS.surface,
     overflow: 'hidden',
     width: '100%',
-    borderWidth: 0,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
   },
   coverCardElevation: {
-    elevation: 3,
+    elevation: GHDS_ELEVATION.milestoneCoverCard.androidElevation,
   },
   spineRibbon: {
-    minWidth: 8,
+    minWidth: GHDS_SPACING.s2,
   },
   coverContent: {
     flex: 1,
-    padding: 16,
-    gap: 12,
+    padding: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s3,
   },
   coverTopRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
   badgeSealGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
     flexShrink: 1,
   },
   verticalSealBox: {
-    borderRadius: 6,
+    borderRadius: GHDS_RADIUS.sealMini,
     paddingHorizontal: 7,
-    paddingVertical: 4,
+    paddingVertical: GHDS_SPACING.s1,
     minWidth: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sealBadge: {
-    borderRadius: hybridRadii.capsule,
-    paddingHorizontal: 12,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s3,
     paddingVertical: 6,
   },
   verticalTitleSpacing: {
@@ -312,14 +312,14 @@ const styles = StyleSheet.create({
   ornamentBar: {
     minHeight: 2,
     width: '100%',
-    borderRadius: 2,
+    borderRadius: GHDS_RADIUS.edgeCue,
   },
   coverTitleSerif: {
     ...hybridFontStyle('serifBold'),
   },
   dedicationMat: {
-    borderRadius: hybridRadii.tile,
-    padding: 14,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
     gap: 6,
   },
   dedicationSerif: {

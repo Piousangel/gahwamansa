@@ -11,7 +11,7 @@ import {
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
-import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
   HybridHairline,
@@ -200,7 +200,7 @@ export function FamilySeasonalCalendarSection({
 
       {/* ③ 선택한 계절의 3개월 선택 + 계절 전체 묶기 */}
       <View style={styles.seasonSubHeader}>
-        <HybridText variant="cardMeta" colorOverride={hybridColors.espresso}>
+        <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
           {`${activeSeason.label} (${activeSeason.periodLabel}) · ${activeSeason.subtitle}`}
         </HybridText>
         <HybridText variant="cardMeta" testID="seasonal-calendar-season-summary">
@@ -261,7 +261,7 @@ export function FamilySeasonalCalendarSection({
             <View style={styles.pineDot} />
             <HybridText
               variant="cardMeta"
-              colorOverride={hybridColors.espresso}
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
               testID="seasonal-calendar-metric-photo">
               {`사진 ${curation.sourcePhotos.length}장`}
             </HybridText>
@@ -270,7 +270,7 @@ export function FamilySeasonalCalendarSection({
             <View style={styles.waxDot} />
             <HybridText
               variant="cardMeta"
-              colorOverride={hybridColors.espresso}
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
               testID="seasonal-calendar-metric-voice">
               {`목소리 ${curation.voiceCount}편`}
             </HybridText>
@@ -279,7 +279,7 @@ export function FamilySeasonalCalendarSection({
             <View style={styles.pineDot} />
             <HybridText
               variant="cardMeta"
-              colorOverride={hybridColors.espresso}
+              colorOverride={GHDS_COLORS.hanji.textPrimary}
               testID="seasonal-calendar-metric-sunday">
               {`일요 구술 ${curation.sourceSundayStories.length}편`}
             </HybridText>
@@ -292,7 +292,7 @@ export function FamilySeasonalCalendarSection({
 
         {activeMonthSummary.highlightCaption && curationScope === 'month' ? (
           <View style={styles.highlightStrip}>
-            <HybridText variant="cardMeta" colorOverride={hybridColors.waxInk}>
+            <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textAccent}>
               대표 기록 한 줄
             </HybridText>
             <HybridText variant="cardTitle">{activeMonthSummary.highlightCaption}</HybridText>
@@ -309,7 +309,7 @@ export function FamilySeasonalCalendarSection({
             <HybridText variant="eyebrow">{curation.title}</HybridText>
             <HybridText
               variant="cardTitle"
-              colorOverride={hybridColors.waxInk}
+              colorOverride={GHDS_COLORS.hanji.textAccent}
               testID="seasonal-calendar-readiness-label">
               {curation.readinessLabel}
             </HybridText>
@@ -337,13 +337,15 @@ export function FamilySeasonalCalendarSection({
                   <View
                     style={isCurated ? styles.pineDot : styles.restDot}
                   />
-                  <HybridText variant="cardMeta" colorOverride={hybridColors.espresso}>
+                  <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
                     {slot.slotLabel}
                   </HybridText>
                 </View>
                 <HybridText
                   variant="eyebrow"
-                  colorOverride={isCurated ? hybridColors.waxInk : hybridColors.espressoMetaSoft}
+                  colorOverride={
+                    isCurated ? GHDS_COLORS.hanji.textAccent : GHDS_COLORS.hanji.textMuted
+                  }
                   testID={`seasonal-calendar-slot-${slot.pageNumber}-status`}>
                   {slot.statusLabel}
                 </HybridText>
@@ -418,36 +420,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: hybridColors.cottonHanji,
-    borderRadius: hybridRadii.tile,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.tile,
+    paddingVertical: GHDS_SPACING.s2,
+    paddingHorizontal: GHDS_SPACING.s3,
   },
   pineDot: {
     width: 8,
     minHeight: 8,
     borderRadius: 4,
-    backgroundColor: hybridColors.oliveSage,
+    backgroundColor: GHDS_COLORS.hanji.accentSecondary,
   },
   waxDot: {
     width: 8,
     minHeight: 8,
     borderRadius: 4,
-    backgroundColor: hybridColors.waxAccent,
+    backgroundColor: GHDS_COLORS.hanji.accentWarmDot,
   },
   restDot: {
     width: 8,
     minHeight: 8,
     borderRadius: 4,
     borderWidth: 2,
-    borderColor: hybridColors.espressoMeta,
-    backgroundColor: hybridColors.cottonHanji,
+    borderColor: GHDS_COLORS.hanji.textSecondary,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   highlightStrip: {
-    backgroundColor: hybridColors.cottonHanji,
-    borderRadius: hybridRadii.tile,
-    padding: 12,
-    gap: 4,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s1,
     flexShrink: 1,
   },
   curationBoard: {
@@ -473,10 +475,10 @@ const styles = StyleSheet.create({
   slotCard: {
     flexGrow: 1,
     minWidth: 132,
-    backgroundColor: hybridColors.cottonHanji,
-    borderRadius: hybridRadii.tile,
-    padding: 12,
-    gap: 4,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s1,
     flexShrink: 1,
   },
   slotHead: {

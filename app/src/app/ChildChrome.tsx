@@ -2,7 +2,7 @@ import React from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {hybridColors} from '../theme/hybridTokens';
+import {GHDS_COLORS, GHDS_ELEVATION, GHDS_SPACING} from '../design-system';
 import {HybridTabPressable} from '../ui/hybrid/HybridPrimitives';
 import {useReportTabBar} from '../ui/toastPlacement';
 
@@ -15,7 +15,7 @@ export function ChildTabBar({state, descriptors, navigation}: BottomTabBarProps)
       testID="child-tab-bar"
       accessibilityRole="tablist"
       onLayout={onLayout}
-      style={[styles.tabs, {paddingBottom: Math.max(8, insets.bottom)}]}>
+      style={[styles.tabs, {paddingBottom: Math.max(GHDS_SPACING.s2, insets.bottom)}]}>
       {state.routes.map((route, i) => {
         const focused = state.index === i;
         const label = (descriptors[route.key].options.title ?? route.name) as string;
@@ -42,8 +42,8 @@ export function ChildTabBar({state, descriptors, navigation}: BottomTabBarProps)
 const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
-    backgroundColor: hybridColors.pressedPaper,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     paddingTop: 6,
-    borderWidth: 0,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
   },
 });

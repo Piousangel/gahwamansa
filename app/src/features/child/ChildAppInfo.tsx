@@ -1,10 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Linking, Pressable, StyleSheet, View} from 'react-native';
+import {Linking, StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {BackBar} from '../../app/BackBar';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
+import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {AudienceProvider, Banner, Card, DsScreen, Heading, Text} from '../../ui/ds';
-import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
 import {announce} from '../../ui/a11y';
 import {copy} from '../../copy/copy';
@@ -70,12 +72,12 @@ export function ChildAppInfo() {
   const badge = dev ? NEEDS_SETUP : undefined;
   const versionInner = (
     <>
-      <Text role="bodyLg" style={styles.versionLabel}>
+      <GhdsText role="childTitle" tone="primary" style={styles.versionLabel}>
         {a.version}
-      </Text>
-      <Text role="body" tone="muted">
+      </GhdsText>
+      <GhdsText role="childBody" tone="secondary">
         {info.version}
-      </Text>
+      </GhdsText>
     </>
   );
   return (
@@ -84,7 +86,7 @@ export function ChildAppInfo() {
         variant="step"
         header={
           <>
-            <BackBar />
+            <GhdsBackBar />
             <Heading level={1}>{a.title}</Heading>
           </>
         }>
@@ -132,10 +134,10 @@ export function ChildAppInfo() {
               />
               {bizOpen ? (
                 <View testID="child-appinfo-business-detail" accessible style={styles.business}>
-                  <Text role="body">{`${ai.business.name} ${info.business.name}`}</Text>
-                  <Text role="body">{`${ai.business.ceo} ${info.business.ceo}`}</Text>
-                  <Text role="body">{`${ai.business.reg_no} ${info.business.regNo}`}</Text>
-                  <Text role="body">{`${ai.business.address} ${info.business.address}`}</Text>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.name} ${info.business.name}`}</GhdsText>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.ceo} ${info.business.ceo}`}</GhdsText>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.reg_no} ${info.business.regNo}`}</GhdsText>
+                  <GhdsText role="childBody" tone="primary">{`${ai.business.address} ${info.business.address}`}</GhdsText>
                 </View>
               ) : null}
             </>
@@ -161,14 +163,15 @@ export function ChildAppInfo() {
           )}
           {/* 버전 줄: staging·개발 빌드에서만 7번 탭 → 개발자 메뉴(devGate). production 은 누를 수 없는 줄 */}
           {versionTap ? (
-            <Pressable
+            <GhdsPressable
               testID="version-tap"
               onPress={versionTap}
+              pressedFeedback="surface"
               style={styles.versionRow}
               accessible
               accessibilityLabel={`${a.version}, ${info.version}`}>
               {versionInner}
-            </Pressable>
+            </GhdsPressable>
           ) : (
             // production: 누를 수 없는 줄(화면 읽기에 '사용 안 함'으로 읽히지 않게, 보안 리뷰 L1)
             <View testID="version-line" style={styles.versionRow} accessible accessibilityRole="text" accessibilityLabel={`${a.version}, ${info.version}`}>
@@ -199,19 +202,21 @@ function InfoRow({testID, title, sub, badge, onPress, noChevron, role = 'button'
   const inner = (
     <>
       <View style={styles.textCol}>
-        <Text role="bodyLg">{title}</Text>
+        <GhdsText role="childTitle" tone="primary">
+          {title}
+        </GhdsText>
         {badge ? (
-          <Text role="sub" tone="danger">
+          <GhdsText role="childCaption" tone="error">
             {badge}
-          </Text>
+          </GhdsText>
         ) : null}
         {sub ? (
-          <Text role="sub" tone="muted">
+          <GhdsText role="childCaption" tone="secondary">
             {sub}
-          </Text>
+          </GhdsText>
         ) : null}
       </View>
-      {onPress && !noChevron ? <Icon name="icon-chevron-right" size={22} color={ds.color.inkSubChild} /> : null}
+      {onPress && !noChevron ? <Icon name="icon-chevron-right" size={22} color={GHDS_COLORS.hanji.textSecondary} /> : null}
     </>
   );
   if (!onPress) {
@@ -228,29 +233,53 @@ function InfoRow({testID, title, sub, badge, onPress, noChevron, role = 'button'
     );
   }
   return (
-    <Pressable
+    <GhdsPressable
       testID={testID}
       accessibilityRole={role}
       accessibilityLabel={title}
       accessibilityHint={accessibilityHint ?? (subText || undefined)}
       accessibilityState={accessibilityState}
+      pressedFeedback="surface"
       onPress={onPress}
-      style={({pressed}) => [styles.row, pressed ? styles.pressed : null]}>
+      style={styles.row}>
       {inner}
-    </Pressable>
+    </GhdsPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {backgroundColor: ds.color.card, borderRadius: ds.radius.card, paddingHorizontal: 16, paddingVertical: 4, alignSelf: 'stretch'},
-  row: {flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: ds.touch.child.primary, paddingVertical: 10},
+  section: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.surface,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s1,
+    alignSelf: 'stretch',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+    minHeight: GHDS_SPACING.touchChildPrimary,
+    paddingVertical: 10,
+  },
   textCol: {flex: 1, minWidth: 0, gap: 2},
   versionRow: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
-    columnGap: 12, rowGap: 4, minHeight: ds.touch.child.primary, paddingVertical: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: GHDS_SPACING.s3,
+    rowGap: GHDS_SPACING.s1,
+    minHeight: GHDS_SPACING.touchChildPrimary,
+    paddingVertical: 10,
   },
   versionLabel: {flexShrink: 1},
-  bannerWrap: {paddingVertical: 8},
-  business: {backgroundColor: ds.color.paperSoft, borderRadius: ds.radius.row, padding: 12, marginBottom: 8, gap: 4},
-  pressed: {backgroundColor: ds.color.actionSoft},
+  bannerWrap: {paddingVertical: GHDS_SPACING.s2},
+  business: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.row,
+    padding: GHDS_SPACING.s3,
+    marginBottom: GHDS_SPACING.s2,
+    gap: GHDS_SPACING.s1,
+  },
 });
