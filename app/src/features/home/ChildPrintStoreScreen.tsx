@@ -123,7 +123,7 @@ export function ChildPrintStoreScreen({
     () =>
       buildSundayChapterBookPreview(sundayArchive, {
         ...(selectedChapterWeek !== undefined ? {selectedWeek: selectedChapterWeek} : {}),
-        ...(snapshot.letters.length >= 11 ? {photos: snapshot.letters} : {}),
+        ...(snapshot.letters.length > 0 ? {photos: snapshot.letters} : {}),
       }),
     [sundayArchive, selectedChapterWeek, snapshot.letters],
   );

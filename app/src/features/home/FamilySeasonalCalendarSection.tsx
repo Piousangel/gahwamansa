@@ -7,6 +7,7 @@ import {
   buildMonthlyBookletCuration,
   type BookletCurationScope,
   type CalendarSeasonId,
+  type FamilyCalendarSeasonSummary,
   type FamilyCalendarSelection,
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
@@ -20,6 +21,26 @@ import {
 } from '../../ui/hybrid/HybridPrimitives';
 import {StageAProgressBar} from '../../ui/stageA/Primitives';
 import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
+
+function pickPreferredSeasonMonth(
+  season: FamilyCalendarSeasonSummary | undefined,
+  fallbackMonth?: number,
+): number {
+  if (!season || season.months.length === 0) {
+    return fallbackMonth ?? 12;
+  }
+  if (fallbackMonth !== undefined) {
+    const exact = season.months.find(m => m.month === fallbackMonth);
+    if (exact && exact.totalMoments > 0) {
+      return exact.month;
+    }
+  }
+  const preferred =
+    season.months.find(m => m.photoCount > 0 && m.sundayStoryCount > 0) ??
+    season.months.find(m => m.totalMoments > 0) ??
+    season.months[0];
+  return preferred.month;
+}
 
 export interface FamilySeasonalCalendarSectionProps {
   readonly mode?: 'album' | 'print';
@@ -68,9 +89,15 @@ export function FamilySeasonalCalendarSection({
   const [selectedSeasonId, setSelectedSeasonId] = useState<CalendarSeasonId>(
     initialSelection?.seasonId ?? calendar.referenceSeasonId,
   );
-  const [selectedMonth, setSelectedMonth] = useState<number>(
-    initialSelection?.month ?? calendar.referenceMonth,
-  );
+  const [selectedMonth, setSelectedMonth] = useState<number>(() => {
+    if (initialSelection?.month !== undefined) {
+      return initialSelection.month;
+    }
+    const initSeason = calendar.seasons.find(
+      s => s.id === (initialSelection?.seasonId ?? calendar.referenceSeasonId),
+    );
+    return pickPreferredSeasonMonth(initSeason, calendar.referenceMonth);
+  });
   const [curationScope, setCurationScope] = useState<BookletCurationScope>(
     initialSelection?.scope ?? 'month',
   );
@@ -119,11 +146,7 @@ export function FamilySeasonalCalendarSection({
     setSelectionYearOverride(undefined);
     const targetSeason = calendar.seasons.find(s => s.id === seasonId);
     if (targetSeason) {
-      const preferred =
-        targetSeason.months.find(m => m.photoCount > 0 && m.sundayStoryCount > 0) ??
-        targetSeason.months.find(m => m.totalMoments > 0) ??
-        targetSeason.months[0];
-      setSelectedMonth(preferred.month);
+      setSelectedMonth(pickPreferredSeasonMonth(targetSeason));
     }
   };
 

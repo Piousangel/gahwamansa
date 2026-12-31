@@ -1,5 +1,5 @@
 import React from 'react';
-import {Platform, StyleSheet} from 'react-native';
+import {AccessibilityInfo, Platform, StyleSheet} from 'react-native';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import {
   FOUR_SEASON_FAMILY_LETTERS,
@@ -8,7 +8,9 @@ import {
 import {GHDS_COLORS} from '../src/design-system';
 import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
 import {StandByDeskFrameView} from '../src/features/frame/StandByDeskFrameView';
+import {ChildAlbumScreen} from '../src/features/home/ChildAlbumScreen';
 import {ChildHome} from '../src/features/home/ChildHome';
+import {ChildPrintStoreScreen} from '../src/features/home/ChildPrintStoreScreen';
 import {FamilySeasonalCalendarSection} from '../src/features/home/FamilySeasonalCalendarSection';
 import {SundayInterviewScreen} from '../src/features/interview/SundayInterviewScreen';
 import {RoleSelect, resetFirstScreenMotion} from '../src/features/link/RoleSelect';
@@ -443,5 +445,185 @@ describe('Wave 3.5B — ParentStack 무상업 방화벽(BFS) 0건 불변식', ()
 
     expect(visited.size).toBeGreaterThan(10);
     expect(violations).toEqual([]);
+  });
+});
+
+describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('[W35B-QA-H01] 실제 오늘 날짜(2027-01-01 KST) 및 1~2월 겨울 구간에서도 4계절 0-빈계절 & 초기 선택 월 비공백', () => {
+    const JAN_2027_KST_MS = Date.UTC(2027, 0, 1, 3, 0, 0);
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+    });
+    const view = render(
+      <FamilySeasonalCalendarSection syncAdapter={adapter} referenceNowMs={JAN_2027_KST_MS} />,
+    );
+
+    // 1) 초기 마운트(2027-01-01): 기본 활성 겨울 계절이 0장이 아니라 6장·1편으로 채워지고 초기 월도 빈 1월이 아닌 12월로 정착
+    expect(view.getByTestId('seasonal-calendar-season-photo-count').props.children).toBe(
+      '사진 6장',
+    );
+    expect(view.getByTestId('seasonal-calendar-season-sunday-count').props.children).toBe(
+      '일요 구술 1편',
+    );
+    expect(view.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 6장');
+    expect(view.getByTestId('seasonal-calendar-metric-sunday').props.children).toBe(
+      '일요 구술 1편',
+    );
+
+    // 2) 2027-01-01 기준 4계절 전부 전환 시 빈 계절 0개
+    const expectedBySeason = [
+      {id: 'spring', photo: '사진 2장', sunday: '일요 구술 2편'},
+      {id: 'summer', photo: '사진 1장', sunday: '일요 구술 1편'},
+      {id: 'autumn', photo: '사진 2장', sunday: '일요 구술 1편'},
+      {id: 'winter', photo: '사진 6장', sunday: '일요 구술 1편'},
+    ] as const;
+
+    for (const expected of expectedBySeason) {
+      fireEvent.press(view.getByTestId(`seasonal-calendar-season-${expected.id}`));
+      expect(view.getByTestId('seasonal-calendar-season-photo-count').props.children).toBe(
+        expected.photo,
+      );
+      expect(view.getByTestId('seasonal-calendar-season-sunday-count').props.children).toBe(
+        expected.sunday,
+      );
+      expect(String(view.getByTestId('seasonal-calendar-metric-photo').props.children)).not.toBe(
+        '사진 0장',
+      );
+    }
+    view.unmount();
+  });
+
+  test('[W35B-QA-M01] ChildHome: 화면 레벨 useResolvedReduceMotion 선해소로 첫 마운트 역팝 플래시 0건 + 연타 중복 전송 방지 + reduceMotion=true 종이꽃 0개', async () => {
+    // 1) 소스 레벨에서 ChildHome이 useResolvedReduceMotion을 선해소해 WarmSealCelebrationBanner에 reduceMotionOverride 전달 확인
+    const childHomeSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'features/home/ChildHome.tsx'),
+      'utf8',
+    );
+    expect(childHomeSrc).toMatch(/useResolvedReduceMotion/);
+    expect(childHomeSrc).toMatch(
+      /testID="child-home-upload-seal-banner"[\s\S]*?reduceMotionOverride=\{/,
+    );
+
+    // 2) reduceMotion=true 환경에서 업로드 시 첫 마운트부터 종이꽃 0개 & 인플라이트 연타 중복 전송 차단
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+    });
+    let resolvePendingSend: (() => void) | null = null;
+    const origSend = adapter.sendFamilyLetter.bind(adapter);
+    const sendSpy = jest.spyOn(adapter, 'sendFamilyLetter').mockImplementation(async input => {
+      await new Promise<void>(resolve => {
+        resolvePendingSend = resolve;
+      });
+      return origSend(input);
+    });
+
+    const view = render(<ChildHome syncAdapter={adapter} onSwitchToParent={jest.fn()} />);
+    // 화면 마운트 시 useResolvedReduceMotion 선해소 완료 대기
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // 인플라이트 연타 2회 -> sendFamilyLetter는 정확히 1회만 호출되어야 한다
+    act(() => {
+      fireEvent.press(view.getByTestId('child-home-submit-btn'));
+      fireEvent.press(view.getByTestId('child-home-submit-btn'));
+    });
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvePendingSend?.();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(view.getByTestId('child-home-upload-seal-banner')).toBeTruthy());
+    // reduceMotion=true가 첫 프레임부터 전달되어 종이꽃 0개
+    expect(view.queryByTestId('child-home-upload-seal-banner-petal-0')).toBeNull();
+    view.unmount();
+  });
+
+  test('[W35B-QA-M02] MagazineSpreadModal p.2 참여자·장수가 p.3-13 실사진(11장·막내 지은·손자 민준)과 100% 일치 & ChildAlbumScreen 동일 배선', () => {
+    const preview = buildSundayChapterBookPreview(FOUR_SEASON_SUNDAY_ARCHIVE, {
+      selectedWeek: 11,
+      familyName: '박영자 어머니 가족',
+      issueLabel: '2026년 12월호',
+      photos: FOUR_SEASON_FAMILY_LETTERS,
+    });
+    const tocPage = preview.magazineDocument.pages[1];
+    expect(tocPage.kind).toBe('toc');
+    if (tocPage.kind === 'toc') {
+      const names = tocPage.participants.map(p => `${p.roleLabel} ${p.name}`);
+      expect(names).toContain('막내 지은');
+      expect(names).toContain('손자 민준');
+      expect(names).not.toContain('며느리 지은');
+      expect(names).not.toContain('손자 서준');
+      const totalListedPhotos = tocPage.participants.reduce((sum, p) => {
+        const m = p.contributionNote?.match(/사진\s*(\d+)장/);
+        return sum + (m ? Number(m[1]) : 0);
+      }, 0);
+      expect(totalListedPhotos).toBe(11);
+    }
+
+    // ChildAlbumScreen & ChildPrintStoreScreen 모두 4계절 11장 실사진을 소책자 모달에 동일 배선
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+    });
+    const album = render(<ChildAlbumScreen syncAdapter={adapter} />);
+    fireEvent.press(album.getByTestId('child-album-open-p15-preview'));
+    // 8/8(15-16쪽)에서 7번 이전 -> 1/8(1-2쪽) p.2 차례 검증
+    for (let i = 0; i < 7; i += 1) {
+      fireEvent.press(album.getByTestId('magazine-spread-prev'));
+    }
+    expect(album.getByText('가족 사진과 목소리 편지 (11장)')).toBeTruthy();
+    expect(album.getByText('막내 지은')).toBeTruthy();
+    expect(album.getByText('손자 민준')).toBeTruthy();
+    expect(album.queryByText('손자 서준')).toBeNull();
+    album.unmount();
+
+    const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
+    fireEvent.press(printStore.getByTestId('print-open-spread-preview'));
+    fireEvent.press(printStore.getByTestId('magazine-spread-prev'));
+    expect(printStore.getByText('가족 사진과 목소리 편지 (11장)')).toBeTruthy();
+    expect(printStore.getByText('막내 지은')).toBeTruthy();
+    expect(printStore.queryByText('손자 서준')).toBeNull();
+    printStore.unmount();
+  });
+
+  test('[W35B-QA-L01] StandByDeskFrameView(1.5x): 하단 3버튼 OLED inkTrack 테두리(>=3.0:1) & 20pt 어르신 텍스트 대칭 승격', () => {
+    mockDims(360, 780, 1.5);
+    const view = render(
+      <StandByDeskFrameView
+        entries={FOUR_SEASON_FAMILY_LETTERS}
+        initialIndex={0}
+        clockLabel="오후 10:18"
+        onExitStandBy={jest.fn()}
+      />,
+    );
+
+    for (const id of ['standby-prev', 'standby-hide-controls', 'standby-next']) {
+      const btnStyle = flat(view.getByTestId(id).props.style);
+      expect(btnStyle.borderWidth).toBe(1.5);
+      expect(btnStyle.borderColor).toBe(GHDS_COLORS.nightOled.inkTrack);
+    }
+    const prevLabel = view.getByText('이전 사진');
+    expect(flat(prevLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
+    view.unmount();
+  });
+
+  test('[W35B-QA-L02] MagazineSpreadModal p.16 promiseCard 톤 리프트(bgSecondary) & scrollTo?. 방어 호출', () => {
+    const modalSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'ui/stageA/MagazineSpreadModal.tsx'),
+      'utf8',
+    );
+    expect(modalSrc).toMatch(/scrollRef\.current\?\.scrollTo\?\.\(/);
+    const promiseCardBlock = modalSrc.match(/promiseCard:\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(promiseCardBlock).toContain('GHDS_COLORS.hanji.bgSecondary');
   });
 });

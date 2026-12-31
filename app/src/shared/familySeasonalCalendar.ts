@@ -570,6 +570,7 @@ function resolveSafeCalendarYearMonth(
   fallbackYear: number,
   fallbackMonth: number,
   tzOffsetMin: number = DEFAULT_KST_OFFSET_MIN,
+  referenceMonthForWinterSpan?: number,
 ): {readonly year: number; readonly month: number; readonly normalizedFallback: boolean} {
   const safeFallbackYear =
     Number.isInteger(fallbackYear) && fallbackYear >= 1970 && fallbackYear <= 2100
@@ -579,6 +580,13 @@ function resolveSafeCalendarYearMonth(
     Number.isFinite(fallbackMonth) && Math.trunc(fallbackMonth) >= 1 && Math.trunc(fallbackMonth) <= 12
       ? Math.trunc(fallbackMonth)
       : 12;
+  const safeWinterRefMonth =
+    referenceMonthForWinterSpan !== undefined &&
+    Number.isFinite(referenceMonthForWinterSpan) &&
+    Math.trunc(referenceMonthForWinterSpan) >= 1 &&
+    Math.trunc(referenceMonthForWinterSpan) <= 12
+      ? Math.trunc(referenceMonthForWinterSpan)
+      : safeFallbackMonth;
   const safeTz = resolveSafeTzOffset(tzOffsetMin);
 
   const explicitYear =
@@ -590,8 +598,13 @@ function resolveSafeCalendarYearMonth(
       : undefined;
 
   if (typeof source.month === 'number' && Number.isInteger(source.month) && source.month >= 1 && source.month <= 12) {
+    const inferredYear =
+      explicitYear ??
+      (source.month === 12 && safeWinterRefMonth <= 2
+        ? Math.max(1970, safeFallbackYear - 1)
+        : safeFallbackYear);
     return {
-      year: explicitYear ?? safeFallbackYear,
+      year: inferredYear,
       month: source.month,
       normalizedFallback: false,
     };
@@ -643,8 +656,14 @@ function resolveSafeCalendarYearMonth(
     if (korMonth) {
       const parsed = Number(korMonth[1]);
       if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 12) {
+        const inferredYear =
+          explicitYear ??
+          validLabelYear ??
+          (parsed === 12 && safeWinterRefMonth <= 2
+            ? Math.max(1970, safeFallbackYear - 1)
+            : safeFallbackYear);
         return {
-          year: explicitYear ?? validLabelYear ?? safeFallbackYear,
+          year: inferredYear,
           month: parsed,
           normalizedFallback: false,
         };
@@ -895,6 +914,7 @@ export function buildFamilySeasonalCalendar(
       referenceYear,
       weekFallbackMonth,
       tzOffsetMin,
+      referenceMonth,
     );
     const dedupKey = `${year}-${wk}`;
     if (seenSundayKeys.has(dedupKey)) {

@@ -284,7 +284,7 @@ export function StandByDeskFrameView({
           style={[styles.belowRow, isLargeFont ? styles.belowRowLargeFont : null]}>
           <HybridCapsule
             testID="standby-prev"
-            variant="oledGhost"
+            variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
             icon="back"
             label="이전 사진"
             onPress={handlePrev}
@@ -292,14 +292,14 @@ export function StandByDeskFrameView({
           />
           <HybridCapsule
             testID="standby-hide-controls"
-            variant="oledGhost"
+            variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
             label="대기 숨기기"
             onPress={() => setControlsOpen(false)}
             style={isLargeFont ? styles.belowBtnLargeFont : styles.flexOne}
           />
           <HybridCapsule
             testID="standby-next"
-            variant="oledGhost"
+            variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
             label="다음 사진"
             trailingIcon="next"
             onPress={handleNext}
@@ -394,6 +394,7 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: GHDS_SPACING.touchElderPrimary,
     backgroundColor: GHDS_COLORS.nightOled.bgSecondary,
+    borderColor: GHDS_COLORS.nightOled.inkTrack,
     paddingHorizontal: GHDS_SPACING.s4,
   },
 });

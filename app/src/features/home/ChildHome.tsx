@@ -32,6 +32,7 @@ import {
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useResolvedReduceMotion} from '../../ui/motion';
 import {
   StageAInput,
   StageAPhoto,
@@ -85,6 +86,7 @@ export function ChildHome({
   onSwitchToParent,
 }: ChildHomeProps) {
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+  const resolvedReduceMotion = useResolvedReduceMotion();
   const [playingReply, setPlayingReply] = useState(false);
   const [polishSheetOpen, setPolishSheetOpen] = useState(initialEditorOpen);
   const [transcriptSaved, setTranscriptSaved] = useState(false);
@@ -106,6 +108,7 @@ export function ChildHome({
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [uploadSealVisible, setUploadSealVisible] = useState(false);
   const [uploadSealSeq, setUploadSealSeq] = useState(0);
+  const uploadingRef = useRef(false);
   const [inviteCopied, setInviteCopied] = useState(false);
   const inviteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [inviteBannerVisible, setInviteBannerVisible] = useState(false);
@@ -203,41 +206,49 @@ export function ChildHome({
   };
 
   const handleUploadToFrame = async () => {
-    childLetterSubmitSeq += 1;
-    const key = `child-letter-${selectedPhotoIdx}-${Date.now()}-${childLetterSubmitSeq}`;
-    const localPhotoUri =
-      pickedPhotoSource &&
-      typeof pickedPhotoSource === 'object' &&
-      !Array.isArray(pickedPhotoSource) &&
-      'uri' in pickedPhotoSource &&
-      typeof pickedPhotoSource.uri === 'string'
-        ? pickedPhotoSource.uri
-        : undefined;
-    const res = await adapter.sendFamilyLetter({
-      idempotencyKey: key,
-      familyId: 'family-gahwa-1',
-      senderName: '수진',
-      senderRoleLabel: '큰딸',
-      caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
-      hasVoice: voiceAttached,
-      voiceDurationSec: voiceAttached ? recordedVoiceSec : undefined,
-      voiceUri: voiceAttached ? recordedVoiceUri ?? chosenEntry.voiceUri : undefined,
-      bundledPhotoIndex: localPhotoUri ? undefined : selectedPhotoIdx,
-      localPhotoUri,
-    });
-    if (res.status === 'queued') {
-      setSentNotice('오프라인 대기열에 안전하게 담겼어요. 연결되면 엄마 액자에 바로 올라가요');
-      setUploadSealSeq(seq => seq + 1);
-      setUploadSealVisible(true);
+    if (uploadingRef.current) {
       return;
     }
-    setSentNotice(
-      voiceAttached
-        ? `엄마 거실 액자에 사진과 ${recordedVoiceSec}초 목소리를 올렸어요`
-        : '엄마 거실 액자에 사진과 한 줄 메모를 올렸어요',
-    );
-    setUploadSealSeq(seq => seq + 1);
-    setUploadSealVisible(true);
+    uploadingRef.current = true;
+    try {
+      childLetterSubmitSeq += 1;
+      const key = `child-letter-${selectedPhotoIdx}-${Date.now()}-${childLetterSubmitSeq}`;
+      const localPhotoUri =
+        pickedPhotoSource &&
+        typeof pickedPhotoSource === 'object' &&
+        !Array.isArray(pickedPhotoSource) &&
+        'uri' in pickedPhotoSource &&
+        typeof pickedPhotoSource.uri === 'string'
+          ? pickedPhotoSource.uri
+          : undefined;
+      const res = await adapter.sendFamilyLetter({
+        idempotencyKey: key,
+        familyId: 'family-gahwa-1',
+        senderName: '수진',
+        senderRoleLabel: '큰딸',
+        caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
+        hasVoice: voiceAttached,
+        voiceDurationSec: voiceAttached ? recordedVoiceSec : undefined,
+        voiceUri: voiceAttached ? recordedVoiceUri ?? chosenEntry.voiceUri : undefined,
+        bundledPhotoIndex: localPhotoUri ? undefined : selectedPhotoIdx,
+        localPhotoUri,
+      });
+      if (res.status === 'queued') {
+        setSentNotice('오프라인 대기열에 안전하게 담겼어요. 연결되면 엄마 액자에 바로 올라가요');
+        setUploadSealSeq(seq => seq + 1);
+        setUploadSealVisible(true);
+        return;
+      }
+      setSentNotice(
+        voiceAttached
+          ? `엄마 거실 액자에 사진과 ${recordedVoiceSec}초 목소리를 올렸어요`
+          : '엄마 거실 액자에 사진과 한 줄 메모를 올렸어요',
+      );
+      setUploadSealSeq(seq => seq + 1);
+      setUploadSealVisible(true);
+    } finally {
+      uploadingRef.current = false;
+    }
   };
 
   const handleInvite = () => {
@@ -318,6 +329,7 @@ export function ChildHome({
             kind="invite_ready"
             visible
             triggerKey={inviteBannerSeq}
+            reduceMotionOverride={resolvedReduceMotion ?? undefined}
             onSettled={() => setInviteBannerVisible(false)}
           />
         ) : null}
@@ -529,6 +541,7 @@ export function ChildHome({
                 kind="letter_sent"
                 visible
                 triggerKey={uploadSealSeq}
+                reduceMotionOverride={resolvedReduceMotion ?? undefined}
               />
               {sentNotice ? (
                 <StageAText

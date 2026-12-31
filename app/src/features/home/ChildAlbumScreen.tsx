@@ -73,8 +73,9 @@ export function ChildAlbumScreen({
     () =>
       buildSundayChapterBookPreview(snapshot.sundayArchive, {
         selectedWeek: previewWeek,
+        ...(snapshot.letters.length > 0 ? {photos: snapshot.letters} : {}),
       }),
-    [snapshot.sundayArchive, previewWeek],
+    [snapshot.sundayArchive, previewWeek, snapshot.letters],
   );
 
   const openBookletPreview = (week?: number) => {

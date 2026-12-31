@@ -577,7 +577,7 @@ export function MagazineSpreadModal({
 
   useEffect(() => {
     if (visible) {
-      scrollRef.current?.scrollTo({y: 0, animated: false});
+      scrollRef.current?.scrollTo?.({y: 0, animated: false});
     }
   }, [visible, spreadIdx]);
 
@@ -946,7 +946,7 @@ const styles = StyleSheet.create({
   },
   promiseList: {gap: 10},
   promiseCard: {
-    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     borderRadius: GHDS_RADIUS.chip,
     padding: GHDS_SPACING.s3,
     gap: GHDS_SPACING.s1,
