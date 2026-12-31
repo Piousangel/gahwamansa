@@ -65,20 +65,21 @@ test('모션은 영역 측정 후 시작, 웰컴 히어로 420ms 페이드', asy
   expect(d).not.toContain(1200);
 });
 
-test('앱 실행당 1회: 번호 화면에 갔다가 돌아오면 다시 재생하지 않는다', async () => {
+test('앱 실행당 1회: 어르신 액자에 갔다가 돌아오면 다시 재생하지 않는다', async () => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
   const timing = jest.spyOn(Animated, 'timing');
   render(<AppRoot api={createFakeApi()} />);
   await measure();
   await waitFor(() => expect(timing).toHaveBeenCalled());
-  const n = timing.mock.calls.length;
-  await press(/어르신으로 시작/);
-  await press('처음으로');
-  await waitFor(() => screen.getByText('어르신으로 시작'));
+  await press(/어르신 화면 열기/);
+  await press('더보기');
+  await press('처음 화면으로');
+  await waitFor(() => screen.getByText('어르신 화면 열기'));
+  timing.mockClear();
   await measure();
   await act(async () => {});
-  expect(timing.mock.calls.length).toBe(n);
+  expect(timing).not.toHaveBeenCalled();
 });
 
 test('스크린리더가 켜져 있으면 모션 없이 끝 상태로 바로', async () => {
@@ -91,11 +92,11 @@ test('스크린리더가 켜져 있으면 모션 없이 끝 상태로 바로', a
   expect(timing).not.toHaveBeenCalled();
 });
 
-test('수채 스팟 아트 화면 읽기 라벨(눈에 보이는 AI 표시는 없음)', async () => {
+test('표지 사진 화면 읽기 라벨(눈에 보이는 AI 표시는 없음)', async () => {
   render(<AppRoot api={createFakeApi()} />);
   await measure();
   expect(screen.getByTestId('welcome-hero-photo')).toBeTruthy();
-  expect(screen.getByLabelText('코튼 한지 위에 그려진 펼친 책과 찻잔과 매화 가지 수채 일러스트')).toBeTruthy();
+  expect(screen.getByLabelText('따뜻한 햇살 아래 펼친 가족 사진책과 찻잔 표지 사진')).toBeTruthy();
   expect(screen.queryByText(/AI/, {includeHiddenElements: true})).toBeNull();
 });
 
@@ -150,8 +151,8 @@ test('글자 150%(감사 M4): 사진·기능 줄 숨김, 표제 유지, 두 버�
   await measure();
   expect(screen.queryByTestId('intro-photo')).toBeNull();
   const dock = within(screen.getByTestId('screen-dock'));
-  expect(dock.getByRole('button', {name: /어르신으로 시작/})).toBeTruthy();
-  expect(dock.getByRole('button', {name: /자녀로 시작/})).toBeTruthy();
+  expect(dock.getByRole('button', {name: /어르신 화면 열기/})).toBeTruthy();
+  expect(dock.getByRole('button', {name: /자녀 화면 열기/})).toBeTruthy();
 });
 
 test('글자 200%: 하단 영역이 넘치면 고정을 풀고 화면 전체 스크롤로 두 버튼에 닿는다', async () => {
@@ -163,8 +164,8 @@ test('글자 200%: 하단 영역이 넘치면 고정을 풀고 화면 전체 스
   expect(screen.queryByTestId('screen-dock')).toBeNull();
   const body = screen.getByTestId('screen-body');
   expect(body.props.scrollEnabled).toBe(true);
-  expect(within(body).getByRole('button', {name: /어르신으로 시작/})).toBeTruthy();
-  expect(within(body).getByRole('button', {name: /자녀로 시작/})).toBeTruthy();
+  expect(within(body).getByRole('button', {name: /어르신 화면 열기/})).toBeTruthy();
+  expect(within(body).getByRole('button', {name: /자녀 화면 열기/})).toBeTruthy();
 });
 
 test('설정에 가족 기록 보호 약속 고지', async () => {

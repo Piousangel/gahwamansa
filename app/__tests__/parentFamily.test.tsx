@@ -134,6 +134,7 @@ test('R12: 모두 지우기로 P9 에 가면 그만두기 행으로 포커스를
 test('이미 보여 주지 않는 중이면 시트에 그만 보여 주기 갈래가 없다', async () => {
   const api = createFakeApi({familyDates: ['2026-11-12']});
   await toHome(api, false);
+  await press('더보기');
   await press('설정');
   await press('연결된 가족');
   await waitFor(() => screen.getByRole('header', {name: '연결된 가족'}));

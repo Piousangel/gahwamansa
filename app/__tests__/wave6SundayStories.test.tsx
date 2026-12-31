@@ -609,6 +609,8 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
 
   test('[W6-11][M-01] 부모 화면 20pt+ / 200% 스케일 / 360dp flexWrap & gap>=12dp 전수 보강', () => {
     const living = render(<ParentLivingFrameScreen />);
+    // v3 G3-S2: 일요일 이야기 진입은 비-상업 더보기 시트 안에 단정하게 배치된다.
+    fireEvent.press(living.getByTestId('living-frame-more-btn'));
     const badgeNode = living.getByTestId('living-frame-sunday-badge');
     expect(flatStyle(badgeNode.props.style).fontSize).toBeGreaterThanOrEqual(20);
     expect(badgeNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);

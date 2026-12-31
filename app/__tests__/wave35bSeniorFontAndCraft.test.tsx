@@ -72,29 +72,26 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
   });
 
   test.each([1.5, 2.0])(
-    '[W35B-FONT-01] RoleSelect(%sx): 탐색 버튼 풀폭 세로 적층 + 어르신 주 CTA 20pt+/58dp+ 유지',
+    '[W35B-FONT-01] RoleSelect(%sx): 단정 2버튼(어르신 화면 열기 64dp/20pt+ · 자녀 화면 열기 60dp+) 유지 및 중복 탐색 링크 0건',
     fontScale => {
       mockDims(360, 780, fontScale);
-      const view = render(
-        <RoleSelect onChoose={jest.fn()} onExplore={jest.fn()} onExploreChild={jest.fn()} />,
-      );
+      const view = render(<RoleSelect onChoose={jest.fn()} />);
 
       const startParent = view.getByTestId('onboarding-start-parent');
-      expect(flat(startParent.props.style).minHeight).toBeGreaterThanOrEqual(58);
-      const startParentLabel = view.getByText('어르신으로 시작');
+      expect(flat(startParent.props.style).minHeight).toBeGreaterThanOrEqual(64);
+      const startParentLabel = view.getByText('어르신 화면 열기');
       expect(flat(startParentLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
 
-      const exploreBtn = view.getByTestId('onboarding-explore-btn');
-      const exploreChildBtn = view.getByTestId('onboarding-explore-child-btn');
-      expect(flat(exploreBtn.props.style).width).toBe('100%');
-      expect(flat(exploreBtn.props.style).minHeight).toBeGreaterThanOrEqual(52);
-      expect(flat(exploreChildBtn.props.style).width).toBe('100%');
+      const startChild = view.getByTestId('onboarding-start-child');
+      expect(flat(startChild.props.style).minHeight).toBeGreaterThanOrEqual(60);
+      expect(view.queryByTestId('onboarding-explore-btn')).toBeNull();
+      expect(view.queryByTestId('onboarding-explore-child-btn')).toBeNull();
       view.unmount();
     },
   );
 
   test.each([1.5, 2.0])(
-    '[W35B-FONT-02] ParentLivingFrameScreen(%sx): 반응형 히어로 + 하단 3버튼 풀폭 적층(20pt+/58dp+ · 겹침 0px)',
+    '[W35B-FONT-02] ParentLivingFrameScreen(%sx): 반응형 히어로 + 1.5x 2열 보조 유지 / 2.0x 풀폭 적층(20pt+/56dp+ · 겹침 0px)',
     fontScale => {
       mockDims(360, 780, fontScale);
       const view = render(
@@ -107,16 +104,18 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
       );
 
       const photoStyle = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoStyle.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 240 : 280);
+      expect(photoStyle.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 240 : 300);
       expect(photoStyle.height).toBeGreaterThanOrEqual(216);
 
       const gestureBarStyle = flat(view.getByTestId('living-frame-gesture-bar').props.style);
-      expect(gestureBarStyle.flexDirection).toBe('column');
+      expect(gestureBarStyle.flexDirection).toBe(fontScale >= 1.8 ? 'column' : 'row');
 
-      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
         const btnStyle = flat(view.getByTestId(id).props.style);
-        expect(btnStyle.width).toBe('100%');
-        expect(btnStyle.minHeight).toBeGreaterThanOrEqual(58);
+        expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+        if (fontScale >= 1.8) {
+          expect(btnStyle.width).toBe('100%');
+        }
       }
 
       // 마음 전하기 토글 시에도 배너와 히어로가 안전하게 축소·수용된다
@@ -125,7 +124,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
       const heartLabel = view.getByText('마음 전함');
       expect(flat(heartLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
       const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoAfter.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 216 : 248);
+      expect(photoAfter.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 216 : 264);
       view.unmount();
     },
   );
@@ -177,11 +176,9 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
       const photoStyle = flat(view.getByTestId('sunday-editorial-photo').props.style);
       expect(photoStyle.height).toBeLessThanOrEqual(120);
 
-      for (const navId of ['sunday-prev-week', 'sunday-next-week']) {
-        const navStyle = flat(view.getByTestId(navId).props.style);
-        expect(navStyle.width).toBe('100%');
-        expect(navStyle.minHeight).toBeGreaterThanOrEqual(58);
-      }
+      const navStyle = flat(view.getByTestId('sunday-next-week').props.style);
+      expect(navStyle.width).toBe('100%');
+      expect(navStyle.minHeight).toBeGreaterThanOrEqual(58);
 
       const recordStyle = flat(view.getByTestId('sunday-start-record').props.style);
       expect(recordStyle.minHeight).toBeGreaterThanOrEqual(64);
@@ -659,8 +656,8 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     }
   });
 
-  test('[W35B-CAP-02] ParentLivingFrameScreen(1.5x): 2nd-fold 연결 브리지 카드가 제스처 바 뒤로 비치지 않도록 belowFold로 분리 & 1.0x 무회귀', () => {
-    // 1) 1.5x 대형 폰트(411x914): connect-bridge가 firstFold가 아닌 belowFold 최상단에 위치 -> 제스처 바 비침 0px
+  test('[W35B-CAP-02] ParentLivingFrameScreen(1.0x/1.5x): belowFold 잘림 0px · 연결 브리지는 더보기 시트 내부 수납 & 1.0x 54%+ 히어로', () => {
+    // 1) 1.5x 대형 폰트(411x914): 본 화면에 잘린 connect-bridge 0건, 더보기 시트에서 1탭 연결 도달
     const dimsSpy = mockDims(411, 914, 1.5);
     const onOpenConnect = jest.fn();
     const view15 = render(
@@ -674,16 +671,17 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     );
     try {
       const firstFold15 = view15.getByTestId('living-frame-first-fold');
-      const belowFold15 = view15.getByTestId('living-frame-below-fold');
       expect(within(firstFold15).queryByTestId('living-frame-connect-bridge')).toBeNull();
-      expect(within(belowFold15).getByTestId('living-frame-connect-bridge')).toBeTruthy();
+      expect(view15.queryByTestId('living-frame-below-fold')).toBeNull();
+      fireEvent.press(view15.getByTestId('living-frame-more-btn'));
+      expect(view15.getByTestId('living-frame-connect-bridge')).toBeTruthy();
       fireEvent.press(view15.getByTestId('living-frame-connect-btn'));
       expect(onOpenConnect).toHaveBeenCalledTimes(1);
     } finally {
       view15.unmount();
     }
 
-    // 2) 1.0x 일반 폰트(411x914): 1/11 + 3버튼 stacked + 히어로 360..404dp 100% 무회귀 유지
+    // 2) 1.0x 일반 폰트(411x914): 1/11 + 2보조 액션 56dp+ + 히어로 440..476dp + belowFold 0건
     dimsSpy.mockReturnValue({width: 411, height: 914, scale: 2.625, fontScale: 1.0});
     const view10 = render(
       <ParentLivingFrameScreen
@@ -696,16 +694,14 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     );
     try {
       const photo10 = flat(view10.getByTestId('living-frame-photo').props.style);
-      expect(photo10.height).toBeGreaterThanOrEqual(360);
-      expect(photo10.height).toBeLessThanOrEqual(404);
+      expect(photo10.height).toBeGreaterThanOrEqual(440);
+      expect(photo10.height).toBeLessThanOrEqual(476);
       expect(String(view10.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
-      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
         const btnStyle = flat(view10.getByTestId(id).props.style);
-        expect(btnStyle.flexDirection).toBe('column');
         expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
       }
-      const firstFold10 = view10.getByTestId('living-frame-first-fold');
-      expect(within(firstFold10).getByTestId('living-frame-connect-bridge')).toBeTruthy();
+      expect(view10.queryByTestId('living-frame-below-fold')).toBeNull();
     } finally {
       view10.unmount();
     }
@@ -726,7 +722,9 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
     const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     try {
       // 앨범('11장 모임')과 인쇄 스토어('11 / 18장 모임' · '사진 7장만 더 모이면') 100% 정합
-      expect(album.getByText('11장 모임')).toBeTruthy();
+      expect(String(album.getByTestId('child-album-masthead-meta').props.children)).toContain(
+        '11장 모임',
+      );
       expect(printStore.getByTestId('print-photo-progress-count').props.children).toBe(
         '11 / 18장 모임',
       );
@@ -779,8 +777,8 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
       const subtitleText = String(modalFull.getByTestId('magazine-cover-subtitle').props.children);
       expect(subtitleText).toBe('큰 글씨로 천천히 읽고,\n목소리로 다시 듣는 우리 집 한\u00A0달');
       expect(subtitleText).not.toContain('우리 집 한 달');
-      expect(String(modalFull.getByTestId('magazine-spread-meta').props.children)).toContain(
-        '사진 11장 · 음성 QR 12개 수록',
+      expect(String(modalFull.getByTestId('magazine-spread-meta').props.children)).toBe(
+        '1–2쪽 · 사진 11장 · 음성 QR 12개',
       );
     } finally {
       modalFull.unmount();
@@ -808,8 +806,8 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
       />,
     );
     try {
-      expect(String(modalThree.getByTestId('magazine-spread-meta').props.children)).toContain(
-        '사진 3장 · 음성 QR 2개 수록',
+      expect(String(modalThree.getByTestId('magazine-spread-meta').props.children)).toBe(
+        '1–2쪽 · 사진 3장 · 음성 QR 2개',
       );
     } finally {
       modalThree.unmount();
@@ -846,12 +844,10 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
   test('[W37B-CP2-04] RoleSelect: 하단 문구를 순수 브랜드 문구로 정제 (개발자 방어 문구 0건)', () => {
     resetFirstScreenMotion();
     finishFlight();
-    const view = render(
-      <RoleSelect onChoose={jest.fn()} onExplore={jest.fn()} onExploreChild={jest.fn()} />,
-    );
+    const view = render(<RoleSelect onChoose={jest.fn()} />);
     try {
       expect(view.getByTestId('role-select-trust-line').props.children).toBe(
-        '가족의 사진과 목소리만 단정하게 담깁니다',
+        '가족의 사진과 목소리만 단정하게 담깁니다.',
       );
       expect(view.queryByText(/광고와 결제 안내 없이/)).toBeNull();
     } finally {

@@ -11,6 +11,7 @@ export function TextLink({
   disabled,
   touch,
   icon,
+  noUnderline = false,
   pressRef,
 }: {
   label: string;
@@ -18,6 +19,7 @@ export function TextLink({
   disabled?: boolean;
   touch?: number; // 터치 높이(기본 48, 어르신 화면 64)
   icon?: IconName;
+  noUnderline?: boolean;
   pressRef?: React.Ref<React.ComponentRef<typeof Pressable>>; // 돌아왔을 때 포커스를 돌려줄 때(D-10)
 }) {
   return (
@@ -30,7 +32,9 @@ export function TextLink({
       onPress={onPress}
       style={[styles.link, touch ? {minHeight: touch} : null]}>
       {icon ? <Icon name={icon} size={28} color={color.ink} /> : null}
-      <Text maxFontSizeMultiplier={FONT_SCALE_MAX} style={[styles.text, disabled ? styles.off : null]}>
+      <Text
+        maxFontSizeMultiplier={FONT_SCALE_MAX}
+        style={[styles.text, noUnderline ? styles.plain : null, disabled ? styles.off : null]}>
         {label}
       </Text>
     </Pressable>
@@ -40,5 +44,6 @@ export function TextLink({
 const styles = StyleSheet.create({
   link: {minHeight: size.childTouchMin, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center'},
   text: {fontSize: 20, color: color.ink, textDecorationLine: 'underline', fontWeight: 'bold'},
+  plain: {textDecorationLine: 'none'},
   off: {color: color.disabledInk, textDecorationLine: 'none'},
 });

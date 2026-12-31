@@ -328,7 +328,7 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
         jest.advanceTimersByTime(2500);
       });
       expect(okHome.queryByText('초대 링크 복사됨')).toBeNull();
-      expect(okHome.getByText('가족 4/8명 · 초대 +')).toBeTruthy();
+      expect(okHome.getByText('초대 4/8')).toBeTruthy();
       okHome.unmount();
     } finally {
       jest.useRealTimers();
@@ -377,9 +377,10 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
   });
 
   test('[W5-05 / H-01 / M-04] [먼저 펼쳐보기]→1탭 브리지(20pt+·58dp·flexShrink·AAA) & 이미 연결된 부모 restore 시 브리지 0% 노출', async () => {
-    // 1) 단독 컴포넌트 토큰·접근성·M-04 flexShrink 정밀 검증
+    // 1) 단독 컴포넌트 더보기 시트 브리지 토큰·접근성·M-04 flexShrink 정밀 검증
     const onOpenConnect = jest.fn();
     const standalone = render(<ParentLivingFrameScreen isLinked={false} onOpenConnect={onOpenConnect} />);
+    fireEvent.press(standalone.getByTestId('living-frame-more-btn'));
     const bridge = standalone.getByTestId('living-frame-connect-bridge');
     const bridgeStyle = flatStyle(bridge.props.style);
     expect(bridgeStyle.gap).toBeGreaterThanOrEqual(12);
@@ -410,8 +411,9 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
     expect(onOpenConnect).toHaveBeenCalledTimes(1);
     standalone.unmount();
 
-    // 이미 연결된 어르신에게는 미연결 브리지를 숨긴다
+    // 이미 연결된 어르신에게는 더보기 시트에서도 미연결 브리지를 숨긴다
     const linkedView = render(<ParentLivingFrameScreen isLinked={true} onOpenConnect={onOpenConnect} />);
+    fireEvent.press(linkedView.getByTestId('living-frame-more-btn'));
     expect(linkedView.queryByTestId('living-frame-connect-bridge')).toBeNull();
     linkedView.unmount();
 
@@ -421,15 +423,19 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
     const restoredView = render(<AppRoot api={restoredApi} restore />);
     await waitFor(() => restoredView.getByTestId('parent-living-frame'));
     await waitFor(() => expect(startTodaySpy).toHaveBeenCalledTimes(1));
+    fireEvent.press(restoredView.getByTestId('living-frame-more-btn'));
     expect(restoredView.queryByTestId('living-frame-connect-bridge')).toBeNull();
     restoredView.unmount();
 
-    // 3) E2E 네비게이션: RoleSelect [먼저 펼쳐보기] → ParentLivingFrame → 1탭 [가족 번호로 연결하기] → ConnectScreen
+    // 3) E2E 네비게이션: RoleSelect [어르신 화면 열기] → ParentLivingFrame → 더보기 → [가족 번호로 연결하기] → ConnectScreen
     render(<AppRoot api={createFakeApi()} />);
     await act(async () => {
-      fireEvent.press(screen.getByTestId('onboarding-explore-btn'));
+      fireEvent.press(screen.getByTestId('onboarding-start-parent'));
     });
     expect(screen.getByTestId('parent-living-frame')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('living-frame-more-btn'));
+    });
     expect(screen.getByTestId('living-frame-connect-bridge')).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-connect-btn'));

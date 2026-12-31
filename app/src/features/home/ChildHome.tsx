@@ -1,8 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, View, type ImageSourcePropType} from 'react-native';
+import {ScrollView, StyleSheet, View, type ImageSourcePropType} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {
-  STAGE_A_FAMILY_RELAY,
   STAGE_A_LIVING_FRAME_ENTRIES,
   STAGE_A_QUICK_MISSIONS,
   STAGE_A_SUNDAY_ARCHIVE,
@@ -71,7 +70,10 @@ export interface ChildHomeProps {
 let childLetterSubmitSeq = 0;
 
 /**
- * 자녀 6단 경량 홈 & 멀티-가족 릴레이 — Gate 0 Option B 킨포크 코튼 한지 전면 통일.
+ * 자녀 탭 1 · 보내기 — GHDS v2.0 (G3-05).
+ * - 개발자 배지("가족 액자 동기화 완료") 및 3+1 고아 가족 칩 제거, 10초 사진 발송 집중.
+ * - 미검수 일요 구술 존재 시 1줄 리본, 가로 1줄 퀵 칩(1년 전 오늘 · 지금 하늘 · 오늘 밥상 · 10초 목소리).
+ * - 엄마 액자에 올리기 → WarmSealCelebrationBanner → 1탭 어르신 액자 전환 양방향 동기화 100% 보존.
  */
 export function ChildHome({
   presenceState = 'active',
@@ -279,17 +281,14 @@ export function ChildHome({
 
   const header = (
     <View style={styles.tierHeader} testID="child-home-header">
-      <View>
-        <HybridText variant="sectionHeading" accessibilityRole="header">
-          가화만사성
-        </HybridText>
-        <HybridText variant="b1BrandSub">오늘의 가족 소식 보내기</HybridText>
-      </View>
+      <HybridText variant="sectionHeading" accessibilityRole="header">
+        가화만사성
+      </HybridText>
       <View style={styles.headerActions}>
         <HybridCapsule
           testID="child-home-invite-btn"
           variant="pill"
-          label={inviteCopied ? '초대 링크 복사됨' : '가족 4/8명 · 초대 +'}
+          label={inviteCopied ? '초대 링크 복사됨' : '초대 4/8'}
           onPress={handleInvite}
         />
         {onOpenSettings ? (
@@ -315,14 +314,22 @@ export function ChildHome({
     />
   ) : undefined;
 
+  const presenceLine =
+    presenceState === 'quiet_48h'
+      ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
+      : parentSentHeart
+        ? '엄마가 방금 마음을 보냈어요'
+        : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요';
+
   return (
     <View style={styles.flexOne}>
       <StageAScreen
         testID="child-home-screen"
         header={header}
         footer={footer}
-        contentPadding={20}
-        gap={16}>
+        hideBottomSafeGuard={!showStandaloneTabs}
+        contentPadding={GHDS_SPACING.screenPadX}
+        gap={GHDS_SPACING.s45}>
         {inviteBannerVisible ? (
           <WarmSealCelebrationBanner
             testID="child-home-invite-seal-banner"
@@ -333,32 +340,34 @@ export function ChildHome({
             onSettled={() => setInviteBannerVisible(false)}
           />
         ) : null}
-        {/* ② 엄마 목소리 답장 + 정직 소식 사실 + 10초 오타 다듬기 + 가족 릴레이 */}
-        <HybridToneSurface testID="child-home-presence-card" padding={14} gap={10}>
+
+        {/* ① 엄마의 최근 마음 & 목소리 답장 (개발자 동기화 배지 0건) */}
+        <HybridToneSurface
+          testID="child-home-presence-card"
+          padding={GHDS_SPACING.s45}
+          gap={GHDS_SPACING.s3}>
           <View style={styles.presenceTop}>
-            <View style={styles.rowBetween}>
-              <HybridText variant="eyebrow">엄마 액자 소식</HybridText>
-              <HybridText testID="child-home-outbox-status" variant="cardMeta">
-                {outboxQueuedCount > 0 ? `전송 대기 ${outboxQueuedCount}건` : '가족 액자 동기화 완료'}
-              </HybridText>
-            </View>
-            <HybridText testID="child-home-presence-fact" variant="cardTitle">
-              {presenceState === 'quiet_48h'
-                ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
-                : parentSentHeart
-                  ? '방금 전 · 엄마가 사진에 따뜻한 마음을 보내셨어요'
-                  : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요'}
+            <HybridText
+              testID="child-home-presence-fact"
+              variant="eyebrow"
+              colorOverride={GHDS_COLORS.hanji.textAccent}>
+              {presenceLine}
             </HybridText>
+            {outboxQueuedCount > 0 ? (
+              <HybridText testID="child-home-outbox-status" variant="cardMeta">
+                {`전송 대기 ${outboxQueuedCount}건`}
+              </HybridText>
+            ) : null}
           </View>
 
           <HybridHairline />
 
           <View style={styles.voiceReplyRow}>
             <View style={styles.voiceReplyText}>
-              <HybridText variant="eyebrow">엄마 목소리 답장 · 0:11</HybridText>
-              <HybridText variant="cardBody" colorOverride={GHDS_COLORS.hanji.textPrimary}>
-                서준이 많이 컸구나. 잘 봤다, 고맙다
+              <HybridText variant="cardTitle" colorOverride={GHDS_COLORS.hanji.textPrimary}>
+                “서준이 많이 컸구나. 잘 봤다, 고맙다”
               </HybridText>
+              <HybridText variant="cardMeta">엄마 목소리 답장 · 0:11</HybridText>
             </View>
             <HybridCapsule
               testID="child-home-play-reply"
@@ -375,56 +384,37 @@ export function ChildHome({
           {playingReply ? <StageAWaveform active tone="pine" /> : null}
         </HybridToneSurface>
 
-        {/* 가족 릴레이 & 10초 오타 다듬기 컴팩트 스트립 */}
-        <View style={styles.compactMetaStrip}>
-          <View style={styles.relayRow} testID="child-home-family-relay">
-            {STAGE_A_FAMILY_RELAY.map(member => (
-              <View key={member.id} style={styles.relayChip}>
-                <HybridText
-                  variant={member.isNextTurn ? 'eyebrow' : 'cardMeta'}
-                  colorOverride={
-                    member.isNextTurn
-                      ? GHDS_COLORS.hanji.textAccent
-                      : GHDS_COLORS.hanji.textSecondary
-                  }>
-                  {`${member.name} ${member.statusText}`}
-                </HybridText>
-              </View>
-            ))}
-          </View>
-
-          <HybridToneSurface
-            testID="child-home-dialect-section"
-            padding={12}
-            gap={4}
-            style={styles.dialectRow}>
-            <HybridText variant="cardMeta">
-              {transcriptSaved
+        {/* ② 미검수 일요 구술 1줄 리본 (3+1 가족 상태 칩 제거) */}
+        <HybridToneSurface
+          testID="child-home-dialect-section"
+          padding={GHDS_SPACING.s3}
+          gap={0}
+          style={styles.dialectRibbon}>
+          <HybridCapsule
+            testID="child-home-dialect-toggle"
+            variant="ghostWax"
+            icon="edit"
+            iconSize={18}
+            label={
+              transcriptSaved
                 ? '일요일 이야기 1주 · 원고 다듬기 완료'
-                : '일요일 이야기 1주 · 10초 원고 확인'}
-            </HybridText>
-            <HybridCapsule
-              testID="child-home-dialect-toggle"
-              variant="ghostWax"
-              icon="edit"
-              iconSize={19}
-              label="엄마 목소리 들으며 오타 다듬기"
-              onPress={() => setPolishSheetOpen(true)}
-              style={styles.alignStart}
-            />
-          </HybridToneSurface>
-        </View>
+                : '엄마 일요일 이야기 1편 · 오타 다듬기 ›'
+            }
+            onPress={() => setPolishSheetOpen(true)}
+            style={styles.alignStart}
+          />
+        </HybridToneSurface>
 
-        {/* ③ 최근 사진 3장 1탭 피커 + 바로 보내는 소식 4종 */}
+        {/* ③ 오늘 사진 고르기 */}
         <View style={styles.openSection} testID="child-home-picker-card">
           <View style={styles.rowBetween}>
-            <HybridText variant="sectionHeading">최근 사진 1탭 고르기</HybridText>
+            <HybridText variant="sectionHeading">최근 사진</HybridText>
             <HybridCapsule
               testID="child-home-pick-photo-btn"
               variant="ghost"
               icon="camera"
               iconSize={19}
-              label="사진첩"
+              label="사진첩 열기"
               onPress={() => {
                 handlePickCustomPhoto().catch(() => {});
               }}
@@ -452,25 +442,10 @@ export function ChildHome({
               );
             })}
           </View>
-
-          <HybridText variant="eyebrow">바로 보내는 소식</HybridText>
-          <View style={styles.missionGrid}>
-            {STAGE_A_QUICK_MISSIONS.map(m => (
-              <HybridCapsule
-                key={m.id}
-                testID={`child-home-mission-${m.id}`}
-                variant={selectedMissionId === m.id ? 'waxMini' : 'pill'}
-                selected={selectedMissionId === m.id}
-                label={m.title}
-                onPress={() => handleSelectMission(m.id)}
-                style={styles.missionCell}
-              />
-            ))}
-          </View>
         </View>
 
-        {/* ④ 선택 사진 + 통합 1줄 메모·음성 바 */}
-        <HybridToneSurface testID="child-home-compose-card" padding={18} gap={12}>
+        {/* ④ 한 줄 메모 & 가로 1줄 퀵 주제 */}
+        <View style={styles.composeSection} testID="child-home-compose-card">
           <View style={styles.selectedPreviewRow}>
             <View style={styles.selectedThumbWrap}>
               <StageAPhoto
@@ -481,15 +456,26 @@ export function ChildHome({
               />
             </View>
             <View style={styles.composeMeta}>
-              <HybridText variant="cardTitle">엄마 액자에 올릴 한 줄</HybridText>
+              <HybridText variant="cardTitle">사진과 함께 전할 한 마디</HybridText>
               <HybridText variant="cardMeta">
                 {recordingMemo
                   ? '15초 목소리를 녹음하고 있어요'
                   : voiceAttached
-                    ? '15초 목소리 함께 담김 (큰글씨 자막 자동 변환)'
+                    ? '15초 목소리 함께 담김'
                     : '글 메모만 보내기'}
               </HybridText>
             </View>
+            <HybridCapsule
+              testID="child-home-voice-toggle"
+              variant={voiceAttached ? 'ghostWax' : 'ghost'}
+              icon="mic"
+              iconSize={20}
+              selected={voiceAttached}
+              label={recordingMemo ? '녹음 마침' : voiceAttached ? '음성 켜짐' : '음성 담기'}
+              onPress={() => {
+                handleToggleVoiceMemo().catch(() => {});
+              }}
+            />
           </View>
 
           <StageAInput
@@ -500,27 +486,25 @@ export function ChildHome({
             accessibilityLabel="엄마 액자 한 줄 메모"
           />
 
-          <HybridCapsule
-            testID="child-home-voice-toggle"
-            variant={voiceAttached ? 'ghostWax' : 'ghost'}
-            icon="mic"
-            iconSize={20}
-            selected={voiceAttached}
-            label={
-              recordingMemo
-                ? '목소리 녹음 마침'
-                : voiceAttached
-                  ? '15초 목소리 함께 보내기 켜짐'
-                  : '15초 목소리 함께 담기'
-            }
-            onPress={() => {
-              handleToggleVoiceMemo().catch(() => {});
-            }}
-            style={styles.alignStart}
-          />
-        </HybridToneSurface>
+          <ScrollView
+            testID="child-home-mission-row"
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.missionRow}>
+            {STAGE_A_QUICK_MISSIONS.map(m => (
+              <HybridCapsule
+                key={m.id}
+                testID={`child-home-mission-${m.id}`}
+                variant={selectedMissionId === m.id ? 'waxMini' : 'pill'}
+                selected={selectedMissionId === m.id}
+                label={m.title}
+                onPress={() => handleSelectMission(m.id)}
+              />
+            ))}
+          </ScrollView>
+        </View>
 
-        {/* ⑤ 단일 채움 조각형 CTA (58px) + 따뜻한 한지 인장 확인 리본 및 1탭 부모님 액자 안내 */}
+        {/* ⑤ 단일 메인 CTA + 한지 인장 확인 + 1탭 어르신 액자 전환 */}
         <View style={styles.ctaWrap}>
           <HybridCapsule
             testID="child-home-submit-btn"
@@ -564,7 +548,7 @@ export function ChildHome({
                     testID="child-home-switch-parent-btn"
                     variant="wax"
                     icon="book"
-                    label="부모님 액자 화면으로 바꾸기"
+                    label="어르신 액자에서 확인하기"
                     onPress={onSwitchToParent}
                   />
                 </View>
@@ -586,7 +570,7 @@ export function ChildHome({
                   testID="child-home-switch-parent-btn"
                   variant="ghost"
                   icon="book"
-                  label="부모님 액자 화면으로 바꾸기"
+                  label="어르신 액자 보기"
                   onPress={onSwitchToParent}
                 />
               ) : null}
@@ -620,16 +604,16 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: GHDS_SPACING.s2,
   },
-  openSection: {gap: 12},
-  presenceTop: {gap: 5},
+  openSection: {gap: GHDS_SPACING.s3},
+  presenceTop: {gap: GHDS_SPACING.s1},
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
   },
   voiceReplyRow: {
     flexDirection: 'row',
@@ -637,39 +621,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  voiceReplyText: {flex: 1, gap: 2},
-  compactMetaStrip: {gap: 8},
-  dialectRow: {gap: 2},
+  voiceReplyText: {flex: 1, gap: 4},
+  dialectRibbon: {
+    borderRadius: GHDS_RADIUS.tile,
+  },
   alignStart: {alignSelf: 'flex-start'},
-  relayRow: {
+  thumbGrid: {flexDirection: 'row', gap: GHDS_SPACING.s2},
+  composeSection: {gap: GHDS_SPACING.s3},
+  missionRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
-  },
-  relayChip: {
-    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
-    borderRadius: GHDS_RADIUS.capsule,
-    paddingHorizontal: GHDS_SPACING.s3,
-    paddingVertical: GHDS_SPACING.s1,
-  },
-  thumbGrid: {flexDirection: 'row', gap: 8},
-  missionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  missionCell: {
-    width: '48%',
-    flexGrow: 0,
+    gap: GHDS_SPACING.s2,
+    paddingVertical: 2,
   },
   selectedPreviewRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: GHDS_SPACING.s3,
   },
-  selectedThumbWrap: {width: 56, minHeight: 56},
+  selectedThumbWrap: {width: 52, minHeight: 52},
   composeMeta: {flex: 1, gap: 2},
-  ctaWrap: {gap: 10, paddingTop: 2},
+  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 4},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
 });

@@ -6,15 +6,18 @@ import {
   GHDS_RADIUS,
   GHDS_SPACING,
 } from '../../design-system';
+import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
 import {
-  createDefaultMonthlyMagazine,
   groupMagazineSpreads,
+  selectMagazineTruthSummary,
   type MagazinePage,
   type MagazineSpread,
   type MonthlyMagazineDocument,
 } from '../../shared/magazineLayoutCore';
+import {buildSundayChapterBookPreview} from '../../shared/sundayStoryEngine';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {GhdsText} from '../ghds/GhdsText';
+import {HybridHairline} from '../hybrid/HybridPrimitives';
 import {useSafeInsetsOptional} from '../safeInsets';
 import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
 import {
@@ -99,136 +102,125 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       )}
 
       {page.kind === 'cover' && milestoneCover && mcPalette ? (
-        <View style={styles.milestoneCoverWrap}>
-          <View
-            accessible={false}
-            style={[styles.milestoneSpineBar, {backgroundColor: mcPalette.spineAccent}]}
-          />
-          <View style={styles.coverBodyFlex}>
-            <View style={styles.milestoneTopRow}>
-              <View style={styles.milestoneBadgeGroup}>
-                {milestoneCover.sealStamp ? (
-                  <View
-                    testID="magazine-cover-milestone-seal"
-                    accessible={false}
-                    style={[styles.milestoneVerticalSeal, {backgroundColor: mcPalette.sealBg}]}>
-                    <GhdsText
-                      role="childSealMicro"
-                      align="center"
-                      colorOverride={mcPalette.sealInk}>
-                      {milestoneCover.sealStamp}
-                    </GhdsText>
-                  </View>
-                ) : null}
-                <View style={[styles.milestoneSealBadge, {backgroundColor: mcPalette.sealBg}]}>
+        <View style={styles.coverBodyFlex}>
+          <View style={styles.milestoneTopRow}>
+            <View style={styles.milestoneBadgeGroup}>
+              {milestoneCover.sealStamp ? (
+                <View
+                  testID="magazine-cover-milestone-seal"
+                  accessible={false}
+                  style={[styles.milestoneSquareSeal, {backgroundColor: mcPalette.sealBg}]}>
                   <GhdsText
-                    testID="magazine-cover-milestone-badge"
-                    role="childCaption"
-                    colorOverride={mcPalette.sealInk}
-                    style={styles.folioTextShrink}>
-                    {milestoneCover.badgeLabel}
+                    role="childSealMicro"
+                    align="center"
+                    colorOverride={mcPalette.sealInk}>
+                    {milestoneCover.sealStamp}
                   </GhdsText>
                 </View>
+              ) : null}
+              <View style={[styles.milestoneSealBadge, {backgroundColor: mcPalette.sealBg}]}>
+                <GhdsText
+                  testID="magazine-cover-milestone-badge"
+                  role="childCaption"
+                  colorOverride={mcPalette.sealInk}
+                  style={styles.folioTextShrink}>
+                  {milestoneCover.badgeLabel}
+                </GhdsText>
               </View>
-              <GhdsText
-                testID="magazine-cover-milestone-vertical"
-                role="elderHeading"
-                colorOverride={mcPalette.accentInk}
-                style={styles.milestoneVerticalText}>
-                {milestoneCover.verticalTitle}
-              </GhdsText>
             </View>
             <GhdsText
-              testID="magazine-cover-edition-mark"
-              role="childMetaLabel"
+              testID="magazine-cover-milestone-vertical"
+              role="elderHeading"
               colorOverride={mcPalette.accentInk}
-              style={styles.folioTextShrink}>
-              {`${page.familyName} · ${page.issueLabel}`}
+              style={styles.milestoneVerticalText}>
+              {milestoneCover.verticalTitle}
+            </GhdsText>
+          </View>
+          <GhdsText
+            testID="magazine-cover-edition-mark"
+            role="childMetaLabel"
+            colorOverride={mcPalette.accentInk}
+            style={styles.folioTextShrink}>
+            {`${page.familyName} · ${page.issueLabel}`}
+          </GhdsText>
+          <GhdsText
+            testID="magazine-cover-milestone-title"
+            role="elderTitle"
+            accessibilityRole="header"
+            colorOverride={mcPalette.titleInk}
+            style={styles.folioTextShrink}>
+            {page.title}
+          </GhdsText>
+          <GhdsText
+            testID="magazine-cover-subtitle"
+            role="childSubtitle"
+            colorOverride={mcPalette.bodyInk}
+            style={styles.folioTextShrink}>
+            {page.subtitle}
+          </GhdsText>
+          <StageAPhoto
+            source={page.heroPhoto}
+            aspectRatio={4 / 3}
+            radius={GHDS_RADIUS.chip}
+            accessibilityLabel={page.heroPhotoAlt}
+          />
+          <View style={[styles.milestoneDedicationBox, {backgroundColor: mcPalette.innerMat}]}>
+            <GhdsText role="childCaption" colorOverride={mcPalette.accentInk}>
+              가족의 헌사
             </GhdsText>
             <GhdsText
-              testID="magazine-cover-milestone-title"
-              role="elderTitle"
-              accessibilityRole="header"
-              colorOverride={mcPalette.titleInk}
-              style={styles.folioTextShrink}>
-              {page.title}
-            </GhdsText>
-            <GhdsText
-              testID="magazine-cover-subtitle"
-              role="childSubtitle"
+              testID="magazine-cover-milestone-dedication"
+              role="elderSerifBody"
               colorOverride={mcPalette.bodyInk}
               style={styles.folioTextShrink}>
-              {page.subtitle}
+              {milestoneCover.dedication}
             </GhdsText>
-            <StageAPhoto
-              source={page.heroPhoto}
-              aspectRatio={4 / 3}
-              radius={GHDS_RADIUS.chip}
-              accessibilityLabel={page.heroPhotoAlt}
-            />
-            <View style={[styles.milestoneDedicationBox, {backgroundColor: mcPalette.innerMat}]}>
-              <GhdsText role="childCaption" colorOverride={mcPalette.accentInk}>
-                가족의 헌사
-              </GhdsText>
-              <GhdsText
-                testID="magazine-cover-milestone-dedication"
-                role="elderSerifBody"
-                colorOverride={mcPalette.bodyInk}
-                style={styles.folioTextShrink}>
-                {milestoneCover.dedication}
-              </GhdsText>
-            </View>
-            <View
-              testID="magazine-cover-colophon"
-              style={[styles.coverColophon, {backgroundColor: mcPalette.innerMat}]}>
-              <GhdsText
-                role="childCaption"
-                colorOverride={mcPalette.bodyInk}
-                style={styles.folioTextShrink}>
-                {`${milestoneCover.editorialToneNote} · ${page.paperSpecLabel}`}
-              </GhdsText>
-            </View>
+          </View>
+          <View testID="magazine-cover-colophon" style={styles.coverColophonFlat}>
+            <GhdsText
+              role="childCaption"
+              colorOverride={mcPalette.bodyInk}
+              style={styles.folioTextShrink}>
+              {`${milestoneCover.editorialToneNote} · ${page.paperSpecLabel}`}
+            </GhdsText>
           </View>
         </View>
       ) : null}
 
       {page.kind === 'cover' && !milestoneCover ? (
-        <View style={styles.milestoneCoverWrap}>
-          <View accessible={false} style={styles.standardSpineBar} />
-          <View style={styles.coverBodyFlex}>
-            <StageAText
-              testID="magazine-cover-edition-mark"
-              role="childMeta"
-              tone="pine"
-              style={styles.folioTextShrink}>
-              {`${page.familyName} · ${page.issueLabel}`}
+        <View style={styles.coverBodyFlex}>
+          <StageAText
+            testID="magazine-cover-edition-mark"
+            role="childMeta"
+            tone="pine"
+            style={styles.folioTextShrink}>
+            {`${page.familyName} · ${page.issueLabel}`}
+          </StageAText>
+          <StageAText
+            role={compact ? 'childHeading' : 'elderQuestion'}
+            tone="primary"
+            serif
+            accessibilityRole="header"
+            style={styles.folioTextShrink}>
+            {page.title}
+          </StageAText>
+          <StageAText
+            testID="magazine-cover-subtitle"
+            role={compact ? 'childBody' : 'elderBody'}
+            tone="muted"
+            style={styles.folioTextShrink}>
+            {page.subtitle}
+          </StageAText>
+          <StageAPhoto
+            source={page.heroPhoto}
+            aspectRatio={4 / 3}
+            radius={GHDS_RADIUS.chip}
+            accessibilityLabel={page.heroPhotoAlt}
+          />
+          <View testID="magazine-cover-colophon" style={styles.coverColophonFlat}>
+            <StageAText role="childMeta" tone="walnut" style={styles.folioTextShrink}>
+              {page.paperSpecLabel}
             </StageAText>
-            <StageAText
-              role={compact ? 'childHeading' : 'elderQuestion'}
-              tone="primary"
-              serif
-              accessibilityRole="header"
-              style={styles.folioTextShrink}>
-              {page.title}
-            </StageAText>
-            <StageAText
-              testID="magazine-cover-subtitle"
-              role={compact ? 'childBody' : 'elderBody'}
-              tone="muted"
-              style={styles.folioTextShrink}>
-              {page.subtitle}
-            </StageAText>
-            <StageAPhoto
-              source={page.heroPhoto}
-              aspectRatio={4 / 3}
-              radius={GHDS_RADIUS.chip}
-              accessibilityLabel={page.heroPhotoAlt}
-            />
-            <View testID="magazine-cover-colophon" style={styles.coverColophon}>
-              <StageAText role="childMeta" tone="walnut" style={styles.folioTextShrink}>
-                {page.paperSpecLabel}
-              </StageAText>
-            </View>
           </View>
         </View>
       ) : null}
@@ -569,31 +561,17 @@ export function MagazineSpreadModal({
   initialSpreadIndex = 1,
   onClose,
 }: MagazineSpreadModalProps) {
-  const doc = useMemo(() => document ?? createDefaultMonthlyMagazine(), [document]);
-  const spreads = useMemo(() => groupMagazineSpreads(doc), [doc]);
-  const actualQrSummary = useMemo(() => {
-    let photoCount = 0;
-    let photoQrCount = 0;
-    let sundayQrCount = 0;
-    for (const page of doc.pages) {
-      if (page.kind === 'photo_page') {
-        photoCount += page.slots.length;
-        for (const slot of page.slots) {
-          if (slot.qr) {
-            photoQrCount += 1;
-          }
-        }
-      } else if (page.kind === 'sunday_story' && page.qr) {
-        sundayQrCount += 1;
-      }
+  const doc = useMemo(() => {
+    if (document) {
+      return document;
     }
-    return {
-      photoCount,
-      photoQrCount,
-      sundayQrCount,
-      totalQrCount: photoQrCount + sundayQrCount,
-    };
-  }, [doc.pages]);
+    const snap = getSharedFamilySyncAdapter().getSnapshot();
+    return buildSundayChapterBookPreview(snap.sundayArchive, {
+      ...(snap.letters.length > 0 ? {photos: snap.letters} : {}),
+    }).magazineDocument;
+  }, [document]);
+  const spreads = useMemo(() => groupMagazineSpreads(doc), [doc]);
+  const actualQrSummary = useMemo(() => selectMagazineTruthSummary(doc), [doc]);
   const insets = useSafeInsetsOptional();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [spreadIdx, setSpreadIdx] = useState(
@@ -637,16 +615,17 @@ export function MagazineSpreadModal({
           <View style={styles.modalTop}>
             <View style={styles.flexOne}>
               <StageAText role="childHeading" tone="walnut" serif>
-                16쪽 종이 소식지 펼침면
+                {doc.issueLabel}
               </StageAText>
               <StageAText
                 testID="magazine-spread-meta"
                 role="childMeta"
                 tone="pine"
+                numberOfLines={1}
                 style={styles.folioTextShrink}>
                 {actualQrSummary.photoCount > 0
-                  ? `${doc.issueLabel} · ${current.label} · 사진 ${actualQrSummary.photoCount}장 · 음성 QR ${actualQrSummary.totalQrCount}개 수록`
-                  : `${doc.issueLabel} · ${current.label} · 음성 QR ${actualQrSummary.totalQrCount}개 수록`}
+                  ? `${current.label} · 사진 ${actualQrSummary.photoCount}장 · 음성 QR ${actualQrSummary.totalQrCount}개`
+                  : `${current.label} · 음성 QR ${actualQrSummary.totalQrCount}개`}
               </StageAText>
             </View>
             <StageAButton
@@ -681,6 +660,8 @@ export function MagazineSpreadModal({
               />
             </HanjiSpreadTransitionView>
           </ScrollView>
+
+          <HybridHairline />
 
           <View style={styles.pagerRow}>
             <StageAButton
@@ -748,8 +729,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   closeBtn: {paddingHorizontal: GHDS_SPACING.s35},
-  modalScroll: {flexGrow: 0},
-  modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s2},
+  modalScroll: {flexGrow: 0, overflow: 'hidden'},
+  modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s5},
   pagerRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -757,6 +738,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: GHDS_SPACING.touchGapMin,
     paddingTop: GHDS_SPACING.s1,
+    flexShrink: 0,
   },
   pagerBtn: {flex: 1, minWidth: 112, paddingHorizontal: 10},
   spreadCanvas: {
@@ -841,19 +823,6 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: GHDS_RADIUS.edgeCue,
   },
-  milestoneCoverWrap: {
-    flexDirection: 'row',
-    gap: GHDS_SPACING.s3,
-  },
-  milestoneSpineBar: {
-    width: 6,
-    borderRadius: 3,
-  },
-  standardSpineBar: {
-    width: 5,
-    borderRadius: 3,
-    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
-  },
   coverBodyFlex: {
     flex: 1,
     minWidth: 0,
@@ -873,11 +842,12 @@ const styles = StyleSheet.create({
     gap: GHDS_SPACING.s2,
     flexShrink: 1,
   },
-  milestoneVerticalSeal: {
+  milestoneSquareSeal: {
     borderRadius: GHDS_RADIUS.sealMini,
-    paddingHorizontal: 7,
+    paddingHorizontal: GHDS_SPACING.s2,
     paddingVertical: GHDS_SPACING.s1,
-    minWidth: 26,
+    minWidth: 40,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -895,10 +865,8 @@ const styles = StyleSheet.create({
     padding: GHDS_SPACING.s3,
     gap: 6,
   },
-  coverColophon: {
-    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
-    borderRadius: GHDS_RADIUS.chip,
-    padding: 10,
+  coverColophonFlat: {
+    paddingTop: GHDS_SPACING.s1,
   },
   tocBody: {gap: GHDS_SPACING.s3},
   tocList: {gap: GHDS_SPACING.s2},

@@ -88,6 +88,8 @@ function LegalShort() {
     </>
   );
 }
+const CONNECT_SAFE_GUIDE = '가족이 보내 준 숫자 6자리를 눌러 주세요';
+
 const SHORT_TERMS_WORD = '약관';
 // D-46: 이 폭보다 좁으면 글자 배율과 상관없이 한 줄 번호(320 폭 100%에서 '123 / 456' 두 줄 → 카드가 첫 화면 끝에 걸쳐 뒷줄이 가려졌다). 360 은 100%·130% 한 줄(실측)
 const CODE_ONE_LINE_BELOW_W = 360;
@@ -214,7 +216,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
     insets: {top: insets.top, bottom: insets.bottom},
     text: {
       title: copy.connect.title,
-      safe: copy.safe.money,
+      safe: CONNECT_SAFE_GUIDE,
       below: copy.connect.auto_hint,
       legal: copy.legal.agree_parent,
       links: [copy.connect.no_code_link, copy.connect.view_course] as [string, string],
@@ -514,12 +516,13 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
       </GhdsText>
     </View>
   );
-  // 링크 두 개: 가운데 정렬, 간격 24, 64 터치(시안 P1_connect_v4) + 시각 구분자
+  // 링크 두 개: 가운데 정렬, 간격 24, 64 터치(G3-S1: 밑줄 과장 제거)
   const links = (
     <View testID="connect-links" style={styles.links}>
       <TextLink
         label={copy.connect.no_code_link}
         touch={GHDS_SPACING.touchElderRecord}
+        noUnderline
         onPress={() => setHelp(h => !h)}
       />
       <View accessible={false} importantForAccessibility="no-hide-descendants">
@@ -531,6 +534,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
       <TextLink
         label={copy.connect.view_course}
         touch={GHDS_SPACING.touchElderRecord}
+        noUnderline
         onPress={goPreview}
       />
     </View>
@@ -566,9 +570,9 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
           style={styles.title}>
           {TITLE}
         </GhdsText>
-        {/* 안전 안내 줄은 모든 글자 크기·좁은 화면에서도 유지(UX U4, 동결 시안 P1_connect_v4) */}
+        {/* 간결한 숫자 입력 안내 (방어 문구 0%) */}
         <GhdsText testID="connect-safe" role="elderBody">
-          {copy.safe.money}
+          {CONNECT_SAFE_GUIDE}
         </GhdsText>
         {/* 키패드는 보통 배치(띄우지 않음, 잘라 내지 않음): 남는 높이를 차지하되 키패드보다 작아지지 않는다 → 넘치면 본문이 스크롤된다(안전망) */}
         <View testID="keypad-area" style={overflow ? null : styles.area} onLayout={onArea}>
@@ -772,7 +776,7 @@ function ConfirmView({
       </GhdsText>
     </View>
   );
-  const safe = <GhdsText role="elderBody">{copy.safe.money}</GhdsText>;
+  const safe = <GhdsText role="elderBody">{CONNECT_SAFE_GUIDE}</GhdsText>;
   // 큰 글자 본문(대기열 44 H1): 제목 → 번호 카드(번호만) → (편지 카드) → 단서 줄 → 안전 안내 줄 → 약관 줄·다른 번호 쓰기.
   //   320×640 200%에서 단서 줄(3줄)이 카드 안 번호 위에 있으면 번호 둘째 줄이 첫 화면 끝에 걸렸다(에뮬레이터 실측). 번호를 카드 첫 자리로 두고
   //   단서 줄은 카드 바로 아래로. 첫 화면 끝에 걸친 요소는 R-15 로 통째로 민다(제목·카드는 밀지 않음)

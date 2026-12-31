@@ -536,8 +536,10 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
     const onSelectTab = jest.fn();
 
-    // 1) ChildAlbumScreen에 계절 달력 실배선 + 인쇄 탭 콜백 연결
-    const album = render(<ChildAlbumScreen syncAdapter={adapter} onSelectTab={onSelectTab} />);
+    // 1) ChildAlbumScreen 계절 달력 세그먼트 실배선 + 인쇄 탭 콜백 연결
+    const album = render(
+      <ChildAlbumScreen initialSegment="calendar" syncAdapter={adapter} onSelectTab={onSelectTab} />,
+    );
     expect(album.getByTestId('family-seasonal-calendar-section')).toBeTruthy();
     fireEvent.press(album.getByTestId('seasonal-calendar-open-print-btn'));
     expect(onSelectTab).toHaveBeenCalledWith('print');
@@ -630,9 +632,10 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
     const capturedSelections: unknown[] = [];
 
-    // 1) 앨범 탭에서 봄 -> 4월 선택 후 CTA 클릭 시 {scope: 'month', seasonId: 'spring', month: 4} 전달
+    // 1) 앨범 탭 계절 달력에서 봄 -> 4월 선택 후 CTA 클릭 시 {scope: 'month', seasonId: 'spring', month: 4} 전달
     const album = render(
       <ChildAlbumScreen
+        initialSegment="calendar"
         syncAdapter={adapter}
         onOpenPrintWithSelection={sel => capturedSelections.push(sel)}
       />,

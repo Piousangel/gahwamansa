@@ -90,7 +90,7 @@ export function ChildPrintStoreScreen({
   syncAdapter,
   initialCalendarSelection,
   onSelectTab,
-  onBackToAlbum,
+  onBackToAlbum: _onBackToAlbum,
   onOpenSettings,
   onOpenPgPolicy,
 }: ChildPrintStoreProps) {
@@ -191,22 +191,19 @@ export function ChildPrintStoreScreen({
         testID="print-top-safe-bar"
         style={[styles.topSafeBar, {paddingTop: safeTopPad}]}>
         <View style={styles.topRow}>
-          <HybridCapsule
-            testID="print-back-album"
-            variant="ghost"
-            icon="back"
-            iconSize={22}
-            label="사진첩으로"
-            onPress={() => (onBackToAlbum ? onBackToAlbum() : onSelectTab?.('album'))}
-          />
-          <HybridCapsule
-            testID="print-settings-btn"
-            variant="ghost"
-            icon="settings"
-            iconSize={22}
-            label="제작 설정"
-            onPress={onOpenSettings}
-          />
+          <HybridText variant="sectionHeading" accessibilityRole="header">
+            종이 소식지
+          </HybridText>
+          {onOpenSettings ? (
+            <HybridCapsule
+              testID="print-settings-btn"
+              variant="ghost"
+              icon="settings"
+              iconSize={20}
+              label="설정"
+              onPress={onOpenSettings}
+            />
+          ) : null}
         </View>
         <View
           testID="print-top-safe-divider"
@@ -261,24 +258,12 @@ export function ChildPrintStoreScreen({
               </HybridText>
             </View>
 
-            <HybridToneSurface
-              padding={14}
-              gap={8}
-              accessibilityLabel="실물 책자 제작 사양"
-              style={styles.specStrip}>
-              <View style={styles.specCell}>
-                <HybridText variant="b3SpecKey">판형 · 용지</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>A5 16쪽 한지</HybridText>
-              </View>
-              <View style={styles.specCell}>
-                <HybridText variant="b3SpecKey">목소리 기록</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>QR 영구 인쇄</HybridText>
-              </View>
-              <View style={styles.specCell}>
-                <HybridText variant="b3SpecKey">실물 1권 제작</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>₩14,900</HybridText>
-              </View>
-            </HybridToneSurface>
+            <HybridText
+              testID="print-spec-inline"
+              variant="b3Note"
+              style={styles.specInlineGap}>
+              A5 16쪽 한지 · 음성 QR 영구 인쇄 · ₩14,900
+            </HybridText>
           </View>
 
           <View style={styles.bottomCta}>
@@ -581,10 +566,10 @@ const styles = StyleSheet.create({
     marginTop: GHDS_SPACING.s2,
   },
   firstFold: {
-    paddingTop: GHDS_SPACING.s3,
-    paddingBottom: GHDS_SPACING.s4,
+    paddingTop: GHDS_SPACING.s35,
+    paddingBottom: GHDS_SPACING.s8,
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    gap: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.s4,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   topRow: {
@@ -604,13 +589,8 @@ const styles = StyleSheet.create({
   },
   progressTrackWrap: {marginTop: 10},
   progressNoteGap: {marginTop: 9},
-  specStrip: {
-    marginTop: 14,
-    flexDirection: 'row',
-  },
-  specCell: {flex: 1, alignItems: 'center'},
-  specValGap: {marginTop: 3},
-  bottomCta: {marginTop: 14, gap: 10},
+  specInlineGap: {marginTop: GHDS_SPACING.s3},
+  bottomCta: {marginTop: GHDS_SPACING.s3, gap: 10},
   noticePad: {paddingHorizontal: 6},
   belowFold: {
     paddingHorizontal: GHDS_SPACING.screenPadX,

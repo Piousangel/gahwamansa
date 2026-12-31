@@ -19,6 +19,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
 
     const {getByTestId, getByText, queryByText} = render(
       <ParentLivingFrameScreen
+        entries={STAGE_A_LIVING_FRAME_ENTRIES}
         onOpenStandBy={onOpenStandBy}
         onOpenVoiceReply={onOpenVoiceReply}
         onOpenSundayInterview={onOpenSunday}
@@ -28,7 +29,6 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
 
     expect(getByTestId('living-frame-counter').props.children).toContain('1 / 5');
     expect(getByText(/막내 지은 · 12월 26일 · 1 \/ 5/)).toBeTruthy();
-    expect(getByText('편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요')).toBeTruthy();
     expect(queryByText(/단일 통합 액자|댓글 갈등/)).toBeNull();
 
     fireEvent.press(getByTestId('living-frame-next'));
@@ -42,25 +42,26 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     fireEvent.press(getByTestId('living-frame-standby-btn'));
     expect(onOpenStandBy).toHaveBeenCalledTimes(1);
 
-    fireEvent.press(getByTestId('living-frame-settings-btn'));
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
-
     fireEvent.press(getByTestId('living-frame-reply-btn'));
     expect(onOpenVoiceReply).toHaveBeenCalledTimes(1);
 
+    fireEvent.press(getByTestId('living-frame-more-btn'));
+    fireEvent.press(getByTestId('living-frame-settings-btn'));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(getByTestId('living-frame-more-btn'));
     fireEvent.press(getByTestId('living-frame-sunday-btn'));
     expect(onOpenSunday).toHaveBeenCalledTimes(1);
   });
 
-  test('2. 충전 탁상 액자 + 시니어 청력 모드: 0.85x 토글, 1탭 숨김/열기, 생활 한국어 야간 절전 안내', () => {
+  test('2. 충전 탁상 액자 + 시니어 청력 모드: 0.85x 토글, 1탭 숨김/열기, 정돈된 야간 UI', () => {
     const {getByTestId, getByText, queryByTestId, queryByText} = render(
       <StandByDeskFrameView initialControlsOpen clockLabel="오전 9:12" />,
     );
 
     expect(getByTestId('standby-clock').props.children).toBe('9:12');
     expect(getByTestId('standby-subtitle')).toBeTruthy();
-    expect(getByText('밤 11시부터 아침 6시 반까지 눈부심을 부드럽게 낮춥니다')).toBeTruthy();
-    expect(queryByText(/39\.0°C|스피커폰/)).toBeNull();
+    expect(queryByText(/39\.0°C|스피커폰|야간 액자/)).toBeNull();
     expect(getByText('0.85x 또렷 듣기 · 켜짐')).toBeTruthy();
 
     fireEvent.press(getByTestId('standby-slow-toggle'));
@@ -139,7 +140,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     );
 
     fireEvent.press(recordedView.getByTestId('sunday-save-btn'));
-    expect(recordedView.getByText('가족 책자에 영구 보관됐어요')).toBeTruthy();
+    expect(recordedView.getByText('일요일 이야기를 잘 담아 두었어요.')).toBeTruthy();
 
     const onOpenWeek = jest.fn();
     const archiveView = render(<SundayArchiveScreen onOpenWeek={onOpenWeek} />);
@@ -158,7 +159,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(activeView.getByText('오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요')).toBeTruthy();
     expect(activeView.queryByTestId('child-home-fallback-toggle')).toBeNull();
     expect(activeView.getByText('서촌 · 오후')).toBeTruthy();
-    expect(activeView.getByText('바로 보내는 소식')).toBeTruthy();
+    expect(activeView.getByTestId('child-home-mission-row')).toBeTruthy();
 
     fireEvent.press(activeView.getByTestId('child-home-settings-btn'));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);

@@ -22,7 +22,7 @@ test('"다음" 버튼이 없고, 안심 줄·칸 아래 안내·링크 둘·약�
   jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({width: 411, height: 914, scale: 2.6, fontScale: 1});
   render(<AppRoot api={createFakeApi()} role="parent" />);
   expect(screen.queryByRole('button', {name: '다음'})).toBeNull();
-  expect(screen.getByText('이 앱은 돈이나 통장 번호를 묻지 않아요')).toBeTruthy();
+  expect(screen.getByText('가족이 보내 준 숫자 6자리를 눌러 주세요')).toBeTruthy();
   expect(screen.getByText('6자리를 다 쓰면 바로 확인해요')).toBeTruthy();
   expect(screen.getByRole('button', {name: '번호가 없어요'})).toBeTruthy();
   expect(screen.getByRole('button', {name: '액자 보기'})).toBeTruthy();
@@ -58,7 +58,7 @@ test('6번째 숫자 뒤 300ms 에 저절로 확인(그 전에는 부르지 않�
     await waitFor(() => screen.getByText('이 번호가 맞나요?')); // 손 입력 경로 제목(11-19)
     expect(screen.getByText('가족이 이 폰에 쓰라고 만든 번호예요')).toBeTruthy();
     expect(screen.getByLabelText('연결 번호 1 2 3, 4 5 6')).toBeTruthy();
-    expect(screen.getByText('이 앱은 돈이나 통장 번호를 묻지 않아요')).toBeTruthy();
+    expect(screen.getByText('가족이 보내 준 숫자 6자리를 눌러 주세요')).toBeTruthy();
     expect(redeem).not.toHaveBeenCalled(); // 자동 연결 금지
     await press('이 번호로 연결하기');
     expect(redeem).toHaveBeenCalledWith('123456');
@@ -258,7 +258,7 @@ test('첫 화면 띠(FS_link): 번호가 들어왔을 때만, 질문은 그대�
   await act(async () => {});
   expect(screen.getByText('가족이 보낸 번호가 있어요')).toBeTruthy();
   expect(screen.getByTestId('code-found-band')).toBeTruthy();
-  expect(screen.getByText('어르신으로 시작')).toBeTruthy();
+  expect(screen.getByText('어르신 화면 열기')).toBeTruthy();
 });
 
 afterEach(() => {

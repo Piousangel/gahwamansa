@@ -21,14 +21,14 @@ import {keepTail} from '../../lib/keepTail';
 import {
   GHDS_COLORS,
   GHDS_DURATIONS,
+  GHDS_RADIUS,
   GHDS_SPACING,
   resolveGhdsEasing,
 } from '../../design-system';
 import {
   HybridCapsule,
   HybridEmblemBox,
-  HybridHairline,
-  HybridSpotFrame,
+  HybridPhotoMat,
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
@@ -47,18 +47,15 @@ export const resetFirstScreenMotion = () => {
 
 export interface RoleSelectProps {
   readonly onChoose: (role: 'parent' | 'child') => void;
-  readonly onExplore?: () => void;
-  readonly onExploreChild?: () => void;
   readonly codeFound?: boolean;
 }
 
-export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: RoleSelectProps) {
+export function RoleSelect({onChoose, codeFound}: RoleSelectProps) {
   const {height: winH, fontScale: rawScale} = useWindowDimensions();
   const fontScale = roundScale(rawScale);
   const insets = useSafeAreaInsets();
   const showPhoto = fontScale < 1.3;
   const showSub = fontScale < 1.5;
-  const isLargeFont = fontScale >= 1.5;
   const askFirst = isBigText(fontScale);
   const fold = useFoldGap(2, ASK_GAP, 1);
   const replay = useRef(firstScreenPlayed).current;
@@ -180,7 +177,7 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
           onLayout={onSeatLayout}
           style={fromSplash && !landed ? styles.seatHidden : null}>
           <HybridEmblemBox>
-            <BrandSymbol size={46} />
+            <BrandSymbol size={42} />
           </HybridEmblemBox>
         </View>
         <View style={styles.brandTextCol}>
@@ -188,7 +185,6 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
           <HybridText variant="b1BrandSub">우리 집 계절 사진책</HybridText>
         </View>
       </View>
-      <HybridText variant="b1Volume">제 1 권</HybridText>
     </Animated.View>
   );
 
@@ -208,45 +204,25 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
       <View style={styles.capsuleStack}>
         <HybridCapsule
           testID="onboarding-start-parent"
-          variant="espresso"
+          variant="wax"
           icon="book"
-          label="어르신으로 시작"
+          label="어르신 화면 열기"
           onPress={() => onChoose('parent')}
+          style={styles.parentEntryBtn}
         />
         <HybridCapsule
           testID="onboarding-start-child"
           variant="pressed"
           icon="family"
-          label="자녀로 시작"
+          label="자녀 화면 열기"
           onPress={() => onChoose('child')}
+          style={styles.childEntryBtn}
         />
       </View>
 
-      <HybridHairline />
-
       <View style={styles.bottomArea}>
-        <View style={[styles.exploreRow, isLargeFont ? styles.exploreRowLargeFont : null]}>
-          <HybridCapsule
-            testID="onboarding-explore-btn"
-            variant="ghost"
-            label="먼저 펼쳐보기"
-            trailingIcon="next"
-            onPress={() => (onExplore ? onExplore() : onChoose('parent'))}
-            style={isLargeFont ? styles.exploreBtnLargeFont : styles.exploreBtn}
-          />
-          {onExploreChild ? (
-            <HybridCapsule
-              testID="onboarding-explore-child-btn"
-              variant="ghost"
-              label="자녀 화면 둘러보기"
-              trailingIcon="next"
-              onPress={onExploreChild}
-              style={isLargeFont ? styles.exploreBtnLargeFont : styles.exploreBtn}
-            />
-          ) : null}
-        </View>
         <HybridText testID="role-select-trust-line" variant="b1Trust">
-          가족의 사진과 목소리만 단정하게 담깁니다
+          가족의 사진과 목소리만 단정하게 담깁니다.
         </HybridText>
       </View>
     </View>
@@ -282,7 +258,7 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
     );
   }
 
-  const spotHeight = Math.max(260, Math.min(340, Math.round(winH * 0.34)));
+  const coverHeight = Math.max(210, Math.min(296, Math.round(winH * 0.34)));
 
   return (
     <Screen
@@ -296,28 +272,30 @@ export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: Rol
       }>
       <View style={styles.head}>
         {brand}
+        <View testID="polaroid-area" style={styles.coverArea} onLayout={onArea}>
+          {showHero ? (
+            <Animated.View
+              testID="welcome-hero-frame"
+              style={[styles.coverAnim, {opacity: hero, transform: [{translateY: rise(hero, 10)}]}]}>
+              <HybridPhotoMat
+                testID="welcome-hero-photo"
+                source={HYBRID_ASSETS.photoPhotobookStill}
+                height={coverHeight}
+                radius={20}
+                objectPosition="center 50%"
+                accessibilityLabel="따뜻한 햇살 아래 펼친 가족 사진책과 찻잔 표지 사진"
+              />
+            </Animated.View>
+          ) : null}
+        </View>
         <View testID="role-select-arrival-frame" style={styles.intro}>
           {headline}
           {showSub ? (
             <HybridText testID="intro-subtitle" variant="b1Lead" style={styles.leadGap}>
-              {keepTail('멀리 살아도 가족의 사진과 목소리를 한 권에 엮어 둡니다')}
+              {keepTail('멀리 살아도 사진과 목소리를 한 권에 담아요.')}
             </HybridText>
           ) : null}
         </View>
-      </View>
-
-      <View testID="polaroid-area" style={styles.spotWrap} onLayout={onArea}>
-        {showHero ? (
-          <Animated.View style={[styles.spotAnim, {opacity: hero, transform: [{translateY: rise(hero, 10)}]}]}>
-            <HybridSpotFrame
-              testID="welcome-hero-frame"
-              photoTestID="welcome-hero-photo"
-              source={HYBRID_ASSETS.spotBotanicalAlpha}
-              height={spotHeight}
-              accessibilityLabel="코튼 한지 위에 그려진 펼친 책과 찻잔과 매화 가지 수채 일러스트"
-            />
-          </Animated.View>
-        ) : null}
       </View>
     </Screen>
   );
@@ -333,7 +311,7 @@ const styles = StyleSheet.create({
   seatHidden: {opacity: 0},
   after: {gap: 10},
   askBlock: {gap: ASK_GAP},
-  head: {gap: 0},
+  head: {flex: 1, gap: 0},
   flexOne: {flex: 1},
   brandRow: {
     flexDirection: 'row',
@@ -349,41 +327,32 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   brandTextCol: {gap: 2, flexShrink: 1},
-  intro: {marginTop: 16},
-  leadGap: {marginTop: 8},
-  spotWrap: {
+  coverArea: {
     flex: 1,
     minHeight: 0,
     justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: 4,
+    marginTop: GHDS_SPACING.s4,
   },
-  spotAnim: {width: '100%'},
-  actionsWrap: {gap: 12},
+  coverAnim: {
+    width: '100%',
+    borderWidth: 0,
+  },
+  intro: {marginTop: GHDS_SPACING.s4},
+  leadGap: {marginTop: GHDS_SPACING.s2},
+  actionsWrap: {gap: 14},
   codeFoundBand: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 4,
   },
   capsuleStack: {gap: 14},
-  bottomArea: {marginTop: 2, gap: 4},
-  exploreRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
+  parentEntryBtn: {
+    minHeight: GHDS_SPACING.touchElderRecord,
+    borderRadius: GHDS_RADIUS.row,
   },
-  exploreRowLargeFont: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
+  childEntryBtn: {
+    minHeight: 60,
+    borderRadius: GHDS_RADIUS.row,
   },
-  exploreBtn: {
-    flexGrow: 1,
-    minWidth: 140,
-  },
-  exploreBtnLargeFont: {
-    width: '100%',
-    minHeight: GHDS_SPACING.touchElderSecondary,
-  },
+  bottomArea: {marginTop: GHDS_SPACING.s2},
 });

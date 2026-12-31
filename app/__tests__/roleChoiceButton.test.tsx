@@ -15,24 +15,21 @@ const style = (el: {props: Record<string, any>}, pressed = false): Record<string
   return StyleSheet.flatten(typeof st === 'function' ? st({pressed}) : st) ?? {};
 };
 
-test('하이브리드 B1 역할 선택 캡슐: 어르신으로 시작(#231D19) · 자녀로 시작(#EBE2D5) 58px 무테두리 캡슐 + 먼저 펼쳐보기(>=48px)', () => {
+test('v3 역할 선택 캡슐: 어르신 화면 열기(#762A18 · 64dp) · 자녀 화면 열기(#EBE2D5 · 60dp) 2버튼 통합 (중복 링크 0건)', () => {
   render(<AppRoot api={createFakeApi()} />);
-  const parent = screen.getByRole('button', {name: '어르신으로 시작'});
-  const child = screen.getByRole('button', {name: '자녀로 시작'});
-  const explore = screen.getByRole('button', {name: '먼저 펼쳐보기'});
+  const parent = screen.getByRole('button', {name: '어르신 화면 열기'});
+  const child = screen.getByRole('button', {name: '자녀 화면 열기'});
+  expect(screen.queryByRole('button', {name: '먼저 펼쳐보기'})).toBeNull();
   const ps = style(parent);
   const cs = style(child);
-  const es = style(explore);
-  expect(ps.backgroundColor).toBe('#231D19');
+  expect(ps.backgroundColor).toBe('#762A18');
   expect(ps.borderWidth).toBe(0);
-  expect(ps.minHeight).toBe(58);
+  expect(ps.minHeight).toBe(64);
   expect(cs.backgroundColor).toBe('#EBE2D5');
   expect(cs.borderWidth).toBe(0);
-  expect(cs.minHeight).toBe(58);
-  expect(es.borderWidth).toBe(0);
-  expect(es.minHeight).toBeGreaterThanOrEqual(48);
-  expect(within(parent).getByText('어르신으로 시작')).toBeTruthy();
-  expect(within(child).getByText('자녀로 시작')).toBeTruthy();
+  expect(cs.minHeight).toBe(60);
+  expect(within(parent).getByText('어르신 화면 열기')).toBeTruthy();
+  expect(within(child).getByText('자녀 화면 열기')).toBeTruthy();
 });
 
 test('눌림: 부드러운 scale(0.98) + 면 actionSoft(하단 립 없음). 손을 떼면 바로 이동(다음 단계 없음)', () => {

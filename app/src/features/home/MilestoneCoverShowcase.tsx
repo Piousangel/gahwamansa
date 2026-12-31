@@ -278,9 +278,10 @@ const styles = StyleSheet.create({
   },
   verticalSealBox: {
     borderRadius: GHDS_RADIUS.sealMini,
-    paddingHorizontal: 7,
-    paddingVertical: GHDS_SPACING.s1,
-    minWidth: 28,
+    paddingHorizontal: GHDS_SPACING.s2,
+    paddingVertical: GHDS_SPACING.s2,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },

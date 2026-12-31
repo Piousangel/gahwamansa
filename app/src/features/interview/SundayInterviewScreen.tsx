@@ -23,8 +23,10 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
+import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {roundScale} from '../../ui/bigText';
+import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {
   StageAButton,
   StageACard,
@@ -60,9 +62,9 @@ function formatDuration(sec: number): string {
 }
 
 /**
- * 매주 일요일 1분 구술 인생 인터뷰 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 2 · 제4장 52선 직연동).
- * - 기본 진입은 'idle'(0:00 / 3:00), 전 가족 무료, 실제 녹음 상한 3:00 개방.
- * - 부모 화면 타자 부담 0%: "자녀가 오타를 다듬어 드려요 · 영구 보관".
+ * 매주 일요일 구술 인생 인터뷰 — GHDS v2.0 (G3-04).
+ * - 이중 화살표 바 제거: 단일 헤더(← 액자 / 지난 기록) + 질문 아래 조용한 1줄(다른 질문 듣기 ›).
+ * - 저장 완료 시 중복 4문장 제거: 단일 인장 + 1문장("일요일 이야기를 잘 담아 두었어요.").
  */
 export function SundayInterviewScreen({
   initialWeek,
@@ -150,12 +152,6 @@ export function SundayInterviewScreen({
     }
   };
 
-  const handlePrevWeek = () => {
-    stopStageAVoice(playerRef.current).catch(() => {});
-    setPlaying(false);
-    setWeek(w => resolveNextSundayStoryWeek(w, 'prev').week);
-  };
-
   const handleNextWeek = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
@@ -205,7 +201,7 @@ export function SundayInterviewScreen({
     <View style={styles.topBar}>
       <StageAButton
         testID="sunday-back-btn"
-        label="액자로"
+        label="액자"
         icon="chevronLeft"
         variant="paper"
         minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
@@ -216,7 +212,6 @@ export function SundayInterviewScreen({
       <StageAButton
         testID="sunday-archive-btn"
         label="지난 기록"
-        trailingIcon="chevronRight"
         variant="sage"
         minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
         elder
@@ -284,27 +279,21 @@ export function SundayInterviewScreen({
         <StageAText role="elderBody" tone="muted" testID="sunday-guilt-free-note">
           어느 질문이든 건너뛰고 편한 계절부터 들려주세요
         </StageAText>
-        <View style={[styles.weekNavRow, isLargeFont ? styles.stackedRowLargeFont : null]}>
-          <StageAButton
-            testID="sunday-prev-week"
-            label="이전 질문"
-            icon="chevronLeft"
-            variant="paper"
-            minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-            elder
-            onPress={handlePrevWeek}
-            style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
-          />
-          <StageAButton
+        <View style={styles.weekNavRow}>
+          <GhdsPressable
             testID="sunday-next-week"
-            label="다른 질문"
-            trailingIcon="chevronRight"
-            variant="paper"
-            minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-            elder
+            accessibilityRole="button"
+            accessibilityLabel="다른 질문 듣기"
+            pressedFeedback="surface"
             onPress={handleNextWeek}
-            style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
-          />
+            style={[
+              styles.quietNextLink,
+              isLargeFont ? styles.quietNextLinkLargeFont : null,
+            ]}>
+            <GhdsText role="elderBody" tone="secondary">
+              다른 질문 듣기 ›
+            </GhdsText>
+          </GhdsPressable>
         </View>
       </StageACard>
 
@@ -321,7 +310,7 @@ export function SundayInterviewScreen({
             {recordState === 'recording'
               ? '이야기를 듣고 있어요'
               : recordState === 'saved'
-                ? '가족 책자에 영구 보관됐어요'
+                ? '보관 완료'
                 : '편하게 말씀해 주세요'}
           </StageAText>
           <StageAText
@@ -338,7 +327,7 @@ export function SundayInterviewScreen({
           mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
           intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
           statusLabelOverride={
-            recordState === 'saved' ? '이야기가 소중히 보관되었어요' : undefined
+            recordState === 'saved' ? '이야기를 잘 보관했어요' : undefined
           }
           elder
           embedded
@@ -349,9 +338,11 @@ export function SundayInterviewScreen({
           tone={recordState === 'recording' ? 'record' : 'pine'}
         />
 
-        <StageAText role="elderBody" tone="muted" testID="sunday-reassure">
-          자녀가 오타를 다듬어 드려요 · 영구 보관
-        </StageAText>
+        {recordState !== 'saved' ? (
+          <StageAText role="elderBody" tone="muted" testID="sunday-reassure">
+            자녀가 오타를 다듬어 드려요 · 영구 보관
+          </StageAText>
+        ) : null}
 
         {recordState === 'idle' ? (
           <StageAButton
@@ -445,6 +436,8 @@ export function SundayInterviewScreen({
             <WarmSealCelebrationBanner
               testID="sunday-saved-seal-banner"
               kind="sunday_saved"
+              titleOverride="일요일 이야기를 잘 담아 두었어요."
+              subtitleOverride=""
               visible
               elder
             />
@@ -462,10 +455,6 @@ export function SundayInterviewScreen({
             />
           </View>
         ) : null}
-
-        <StageAText role="elderBody" tone="pine">
-          남기신 목소리는 가족 모두가 언제든 다시 들을 수 있어요
-        </StageAText>
       </StageACard>
     </StageAScreen>
   );
@@ -502,7 +491,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
-    paddingTop: 4,
+    paddingTop: GHDS_SPACING.s1,
+  },
+  quietNextLink: {
+    minHeight: GHDS_SPACING.touchMin,
+    justifyContent: 'center',
+    paddingVertical: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s1,
+    borderRadius: GHDS_RADIUS.chip,
+  },
+  quietNextLinkLargeFont: {
+    width: '100%',
+    minHeight: GHDS_SPACING.touchElderPrimary,
   },
   stackedRowLargeFont: {
     flexDirection: 'column',

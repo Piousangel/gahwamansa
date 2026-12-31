@@ -636,10 +636,11 @@ describe('Wave 10B-2 — 한국 가족 4대 기념일 특별 16쪽 한지 표지
   });
 
   test('[W10-11][L-1][L-2] 세로 낙관 인장(sealStamp)·정직한 타이포 orientation & 12월 기준 전 4대 기념일 차기 연도 일관성', () => {
-    // L-1: 모든 테마가 2글자 세로 낙관(sealStamp)과 정직한 horizontal large-print orientation 정의
+    // L-1: 모든 테마가 1줄 정사각 낙관(sealStamp · 억지 줄바꿈 0건)과 정직한 horizontal large-print orientation 정의
     for (const theme of MILESTONE_BOOKLET_COVERS) {
       expect(theme.typography.orientation).toBe('editorial-large-print-with-vertical-seal');
-      expect(theme.sealStamp.split('\n')).toHaveLength(2);
+      expect(theme.sealStamp).not.toContain('\n');
+      expect(theme.sealStamp.length).toBe(2);
     }
 
     // L-2: 2026-12-30 기준 이미 지난 설날·어버이날·추석 및 연말 생신 모두 차기 2027년으로 일관 표시

@@ -420,6 +420,41 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
   };
 }
 
+export interface MagazineTruthSummary {
+  readonly photoCount: number;
+  readonly photoQrCount: number;
+  readonly sundayQrCount: number;
+  readonly totalQrCount: number;
+}
+
+/**
+ * 16쪽 화보집 단일 진실 소스 셀렉터 (G3-08).
+ * - p.1·p.2·p.3~14·p.15 실제 렌더 페이지에서 사진 매수와 음성 QR 개수를 단일 계산해 불일치 0건 보장.
+ */
+export function selectMagazineTruthSummary(doc: MonthlyMagazineDocument): MagazineTruthSummary {
+  let photoCount = 0;
+  let photoQrCount = 0;
+  let sundayQrCount = 0;
+  for (const page of doc.pages) {
+    if (page.kind === 'photo_page') {
+      photoCount += page.slots.length;
+      for (const slot of page.slots) {
+        if (slot.qr) {
+          photoQrCount += 1;
+        }
+      }
+    } else if (page.kind === 'sunday_story' && page.qr) {
+      sundayQrCount += 1;
+    }
+  }
+  return {
+    photoCount,
+    photoQrCount,
+    sundayQrCount,
+    totalQrCount: photoQrCount + sundayQrCount,
+  };
+}
+
 export function groupMagazineSpreads(doc: MonthlyMagazineDocument): readonly MagazineSpread[] {
   const spreads: MagazineSpread[] = [];
   for (let i = 0; i < doc.pages.length; i += 2) {

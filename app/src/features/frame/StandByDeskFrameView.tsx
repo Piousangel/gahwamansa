@@ -7,9 +7,9 @@ import {
   View,
 } from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {NightMoon} from '../../components/icons/HybridEditorialIcons';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {kstClockLabel} from '../../lib/kstDate';
+import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
 import {
   createAudioClarityController,
   type AudioClarityController,
@@ -30,7 +30,7 @@ import {
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 
-const STANDBY_PHOTO_DEFAULT_H = 318;
+const STANDBY_PHOTO_DEFAULT_H = 328;
 const STANDBY_PHOTO_LARGE_FONT_H = 256;
 const STANDBY_PHOTO_XL_FONT_H = 220;
 const STANDBY_COMPACT_MAX_W = 520;
@@ -54,11 +54,13 @@ function splitMeridiem(clockText: string): {meridiem: string; digits: string} {
 }
 
 /**
- * 야간 탁상 액자 — Gate 0 Option A3 True Black OLED 1:1 실코드 이식.
+ * 야간 탁상 액자 — GHDS v2.0 True Black OLED (G3-03).
+ * - 거실 액자와 동일한 단일 진실 소스(getSharedFamilySyncAdapter 11장)를 연동해 매수 불일치 0건.
+ * - 장식용 야간 액자 칩 제거, 무테 0.85x 또렷 듣기 캡슐로 정제.
  */
 export function StandByDeskFrameView({
-  entries = STAGE_A_LIVING_FRAME_ENTRIES,
-  initialIndex = 1,
+  entries,
+  initialIndex = 0,
   initialControlsOpen = true,
   initialSlowClear = true,
   clockLabel,
@@ -70,7 +72,21 @@ export function StandByDeskFrameView({
   const isLargeFont = fontScale >= 1.5 && isCompactPhone;
   const isExtraLargeFont = fontScale >= 1.8 && isCompactPhone;
   const insets = useSafeInsetsOptional();
-  const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
+  const adapter = getSharedFamilySyncAdapter();
+  const [sharedLetters, setSharedLetters] = useState<readonly LivingFrameEntry[]>(
+    () => adapter.getSnapshot().letters,
+  );
+
+  useEffect(() => {
+    if (entries !== undefined) {
+      return undefined;
+    }
+    setSharedLetters(adapter.getSnapshot().letters);
+    return adapter.subscribe(snap => setSharedLetters(snap.letters));
+  }, [adapter, entries]);
+
+  const resolvedEntries = entries ?? sharedLetters;
+  const safeList = resolvedEntries.length > 0 ? resolvedEntries : STAGE_A_LIVING_FRAME_ENTRIES;
   const clampedInit = Math.max(0, Math.min(safeList.length - 1, initialIndex));
   const [index, setIndex] = useState(clampedInit);
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
@@ -197,14 +213,6 @@ export function StandByDeskFrameView({
               label="일반 화면"
               onPress={onExitStandBy}
             />
-            <View style={styles.modeTag} accessible={false}>
-              <NightMoon
-                size={16}
-                color={GHDS_COLORS.nightOled.textSecondary}
-                accentColor={GHDS_COLORS.nightOled.accentPrimary}
-              />
-              <HybridText variant="a3ModeTag">야간 액자</HybridText>
-            </View>
           </View>
 
           <View style={styles.clockWrap}>
@@ -214,7 +222,7 @@ export function StandByDeskFrameView({
                 {meridiem ? digits : liveClock}
               </HybridText>
             </View>
-            <HybridText variant="a3Date" style={styles.dateGap}>
+            <HybridText testID="standby-date-meta" variant="a3Date" style={styles.dateGap}>
               {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName} · ${safeIndex + 1} / ${safeList.length}`}
             </HybridText>
           </View>
@@ -247,6 +255,7 @@ export function StandByDeskFrameView({
                 icon="ear"
                 label="눌러서 소리·자막 열기"
                 onPress={() => setControlsOpen(true)}
+                style={styles.borderlessOledPill}
               />
             </View>
           )}
@@ -261,11 +270,9 @@ export function StandByDeskFrameView({
               selected={slowClear}
               label={slowClear ? '0.85x 또렷 듣기 · 켜짐' : '1.0x 보통 속도 · 꺼짐'}
               onPress={handleToggleSlow}
+              style={styles.borderlessOledPill}
             />
           ) : null}
-          <HybridText testID="standby-thermal-status" variant="a3Bedside">
-            밤 11시부터 아침 6시 반까지 눈부심을 부드럽게 낮춥니다
-          </HybridText>
         </View>
       </View>
 
@@ -278,6 +285,7 @@ export function StandByDeskFrameView({
           onPress={() => {
             handleTogglePlay().catch(() => {});
           }}
+          style={styles.borderlessOledPill}
         />
         <View
           testID="standby-below-row"
@@ -333,18 +341,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     gap: GHDS_SPACING.s2,
-  },
-  modeTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: GHDS_SPACING.s1,
-    paddingHorizontal: GHDS_SPACING.s2,
-    paddingVertical: GHDS_SPACING.s1,
-    borderRadius: GHDS_RADIUS.capsule,
-    backgroundColor: GHDS_COLORS.nightOled.bgSecondary,
-    flexShrink: 1,
   },
   clockWrap: {
     alignItems: 'center',
@@ -370,6 +368,9 @@ const styles = StyleSheet.create({
   bottomSection: {
     gap: 10,
     marginTop: GHDS_SPACING.s35,
+  },
+  borderlessOledPill: {
+    borderWidth: 0,
   },
   belowFold: {
     paddingHorizontal: GHDS_SPACING.screenPadX,

@@ -173,10 +173,10 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
       jest.useRealTimers();
     }
 
-    // 3) ParentLivingFrameScreen: 한지 펼침 + 첫 10초 도착 큐 + 재생 중 중복 링 0건
+    // 3) ParentLivingFrameScreen: 한지 펼침 + v3 1st-fold 주 CTA 단일화(하단 적층 도착 카드 0건) + 재생 중 중복 링 0건
     const living = render(<ParentLivingFrameScreen />);
     expect(living.getByTestId('living-frame-hanji-spread')).toBeTruthy();
-    expect(living.getByTestId('living-frame-calm-arrival')).toBeTruthy();
+    expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
 
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));
@@ -298,19 +298,17 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
     view.unmount();
   });
 
-  test('[W9-07][M-01][L-02] ConnectScreen 0단계 단일화면 보존 · ParentLivingFrameScreen 1st-fold 주 CTA 우선 및 재생 시 1회성 도착 카드 영구 종료 · 제목 색상 스펙 정합', async () => {
-    // 1) ParentLivingFrameScreen: 주 CTA(목소리 듣기)가 도착 안내 카드보다 트리 상 앞에 위치(390x844 1st-fold 보호)
+  test('[W9-07][M-01][L-02] ConnectScreen 0단계 단일화면 보존 · ParentLivingFrameScreen 1st-fold 주 CTA 우선 및 하단 적층 도착 카드 0건 · 제목 색상 스펙 정합', async () => {
+    // 1) ParentLivingFrameScreen: v3 1st-fold 주 CTA(목소리 듣기)가 최우선으로 노출되고 하단 적층 도착 카드는 0건(제스처바 뒤 잘림 0px)
     const living = render(<ParentLivingFrameScreen />);
-    const orderedIds = living.root
-      .findAll(n => ['living-frame-listen-btn', 'living-frame-calm-arrival'].includes(n.props?.testID))
-      .map(n => n.props.testID);
-    const uniqueOrder = [...new Set(orderedIds)];
-    expect(uniqueOrder).toEqual(['living-frame-listen-btn', 'living-frame-calm-arrival']);
+    expect(living.getByTestId('living-frame-listen-btn')).toBeTruthy();
+    expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
 
-    // 재생 시작 후 정지해도 첫 도착 카드는 1회성으로 영구 종료(반복 재등장 금지)
+    // 재생 시작 후 정지해도 도착 카드가 중복 등장하지 않는다
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));
     });
+    expect(living.getByTestId('living-frame-amber-breath-ring')).toBeTruthy();
     expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));

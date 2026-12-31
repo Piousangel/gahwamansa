@@ -25,9 +25,11 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-// 앱 전체(AppRoot)를 처음부터 그려 홈 → '설정'으로 가는 길. 이동 자체를 확인하는 첫 테스트 하나만 쓴다
+// 앱 전체(AppRoot)를 처음부터 그려 홈 → 더보기 → '설정'으로 가는 길. 이동 자체를 확인하는 첫 테스트 하나만 쓴다
 async function settingsFromHome() {
   render(<AppRoot api={createFakeApi({linked: true, consented: true})} role="parent" restore />);
+  await waitFor(() => screen.getByTestId('living-frame-more-btn'));
+  await press('더보기');
   await waitFor(() => screen.getByTestId('living-frame-settings-btn'));
   await press('설정');
   await waitFor(() => screen.getByTestId('settings-row-oss'));
