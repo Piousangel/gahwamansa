@@ -47,6 +47,7 @@ export interface GhdsTextProps {
   readonly role?: GhdsTextRole;
   readonly tone?: GhdsTextTone;
   readonly theme?: GhdsThemeName;
+  readonly colorOverride?: string;
   readonly emphasis?: 'regular' | 'bold';
   readonly align?: 'left' | 'center' | 'right';
   readonly style?: StyleProp<TextStyle>;
@@ -60,7 +61,7 @@ export interface GhdsTextProps {
 }
 
 /**
- * GHDS v1.1 정본 타이포그래피 프리미티브.
+ * GHDS v1.2 정본 타이포그래피 프리미티브.
  * - 크기·줄높이·자간·폰트 확대 상한·색상을 전량 GHDS_TYPOGRAPHY 및 GHDS_COLORS SSOT에서 도출한다.
  * - 100% 비-상업 순수 UI 계층으로 부모·자녀 화면 양쪽에서 안전하게 사용한다.
  */
@@ -68,6 +69,7 @@ export function GhdsText({
   role = 'elderBody',
   tone = 'primary',
   theme = 'hanji',
+  colorOverride,
   emphasis,
   align,
   style,
@@ -107,7 +109,7 @@ export function GhdsText({
           fontSize: spec.fontSize,
           lineHeight: spec.lineHeight,
           letterSpacing: spec.letterSpacing,
-          color: resolveToneColor(theme, tone),
+          color: colorOverride ?? resolveToneColor(theme, tone),
         },
         hybridFontStyle(fontKey),
         align ? {textAlign: align} : null,

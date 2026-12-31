@@ -1,7 +1,8 @@
 import React, {useState} from 'react';
 import {useWindowDimensions, View} from 'react-native';
 import {CommonActions, useNavigation} from '@react-navigation/native';
-import {useSession} from '../../app/session';
+import {GHDS_TYPOGRAPHY} from '../../design-system';
+import {useSession} from '../../state/session';
 import {AudienceProvider, Choice, DsScreen, Heading, Text} from '../../ui/ds';
 import {copy, offlineMessage} from '../../copy/copy';
 import {isOffline, isServerError, PARENT_TITLES} from '../types';
@@ -17,7 +18,7 @@ const DEFAULT_TITLE = '부모님';
  * 7번째라 320×640 150%·200% 첫 화면에 없어 무엇이 골라져 있는지 모른 채 [번호 만들기]를 누르게 됐다(#272 c1-1, 에뮬레이터 실측 150%).
  * 2열(그 아래 배율)은 시안 순서 그대로(부모님이 첫 화면에 있다)
  */
-export const ONE_COLUMN_SCALE = 1.5;
+export const ONE_COLUMN_SCALE = GHDS_TYPOGRAPHY.invariants.childMaxFontScale;
 export const relationOrder = (oneColumn: boolean): readonly string[] => (oneColumn ? [DEFAULT_TITLE, ...PARENT_TITLES.filter(p => p !== DEFAULT_TITLE)] : PARENT_TITLES);
 
 // C1 v4: 호칭 1칸(닫힌 목록 7개, 기본 부모님) → 가족 만들기 → 호칭 저장 → 번호 1개 만들기 → C3 연결 기다리는 중.

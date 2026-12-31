@@ -1,8 +1,13 @@
 import React, {useState} from 'react';
 import {Modal, StyleSheet, View} from 'react-native';
+import {
+  GHDS_COLORS,
+  GHDS_ELEVATION,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+} from '../../design-system';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import {StageAButton, StageACard, StageADivider, StageAText} from '../../ui/stageA/Primitives';
-import {stageAColors, stageARadii} from '../../ui/stageA/stageATokens';
 
 export interface ChildDigitalPassSheetProps {
   readonly visible: boolean;
@@ -59,7 +64,7 @@ export function ChildDigitalPassSheet({
               testID="digital-pass-close"
               label="닫기"
               variant="paper"
-              minHeight={44}
+              minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               onPress={onClose}
               style={styles.closeBtn}
@@ -94,7 +99,7 @@ export function ChildDigitalPassSheet({
               label="월 ₩3,900"
               variant={plan === 'monthly' ? 'pine' : 'paper'}
               selected={plan === 'monthly'}
-              minHeight={52}
+              minHeight={GHDS_SPACING.touchElderSecondary}
               elder={false}
               onPress={() => setPlan('monthly')}
               style={styles.planBtn}
@@ -104,7 +109,7 @@ export function ChildDigitalPassSheet({
               label="연 ₩29,000 (38% 절약)"
               variant={plan === 'annual' ? 'pine' : 'paper'}
               selected={plan === 'annual'}
-              minHeight={52}
+              minHeight={GHDS_SPACING.touchElderSecondary}
               elder={false}
               onPress={() => setPlan('annual')}
               style={styles.planBtn}
@@ -115,7 +120,7 @@ export function ChildDigitalPassSheet({
             testID="digital-pass-start"
             label={plan === 'annual' ? '연 ₩29,000 디지털 패스 시작' : '월 ₩3,900 디지털 패스 시작'}
             variant="pine"
-            minHeight={54}
+            minHeight={GHDS_SPACING.touchChildPrimary}
             elder={false}
             onPress={() => setStatusMessage('앱 스토어 정식 출시 시 앱 내 결제로 연결됩니다')}
           />
@@ -141,7 +146,7 @@ export function ChildDigitalPassSheet({
               testID="digital-pass-restore"
               label="구매 복원"
               variant="paper"
-              minHeight={44}
+              minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               onPress={() => setStatusMessage('복원할 디지털 패스 이력을 확인했어요')}
               style={styles.legalBtn}
@@ -150,7 +155,7 @@ export function ChildDigitalPassSheet({
               testID="digital-pass-terms"
               label="이용약관"
               variant="paper"
-              minHeight={44}
+              minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               onPress={handleOpenTerms}
               style={styles.legalBtn}
@@ -159,7 +164,7 @@ export function ChildDigitalPassSheet({
               testID="digital-pass-privacy"
               label="개인정보처리방침"
               variant="paper"
-              minHeight={44}
+              minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               onPress={handleOpenPrivacy}
               style={styles.legalBtn}
@@ -174,30 +179,29 @@ export function ChildDigitalPassSheet({
 const styles = StyleSheet.create({
   scrim: {
     flex: 1,
-    backgroundColor: stageAColors.scrim,
+    backgroundColor: GHDS_COLORS.hanji.scrim,
     justifyContent: 'flex-end',
-    padding: 12,
+    padding: GHDS_SPACING.s3,
   },
   sheet: {
-    backgroundColor: stageAColors.paper,
-    borderRadius: stageARadii.card,
-    padding: 18,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: stageAColors.border,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.surface,
+    padding: GHDS_SPACING.s45,
+    gap: GHDS_SPACING.s3,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
   },
   headRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  closeBtn: {paddingHorizontal: 14},
+  closeBtn: {paddingHorizontal: GHDS_SPACING.s35},
   planRow: {flexDirection: 'row', gap: 10},
   planBtn: {flex: 1, paddingHorizontal: 10},
   legalRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
   },
   legalBtn: {
     flexGrow: 1,

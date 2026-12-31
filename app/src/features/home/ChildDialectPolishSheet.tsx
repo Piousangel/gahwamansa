@@ -16,6 +16,12 @@ import {
   type LowConfidenceToken,
 } from '../../shared/zeroRetentionStt';
 import {
+  GHDS_COLORS,
+  GHDS_ELEVATION,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+} from '../../design-system';
+import {
   StageAButton,
   StageACard,
   StageADivider,
@@ -25,7 +31,6 @@ import {
   StageATouchChip,
   StageAWaveform,
 } from '../../ui/stageA/Primitives';
-import {stageAColors, stageARadii} from '../../ui/stageA/stageATokens';
 
 export interface ChildDialectPolishSheetProps {
   readonly visible: boolean;
@@ -156,7 +161,7 @@ export function ChildDialectPolishSheet({
           testID="dialect-polish-close"
           label="닫기"
           variant="paper"
-          minHeight={44}
+          minHeight={GHDS_SPACING.touchChildMin}
           elder={false}
           onPress={onClose}
           style={styles.closeBtn}
@@ -191,7 +196,7 @@ export function ChildDialectPolishSheet({
             label={playing ? '잠시 멈추기' : '목소리 듣기'}
             icon={playing ? 'pause' : 'volume'}
             variant="pine"
-            minHeight={48}
+            minHeight={GHDS_SPACING.touchChildMin}
             elder={false}
             onPress={() => {
               handleTogglePlay().catch(() => {});
@@ -203,7 +208,7 @@ export function ChildDialectPolishSheet({
             label={slowClear ? '0.85x 또렷 켜짐' : '0.85x 또렷 끔'}
             variant="paper"
             selected={slowClear}
-            minHeight={48}
+            minHeight={GHDS_SPACING.touchChildMin}
             elder={false}
             onPress={() => {
               handleToggleSlow().catch(() => {});
@@ -246,7 +251,7 @@ export function ChildDialectPolishSheet({
                     testID={`dialect-chip-${token.id}-${sIdx}`}
                     label={sug}
                     selected={chosen === sug}
-                    minHeight={44}
+                    minHeight={GHDS_SPACING.touchChildMin}
                     onPress={() => handleApplySuggestion(token, sug)}
                   />
                 ))}
@@ -283,7 +288,7 @@ export function ChildDialectPolishSheet({
           label={saving ? '보관하는 중' : '교정 마치고 영구 보관'}
           icon="check"
           variant="pine"
-          minHeight={56}
+          minHeight={GHDS_SPACING.touchChildPrimary}
           elder={false}
           disabled={saving}
           onPress={() => {
@@ -313,7 +318,7 @@ export function ChildDialectPolishSheet({
 const styles = StyleSheet.create({
   modalRoot: {
     flex: 1,
-    backgroundColor: stageAColors.paper,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   headerRow: {
     flexDirection: 'row',
@@ -326,27 +331,26 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   closeBtn: {
-    paddingHorizontal: 14,
+    paddingHorizontal: GHDS_SPACING.s35,
   },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
   },
   flexOne: {flex: 1},
   audioControlsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
   },
   sectionHead: {gap: 3},
   tokenBox: {
-    backgroundColor: stageAColors.paper,
-    borderRadius: stageARadii.pill,
-    borderWidth: 1,
-    borderColor: stageAColors.border,
-    padding: 12,
-    gap: 8,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.surface,
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    padding: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s2,
   },
   tokenTopRow: {
     flexDirection: 'row',
@@ -358,10 +362,10 @@ const styles = StyleSheet.create({
   suggestionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: GHDS_SPACING.s2,
   },
   ctaCol: {
-    gap: 8,
-    paddingBottom: 8,
+    gap: GHDS_SPACING.s2,
+    paddingBottom: GHDS_SPACING.s2,
   },
 });

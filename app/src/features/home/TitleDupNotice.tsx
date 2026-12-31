@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {Button, Card, Choice, Sheet, Text} from '../../ui/ds';
-import {ds} from '../../ui/ds/roles';
 import {Icon} from '../../ui/assets/icons';
 import {useToast} from '../../ui/Toast';
 import {copy} from '../../copy/copy';
@@ -70,7 +70,7 @@ export function TitleDupNotice({api, dup, parents, onChanged}: {api: Api; dup: T
           const cur = p.parentId === dup.target.parentId;
           return (
             <View key={p.parentId} style={[styles.chip, cur ? styles.chipOn : null]}>
-              {cur ? <Icon name="icon-check" size={20} color={ds.color.action} /> : null}
+              {cur ? <Icon name="icon-check" size={20} color={GHDS_COLORS.hanji.accentPrimary} /> : null}
               <Text role="body">{p.title}</Text>
             </View>
           );
@@ -157,11 +157,23 @@ export function chipsA11y(parents: ChildParent[], targetId: string): string {
 }
 
 const styles = StyleSheet.create({
-  wrap: {gap: 14},
-  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  wrap: {gap: GHDS_SPACING.s35},
+  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: GHDS_SPACING.s2},
   chip: {
-    minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18,
-    borderRadius: ds.radius.chip, borderWidth: 2, borderColor: ds.color.line, backgroundColor: ds.color.card,
+    minHeight: GHDS_SPACING.touchChildMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: GHDS_SPACING.s45,
+    borderRadius: GHDS_RADIUS.capsule,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.inkTrack,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
   },
-  chipOn: {backgroundColor: ds.color.actionSoft, borderColor: ds.color.action, borderWidth: 2, paddingHorizontal: 18},
+  chipOn: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    borderColor: GHDS_COLORS.hanji.accentPrimary,
+    borderWidth: 2,
+    paddingHorizontal: GHDS_SPACING.s45,
+  },
 });

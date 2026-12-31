@@ -1,12 +1,17 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
+import {
+  GHDS_COLORS,
+  GHDS_ELEVATION,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+} from '../../design-system';
 import {AudienceProvider, Text} from '../../ui/ds';
-import {ds} from '../../ui/ds/roles';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {copy} from '../../copy/copy';
 
 const e = copy.child.home.empty;
-const GAP = 14; // 시안 본문 간격
+const GAP = GHDS_SPACING.s35; // 시안 본문 간격
 
 /**
  * C4 첫날 빈 상태 안 B(시안 child/C3_C4_P8_ds4 #42·#59, 리드 결정): 한 줄 + 흐린 예시 카드 2장 + 이야기 꺼내기 한 줄.
@@ -67,10 +72,22 @@ export function ChildHomeEmpty({fold, action}: {fold: ReturnType<typeof useEmpty
 const styles = StyleSheet.create({
   block: {gap: GAP, alignSelf: 'stretch'},
   lineGroup: {gap: GAP},
-  // 흐린 예시 카드: 종이 면(paperSoft) + 1px 연한 실선(실제 답 카드의 흰 면과 다르게). Phase 4 M2: 점선 0건
+  // 흐린 예시 카드: GHDS 면지 톤 리프트(0px 보더)로 실제 답 카드와 구분한다.
   example: {
-    borderWidth: 1, borderColor: ds.color.lineGhost, borderRadius: ds.radius.card,
-    backgroundColor: ds.color.paperSoft, paddingVertical: 14, paddingHorizontal: 16, gap: 6, alignSelf: 'stretch',
+    borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
+    borderRadius: GHDS_RADIUS.surface,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    paddingVertical: GHDS_SPACING.s35,
+    paddingHorizontal: GHDS_SPACING.s4,
+    gap: 6,
+    alignSelf: 'stretch',
   },
-  chip: {alignSelf: 'flex-start', backgroundColor: ds.color.card, borderWidth: 1.5, borderColor: ds.color.line, borderRadius: ds.radius.button, paddingHorizontal: 10},
+  chip: {
+    alignSelf: 'flex-start',
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.inkTrack,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: 10,
+  },
 });

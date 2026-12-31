@@ -2,17 +2,23 @@ import React, {useEffect, useRef, useState} from 'react';
 import {AppState, Share, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {CommonActions, useIsFocused} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import type {ChildParams} from '../../app/ChildStack';
-import {useSession} from '../../app/session';
+import type {ChildParams} from '../../navigation/childParams';
+import {
+  GHDS_COLORS,
+  GHDS_DURATIONS,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+  GHDS_TYPOGRAPHY,
+} from '../../design-system';
+import {useSession} from '../../state/session';
 import {AudienceProvider, Banner, Button, Card, DsScreen, Heading, SettingsLink, Text, type DockProps} from '../../ui/ds';
-import {ds} from '../../ui/ds/roles';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {copyText} from '../../ui/clipboard';
 import {useToast} from '../../ui/Toast';
 import {announce} from '../../ui/a11y';
 import {appCopy, copy, withTitle} from '../../copy/copy';
 import {formatCode} from '../../ui/codeInputLogic';
-import {useBootLoading} from '../../app/splash';
+import {useBootLoading} from '../../state/splash';
 import {childErrorMessage} from '../../shared/childError';
 import {codeA11y, formatExpiry} from '../../lib/childFormat';
 import {appShareLink, getAppEnv} from '../../lib/env';
@@ -62,14 +68,14 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
     if (!copied) {
       return;
     }
-    const t = setTimeout(() => setCopied(0), 2000);
+    const t = setTimeout(() => setCopied(0), GHDS_DURATIONS.copyFeedbackShortMs);
     return () => clearTimeout(t);
   }, [copied]);
   useEffect(() => {
     if (!messageCopied) {
       return;
     }
-    const t = setTimeout(() => setMessageCopied(0), 2500);
+    const t = setTimeout(() => setMessageCopied(0), GHDS_DURATIONS.copyFeedbackMs);
     return () => clearTimeout(t);
   }, [messageCopied]);
   const {show} = useToast();
@@ -102,7 +108,7 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
   // #293 QA-2 L2(리드 결정): 복사한 사람은 곧 메신저로 가서 붙여 넣으려는 참이라 바로 묻지 않는다('복사했어요' 띠도 가린다).
   //   복사한 뒤 앱을 떠났다(background) 돌아오면(active) 그때 묻는다. 돌아오기 전에 연결됐으면 연결 직후 제목으로(L3와 같은 규칙).
   //   떠나지 않고 연결되면 위 effect 의 연결 직후 1회가 맡는다.
-  //   M2: 다른 화면(설정 등)에 있다 돌아온 복귀는 버린다(복사의 연속이 아니므로). 복사 기록은 남겨 C3 에서 다시 다녀오면 그때 묻는다
+  //   M2: 다른 화면(설정 등)에 있다 돌아온 복귀는 버린다(복사 흐름의 연장이 아니므로). 복사 기록은 남겨 C3 에서 다시 다녀오면 그때 묻는다
   const didCopy = useRef(false);
   const leftAfterCopy = useRef(false);
   const linkedNow = useRef(linked);
@@ -198,7 +204,7 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
   };
   const settings = () => navigation.navigate('Settings');
   // 디자인 결정(PR #83 ②): 큰 글자(150% 이상)에서는 Dock = 주 버튼 하나, '복사하기'·알림 줄은 본문으로(번호 카드가 첫 화면에 통째로, R-15)
-  const big = useWindowDimensions().fontScale >= 1.5;
+  const big = useWindowDimensions().fontScale >= GHDS_TYPOGRAPHY.invariants.childMaxFontScale;
   // 접힘 경계 맞춤(R-15, 디자인 결정 ③): 3단계 제목·행 중 첫 화면 끝에 걸치는 요소를 통째로 민다(ui/ds useFoldGap)
   const fold = useFoldGap(4, STEPS_GAP, 0, STEPS_GLUE);
   // PR #83 리뷰 M1: 보는 중에 번호가 만료돼 카드가 띠로 바뀌면 한 번 읽어 준다(v3 live region 대신 R11 '나타날 때 한 번')
@@ -222,7 +228,7 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
     }
   }, [sent]);
 
-  // H1(오너 11-25): OS 권한이 꺼졌거나, 아직 '알림 켜기'(받기 동의)를 누르지 않았으면 켜는 줄을 보인다.
+  // H1(오너 11-25): OS 권한이 꺼졌거나, '알림 켜기'(받기 동의)를 누르기 전이면 켜는 줄을 보인다.
   //   #269 이후 동의 전에는 토큰이 없어 연결·첫 답 알림이 오지 않으므로, 권한이 이미 허용(12 이하 기본 허용)이어도 묻는다.
   const askNotify = notify.denied || notify.consented === false;
   if (linked) {
@@ -385,20 +391,36 @@ export function ChildWaitScreen({navigation}: NativeStackScreenProps<ChildParams
 }
 
 /** 3단계 묶음 안 요소 사이 간격(styles.steps gap) — 접힘 위치 계산에 쓴다 */
-const STEPS_GAP = 12;
+const STEPS_GAP = GHDS_SPACING.touchGapMin;
 /** 묶음 제목(0)은 첫 단계와 붙여 민다(첫 화면 끝에 제목만 남지 않게, PR #83 재확인 L9) */
 const STEPS_GLUE = [0] as const;
 
 const styles = StyleSheet.create({
-  head: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12},
+  head: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: GHDS_SPACING.s3},
   headTitle: {flexShrink: 1},
-  group: {gap: 4, alignSelf: 'stretch'},
-  copyMsgRow: {gap: 8, alignSelf: 'stretch', marginTop: 4},
-  notify: {gap: 4, borderTopWidth: 1.5, borderTopColor: ds.color.lineSoft, paddingTop: 10, alignSelf: 'stretch'},
-  notifyOut: {gap: 4, alignSelf: 'stretch'},
-  steps: {gap: 12, alignSelf: 'stretch'},
-  step: {flexDirection: 'row', gap: 12, alignItems: 'flex-start'},
+  group: {gap: GHDS_SPACING.s1, alignSelf: 'stretch'},
+  copyMsgRow: {gap: GHDS_SPACING.s2, alignSelf: 'stretch', marginTop: GHDS_SPACING.s1},
+  notify: {
+    gap: GHDS_SPACING.s1,
+    borderTopWidth: 2,
+    borderTopColor: GHDS_COLORS.hanji.inkTrack,
+    paddingTop: 10,
+    alignSelf: 'stretch',
+  },
+  notifyOut: {gap: GHDS_SPACING.s1, alignSelf: 'stretch'},
+  steps: {gap: GHDS_SPACING.touchGapMin, alignSelf: 'stretch'},
+  step: {flexDirection: 'row', gap: GHDS_SPACING.touchGapMin, alignItems: 'flex-start'},
   // 번호 원: 글자가 커지면 같이 커지게 최소 크기만(고정 상자 없음)
-  num: {minWidth: 32, minHeight: 32, borderRadius: 16, paddingHorizontal: 6, backgroundColor: ds.color.card, borderWidth: 1.5, borderColor: ds.color.line, alignItems: 'center', justifyContent: 'center'},
+  num: {
+    minWidth: GHDS_SPACING.s8,
+    minHeight: GHDS_SPACING.s8,
+    borderRadius: GHDS_RADIUS.surface,
+    paddingHorizontal: 6,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.inkTrack,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stepText: {flex: 1},
 });

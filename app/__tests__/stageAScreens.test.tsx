@@ -158,7 +158,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(activeView.getByText('오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요')).toBeTruthy();
     expect(activeView.queryByTestId('child-home-fallback-toggle')).toBeNull();
     expect(activeView.getByText('서촌 · 오후')).toBeTruthy();
-    expect(activeView.getByText('바로 보내는 안부')).toBeTruthy();
+    expect(activeView.getByText('바로 보내는 소식')).toBeTruthy();
 
     fireEvent.press(activeView.getByTestId('child-home-settings-btn'));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);

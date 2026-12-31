@@ -3,6 +3,8 @@ import {Platform} from 'react-native';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps} from '@react-navigation/native-stack';
+import {GHDS_SPACING} from '../design-system';
+import type {ChildParams} from '../navigation/childParams';
 import type {FamilyCalendarSelection} from '../shared/familySeasonalCalendar';
 import {ChildHome} from '../features/home/ChildHome';
 import {ChildAlbumScreen} from '../features/home/ChildAlbumScreen';
@@ -20,11 +22,13 @@ import {ChildTabBar} from './ChildChrome';
 import {ToastProvider} from '../ui/Toast';
 import {AudienceProvider} from '../ui/ds';
 import {NewConnectionBanner} from '../features/home/NewConnectionBanner';
-import {useSession} from './session';
+import {useSession} from '../state/session';
 import {stackScreenOptions} from '../navigation/stackOptions';
-import {WebScreen, type WebParams} from './WebScreen';
+import {WebScreen} from './WebScreen';
 import {OssScreen} from './OssScreen';
 import './childBackDestination';
+
+export type {ChildParams} from '../navigation/childParams';
 
 type ChildTabParams = {
   Send: undefined;
@@ -32,26 +36,10 @@ type ChildTabParams = {
   Print: {selection?: FamilyCalendarSelection} | undefined;
 };
 const Tab = createBottomTabNavigator<ChildTabParams>();
-export type ChildParams = {
-  Gate: undefined;
-  Login: undefined;
-  LoginEmail: undefined;
-  LoginCode: {email: string};
-  Relation: undefined;
-  Code: {code: string; title: string; renewed?: boolean; expiresAt?: string};
-  Wait: undefined;
-  Tabs: undefined;
-  Settings: undefined;
-  AppInfo: undefined;
-  DeleteAccount: undefined;
-  DeleteDone: undefined;
-  Web: WebParams;
-  Oss: undefined;
-};
 const Stack = createNativeStackNavigator<ChildParams>();
 
 const renderTabBar = (props: React.ComponentProps<typeof ChildTabBar>) => <ChildTabBar {...props} />;
-const TAB_BAR_H = 68;
+const TAB_BAR_H = GHDS_SPACING.tabBarHeight;
 
 function SendTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();

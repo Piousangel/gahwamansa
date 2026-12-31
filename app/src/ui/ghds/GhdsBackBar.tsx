@@ -1,6 +1,6 @@
-import React, {useCallback} from 'react';
+import React, {useCallback, useContext} from 'react';
 import {BackHandler, Pressable, StyleSheet, Text} from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
+import {NavigationContext, useFocusEffect} from '@react-navigation/native';
 import {
   GHDS_COLORS,
   GHDS_ELEVATION,
@@ -8,21 +8,25 @@ import {
   GHDS_SPACING,
   GHDS_TYPOGRAPHY,
 } from '../../design-system';
+import {resolveBackDestination, type NavState} from '../../navigation/backRegistry';
 import {hybridFontStyle} from '../../theme/typography';
 
 export interface GhdsBackBarProps {
-  readonly onBack: () => void;
-  readonly to: string;
+  readonly onBack?: () => void;
+  readonly to?: string;
   readonly testID?: string;
 }
 
 /**
- * GHDS v1.1 어르신 상단 돌아가기 캡슐 바.
- * - 0px 톤 리프트 표면, 64dp 터치 영역, 하드웨어 뒤로가기 동기화를 비-상업 UI 계층에서 완결한다.
+ * GHDS v1.2 하드웨어 뒤로가기 동기화 훅.
+ * - onBack이 주어지면 포커스 중 하드웨어 뒤로가기를 해당 동작으로 연결한다.
  */
-export function GhdsBackBar({onBack, to, testID}: GhdsBackBarProps) {
+export function useGhdsBackAction(onBack?: () => void) {
   useFocusEffect(
     useCallback(() => {
+      if (!onBack) {
+        return undefined;
+      }
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         onBack();
         return true;
@@ -30,19 +34,42 @@ export function GhdsBackBar({onBack, to, testID}: GhdsBackBarProps) {
       return () => sub.remove();
     }, [onBack]),
   );
+}
+
+/**
+ * GHDS v1.2 상단 돌아가기 캡슐 바 (시니어·자녀 비-상업 공용).
+ * - 0px 톤 리프트 표면, 64dp 터치 영역, 고정 크롬 1.5x 확대 상한(elderFixedChromeMaxFontScale),
+ *   하드웨어 뒤로가기 및 스택 목적지 문구 동기화를 비-상업 UI 계층에서 완결한다.
+ */
+export function GhdsBackBar({onBack, to, testID}: GhdsBackBarProps) {
+  const navigation = useContext(NavigationContext);
+  useGhdsBackAction(onBack);
+
+  const resolvedAction =
+    onBack ??
+    (navigation && navigation.canGoBack() ? () => navigation.goBack() : undefined);
+  const resolvedTo =
+    to ??
+    (navigation
+      ? resolveBackDestination(navigation.getState() as unknown as NavState)
+      : null);
+
+  if (!resolvedAction || !resolvedTo) {
+    return null;
+  }
 
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={to}
-      onPress={onBack}
+      accessibilityLabel={resolvedTo}
+      onPress={resolvedAction}
       hitSlop={GHDS_SPACING.s2}
       style={({pressed}) => [styles.bar, pressed ? styles.pressed : null]}>
       <Text
-        maxFontSizeMultiplier={GHDS_TYPOGRAPHY.invariants.childMaxFontScale}
+        maxFontSizeMultiplier={GHDS_TYPOGRAPHY.invariants.elderFixedChromeMaxFontScale}
         style={styles.label}>
-        {`‹ ${to}`}
+        {`‹ ${resolvedTo}`}
       </Text>
     </Pressable>
   );

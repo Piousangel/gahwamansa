@@ -123,6 +123,11 @@ export function lintGhdsSource(
     for (const hit of tplFnColorHits) {
       violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `template-color-fn:${hit}`});
     }
+    const cssNamedColorRe =
+      /\b(?:color|backgroundColor|borderColor|borderTopColor|borderBottomColor|borderLeftColor|borderRightColor|shadowColor|tintColor)\s*:\s*['"`](?:white|black|red|blue|green|gray|grey|yellow|orange|purple|pink|cyan|magenta|brown|silver|gold|navy|teal|maroon|olive|lime|aqua|fuchsia)['"`]/gi;
+    for (const m of code.matchAll(cssNamedColorRe)) {
+      violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `css-named-color:${m[0]}`});
+    }
   }
 
   if (options.disallowLegacyTokens) {
@@ -132,9 +137,17 @@ export function lintGhdsSource(
       violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `legacy-token-import:${m[0]}`});
     }
     const legacyRefRe =
-      /\b(?:hybridColors|hybridRadii|stageAColors|stageARadii)\.\w+|\bds\.(?:color|radius)\.\w+|\b(?<!\.)color\.(?:inkTitle|inkSub|inkBody|ink|dangerInk|card|action|actionSoft|paper)\b|\b(?<!\.)radius\.(?:card|row|chip|button)\b/g;
+      /\b(?:hybridColors|hybridRadii|stageAColors|stageARadii)\.\w+|\bds\.(?:color|radius|touch|space)\.\w+|\b(?<!\.)color\.(?:inkTitle|inkSub|inkBody|ink|dangerInk|card|action|actionSoft|paper|done)\b|\b(?<!\.)radius\.(?:card|row|chip|button)\b|\b(?<!\.)size\.touchMin\b|\bFONT_SCALE_MAX\b/g;
     for (const m of code.matchAll(legacyRefRe)) {
       violations.push({rule: 'RAW_COLOR', file: fileLabel, detail: `legacy-token-ref:${m[0]}`});
+    }
+    const rawFontWeightRe = /\bfontWeight\s*:\s*(?:['"`][^'"`]+['"`]|\d+)/g;
+    for (const m of code.matchAll(rawFontWeightRe)) {
+      violations.push({
+        rule: 'SENIOR_SAFETY_REGRESSION',
+        file: fileLabel,
+        detail: `raw-font-weight:${m[0]}`,
+      });
     }
   }
 
@@ -167,7 +180,7 @@ export function lintGhdsSource(
     }
 
     if (options.disallowLegacyTokens) {
-      const magicTimerRe = /\b(?:setInterval|setTimeout)\([\s\S]*?,\s*([1-9][\d_]*)\s*\)/g;
+      const magicTimerRe = /\b(?:setInterval|setTimeout)\([^;]*?,\s*([1-9][\d_]*)\s*\)/g;
       for (const m of code.matchAll(magicTimerRe)) {
         violations.push({rule: 'MAGIC_MOTION', file: fileLabel, detail: `magic-timer-ms:${m[1]}`});
       }
@@ -311,7 +324,7 @@ export function lintGhdsSource(
   }
 
   if (options.requireGhdsSsot) {
-    const hasGhdsImport = /from\s+['"][^'"]*design-system(?:\/[^'"]*)?['"]/.test(code);
+    const hasGhdsImport = /from\s+['"][^'"]*(?:design-system|ui\/ghds)(?:\/[^'"]*)?['"]/.test(code);
     if (!hasGhdsImport) {
       violations.push({
         rule: 'RAW_COLOR',
@@ -366,7 +379,7 @@ function compositeHex(fgHex: string, bgHex: string, alpha: number): string {
   return `#${mixed.map(v => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
-describe('GHDS v1.1 — Heirloom Senior Warmth Design & Motion System 드리프트 자동 린트 & SSOT 검증', () => {
+describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프트 자동 린트 & SSOT 검증', () => {
   test('[GHDS-01] 합성 위반 5종(Negative Controls) RED 검증: 5대 드리프트 규칙 전수 탐지', () => {
     // 1) Raw Hex & RGBA 위반
     const badColor = `const style = { backgroundColor: '#F5EFE6', shadowColor: 'rgba(35, 29, 25, 0.5)' };`;
@@ -439,12 +452,15 @@ describe('GHDS v1.1 — Heirloom Senior Warmth Design & Motion System 드리프�
   });
 
   test('[GHDS-03] GHDS 토큰 불변식: 버전 · 2테마 OKLCH+Hex · 시니어 18pt+/20pt+ · 48dp+/12dp+ · 5종 상태 · WCAG AAA & SC 1.4.11 전수 PASS', () => {
-    expect(GHDS_VERSION).toBe('1.1.0');
+    expect(GHDS_VERSION).toBe('1.2.0');
     expect(SUNDAY_FORBIDDEN_WORDS_38.length).toBeGreaterThanOrEqual(38);
     expect(GHDS_TYPOGRAPHY.invariants.elderMinFontSizePt).toBeGreaterThanOrEqual(18);
     expect(GHDS_TYPOGRAPHY.invariants.elderRecommendedBodyPt).toBeGreaterThanOrEqual(20);
     expect(GHDS_TYPOGRAPHY.invariants.elderMaxFontScale).toBeGreaterThanOrEqual(2.0);
+    expect(GHDS_TYPOGRAPHY.invariants.elderFixedChromeMaxFontScale).toBe(1.5);
     expect(GHDS_SPACING.touchMin).toBeGreaterThanOrEqual(48);
+    expect(GHDS_SPACING.touchChildMin).toBeGreaterThanOrEqual(48);
+    expect(GHDS_SPACING.touchChildPrimary).toBeGreaterThanOrEqual(48);
     expect(GHDS_SPACING.touchGapMin).toBeGreaterThanOrEqual(12);
     expect(GHDS_RADIUS.capsule).toBe(999);
 
@@ -455,6 +471,7 @@ describe('GHDS v1.1 — Heirloom Senior Warmth Design & Motion System 드리프�
       GHDS_TYPOGRAPHY.roles.elderHeading,
       GHDS_TYPOGRAPHY.roles.elderStatus,
       GHDS_TYPOGRAPHY.roles.elderBody,
+      GHDS_TYPOGRAPHY.roles.elderSerifBody,
       GHDS_TYPOGRAPHY.roles.elderButton,
       GHDS_TYPOGRAPHY.roles.elderMeta,
     ];
@@ -644,6 +661,8 @@ describe('GHDS v1.1 — Heirloom Senior Warmth Design & Motion System 드리프�
       'design-system/index.ts',
       'ui/ghds/GhdsText.tsx',
       'ui/ghds/GhdsBackBar.tsx',
+      'ui/ghds/GhdsPressable.tsx',
+      'navigation/backRegistry.ts',
     ];
     const forbiddenImports =
       /(?:ChildStack|ChildPrintStore|PaidSheet|IAP|Billing|Purchase|Subscription|features\/|copy\/)/i;
@@ -855,6 +874,12 @@ describe('GHDS v1.1 — Heirloom Senior Warmth Design & Motion System 드리프�
       'interviewTickMs',
       'interviewMaxDurationMs',
       'standByClockPollMs',
+      'voiceRecordTickMs',
+      'copyFeedbackShortMs',
+      'copyFeedbackMs',
+      'connectionBannerMs',
+      'otpResendCooldownMs',
+      'otpValidWindowMs',
     ]) {
       expect({durationKey, inDoc: doc.includes(durationKey)}).toEqual({
         durationKey,
@@ -984,8 +1009,9 @@ describe('GHDS v1.1 — Heirloom Senior Warmth Design & Motion System 드리프�
     // 3) GHDS-v1.md §7 v1.1.0 이관 부록 1:1 정합
     const docPath = path.resolve(SRC_ROOT, '../../docs/design-system/GHDS-v1.md');
     const doc = fs.readFileSync(docPath, 'utf8');
-    expect(doc).toContain("GHDS_VERSION = '1.1.0'");
+    expect(doc).toContain("GHDS_VERSION = '1.2.0'");
     expect(doc).toContain('## 7. GHDS v1.1 이관 부록');
+    expect(doc).toContain('## 8. GHDS v1.2 이관 부록');
     for (const key of [
       'elderTitleLarge',
       'elderTitleCompact',
@@ -995,6 +1021,106 @@ describe('GHDS v1.1 — Heirloom Senior Warmth Design & Motion System 드리프�
       'StandByDeskFrameView.tsx',
       'SundayInterviewScreen.tsx',
       'ConnectScreen.tsx',
+    ]) {
+      expect({key, inDoc: doc.includes(key)}).toEqual({key, inDoc: true});
+    }
+  });
+
+  test('[GHDS-12][v1.2] 자녀 서브화면 전면(22화면·모달·섹션·크롬 + ChildStack + GhdsPressable) 드리프트 0건 GREEN', () => {
+    const v12ChildTargets: readonly {rel: string; opts: LintGhdsOptions}[] = [
+      {rel: 'app/ChildStack.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'app/ChildChrome.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildHome.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildAlbumScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildPrintStoreScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/FamilySeasonalCalendarSection.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/MilestoneCoverShowcase.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'ui/stageA/MagazineSpreadModal.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildDialectPolishSheet.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildDigitalPassSheet.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildCheerSheet.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildHomeEmpty.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/NewConnectionBanner.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/TitleDupNotice.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildGate.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildLogin.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/RelationScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildCodeScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildWaitScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildSettings.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildAppInfo.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildNotifyPrompt.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/FamilyPushRow.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'shared/CodeShow.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'ui/ghds/GhdsPressable.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+    ];
+
+    const byFile: Record<string, readonly GhdsDriftViolation[]> = {};
+    for (const target of v12ChildTargets) {
+      const fullPath = path.join(SRC_ROOT, target.rel);
+      expect(fs.existsSync(fullPath)).toBe(true);
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      const found = lintGhdsSource(raw, target.rel, target.opts);
+      if (found.length > 0) {
+        byFile[target.rel] = found;
+      }
+    }
+
+    expect(byFile).toEqual({});
+  });
+
+  test('[GHDS-13][v1.2][L-01][L-02] v1.2 확장 Negative Controls(CSS 명명색·fontWeight·ds.touch) · L-01/L-02 해소 · GHDS-v1.md v1.2.0 1:1 정합', () => {
+    // 1) v1.2 확장 Negative Controls
+    const v12Probe = `
+      const styles = {
+        badColor: { backgroundColor: 'white', color: 'black' },
+        badWeight: { fontWeight: '700' },
+        badLegacy: { minHeight: ds.touch.child.primary, gap: ds.space.between.child },
+      };
+      const lim = FONT_SCALE_MAX;
+    `;
+    const hits = lintGhdsSource(v12Probe, 'probe/v12Probe.tsx', {
+      disallowLegacyTokens: true,
+      requireGhdsSsot: true,
+    });
+    expect(hits.filter(v => v.detail.startsWith('css-named-color:')).length).toBeGreaterThanOrEqual(2);
+    expect(hits.some(v => v.detail.startsWith('raw-font-weight:'))).toBe(true);
+    expect(hits.some(v => v.detail === 'legacy-token-ref:ds.touch.child')).toBe(true);
+    expect(hits.some(v => v.detail === 'legacy-token-ref:ds.space.between')).toBe(true);
+    expect(hits.some(v => v.detail === 'legacy-token-ref:FONT_SCALE_MAX')).toBe(true);
+
+    // 2) L-01: GhdsBackBar가 elderFixedChromeMaxFontScale(1.5)를 직접 참조
+    const backBarSrc = fs.readFileSync(path.join(SRC_ROOT, 'ui/ghds/GhdsBackBar.tsx'), 'utf8');
+    expect(backBarSrc).toContain('GHDS_TYPOGRAPHY.invariants.elderFixedChromeMaxFontScale');
+    expect(backBarSrc).not.toContain('childMaxFontScale');
+
+    // 3) L-02: GHDS-v1.md 본문 버전(v1.2) 및 pressed @0.88 정밀 명암비(8.79:1 / 11.62:1) 1:1 정합
+    const docPath = path.resolve(SRC_ROOT, '../../docs/design-system/GHDS-v1.md');
+    const doc = fs.readFileSync(docPath, 'utf8');
+    expect(doc).not.toContain('GHDS v1.0');
+    expect(doc).toContain('8.79:1');
+    expect(doc).toContain('11.62:1');
+    expect(doc).not.toContain('8.71:1');
+    expect(doc).not.toContain('`@0.88` `11.58:1`');
+    expect(doc).not.toContain('(`8.71:1` / `11.58:1`');
+    for (const key of [
+      'elderFixedChromeMaxFontScale',
+      'elderSerifBody',
+      'childSubtitle',
+      'childMetaLabel',
+      'childCaption',
+      'childSealMicro',
+      'touchChildMin',
+      'touchChildPrimary',
+      'tabBarHeight',
+      'milestoneCoverCard',
+      'GhdsPressable',
+      'ChildHome.tsx',
+      'ChildAlbumScreen.tsx',
+      'ChildPrintStoreScreen.tsx',
+      'FamilySeasonalCalendarSection.tsx',
+      'MilestoneCoverShowcase.tsx',
+      'MagazineSpreadModal.tsx',
     ]) {
       expect({key, inDoc: doc.includes(key)}).toEqual({key, inDoc: true});
     }

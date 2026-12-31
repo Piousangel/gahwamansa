@@ -1,13 +1,14 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {LayoutChangeEvent, Pressable, StyleSheet, View} from 'react-native';
+import {LayoutChangeEvent, StyleSheet, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import type {ChildParams} from '../../app/ChildStack';
-import {useSession} from '../../app/session';
-import {BackBar} from '../../app/BackBar';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import type {ChildParams} from '../../navigation/childParams';
+import {useSession} from '../../state/session';
+import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
+import {GhdsPressable, type GhdsPressableRef} from '../../ui/ghds/GhdsPressable';
 import {Dialog} from '../../ui/Dialog';
 import {AudienceProvider, Button, Choice, DsScreen, Heading, Sheet, StateView, Text} from '../../ui/ds';
-import {ds} from '../../ui/ds/roles';
 import {useToast} from '../../ui/Toast';
 import {Icon} from '../../ui/assets/icons';
 import {appCopy, copy, withTitle} from '../../copy/copy';
@@ -29,7 +30,7 @@ type Target = {parentId: string; title: string}; // parentId '' = 가족 기본 
 // C7 자녀 설정 v2: 어르신별(부르는 이름·새 폰 연결 번호) / 계정(로그인 수단·로그아웃·내 계정 지우기) / 앱(앱 정보).
 // v4(V4-INDEX '시안 없음, 토큰 효과만'): 배치는 v2 그대로, 부품만 ui/ds(DsScreen·Text 역할·StateView·Sheet+Choice). 로그아웃 확인은 어르신과 함께 쓰는 Dialog 그대로.
 // 묶음 사이 = 옛 Screen 본문 간격 16(묶음으로 감싸도 배치가 같게) = 자녀 요소 간격 토큰
-const BLOCK_GAP = ds.space.between.child;
+const BLOCK_GAP = GHDS_SPACING.bodyGap;
 
 type CardRow = {key: string; node: React.ReactNode; hidden?: boolean};
 type CardGroup = {key: string; title: string; rows: CardRow[]};
@@ -66,9 +67,9 @@ export function ChildSettings() {
   const [modalError, setModalError] = useState<string | null>(null); // 리뷰 M2: 시트·대화상자 안 오류 줄
   const {show} = useToast();
   // 부르는 이름 시트·로그아웃 대화상자가 닫히면 연 행으로 포커스(R12, PR #93 M1)
-  const nameRows = useRef<Record<string, React.ComponentRef<typeof Pressable> | null>>({});
-  const opener = useRef<React.ComponentRef<typeof Pressable> | null>(null);
-  const logoutRow = useRef<React.ComponentRef<typeof Pressable> | null>(null);
+  const nameRows = useRef<Record<string, GhdsPressableRef | null>>({});
+  const opener = useRef<GhdsPressableRef | null>(null);
+  const logoutRow = useRef<GhdsPressableRef | null>(null);
   const failText = (e: unknown) => (isOffline(e) ? copy.errors.offline.title : copy.errors.server.title);
 
   const alive = useRef(true);
@@ -264,7 +265,7 @@ export function ChildSettings() {
         onViewport={fold.onViewport}
         header={
           <>
-            <BackBar />
+            <GhdsBackBar />
             <Heading level={1}>{s.title}</Heading>
           </>
         }>
@@ -405,7 +406,7 @@ function Row({
   onPress?: () => void;
   danger?: boolean;
   testID?: string;
-  pressRef?: (r: React.ComponentRef<typeof Pressable> | null) => void;
+  pressRef?: (r: GhdsPressableRef | null) => void;
 }) {
   const inner = (
     <>
@@ -426,7 +427,7 @@ function Row({
           </Text>
         ) : null}
       </View>
-      {onPress ? <Icon name="icon-chevron-right" size={22} color={ds.color.inkSubChild} /> : null}
+      {onPress ? <Icon name="icon-chevron-right" size={22} color={GHDS_COLORS.hanji.textSecondary} /> : null}
     </>
   );
   if (!onPress) {
@@ -437,30 +438,29 @@ function Row({
     );
   }
   return (
-    <Pressable
+    <GhdsPressable
       ref={pressRef}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={[label, value, sub].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={({pressed}) => [styles.row, pressed ? styles.pressed : null]}>
+      style={styles.row}>
       {inner}
-    </Pressable>
+    </GhdsPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  rowMain: {flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 2},
+  rowMain: {flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: GHDS_SPACING.s2, rowGap: 2},
   rowLabel: {flexGrow: 1, flexShrink: 1, flexBasis: 120},
   group: {gap: 6, alignSelf: 'stretch'},
   groupTop: {paddingTop: BLOCK_GAP}, // 묶음 사이 간격(예전 묶음 View gap)을 단위 높이에 넣는다 — 쌓기 계산이 맞게
   // 카드 = 행 조각을 이어 붙인 것(행 사이 구분선이 없어 평소엔 예전 한 장 카드와 같다). 위아래 안쪽 4 는 첫·끝 조각에만
-  seg: {backgroundColor: ds.color.card, paddingHorizontal: 16},
-  segFirst: {paddingTop: 4, borderTopLeftRadius: ds.radius.row, borderTopRightRadius: ds.radius.row},
-  segLast: {paddingBottom: 4, borderBottomLeftRadius: ds.radius.row, borderBottomRightRadius: ds.radius.row},
-  roundTop: {borderTopLeftRadius: ds.radius.row, borderTopRightRadius: ds.radius.row},
-  roundBottom: {borderBottomLeftRadius: ds.radius.row, borderBottomRightRadius: ds.radius.row},
-  row: {flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: ds.touch.child.primary, paddingVertical: 10},
-  pressed: {opacity: 0.6},
-  foot: {textAlign: 'center', marginTop: 8},
+  seg: {backgroundColor: GHDS_COLORS.hanji.surfaceElevated, paddingHorizontal: GHDS_SPACING.s4},
+  segFirst: {paddingTop: GHDS_SPACING.s1, borderTopLeftRadius: GHDS_RADIUS.row, borderTopRightRadius: GHDS_RADIUS.row},
+  segLast: {paddingBottom: GHDS_SPACING.s1, borderBottomLeftRadius: GHDS_RADIUS.row, borderBottomRightRadius: GHDS_RADIUS.row},
+  roundTop: {borderTopLeftRadius: GHDS_RADIUS.row, borderTopRightRadius: GHDS_RADIUS.row},
+  roundBottom: {borderBottomLeftRadius: GHDS_RADIUS.row, borderBottomRightRadius: GHDS_RADIUS.row},
+  row: {flexDirection: 'row', alignItems: 'center', gap: GHDS_SPACING.s2, minHeight: GHDS_SPACING.touchChildPrimary, paddingVertical: 10},
+  foot: {textAlign: 'center', marginTop: GHDS_SPACING.s2},
 });

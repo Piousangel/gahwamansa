@@ -1,9 +1,10 @@
 import React, {useState} from 'react';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import type {ChildParams} from '../../app/ChildStack';
-import {BackBar, useBackDestination} from '../../app/BackBar';
+import type {ChildParams} from '../../navigation/childParams';
+import {useBackDestination} from '../../navigation/backRegistry';
 import {copy, withTitle} from '../../copy/copy';
-import {CodeShow} from '../link/CodeShow';
+import {CodeShow} from '../../shared/CodeShow';
+import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
 import {formatExpiry} from '../../lib/childFormat';
 import {appShareLink, getAppEnv} from '../../lib/env';
 import {
@@ -58,7 +59,7 @@ export function ChildCodeScreen({navigation, route}: NativeStackScreenProps<Chil
   return (
     <CodeShow
       onShare={() => track(api, 'invite_share_tapped', {channel: 'share_sheet'})} // AC-05
-      top={<BackBar />} // 감사 M10: C1 에서 왔으면 '‹ 이전'은 C1(호칭)으로
+      top={<GhdsBackBar />} // 감사 M10: C1 에서 왔으면 '‹ 이전'은 C1(호칭)으로
       code={code}
       title={t.title}
       lines={renewed ? [withTitle(t.use_on, title), t.valid, t.old_invalid] : [withTitle(t.use_on, title), t.valid]}

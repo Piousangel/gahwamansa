@@ -1,10 +1,11 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {CommonActions, useNavigation} from '@react-navigation/native';
-import {useSession} from '../../app/session';
-import {DsScreen, Heading, StateView, Text} from '../../ui/ds';
+import {useSession} from '../../state/session';
+import {DsScreen, Heading, StateView} from '../../ui/ds';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {appCopy, copy, Message} from '../../copy/copy';
 import {errorMessage} from '../../lib/errorMessage';
-import {useBootLoading} from '../../app/splash';
+import {useBootLoading} from '../../state/splash';
 import {retryChildTerms} from '../../shared/childTerms';
 import {useBusyLatch} from '../../ui/useBusyLatch';
 
@@ -77,7 +78,9 @@ export function ChildGate() {
         back={{to: copy.login.back, onPress: resetRole}}
         header={<Heading level={1}>{blocked.title}</Heading>}
         dock={{primary: {label: blocked.button, onPress: resetRole}}}>
-        <Text role="bodyLg">{blocked.body}</Text>
+        <GhdsText role="childTitle" tone="primary">
+          {blocked.body}
+        </GhdsText>
       </DsScreen>
     );
   }
