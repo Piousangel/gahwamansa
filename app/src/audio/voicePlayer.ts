@@ -66,6 +66,18 @@ function defaultLoadFile(localUri: string): Promise<NativeSoundInstance> {
     try {
       const Sound = require('react-native-sound').default ?? require('react-native-sound');
       Sound.setCategory?.(soundCategory(), true);
+      if (localUri.startsWith('android.resource://')) {
+        const rawMatch = localUri.match(/\/raw\/([A-Za-z0-9_]+)(?:\.[A-Za-z0-9]+)?$/);
+        const resourceName = rawMatch ? rawMatch[1] : localUri;
+        const sound = new Sound(resourceName, Sound.MAIN_BUNDLE, (err: unknown) => {
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve(sound as NativeSoundInstance);
+        });
+        return;
+      }
       const path = stripFileScheme(localUri);
       const sound = new Sound(path, '', (err: unknown) => {
         if (err) {
@@ -246,7 +258,7 @@ export function createVoicePlayer(deps: VoicePlayerDeps = {}): VoicePlayer {
           }
           localUri = tempUri;
           downloadedTempUri = tempUri;
-        } else if (!trimmed.startsWith('file://')) {
+        } else if (!trimmed.startsWith('file://') && !trimmed.startsWith('android.resource://')) {
           throw new Error('unsupported_audio_scheme');
         }
 

@@ -405,13 +405,13 @@ export function ChildPrintStoreScreen({
           </HybridToneSurface>
 
           <HybridToneSurface testID="print-annual-autobiography-card" padding={18} gap={12}>
-            <HybridText variant="sectionHeading">연간 오트밀 린넨 가족 연감</HybridText>
+            <HybridText variant="sectionHeading">연간 가족 문집 (합배송)</HybridText>
 
             <StageAPhoto
               testID="print-autobiography-photo"
               source={STAGE_A_PHOTOS.oatmealLinenAutobiography}
               aspectRatio={16 / 10}
-              accessibilityLabel="오트밀 린넨 커버로 제본된 연간 가족 연감 사진"
+              accessibilityLabel="오트밀 린넨 커버로 제본된 연간 가족 문집 사진"
             />
 
             <View style={styles.storyProgress} testID="print-story-progress">
@@ -422,7 +422,7 @@ export function ChildPrintStoreScreen({
             </View>
 
             <HybridText variant="cardBody">
-              부모님의 일요일 구술 이야기를 120~140쪽 120g 모조지 코튼 한지 책자로 엮어 드립니다. 인쇄 전 최종 교열 후 합포장 무료 배송됩니다.
+              부모님의 일요일 구술 이야기를 64쪽 무선 제본 소프트커버 연감 1권과 기념일 16쪽 A5 별책 1권으로 엮어 1회 합배송 무료배송으로 보내드립니다. 인쇄 전 최종 교열 후 정성껏 포장해 발송합니다.
             </HybridText>
 
             <View style={styles.tierChoiceRow}>

@@ -317,9 +317,12 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             {page.question}
           </StageAText>
           <View style={styles.transcriptQuote}>
-            <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
-              {page.editedTranscript}
-            </StageAText>
+            <View style={styles.transcriptAccentBar} accessible={false} />
+            <View style={styles.transcriptQuoteBody}>
+              <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
+                {page.editedTranscript}
+              </StageAText>
+            </View>
           </View>
           <View style={styles.sundayQrRow}>
             <View style={styles.flexOne}>
@@ -355,9 +358,12 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             {page.question}
           </StageAText>
           <View style={styles.transcriptQuote}>
-            <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
-              {page.editedTranscript}
-            </StageAText>
+            <View style={styles.transcriptAccentBar} accessible={false} />
+            <View style={styles.transcriptQuoteBody}>
+              <StageAText role={compact ? 'childBody' : 'elderBody'} tone="primary" serif>
+                {page.editedTranscript}
+              </StageAText>
+            </View>
           </View>
           <View style={styles.quietSlot}>
             <StageAText role="childMeta" tone="muted">
@@ -764,10 +770,17 @@ const styles = StyleSheet.create({
   },
   sundayBody: {gap: GHDS_SPACING.s3},
   transcriptQuote: {
+    flexDirection: 'row',
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-    borderLeftWidth: 3,
-    borderLeftColor: GHDS_COLORS.hanji.accentPrimary,
     borderRadius: GHDS_SPACING.s2,
+    overflow: 'hidden',
+  },
+  transcriptAccentBar: {
+    width: 3,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  transcriptQuoteBody: {
+    flex: 1,
     padding: GHDS_SPACING.s35,
   },
   sundayQrRow: {

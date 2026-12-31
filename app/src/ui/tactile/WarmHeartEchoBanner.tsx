@@ -72,7 +72,7 @@ export function WarmHeartEchoBanner({
     if (motion.reduceMotion) {
       cardTranslateY.setValue(0);
       sealScale.setValue(1);
-      cardOpacity.setValue(0.35);
+      cardOpacity.setValue(0.9);
       const fade = Animated.timing(cardOpacity, {
         toValue: 1,
         duration: GHDS_DURATIONS.reduceMotionFadeMs,
@@ -84,7 +84,7 @@ export function WarmHeartEchoBanner({
       return stopActive;
     }
 
-    cardOpacity.setValue(0.65);
+    cardOpacity.setValue(0.9);
     cardTranslateY.setValue(6);
     sealScale.setValue(0.92);
 
@@ -92,7 +92,7 @@ export function WarmHeartEchoBanner({
       // Phase 1: Anticipation (부드러운 숨 고름)
       Animated.parallel([
         Animated.timing(cardOpacity, {
-          toValue: 0.85,
+          toValue: 0.95,
           duration: motion.anticipationMs,
           easing: gentleOut,
           useNativeDriver: true,

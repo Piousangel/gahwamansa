@@ -14,6 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEditorialIcons';
+import {GHDS_COLORS} from '../../design-system';
 import {hybridColors, hybridRadii, hybridShadows} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
 import {useSafeInsetsOptional} from '../safeInsets';
@@ -211,7 +212,7 @@ export function StageAIcon({
   const resolvedAccent =
     accentColor ??
     (color === hybridColors.warmCream || color === hybridColors.cottonHanji
-      ? '#E8A58C'
+      ? GHDS_COLORS.nightOled.textOnAccent
       : color === hybridColors.oledAmberPillText || color === hybridColors.oledAmber
         ? hybridColors.oledAmber
         : hybridColors.waxAccent);
@@ -281,7 +282,7 @@ export function StageAButton({
     isWaxFill
       ? hybridColors.cottonHanji
       : isEspressoFill
-        ? '#E8A58C'
+        ? GHDS_COLORS.nightOled.textOnAccent
         : isOledCapsule || isOledGhost
           ? hybridColors.oledAmber
           : hybridColors.waxAccent;
@@ -327,7 +328,9 @@ export function StageAButton({
               }
             : {
                 // 눌린 종이 톤 리프트 (1px 폼 보더 0건!)
-                backgroundColor: selected ? '#E2D6C5' : hybridColors.pressedPaper,
+                backgroundColor: selected
+                  ? GHDS_COLORS.hanji.surfacePressed
+                  : hybridColors.pressedPaper,
                 borderWidth: 0,
                 borderRadius: hybridRadii.capsule,
               };

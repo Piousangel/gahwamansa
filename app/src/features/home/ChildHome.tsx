@@ -68,6 +68,8 @@ export interface ChildHomeProps {
   readonly onSwitchToParent?: () => void;
 }
 
+let childLetterSubmitSeq = 0;
+
 /**
  * 자녀 6단 경량 홈 & 멀티-가족 릴레이 — Gate 0 Option B 킨포크 코튼 한지 전면 통일.
  */
@@ -90,13 +92,17 @@ export function ChildHome({
   const [outboxQueuedCount, setOutboxQueuedCount] = useState(
     () => adapter.getOutboxEntries().filter(e => e.state === 'queued').length,
   );
-  const submitSeqRef = useRef(0);
+  const [parentSentHeart, setParentSentHeart] = useState(
+    () => adapter.getSnapshot().presenceEvents[0]?.eventType === 'sent_heart',
+  );
 
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   const [pickedPhotoSource, setPickedPhotoSource] = useState<ImageSourcePropType | null>(null);
   const [selectedMissionId, setSelectedMissionId] = useState<string>('one_year_ago');
   const [memo, setMemo] = useState('서촌 돌담길 걸으며 찍은 사진 올려요');
   const [voiceAttached, setVoiceAttached] = useState(true);
+  const [recordedVoiceUri, setRecordedVoiceUri] = useState<string | undefined>(undefined);
+  const [recordedVoiceSec, setRecordedVoiceSec] = useState<number>(15);
   const [recordingMemo, setRecordingMemo] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -107,8 +113,12 @@ export function ChildHome({
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
+    const initialSnap = adapter.getSnapshot();
+    setOutboxQueuedCount(initialSnap.outbox.filter(e => e.state === 'queued').length);
+    setParentSentHeart(initialSnap.presenceEvents[0]?.eventType === 'sent_heart');
     const unsub = adapter.subscribe(snap => {
       setOutboxQueuedCount(snap.outbox.filter(e => e.state === 'queued').length);
+      setParentSentHeart(snap.presenceEvents[0]?.eventType === 'sent_heart');
     });
     return () => {
       unsub();
@@ -164,13 +174,20 @@ export function ChildHome({
 
   const handleToggleVoiceMemo = async () => {
     if (recordingMemo) {
-      await stopStageARecording();
+      const stopped = await stopStageARecording();
+      if (stopped.mode === 'native') {
+        setRecordedVoiceUri(stopped.uri);
+        if (stopped.durationSec) {
+          setRecordedVoiceSec(stopped.durationSec);
+        }
+      }
       setRecordingMemo(false);
       setVoiceAttached(true);
       return;
     }
     if (voiceAttached) {
       setVoiceAttached(false);
+      setRecordedVoiceUri(undefined);
       return;
     }
     const res = await startStageARecording(15_000);
@@ -182,8 +199,8 @@ export function ChildHome({
   };
 
   const handleUploadToFrame = async () => {
-    submitSeqRef.current += 1;
-    const key = `child-letter-${selectedPhotoIdx}-${submitSeqRef.current}`;
+    childLetterSubmitSeq += 1;
+    const key = `child-letter-${selectedPhotoIdx}-${Date.now()}-${childLetterSubmitSeq}`;
     const localPhotoUri =
       pickedPhotoSource &&
       typeof pickedPhotoSource === 'object' &&
@@ -199,7 +216,9 @@ export function ChildHome({
       senderRoleLabel: '큰딸',
       caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
       hasVoice: voiceAttached,
-      voiceDurationSec: voiceAttached ? 15 : undefined,
+      voiceDurationSec: voiceAttached ? recordedVoiceSec : undefined,
+      voiceUri: voiceAttached ? recordedVoiceUri ?? chosenEntry.voiceUri : undefined,
+      bundledPhotoIndex: localPhotoUri ? undefined : selectedPhotoIdx,
       localPhotoUri,
     });
     if (res.status === 'queued') {
@@ -208,7 +227,7 @@ export function ChildHome({
     }
     setSentNotice(
       voiceAttached
-        ? '엄마 거실 액자에 사진과 15초 목소리를 올렸어요'
+        ? `엄마 거실 액자에 사진과 ${recordedVoiceSec}초 목소리를 올렸어요`
         : '엄마 거실 액자에 사진과 한 줄 메모를 올렸어요',
     );
   };
@@ -305,7 +324,9 @@ export function ChildHome({
             <HybridText testID="child-home-presence-fact" variant="cardTitle">
               {presenceState === 'quiet_48h'
                 ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
-                : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요'}
+                : parentSentHeart
+                  ? '방금 전 · 엄마가 사진에 따뜻한 마음을 보내셨어요'
+                  : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요'}
             </HybridText>
           </View>
 

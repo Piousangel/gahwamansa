@@ -95,6 +95,10 @@ export function StandByDeskFrameView({
     return () => clearInterval(timer);
   }, [clockLabel]);
 
+  useEffect(() => {
+    setIndex(i => Math.max(0, Math.min(safeList.length - 1, i)));
+  }, [safeList.length]);
+
   const safeIndex = Math.max(0, Math.min(safeList.length - 1, index));
   const entry = safeList[safeIndex];
   const {meridiem, digits} = splitMeridiem(liveClock);
@@ -105,13 +109,21 @@ export function StandByDeskFrameView({
   const handlePrev = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     clarityRef.current?.stop().catch(() => {});
-    setIndex(i => (i <= 0 ? safeList.length - 1 : i - 1));
+    setPlaying(false);
+    setIndex(i => {
+      const cur = Math.max(0, Math.min(safeList.length - 1, i));
+      return cur <= 0 ? safeList.length - 1 : cur - 1;
+    });
   };
 
   const handleNext = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     clarityRef.current?.stop().catch(() => {});
-    setIndex(i => (i >= safeList.length - 1 ? 0 : i + 1));
+    setPlaying(false);
+    setIndex(i => {
+      const cur = Math.max(0, Math.min(safeList.length - 1, i));
+      return cur >= safeList.length - 1 ? 0 : cur + 1;
+    });
   };
 
   const handleToggleSlow = () => {

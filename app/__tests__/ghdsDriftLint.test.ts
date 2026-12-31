@@ -257,11 +257,13 @@ export function lintGhdsSource(
     const hasBorderWidth = /\bborderWidth\s*:/.test(shallow);
     const hasDirectionalBorder = /\bborder(?:Top|Bottom|Left|Right)Width\s*:/.test(shallow);
     const hasRadius = /\bborder(?:(?:Top|Bottom)(?:Left|Right))?Radius\s*:/.test(shallow);
-    if (hasBorderWidth && hasDirectionalBorder && hasRadius) {
+    if (hasDirectionalBorder && hasRadius) {
       violations.push({
         rule: 'ILLEGAL_RN_BORDER',
         file: fileLabel,
-        detail: 'mixed-borderWidth-directional-borderRadius',
+        detail: hasBorderWidth
+          ? 'mixed-borderWidth-directional-borderRadius'
+          : 'mixed-directional-border-borderRadius',
       });
     }
     if (/\bborderWidth\s*:\s*1\b/.test(shallow)) {
@@ -454,15 +456,17 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
     const motionHits = lintGhdsSource(badMotion, 'probe/badMotion.tsx');
     expect(motionHits.filter(v => v.rule === 'MAGIC_MOTION').length).toBeGreaterThanOrEqual(3);
 
-    // 3) 불법 RN 보더 혼합 & 1px 보더 위반
+    // 3) 불법 RN 보더 혼합 (3-way 및 2-way borderLeftWidth+borderRadius) & 1px 보더 위반
     const badBorder = `
       const styles = {
         illegalCard: { borderWidth: 2, borderBottomWidth: 4, borderRadius: 12 },
+        illegalQuote: { borderLeftWidth: 3, borderRadius: 8 },
         wireframeBox: { borderWidth: 1, borderRadius: 8 },
       };
     `;
     const borderHits = lintGhdsSource(badBorder, 'probe/badBorder.tsx');
     expect(borderHits.some(v => v.detail === 'mixed-borderWidth-directional-borderRadius')).toBe(true);
+    expect(borderHits.some(v => v.detail === 'mixed-directional-border-borderRadius')).toBe(true);
     expect(borderHits.some(v => v.detail === 'one-px-wireframe-border')).toBe(true);
 
     // 4) 시니어 안전 수치 회귀 (fontSize < 18, breath < 2200ms, useNativeDriver: false, Animated width)

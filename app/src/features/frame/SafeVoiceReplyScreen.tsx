@@ -1,7 +1,11 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
+import {
+  STAGE_A_DEMO_VOICE_URI,
+  STAGE_A_LIVING_FRAME_ENTRIES,
+  type LivingFrameEntry,
+} from '../../data/stageADemoData';
 import {toRecipientLabel} from '../../lib/josa';
 import {getRelationQuickReplies} from '../../shared/relationQuickReplies';
 import {
@@ -120,7 +124,12 @@ export function SafeVoiceReplyScreen({
       return;
     }
     setPreviewPlaying(true);
-    await playStageAVoice(playerRef.current, recordedUri, recordedSec, 1.0);
+    await playStageAVoice(
+      playerRef.current,
+      recordedUri ?? STAGE_A_DEMO_VOICE_URI,
+      Math.max(1, recordedSec),
+      1.0,
+    );
   };
 
   const handleSendVoice = () => {

@@ -1,4 +1,5 @@
 import {
+  STAGE_A_DEMO_VOICE_URI,
   STAGE_A_FAMILY_RELAY,
   STAGE_A_LIVING_FRAME_ENTRIES,
   STAGE_A_SUNDAY_ARCHIVE,
@@ -49,6 +50,7 @@ export interface FamilyLetterRecord {
   readonly caption: string;
   readonly hasVoice: boolean;
   readonly voiceDurationSec?: number;
+  readonly voiceUri?: string;
   readonly localPhotoUri?: string;
   readonly createdAt: string;
 }
@@ -82,7 +84,7 @@ export interface PresenceEventRecord {
   readonly id: string;
   readonly familyId: string;
   readonly actorRole: 'parent' | 'child';
-  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story';
+  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart';
   readonly targetId: string;
   readonly createdAt: string;
 }
@@ -186,6 +188,8 @@ export interface SendFamilyLetterSyncInput {
   readonly caption: string;
   readonly hasVoice: boolean;
   readonly voiceDurationSec?: number;
+  readonly voiceUri?: string;
+  readonly bundledPhotoIndex?: number;
   readonly localPhotoUri?: string;
 }
 
@@ -210,7 +214,7 @@ export interface SavePolishedTranscriptSyncInput {
 export interface RecordPresenceSyncInput {
   readonly familyId: string;
   readonly actorRole: 'parent' | 'child';
-  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story';
+  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart';
   readonly targetId: string;
 }
 
@@ -383,6 +387,10 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   };
 
   const applyLocalLetter = (input: SendFamilyLetterSyncInput): FamilyLetterRecord => {
+    const resolvedVoiceDurationSec = input.hasVoice ? Math.max(1, input.voiceDurationSec ?? 15) : 0;
+    const resolvedVoiceUri = input.hasVoice
+      ? input.voiceUri ?? STAGE_A_DEMO_VOICE_URI
+      : undefined;
     const rec: FamilyLetterRecord = {
       id: `letter-${input.idempotencyKey}`,
       idempotencyKey: input.idempotencyKey,
@@ -391,16 +399,25 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
       senderRoleLabel: input.senderRoleLabel,
       caption: input.caption,
       hasVoice: input.hasVoice,
-      voiceDurationSec: input.voiceDurationSec,
+      voiceDurationSec: input.hasVoice ? resolvedVoiceDurationSec : 0,
+      voiceUri: resolvedVoiceUri,
       localPhotoUri: input.localPhotoUri,
       createdAt: new Date(now()).toISOString(),
     };
     const alreadyInLetters = letters.some(l => l.id === rec.id);
     if (!alreadyInLetters) {
+      const safeBundledIdx =
+        typeof input.bundledPhotoIndex === 'number' && Number.isFinite(input.bundledPhotoIndex)
+          ? Math.max(
+              0,
+              Math.min(STAGE_A_LIVING_FRAME_ENTRIES.length - 1, Math.trunc(input.bundledPhotoIndex)),
+            )
+          : 0;
       const resolvedPhoto =
         input.localPhotoUri && input.localPhotoUri.trim().length > 0
           ? {uri: input.localPhotoUri.trim()}
-          : STAGE_A_LIVING_FRAME_ENTRIES[0].photo;
+          : STAGE_A_LIVING_FRAME_ENTRIES[safeBundledIdx]?.photo ??
+            STAGE_A_LIVING_FRAME_ENTRIES[0].photo;
       letters.unshift({
         id: rec.id,
         senderName: input.senderName,
@@ -409,7 +426,8 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         dateLabel: '방금 전',
         caption: input.caption,
         voiceTranscript: input.caption,
-        voiceDurationSec: input.voiceDurationSec ?? 15,
+        voiceDurationSec: resolvedVoiceDurationSec,
+        voiceUri: resolvedVoiceUri,
         thumbLabel: '방금 · 사진',
         photo: resolvedPhoto,
         photoAlt: `${input.senderName}님이 보낸 가족 사진`,

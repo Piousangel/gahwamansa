@@ -13,6 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEditorialIcons';
+import {GHDS_COLORS} from '../../design-system';
 import {hybridColors, hybridRadii, hybridShadows, hybridTouch} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
 
@@ -143,6 +144,9 @@ export type HybridCapsuleVariant =
   | 'oledMuted'
   | 'ghost'
   | 'ghostWax'
+  | 'elderGhost'
+  | 'elderGhostWax'
+  | 'elderHanji'
   | 'oledGhost'
   | 'waxMini'
   | 'pill'
@@ -160,12 +164,14 @@ const CAPSULE_SPECS: Record<
     shadow?: string;
     elevation?: number;
     padH: number;
+    borderWidth?: number;
+    borderColor?: string;
   }
 > = {
   espresso: {
     bg: hybridColors.espresso,
     fg: hybridColors.cottonHanji,
-    accent: '#E8A58C',
+    accent: GHDS_COLORS.nightOled.textOnAccent,
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
     shadow: hybridShadows.espressoCapsule,
@@ -199,6 +205,8 @@ const CAPSULE_SPECS: Record<
     shadow: hybridShadows.oledCapsule,
     elevation: 2,
     padH: 20,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.nightOled.inkTrack,
   },
   oledMuted: {
     bg: hybridColors.oledSurface,
@@ -207,6 +215,8 @@ const CAPSULE_SPECS: Record<
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
     padH: 20,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.nightOled.inkTrack,
   },
   ghost: {
     bg: 'transparent',
@@ -223,6 +233,32 @@ const CAPSULE_SPECS: Record<
     minH: hybridTouch.gestureMin,
     fontSize: 14.5,
     padH: 6,
+  },
+  elderGhost: {
+    bg: 'transparent',
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: 56,
+    fontSize: 20,
+    padH: 10,
+  },
+  elderGhostWax: {
+    bg: 'transparent',
+    fg: hybridColors.waxInk,
+    accent: hybridColors.waxAccent,
+    minH: 56,
+    fontSize: 20,
+    padH: 10,
+  },
+  elderHanji: {
+    bg: hybridColors.cottonHanji,
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: hybridTouch.primaryCapsule,
+    fontSize: 20,
+    padH: 20,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.inkTrack,
   },
   oledGhost: {
     bg: 'transparent',
@@ -251,7 +287,7 @@ const CAPSULE_SPECS: Record<
   pillActive: {
     bg: hybridColors.espresso,
     fg: hybridColors.cottonHanji,
-    accent: '#E8A58C',
+    accent: GHDS_COLORS.nightOled.textOnAccent,
     minH: 48,
     fontSize: 13.5,
     padH: 14,
@@ -314,7 +350,8 @@ export function HybridCapsule({
           minWidth: 48,
           paddingHorizontal: spec.padH,
           borderRadius: hybridRadii.capsule,
-          borderWidth: 0,
+          borderWidth: spec.borderWidth ?? 0,
+          ...(spec.borderColor ? {borderColor: spec.borderColor} : {}),
           ...(Platform.OS === 'web' && spec.shadow
             ? ({boxShadow: spec.shadow} as ViewStyle)
             : spec.elevation
