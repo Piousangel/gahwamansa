@@ -1,10 +1,10 @@
 /**
- * 가화만사성 디자인·모션 시스템 정본 토큰 (GHDS v1.0 — Heirloom Senior Warmth Design System).
+ * 가화만사성 디자인·모션 시스템 정본 토큰 (GHDS v1.1 — Heirloom Senior Warmth Design System).
  * - 100% 비-상업 순수 디자인 시스템 SSOT 모듈로 부모 화면과 자녀 화면 모두에서 안전하게 참조한다.
  * - OKLCH 지각 균일 좌표와 sRGB Hex 정본 값을 2종 테마(hanji / nightOled)로 동시 제공한다.
  * - 시니어 접근성 불변식(18pt+ / 권장 20pt+, 48dp+ 터치, >= 12dp 간격, 2.0x 폰트 스케일링, 0px 톤 리프트 표면)을 코드 레벨에서 고정한다.
  */
-export const GHDS_VERSION = '1.0.0' as const;
+export const GHDS_VERSION = '1.1.0' as const;
 
 export type GhdsThemeName = 'hanji' | 'nightOled';
 
@@ -414,6 +414,34 @@ export const GHDS_TYPOGRAPHY = {
       fontKey: 'serifSemiBold',
       maxFontSizeMultiplier: 2.0,
     },
+    elderTitleLarge: {
+      fontSize: 30,
+      lineHeight: 40,
+      letterSpacing: -0.6,
+      fontKey: 'serifBold',
+      maxFontSizeMultiplier: 1.5,
+    },
+    elderTitleCompact: {
+      fontSize: 28,
+      lineHeight: 38,
+      letterSpacing: -0.56,
+      fontKey: 'serifBold',
+      maxFontSizeMultiplier: 1.5,
+    },
+    elderCodeDisplay: {
+      fontSize: 52,
+      lineHeight: 64,
+      letterSpacing: 6,
+      fontKey: 'sansBold',
+      maxFontSizeMultiplier: 1.5,
+    },
+    elderCodeDisplayOneLine: {
+      fontSize: 52,
+      lineHeight: 64,
+      letterSpacing: 1,
+      fontKey: 'sansBold',
+      maxFontSizeMultiplier: 1.2,
+    },
     elderTitle: {
       fontSize: 22,
       lineHeight: 30,
@@ -494,12 +522,18 @@ export const GHDS_SPACING = {
   s3: 12,
   s35: 14,
   s4: 16,
+  s45: 18,
   s5: 20,
+  screenPadX: 22,
   s6: 24,
   s8: 32,
+  bodyTopInset: 4,
+  bodyBottomInset: 8,
+  bodyGap: 16,
   touchMin: 48,
   touchElderSecondary: 52,
   touchElderPrimary: 58,
+  touchElderRecord: 64,
   touchGapMin: 12,
   orbSlotSizeDp: 84,
   sealClusterSizeDp: 60,

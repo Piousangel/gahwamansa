@@ -21,7 +21,8 @@ const fs: {
 const os: {tmpdir(): string} = require('os');
 const path: {dirname(p: string): string; join(...p: string[]): string; relative(a: string, b: string): string; resolve(...p: string[]): string; sep: string} = require('path');
 
-const BASELINE = {app: 32, crossFeature: 1, uiDeps: 1};
+// GHDS v1.1 ConnectScreen 이관(2026-12-31): features/link/ConnectScreen -> app/* 3건 제거(32 -> 29)
+const BASELINE = {app: 29, crossFeature: 1, uiDeps: 1};
 
 // Studio OS v5 Wave 3, Wave 5 Stage 2 & v7: ParentStack 영구 0원·무광고·결제·만료 유료배너·월간소식지 모듈 침투 0건 정적/동적 의존성 가드.
 const MONETIZATION_MODULE_RE =

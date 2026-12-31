@@ -19,7 +19,7 @@ import {
   releaseStageAVoice,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
+import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
   HybridPhotoMat,
@@ -88,7 +88,7 @@ export function StandByDeskFrameView({
     }
     const timer = setInterval(() => {
       setLiveClock(kstClockLabel());
-    }, 30_000);
+    }, GHDS_DURATIONS.standByClockPollMs);
     return () => clearInterval(timer);
   }, [clockLabel]);
 
@@ -158,7 +158,11 @@ export function StandByDeskFrameView({
               onPress={onExitStandBy}
             />
             <View style={styles.modeTag}>
-              <NightMoon size={21} color={hybridColors.oledAmber} accentColor={hybridColors.oledAmberMeta} />
+              <NightMoon
+                size={21}
+                color={GHDS_COLORS.nightOled.accentPrimary}
+                accentColor={GHDS_COLORS.nightOled.textSecondary}
+              />
               <HybridText variant="a3ModeTag">야간 액자</HybridText>
             </View>
           </View>
@@ -179,7 +183,7 @@ export function StandByDeskFrameView({
             testID="standby-photo"
             source={entry.photo}
             height={318}
-            radius={hybridRadii.oledPhoto}
+            radius={GHDS_RADIUS.oledPhoto}
             objectPosition="center 54%"
             nightDim
             accessibilityLabel={entry.photoAlt}
@@ -266,22 +270,22 @@ export function StandByDeskFrameView({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: hybridColors.oledBlack,
+    backgroundColor: GHDS_COLORS.nightOled.bgPrimary,
   },
   scrollContent: {
     flexGrow: 1,
-    backgroundColor: hybridColors.oledBlack,
+    backgroundColor: GHDS_COLORS.nightOled.bgPrimary,
   },
   firstFold: {
     paddingTop: 28,
-    paddingBottom: 24,
-    paddingHorizontal: 22,
+    paddingBottom: GHDS_SPACING.s6,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
     justifyContent: 'space-between',
-    backgroundColor: hybridColors.oledBlack,
+    backgroundColor: GHDS_COLORS.nightOled.bgPrimary,
   },
   topSection: {gap: 0},
   topBar: {
-    minHeight: 48,
+    minHeight: GHDS_SPACING.touchMin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -293,7 +297,7 @@ const styles = StyleSheet.create({
   },
   clockWrap: {
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: GHDS_SPACING.s1,
   },
   clockLine: {
     flexDirection: 'row',
@@ -302,25 +306,25 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dateGap: {marginTop: 6},
-  photoGap: {marginTop: 14},
+  photoGap: {marginTop: GHDS_SPACING.s35},
   subtitleWrap: {
-    marginTop: 18,
+    marginTop: GHDS_SPACING.s45,
     paddingHorizontal: 6,
   },
   idleWrap: {
-    marginTop: 18,
-    gap: 14,
+    marginTop: GHDS_SPACING.s45,
+    gap: GHDS_SPACING.s35,
   },
   bottomSection: {
     gap: 10,
-    marginTop: 14,
+    marginTop: GHDS_SPACING.s35,
   },
   belowFold: {
-    paddingHorizontal: 22,
-    paddingTop: 14,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s35,
     paddingBottom: 34,
-    gap: 12,
-    backgroundColor: hybridColors.oledBlack,
+    gap: GHDS_SPACING.touchGapMin,
+    backgroundColor: GHDS_COLORS.nightOled.bgPrimary,
   },
   belowRow: {
     flexDirection: 'row',
