@@ -27,6 +27,7 @@ export interface CreateFamilySyncAdapterOptions {
   readonly storage?: KeyValueStore;
   readonly storageKey?: string;
   readonly enforceStagingGuard?: boolean;
+  readonly includeFourSeasonSeed?: boolean;
 }
 
 /**
@@ -64,6 +65,7 @@ export function createFamilySyncAdapter(
     offline: options.offline,
     storage: options.storage,
     storageKey: options.storageKey,
+    includeFourSeasonSeed: options.includeFourSeasonSeed,
   });
 }
 
@@ -76,6 +78,13 @@ export function getSharedFamilySyncAdapter(): FamilySyncAdapter {
   if (!sharedAdapter) {
     sharedAdapter = createFamilySyncAdapter();
   }
+  return sharedAdapter;
+}
+
+export function configureSharedFamilySyncAdapter(
+  options: CreateFamilySyncAdapterOptions,
+): FamilySyncAdapter {
+  sharedAdapter = createFamilySyncAdapter(options);
   return sharedAdapter;
 }
 

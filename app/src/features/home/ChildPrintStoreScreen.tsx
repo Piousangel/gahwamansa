@@ -17,6 +17,7 @@ import {
   applyMilestoneCoverToMagazine,
   type MilestoneBookletCoverSpec,
 } from '../../shared/milestoneBookletCovers';
+import type {PgPolicyTabId} from '../../shared/pgPolicyContent';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {
   buildSundayChapterBookPreview,
@@ -52,13 +53,14 @@ export interface ChildPrintStoreProps {
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onBackToAlbum?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onOpenPgPolicy?: (tab?: PgPolicyTabId) => void;
 }
 
 const BOOK_UNIT_SINGLE = 45000;
 const BOOK_PAIR_SET = 84000;
 const BOOK_EXTRA_COPY = 40000;
-const SINGLE_ISSUE_PRICE = 11900;
-const EXTRA_RECIPIENT_PRICE = 7900;
+const SINGLE_ISSUE_PRICE = 14900;
+const EXTRA_RECIPIENT_PRICE = 8000;
 const TARGET_ISSUE_PHOTOS = 18;
 const DEFAULT_VIEWPORT_H = 844;
 const STANDALONE_HERO_PHOTO_H = 266;
@@ -91,6 +93,7 @@ export function ChildPrintStoreScreen({
   onSelectTab,
   onBackToAlbum,
   onOpenSettings,
+  onOpenPgPolicy,
 }: ChildPrintStoreProps) {
   const {height: winH} = useWindowDimensions();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
@@ -262,7 +265,7 @@ export function ChildPrintStoreScreen({
               </View>
               <View style={styles.specCell}>
                 <HybridText variant="b3SpecKey">실물 1권 제작</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>₩11,900</HybridText>
+                <HybridText variant="b3SpecVal" style={styles.specValGap}>₩14,900</HybridText>
               </View>
             </HybridToneSurface>
           </View>
@@ -358,20 +361,20 @@ export function ChildPrintStoreScreen({
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
               <HybridText variant="sectionHeading">16쪽 코튼 한지 책자</HybridText>
-              <HybridText variant="price">1권 ₩11,900</HybridText>
+              <HybridText variant="price">1권 ₩14,900</HybridText>
             </View>
             <HybridText variant="cardBody">
-              큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 우체국 준등기
+              큰 글씨 16쪽 무광 코튼지 · 가족 사진 최대 24장 자동 편집 · 종이 위 음성 QR · 국내 일반 지역 무료배송
             </HybridText>
             <HybridHairline />
             <View style={styles.editorialNotes}>
               <HybridText variant="cardMeta">
-                · 원하실 때 한 권씩 제작 · 1권 ₩11,900 · 추가 1부 +₩7,900 · 정기 청구 없음
+                · 원하실 때 한 권씩 제작 · 1권 ₩14,900 · 2권 합배송 세트 ₩22,900 (+₩8,000) · 정기 청구 없음
               </HybridText>
               <HybridText variant="cardMeta">
                 {extraRecipient
-                  ? `· 이번 단권 주문 합계 ${formatWon(singleOrderTotal)} (친정·시댁 추가 1부 포함 · 자동결제 없음)`
-                  : '· 첫 주문 시 종이 탁상 거치대 동봉 · 자동결제나 정기 청구 없음'}
+                  ? `· 이번 단권 주문 합계 ${formatWon(singleOrderTotal)} (2권 합배송 세트 · 반복 청구 없음)`
+                  : '· 첫 주문 시 종이 탁상 거치대 동봉 · 반복 청구 없는 1회 단권 주문'}
               </HybridText>
             </View>
             <HybridCapsule
@@ -382,8 +385,8 @@ export function ChildPrintStoreScreen({
               selected={extraRecipient}
               label={
                 extraRecipient
-                  ? '친정·시댁 추가 1부 포함 (+₩7,900)'
-                  : '친정·시댁 추가 1부 함께 보내기 (+₩7,900)'
+                  ? '2권 가족 합배송 세트 선택됨 (+₩8,000)'
+                  : '2권 가족 합배송 세트 함께 보내기 (+₩8,000)'
               }
               onPress={() => setExtraRecipient(v => !v)}
               style={styles.alignStart}
@@ -498,6 +501,33 @@ export function ChildPrintStoreScreen({
               </HybridText>
             ) : null}
           </HybridToneSurface>
+
+          {onOpenPgPolicy ? (
+            <HybridToneSurface testID="print-pg-policy-card" padding={18} gap={12}>
+              <HybridText variant="eyebrow">전자상거래 소비자 보호 · 토스페이먼츠 안내</HybridText>
+              <HybridText variant="sectionHeading">교환·환불·배송 및 사업자 정책 안내</HybridText>
+              <HybridText variant="cardBody">
+                인쇄 착수 전 100% 취소, 파손·오인쇄·음성 QR 불량 100% 무료 재인쇄 및 환불, 제작 2~4영업일 배송 기준을 바로 확인하실 수 있습니다.
+              </HybridText>
+              <View style={styles.policyBtnRow}>
+                <HybridCapsule
+                  testID="print-open-pg-policy-btn"
+                  variant="espresso"
+                  icon="book"
+                  label="환불·배송·사업자 정책 안내"
+                  onPress={() => onOpenPgPolicy('refund')}
+                  style={styles.policyBtn}
+                />
+                <HybridCapsule
+                  testID="print-open-shipping-policy-btn"
+                  variant="hanjiPill"
+                  label="제작·배송 기준"
+                  onPress={() => onOpenPgPolicy('shipping')}
+                  style={styles.policyBtn}
+                />
+              </View>
+            </HybridToneSurface>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -598,5 +628,14 @@ const styles = StyleSheet.create({
   chapterPagerBtn: {
     flex: 1,
     minWidth: 120,
+  },
+  policyBtnRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.touchGapMin,
+  },
+  policyBtn: {
+    flexGrow: 1,
+    minWidth: 132,
   },
 });

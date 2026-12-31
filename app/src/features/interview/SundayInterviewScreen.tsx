@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {STAGE_A_DEMO_VOICE_URI, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {
   LIFE_STORY_CHAPTERS,
   SUNDAY_LIFE_QUESTIONS_52,
@@ -187,7 +187,12 @@ export function SundayInterviewScreen({
       return;
     }
     setPlaying(true);
-    await playStageAVoice(playerRef.current, recordedUri, durationSec, 1.0);
+    await playStageAVoice(
+      playerRef.current,
+      recordedUri ?? STAGE_A_DEMO_VOICE_URI,
+      Math.max(1, durationSec),
+      1.0,
+    );
   };
 
   const header = (

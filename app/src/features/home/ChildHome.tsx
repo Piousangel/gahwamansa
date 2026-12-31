@@ -65,6 +65,7 @@ export interface ChildHomeProps {
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onInviteFamily?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onSwitchToParent?: () => void;
 }
 
 /**
@@ -80,6 +81,7 @@ export function ChildHome({
   onSelectTab,
   onInviteFamily,
   onOpenSettings,
+  onSwitchToParent,
 }: ChildHomeProps) {
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [playingReply, setPlayingReply] = useState(false);
@@ -141,7 +143,13 @@ export function ChildHome({
     if (picked) {
       setPickedPhotoSource({uri: picked.uri});
       setSentNotice(null);
+      return;
     }
+    const nextIdx = (selectedPhotoIdx + 1) % recentPhotos.length;
+    setSelectedPhotoIdx(nextIdx);
+    setPickedPhotoSource(null);
+    setMemo(recentPhotos[nextIdx].caption.replace(/\n/g, ' '));
+    setSentNotice('가족 사진첩에서 다음 사진을 골랐어요');
   };
 
   const handleTogglePlayReply = async () => {
@@ -480,6 +488,15 @@ export function ChildHome({
             <StageAText role="childMeta" tone="pine" align="center" testID="child-home-sent-notice">
               {sentNotice}
             </StageAText>
+          ) : null}
+          {onSwitchToParent ? (
+            <HybridCapsule
+              testID="child-home-switch-parent-btn"
+              variant="ghost"
+              icon="book"
+              label="부모님 액자 화면으로 바꾸기"
+              onPress={onSwitchToParent}
+            />
           ) : null}
         </View>
       </StageAScreen>

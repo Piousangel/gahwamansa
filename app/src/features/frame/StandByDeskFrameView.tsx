@@ -92,7 +92,8 @@ export function StandByDeskFrameView({
     return () => clearInterval(timer);
   }, [clockLabel]);
 
-  const entry = safeList[index];
+  const safeIndex = Math.max(0, Math.min(safeList.length - 1, index));
+  const entry = safeList[safeIndex];
   const {meridiem, digits} = splitMeridiem(liveClock);
   const viewportH = winH > 0 ? winH : 844;
 

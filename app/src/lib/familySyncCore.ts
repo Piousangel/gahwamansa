@@ -6,6 +6,10 @@ import {
   type SundayInterviewArchiveItem,
 } from '../data/stageADemoData';
 import {
+  FOUR_SEASON_FAMILY_LETTERS,
+  FOUR_SEASON_SUNDAY_ARCHIVE,
+} from '../data/fourSeasonFamilySeed';
+import {
   OUTBOX_MAX_ATTEMPTS,
   outboxBackoffDelayMs,
   type MediaOutbox,
@@ -24,7 +28,9 @@ export function fnv1a32Hex(input: string): string {
   const normalized = input.normalize('NFC');
   let hash = 0x811c9dc5;
   for (let i = 0; i < normalized.length; i += 1) {
+    // eslint-disable-next-line no-bitwise
     hash ^= normalized.charCodeAt(i);
+    // eslint-disable-next-line no-bitwise
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
@@ -265,6 +271,7 @@ export interface FamilySyncAdapterOptions {
   readonly offline?: boolean;
   readonly storage?: KeyValueStore;
   readonly storageKey?: string;
+  readonly includeFourSeasonSeed?: boolean;
 }
 
 const DEFAULT_OUTBOX_STORAGE_KEY = 'gahwa_family_sync_outbox_v1';
@@ -285,8 +292,12 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   let hydrated = !storage;
   let attachedMediaOutbox: {box: MediaOutbox; tag: string; sendMediaItem?: MediaOutboxSender} | null = null;
 
-  const letters: LivingFrameEntry[] = [...STAGE_A_LIVING_FRAME_ENTRIES];
-  const sundayArchive: SundayInterviewArchiveItem[] = [...STAGE_A_SUNDAY_ARCHIVE];
+  const letters: LivingFrameEntry[] = options.includeFourSeasonSeed
+    ? [...FOUR_SEASON_FAMILY_LETTERS]
+    : [...STAGE_A_LIVING_FRAME_ENTRIES];
+  const sundayArchive: SundayInterviewArchiveItem[] = options.includeFourSeasonSeed
+    ? [...FOUR_SEASON_SUNDAY_ARCHIVE]
+    : [...STAGE_A_SUNDAY_ARCHIVE];
   const members: FamilyMemberRecord[] = STAGE_A_FAMILY_RELAY.map(m => ({
     ...m,
     familyId: auth.familyId ?? 'family-gahwa-1',

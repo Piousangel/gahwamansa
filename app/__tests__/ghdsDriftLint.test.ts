@@ -1108,6 +1108,7 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
       {rel: 'features/child/ChildWaitScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/ChildSettings.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/ChildAppInfo.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/child/ChildPgPolicyScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/ChildNotifyPrompt.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/child/FamilyPushRow.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'shared/CodeShow.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
@@ -1239,6 +1240,27 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
     expect(doc).not.toContain('`4.51:1`');
     expect(doc).not.toContain('`10.80:1`');
     expect(doc).not.toContain('`9.76:1`');
+  });
+
+  test('[GHDS-15][Wave1B] 신규 인앱 PG 정책 뷰어 · PG 정책 데이터 · 4계절 시드 드리프트 0건 GREEN', () => {
+    const wave1bTargets: readonly {rel: string; opts: LintGhdsOptions}[] = [
+      {rel: 'features/child/ChildPgPolicyScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'shared/pgPolicyContent.ts', opts: {disallowLegacyTokens: true}},
+      {rel: 'data/fourSeasonFamilySeed.ts', opts: {disallowLegacyTokens: true}},
+      {rel: 'features/frame/ParentLivingFrameScreen.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/home/ChildPrintStoreScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
+    ];
+    const byFile: Record<string, readonly GhdsDriftViolation[]> = {};
+    for (const target of wave1bTargets) {
+      const fullPath = path.join(SRC_ROOT, target.rel);
+      expect(fs.existsSync(fullPath)).toBe(true);
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      const found = lintGhdsSource(raw, target.rel, target.opts);
+      if (found.length > 0) {
+        byFile[target.rel] = found;
+      }
+    }
+    expect(byFile).toEqual({});
   });
 });
 

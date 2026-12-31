@@ -42,6 +42,8 @@ export interface ParentLivingFrameProps {
   readonly onOpenVoiceReply?: (entry: LivingFrameEntry) => void;
   readonly onOpenSundayInterview?: (week?: number) => void;
   readonly onOpenSettings?: () => void;
+  readonly onSwitchToChild?: () => void;
+  readonly onResetRole?: () => void;
 }
 
 function formatSec(sec: number): string {
@@ -78,6 +80,8 @@ export function ParentLivingFrameScreen({
   onOpenVoiceReply,
   onOpenSundayInterview,
   onOpenSettings,
+  onSwitchToChild,
+  onResetRole,
 }: ParentLivingFrameProps) {
   const {height: winH} = useWindowDimensions();
   const safeList = entries.length > 0 ? entries : STAGE_A_LIVING_FRAME_ENTRIES;
@@ -100,7 +104,8 @@ export function ParentLivingFrameScreen({
     };
   }, []);
 
-  const entry = safeList[index];
+  const safeIndex = Math.max(0, Math.min(safeList.length - 1, index));
+  const entry = safeList[safeIndex];
   const relationSpec = getRelationQuickReplies(entry.relation);
   const senderSubject = withSubjectParticle(entry.senderName, relationSpec.useFriendlyNameSuffix);
   const thisWeekSelection = selectSundayStoryWeek();
@@ -216,7 +221,7 @@ export function ParentLivingFrameScreen({
               {entry.caption}
             </HybridText>
             <HybridText testID="living-frame-counter" variant="b2Meta" style={styles.metaGap}>
-              {`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel} · ${index + 1} / ${safeList.length}`}
+              {`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel} · ${safeIndex + 1} / ${safeList.length}`}
             </HybridText>
           </View>
 
@@ -358,6 +363,41 @@ export function ParentLivingFrameScreen({
             style={styles.sundayBtnGap}
           />
         </HybridToneSurface>
+
+        {onSwitchToChild || onResetRole ? (
+          <HybridToneSurface
+            testID="living-frame-role-switch-card"
+            tone="pressed"
+            padding={GHDS_SPACING.s45}
+            gap={GHDS_SPACING.touchGapMin}>
+            <HybridText variant="sectionHeading">가족 역할 바꾸기</HybridText>
+            <HybridText variant="b2Body">
+              자녀 화면이나 처음 화면으로 편하게 이동할 수 있어요
+            </HybridText>
+            <View style={styles.roleSwitchRow}>
+              {onSwitchToChild ? (
+                <HybridCapsule
+                  testID="living-frame-switch-child-btn"
+                  variant="espresso"
+                  icon="family"
+                  label="자녀 화면으로 바꾸기"
+                  onPress={onSwitchToChild}
+                  style={styles.roleSwitchBtn}
+                />
+              ) : null}
+              {onResetRole ? (
+                <HybridCapsule
+                  testID="living-frame-reset-role-btn"
+                  variant="hanjiPill"
+                  icon="back"
+                  label="처음 화면으로"
+                  onPress={onResetRole}
+                  style={styles.roleSwitchBtn}
+                />
+              ) : null}
+            </View>
+          </HybridToneSurface>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -419,4 +459,13 @@ const styles = StyleSheet.create({
     gap: GHDS_SPACING.s35,
   },
   sundayBtnGap: {marginTop: GHDS_SPACING.s1},
+  roleSwitchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.touchGapMin,
+  },
+  roleSwitchBtn: {
+    flexGrow: 1,
+    minWidth: 140,
+  },
 });

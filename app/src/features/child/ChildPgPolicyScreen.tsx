@@ -1,0 +1,198 @@
+import React, {useEffect, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import {useRoute, type RouteProp} from '@react-navigation/native';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import type {ChildParams} from '../../navigation/childParams';
+import {
+  getPgPolicyTab,
+  PG_POLICY_TABS,
+  type PgPolicyTabId,
+} from '../../shared/pgPolicyContent';
+import {GhdsBackBar} from '../../ui/ghds/GhdsBackBar';
+import {GhdsText} from '../../ui/ghds/GhdsText';
+import {
+  HybridCapsule,
+  HybridHairline,
+  HybridText,
+  HybridToneSurface,
+} from '../../ui/hybrid/HybridPrimitives';
+import {StageAScreen} from '../../ui/stageA/Primitives';
+
+export interface ChildPgPolicyScreenProps {
+  readonly initialTab?: PgPolicyTabId;
+}
+
+/**
+ * 토스페이먼츠 PG 심사 선행 정책 인앱 뷰어 (ChildStack 전용 · GHDS v1.2 100% 준수).
+ * - 교환·환불(전자상거래법 제17조 제2항), 제작·배송(₩14,900 / ₩22,900 / ₩45,000),
+ *   약관·개인정보(국외 이전 제28조의8), 사업자 정보(사전 고지 대괄호 플레이스홀더)를
+ *   네트워크 의존 없이 앱 내부에서 즉시 확인할 수 있다.
+ */
+export function ChildPgPolicyScreen({initialTab}: ChildPgPolicyScreenProps) {
+  const route = useRoute<RouteProp<ChildParams, 'PgPolicy'>>();
+  const routeTab = route.params?.initialTab;
+  const [activeTabId, setActiveTabId] = useState<PgPolicyTabId>(
+    initialTab ?? routeTab ?? 'refund',
+  );
+
+  useEffect(() => {
+    const next = initialTab ?? routeTab;
+    if (next) {
+      setActiveTabId(next);
+    }
+  }, [initialTab, routeTab]);
+
+  const activeTab = getPgPolicyTab(activeTabId);
+
+  const header = (
+    <View style={styles.headerWrap}>
+      <GhdsBackBar />
+      <HybridText variant="eyebrow">가화만사성 · 전자상거래 정책 안내</HybridText>
+      <HybridText variant="sectionHeading" accessibilityRole="header">
+        환불·배송·사업자 정책 안내
+      </HybridText>
+    </View>
+  );
+
+  return (
+    <StageAScreen
+      testID="child-pg-policy-screen"
+      header={header}
+      contentPadding={GHDS_SPACING.screenPadX}
+      gap={GHDS_SPACING.s4}>
+      <View style={styles.tabsRow} testID="pg-policy-tabs">
+        {PG_POLICY_TABS.map(tab => {
+          const selected = tab.id === activeTab.id;
+          return (
+            <HybridCapsule
+              key={tab.id}
+              testID={`pg-policy-tab-${tab.id}`}
+              variant={selected ? 'pillActive' : 'hanjiPill'}
+              selected={selected}
+              label={tab.label}
+              onPress={() => setActiveTabId(tab.id)}
+              style={styles.tabBtn}
+            />
+          );
+        })}
+      </View>
+
+      <HybridToneSurface
+        testID={`pg-policy-panel-${activeTab.id}`}
+        padding={GHDS_SPACING.s45}
+        gap={GHDS_SPACING.s3}>
+        <HybridText variant="eyebrow">{activeTab.eyebrow}</HybridText>
+        <HybridText
+          testID="pg-policy-active-title"
+          variant="sectionHeading"
+          accessibilityRole="header">
+          {activeTab.title}
+        </HybridText>
+        <GhdsText role="childSubtitle" tone="primary">
+          {activeTab.lead}
+        </GhdsText>
+      </HybridToneSurface>
+
+      {activeTab.sections.map(section => (
+        <HybridToneSurface
+          key={section.id}
+          testID={`pg-policy-section-${section.id}`}
+          padding={GHDS_SPACING.s45}
+          gap={GHDS_SPACING.s3}>
+          <HybridText variant="cardTitle" accessibilityRole="header">
+            {section.heading}
+          </HybridText>
+
+          {section.summary ? (
+            <GhdsText role="childBody" tone="secondary">
+              {section.summary}
+            </GhdsText>
+          ) : null}
+
+          {section.bullets && section.bullets.length > 0 ? (
+            <View style={styles.bulletList}>
+              {section.bullets.map(bullet => (
+                <View key={bullet} style={styles.bulletRow}>
+                  <View style={styles.bulletDot} accessible={false} />
+                  <GhdsText role="childBody" tone="primary" style={styles.bulletText}>
+                    {bullet}
+                  </GhdsText>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {section.rows && section.rows.length > 0 ? (
+            <View style={styles.infoList}>
+              {section.rows.map((row, idx) => (
+                <View key={row.label} style={styles.infoBlock}>
+                  {idx > 0 ? <HybridHairline /> : null}
+                  <View style={styles.infoRow}>
+                    <GhdsText role="childMetaLabel" tone="accent">
+                      {row.label}
+                    </GhdsText>
+                    <GhdsText role="childBody" tone="primary">
+                      {row.value}
+                    </GhdsText>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </HybridToneSurface>
+      ))}
+
+      <View style={styles.footerNoteWrap} testID="pg-policy-footer-note">
+        <GhdsText role="childCaption" tone="secondary" align="center">
+          어르신 전용 액자 화면에는 상품 안내나 결제 창을 노출하지 않으며, 모든 실물 소책자는 비정기 단권 주문형으로만 제공됩니다.
+        </GhdsText>
+      </View>
+    </StageAScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerWrap: {
+    gap: GHDS_SPACING.s1,
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.touchGapMin,
+  },
+  tabBtn: {
+    flexGrow: 1,
+    minWidth: 112,
+  },
+  bulletList: {
+    gap: GHDS_SPACING.s3,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: GHDS_SPACING.s2,
+  },
+  bulletDot: {
+    width: 6,
+    minHeight: 6,
+    borderRadius: GHDS_RADIUS.edgeCue,
+    backgroundColor: GHDS_COLORS.hanji.accentWarmDot,
+    marginTop: 8,
+  },
+  bulletText: {
+    flex: 1,
+  },
+  infoList: {
+    gap: GHDS_SPACING.s3,
+  },
+  infoBlock: {
+    gap: GHDS_SPACING.s3,
+  },
+  infoRow: {
+    gap: GHDS_SPACING.s1,
+  },
+  footerNoteWrap: {
+    paddingVertical: GHDS_SPACING.s2,
+    paddingHorizontal: GHDS_SPACING.s2,
+  },
+});

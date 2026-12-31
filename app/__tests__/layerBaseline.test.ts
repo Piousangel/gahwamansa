@@ -23,7 +23,8 @@ const path: {dirname(p: string): string; join(...p: string[]): string; relative(
 
 // GHDS v1.1 ConnectScreen 이관(2026-12-31): features/link/ConnectScreen -> app/* 3건 제거(32 -> 29)
 // GHDS v1.2 자녀 서브화면 전면 이관(2026-12-31): features/child -> app/* 14건 제거(29 -> 15), crossFeature 1 -> 0
-const BASELINE = {app: 15, crossFeature: 0, uiDeps: 1};
+// Wave 1B RoleSelect 이관(2027-01-01): features/link/RoleSelect -> state/splash 1건 제거(15 -> 14)
+const BASELINE = {app: 14, crossFeature: 0, uiDeps: 1};
 
 // Studio OS v5 Wave 3, Wave 5 Stage 2 & v7: ParentStack 영구 0원·무광고·결제·만료 유료배너·월간소식지 모듈 침투 0건 정적/동적 의존성 가드.
 const MONETIZATION_MODULE_RE =

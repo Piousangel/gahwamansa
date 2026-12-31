@@ -45,13 +45,24 @@ async function renderLinked() {
 test('단위 = 행 하나씩, 묶음 제목은 그 묶음 첫 행 단위 안(제목만 홀로 남지 않게). 알림 행이 안 보이면 단위에서 빠진다', async () => {
   await renderLinked();
   await waitFor(() => screen.getByTestId('c7-unit-account-login'));
-  expect(units()).toEqual(['parent-parent-1-name', 'parent-parent-1-newphone', 'account-login', 'account-logout', 'account-delete', 'app-info', 'foot']);
+  expect(units()).toEqual([
+    'parent-parent-1-name',
+    'parent-parent-1-newphone',
+    'account-login',
+    'account-logout',
+    'account-delete',
+    'app-info',
+    'app-policy',
+    'role-reset-role',
+    'foot',
+  ]);
   // jest 기본은 알림 권한 상태를 모름 → '가족 연결' 행이 그려지지 않아 숨은 자리에만 있다
   expect(screen.getByTestId('c7-hidden-account-push')).toBeTruthy();
   const titleIn = (key: string, title: string) => screen.getByTestId(`c7-unit-${key}`).findAll(n => n.props.accessibilityRole === 'header' && n.props.children === title).length;
   expect(titleIn('parent-parent-1-name', '엄마')).toBeGreaterThan(0);
   expect(titleIn('account-login', '계정')).toBeGreaterThan(0);
   expect(titleIn('app-info', '앱')).toBeGreaterThan(0);
+  expect(titleIn('role-reset-role', '가족 화면')).toBeGreaterThan(0);
   expect(titleIn('account-logout', '계정')).toBe(0);
 });
 
@@ -68,13 +79,18 @@ test('평소 모습은 예전 한 장 카드: 묶음 안 행 사이 간격 없�
   expect(seg('account-delete').borderBottomLeftRadius).toBeGreaterThan(0);
   expect(seg('account-delete').paddingBottom).toBe(4);
   expect(seg('app-info').borderTopLeftRadius).toBeGreaterThan(0);
-  expect(seg('app-info').borderBottomLeftRadius).toBeGreaterThan(0);
+  expect(seg('app-info').borderBottomLeftRadius ?? 0).toBe(0);
+  expect(seg('app-policy').borderBottomLeftRadius).toBeGreaterThan(0);
+  expect(seg('role-reset-role').borderTopLeftRadius).toBeGreaterThan(0);
+  expect(seg('role-reset-role').borderBottomLeftRadius).toBeGreaterThan(0);
   // 묶음 첫 단위만 위 간격(첫 묶음 제외), 같은 카드 안 행은 0
   expect(flat('c7-unit-parent-parent-1-name').paddingTop ?? 0).toBe(0);
   expect(flat('c7-unit-parent-parent-1-newphone').paddingTop ?? 0).toBe(0);
   expect(flat('c7-unit-account-login').paddingTop).toBeGreaterThan(0);
   expect(flat('c7-unit-account-logout').paddingTop ?? 0).toBe(0);
   expect(flat('c7-unit-app-info').paddingTop).toBeGreaterThan(0);
+  expect(flat('c7-unit-app-policy').paddingTop ?? 0).toBe(0);
+  expect(flat('c7-unit-role-reset-role').paddingTop).toBeGreaterThan(0);
   units().forEach(k => expect(mt(k)).toBe(0));
 });
 
@@ -82,9 +98,19 @@ test('100%(360×780 실측): 첫 화면 끝에 \'앱\' 제목만 걸치면 제�
   await renderLinked();
   await waitFor(() => screen.getByTestId('c7-unit-account-login'));
   // 위에서부터: 엄마 이름 80 · 새 폰 90 · 계정(제목+로그인) 110 · 로그아웃 60 · 지우기 60 = 400, 앱(제목+행) 400~500 · 접힘 = 440 − 24 = 416
-  await layFold(440, {'parent-parent-1-name': 80, 'parent-parent-1-newphone': 90, 'account-login': 110, 'account-logout': 60, 'account-delete': 60, 'app-info': 100, foot: 40});
+  await layFold(440, {
+    'parent-parent-1-name': 80,
+    'parent-parent-1-newphone': 90,
+    'account-login': 110,
+    'account-logout': 60,
+    'account-delete': 60,
+    'app-info': 100,
+    'app-policy': 60,
+    'role-reset-role': 80,
+    foot: 40,
+  });
   expect(mt('app-info')).toBe(440 - MORE_BAND_H - 400 + 1);
-  ['parent-parent-1-name', 'parent-parent-1-newphone', 'account-login', 'account-logout', 'account-delete', 'foot'].forEach(k => expect(mt(k)).toBe(0));
+  ['parent-parent-1-name', 'parent-parent-1-newphone', 'account-login', 'account-logout', 'account-delete', 'app-policy', 'role-reset-role', 'foot'].forEach(k => expect(mt(k)).toBe(0));
 });
 
 test('카드 안 행이 걸치면 그 행만 민다(계정 묶음 통째가 아니라) — 잘린 자리 위아래 조각 모서리를 둥글게', async () => {
@@ -140,7 +166,17 @@ test('리뷰 예(영역 600·블록 끝 590, v3): 갈색 MoreBand 띠 0건, 블�
   await waitFor(() => screen.getByTestId('c7-unit-account-login'));
   const body = screen.getByTestId('screen-body');
   const contentFor = (blockBottom: number) => blockBottom + space.bottom; // jest insets.bottom 0
-  await layFold(600, {'parent-parent-1-name': 100, 'parent-parent-1-newphone': 100, 'account-login': 100, 'account-logout': 76, 'account-delete': 60, 'app-info': 100, foot: 40});
+  await layFold(600, {
+    'parent-parent-1-name': 70,
+    'parent-parent-1-newphone': 70,
+    'account-login': 70,
+    'account-logout': 60,
+    'account-delete': 60,
+    'app-info': 70,
+    'app-policy': 60,
+    'role-reset-role': 60,
+    foot: 40,
+  });
   await act(async () => {
     fireEvent(body, 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: 312, height: 600}}});
     fireEvent(body, 'contentSizeChange', 312, contentFor(576));

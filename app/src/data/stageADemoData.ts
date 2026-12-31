@@ -165,7 +165,7 @@ export const STAGE_A_QUICK_MISSIONS: readonly QuickMissionItem[] = [
   {
     id: 'sky_now',
     title: '지금 하늘',
-    subtitle: '창밖 날씨와 짧은 안부 건네기',
+    subtitle: '창밖 날씨와 짧은 인사 건네기',
     defaultMemo: '오늘 아침 햇살이 참 좋아서 엄마 생각났어요',
     photoIndex: 1,
   },
@@ -179,7 +179,7 @@ export const STAGE_A_QUICK_MISSIONS: readonly QuickMissionItem[] = [
   {
     id: 'lunch_table',
     title: '오늘 밥상',
-    subtitle: '점심 한 끼 사진으로 안심 전하기',
+    subtitle: '점심 한 끼 사진으로 따뜻한 마음 전하기',
     defaultMemo: '엄마가 주신 김치로 점심 맛있게 먹었어요',
     photoIndex: 2,
   },

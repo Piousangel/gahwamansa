@@ -9,11 +9,11 @@ import {ChildStack} from './ChildStack';
 import {RoleSelect} from '../features/link/RoleSelect';
 import {BigButton} from '../ui/BigButton';
 import {Screen} from '../ui/Screen';
-import {Text20} from '../ui/Text20';
+import {GHDS_COLORS} from '../design-system';
+import {GhdsText} from '../ui/ghds/GhdsText';
 import {appCopy, offlineMessage, Message} from '../copy/copy';
 import {errorMessage} from '../lib/errorMessage';
 import {useMotionMode} from '../features/link/useReduceMotion';
-import {color} from '../ui/tokens';
 import {
   SplashHandOffContext,
   finishFlight,
@@ -42,6 +42,7 @@ configureCoverQueue({load: () => prefs().coverDay(), save: day => prefs().setCov
 
 export type Role = 'parent' | 'child';
 type Start = 'loading' | 'Connect' | 'LivingFrame' | 'offline';
+type ChildStart = 'Gate' | 'Tabs';
 const FRAME_SUB_ROUTES = new Set(['StandByFrame', 'VoiceReply', 'SundayInterview']);
 
 // 역할에 따라 어르신 스택 / 자녀 스택 분기. role 을 주지 않으면 첫 화면에서 역할을 고른다(P0·C0).
@@ -50,6 +51,8 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const [content, setContent] = useState<TodayContent | null | undefined>(undefined);
   const [who, setWho] = useState<Role | null | 'loading'>(role ?? (restore ? 'loading' : null));
   const [start, setStart] = useState<Start>(restore && role !== 'child' ? 'loading' : 'Connect');
+  const [childStart, setChildStart] = useState<ChildStart>(role === 'child' ? 'Tabs' : 'Gate');
+  const [stackNonce, setStackNonce] = useState(0);
   const [restoredLinked, setRestoredLinked] = useState(false);
   const [startError, setStartError] = useState<Message | null>(null);
   const [tick, setTick] = useState(0);
@@ -241,10 +244,29 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         setContent(undefined);
         setRestoredLinked(false);
         setStart('Connect');
+        setChildStart('Gate');
         setWho(null);
       },
+      currentRole: who === 'parent' || who === 'child' ? who : null,
+      switchRole: (target: Role, opts?: {directHome?: boolean}) => {
+        loadSeqRef.current += 1;
+        syncingRef.current = null;
+        startingRef.current = null;
+        contentRef.current = undefined;
+        setContent(undefined);
+        setRestoredLinked(false);
+        setStackNonce(n => n + 1);
+        if (target === 'parent') {
+          setStart(opts?.directHome ? 'LivingFrame' : 'Connect');
+          setChildStart('Gate');
+          setWho('parent');
+        } else {
+          setChildStart(opts?.directHome ? 'Tabs' : 'Gate');
+          setWho('child');
+        }
+      },
     }),
-    [api, content, syncError, sync, startToday],
+    [api, content, syncError, sync, startToday, who],
   );
 
   // 스플래시 이어가기: 시작 대기(어느 경로든 첫 로딩)는 이 한 곳의 심볼 대기 화면만 보인다.
@@ -307,8 +329,8 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
     const bootError = startError ?? offlineMessage;
     body = (
       <Screen>
-        <Text20 size={24} weight="bold">{bootError.title}</Text20>
-        <Text20>{bootError.body}</Text20>
+        <GhdsText role="elderTitle" accessibilityRole="header">{bootError.title}</GhdsText>
+        <GhdsText role="elderBody">{bootError.body}</GhdsText>
         <BigButton
           variant="secondary"
           label={bootError.button}
@@ -324,7 +346,7 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
       </Screen>
     );
   } else if (who === 'child') {
-    body = <ChildStack initialRouteName={role === 'child' ? 'Tabs' : 'Gate'} />;
+    body = <ChildStack key={`child-${childStart}-${stackNonce}`} initialRouteName={childStart} />;
   } else if (waiting) {
     body = null; // 아래 SplashHold 가 덮는다
   } else if (who === null) {
@@ -334,7 +356,13 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
         onExplore={() => {
           setRestoredLinked(false);
           setStart('LivingFrame');
+          setChildStart('Gate');
           setWho('parent');
+        }}
+        onExploreChild={() => {
+          setRestoredLinked(false);
+          setChildStart('Tabs');
+          setWho('child');
         }}
         onChoose={r => {
           // AC-05 퍼널 1칸: 이 기기에서 역할을 처음 고른 때 한 번. 세션 전이면 realApi 가 들고 있다가 세션이 생기면 보낸다.
@@ -343,12 +371,13 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
           trackOnce(api, 'app_first_open', via ? {role_guess: r, install_source: via} : {role_guess: r}).catch(() => {});
           setRestoredLinked(false);
           setStart('Connect');
+          setChildStart('Gate');
           setWho(r);
         }}
       />
     );
   } else {
-    body = <ParentStack initialRouteName={start} prefill={prefill} restoredLinked={restoredLinked} />;
+    body = <ParentStack key={`parent-${start}-${stackNonce}`} initialRouteName={start} prefill={prefill} restoredLinked={restoredLinked} />;
   }
 
   return (
@@ -377,9 +406,9 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
             hold={hold || cover}
             slowText={
               slow ? (
-                <Text20 accessibilityLiveRegion="polite" maxFontSizeMultiplier={2} style={styles.slow}>
+                <GhdsText role="elderBody" tone="secondary" align="center" accessibilityLiveRegion="polite">
                   {appCopy.loading}
-                </Text20>
+                </GhdsText>
               ) : null
             }
             target={who === null ? target : null}
@@ -395,6 +424,5 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
 }
 
 const styles = StyleSheet.create({
-  root: {flex: 1, backgroundColor: color.paper},
-  slow: {color: color.inkSub, textAlign: 'center'},
+  root: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
 });

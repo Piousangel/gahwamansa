@@ -2,8 +2,8 @@ import React from 'react';
 import {AccessibilityInfo, Animated, NativeModules} from 'react-native';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import {AppRoot} from '../src/app/AppRoot';
-import * as splash from '../src/app/splash';
-import {BOOT_GRACE_MS, resetSplash} from '../src/app/splash';
+import * as splash from '../src/state/splash';
+import {BOOT_GRACE_MS, resetSplash} from '../src/state/splash';
 import {createFakeApi} from '../src/features/fakeApi';
 import {resetFirstScreenMotion} from '../src/features/link/RoleSelect';
 

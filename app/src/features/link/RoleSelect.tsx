@@ -14,7 +14,7 @@ import {PhotoBook} from '../../components/icons/HybridEditorialIcons';
 import {HYBRID_ASSETS} from '../../data/stageADemoData';
 import {copy} from '../../copy/copy';
 import {MotionMode, useMotionMode} from './useReduceMotion';
-import {flightPending, setSplashTarget, useFirstScreenMotionReady, useSplashLanded} from '../../app/splash';
+import {flightPending, setSplashTarget, useFirstScreenMotionReady, useSplashLanded} from '../../state/splash';
 import {isBigText, roundScale} from '../../ui/bigText';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
 import {keepTail} from '../../lib/keepTail';
@@ -39,10 +39,11 @@ export const resetFirstScreenMotion = () => {
 export interface RoleSelectProps {
   readonly onChoose: (role: 'parent' | 'child') => void;
   readonly onExplore?: () => void;
+  readonly onExploreChild?: () => void;
   readonly codeFound?: boolean;
 }
 
-export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
+export function RoleSelect({onChoose, onExplore, onExploreChild, codeFound}: RoleSelectProps) {
   const {height: winH, fontScale: rawScale} = useWindowDimensions();
   const fontScale = roundScale(rawScale);
   const insets = useSafeAreaInsets();
@@ -198,13 +199,26 @@ export function RoleSelect({onChoose, onExplore, codeFound}: RoleSelectProps) {
       </View>
 
       <View style={styles.bottomArea}>
-        <HybridCapsule
-          testID="onboarding-explore-btn"
-          variant="ghost"
-          label="먼저 펼쳐보기"
-          trailingIcon="next"
-          onPress={() => (onExplore ? onExplore() : onChoose('parent'))}
-        />
+        <View style={styles.exploreRow}>
+          <HybridCapsule
+            testID="onboarding-explore-btn"
+            variant="ghost"
+            label="먼저 펼쳐보기"
+            trailingIcon="next"
+            onPress={() => (onExplore ? onExplore() : onChoose('parent'))}
+            style={styles.exploreBtn}
+          />
+          {onExploreChild ? (
+            <HybridCapsule
+              testID="onboarding-explore-child-btn"
+              variant="ghost"
+              label="자녀 화면 둘러보기"
+              trailingIcon="next"
+              onPress={onExploreChild}
+              style={styles.exploreBtn}
+            />
+          ) : null}
+        </View>
         <HybridText variant="b1Trust">
           어르신 화면은 광고와 결제 안내 없이 단정하게 열립니다
         </HybridText>
@@ -320,5 +334,16 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   capsuleStack: {gap: 12},
-  bottomArea: {marginTop: 2, gap: 2},
+  bottomArea: {marginTop: 2, gap: 4},
+  exploreRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  exploreBtn: {
+    flexGrow: 1,
+    minWidth: 140,
+  },
 });

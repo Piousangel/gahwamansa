@@ -2,6 +2,8 @@ import {createContext, useContext} from 'react';
 import type {Api, StepName, TodayContent} from '../features/types';
 import type {Message} from '../copy/copy';
 
+export type SessionRole = 'parent' | 'child';
+
 export type Session = {
   api: Api;
   content: TodayContent | null | undefined;
@@ -16,6 +18,8 @@ export type Session = {
   setConsented: (v: boolean) => void;
   clear: () => void;
   resetRole: () => void;
+  currentRole?: SessionRole | null;
+  switchRole?: (target: SessionRole, opts?: {directHome?: boolean}) => void;
 };
 
 export const SessionContext = createContext<Session | null>(null);
