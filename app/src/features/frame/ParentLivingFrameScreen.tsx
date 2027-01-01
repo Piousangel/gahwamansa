@@ -42,12 +42,17 @@ import {ParentMoreSheet} from './ParentMoreSheet';
 const HERO_RESERVED_VERTICAL_DP_BASE = 328;
 const HERO_RESERVED_VERTICAL_DP_HEART = 396;
 const COMPACT_LARGE_FONT_MAX_W = 520;
+const HERO_PLAYING_SHRINK_DP = 76;
+const HERO_PLAYING_MIN_DP = 240;
+const HERO_LARGE_FONT_SHRINK_DP = 36;
 const HERO_LARGE_FONT_BASE = 320;
+const HERO_LARGE_FONT_MAX = 380;
 const HERO_LARGE_FONT_HEART = 300;
+const HERO_LARGE_FONT_HEART_MAX = 340;
 const HERO_XL_FONT_BASE = 312;
 const HERO_XL_FONT_HEART = 300;
 const SCROLL_SAFE_BOTTOM_EXTRA = 28;
-const MIN_BOTTOM_INSET_LARGE = 20;
+const BOTTOM_SAFE_GUARD_MIN_H = 16;
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -267,26 +272,42 @@ export function ParentLivingFrameScreen({
   };
 
   const viewportH = winH > 0 ? winH : 844;
+  const bottomSafeGuardH = Math.max(insets.bottom, BOTTOM_SAFE_GUARD_MIN_H);
+  const scrollViewportH = Math.max(320, viewportH - bottomSafeGuardH);
   const safeTopPad = Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s1);
-  const firstFoldBottomPad = isLargeFont
-    ? Math.max(insets.bottom, MIN_BOTTOM_INSET_LARGE) + SCROLL_SAFE_BOTTOM_EXTRA
-    : Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s45);
+  const firstFoldBottomPad = isLargeFont ? SCROLL_SAFE_BOTTOM_EXTRA : GHDS_SPACING.s6;
   const reservedVerticalDp = heartSent
     ? HERO_RESERVED_VERTICAL_DP_HEART
     : HERO_RESERVED_VERTICAL_DP_BASE;
-  const availableHeroH = viewportH - safeTopPad - firstFoldBottomPad - reservedVerticalDp;
+  const availableHeroH = scrollViewportH - safeTopPad - firstFoldBottomPad - reservedVerticalDp;
   const largeFontHeroHeight = isExtraLargeFont
     ? heartSent
       ? HERO_XL_FONT_HEART
       : HERO_XL_FONT_BASE
     : heartSent
-      ? Math.max(HERO_LARGE_FONT_HEART, Math.min(340, Math.round(availableHeroH)))
-      : Math.max(HERO_LARGE_FONT_BASE, Math.min(380, Math.round(availableHeroH)));
-  const heroHeight = isLargeFont
+      ? Math.max(
+          HERO_LARGE_FONT_HEART - HERO_LARGE_FONT_SHRINK_DP,
+          Math.min(
+            HERO_LARGE_FONT_HEART_MAX - HERO_LARGE_FONT_SHRINK_DP,
+            Math.round(availableHeroH) - HERO_LARGE_FONT_SHRINK_DP,
+          ),
+        )
+      : Math.max(
+          HERO_LARGE_FONT_BASE - HERO_LARGE_FONT_SHRINK_DP,
+          Math.min(
+            HERO_LARGE_FONT_MAX - HERO_LARGE_FONT_SHRINK_DP,
+            Math.round(availableHeroH) - HERO_LARGE_FONT_SHRINK_DP,
+          ),
+        );
+  const baseHeroHeight = isLargeFont
     ? largeFontHeroHeight
     : heartSent
       ? Math.max(360, Math.min(416, Math.round(availableHeroH)))
       : Math.max(440, Math.min(476, Math.round(availableHeroH)));
+  const heroHeight =
+    !isLargeFont && playing
+      ? Math.max(HERO_PLAYING_MIN_DP, baseHeroHeight - HERO_PLAYING_SHRINK_DP)
+      : baseHeroHeight;
 
   return (
     <View style={styles.root}>
@@ -295,14 +316,14 @@ export function ParentLivingFrameScreen({
         style={styles.root}
         contentContainerStyle={[
           styles.scrollContent,
-          isLargeFont ? {paddingBottom: Math.max(insets.bottom, MIN_BOTTOM_INSET_LARGE) + SCROLL_SAFE_BOTTOM_EXTRA} : null,
+          isLargeFont ? {paddingBottom: SCROLL_SAFE_BOTTOM_EXTRA} : null,
         ]}
         showsVerticalScrollIndicator={false}>
         <View
           testID="living-frame-first-fold"
           style={[
             styles.firstFold,
-            isLargeFont ? styles.firstFoldScrollMode : {minHeight: viewportH},
+            isLargeFont ? styles.firstFoldScrollMode : {minHeight: scrollViewportH},
             {paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
           ]}>
           {/* 상단 폴리오: 좌 가화만사성 · 우 무테 경량 틴트 탁상 액자(FrameCorners) + 더보기(DotsThree) */}
@@ -443,6 +464,12 @@ export function ParentLivingFrameScreen({
         </View>
       </ScrollView>
 
+      <View
+        testID="living-frame-bottom-safe-guard"
+        accessible={false}
+        style={[styles.bottomSafeGuard, {minHeight: bottomSafeGuardH}]}
+      />
+
       <ParentMoreSheet
         visible={moreOpen}
         isLinked={isLinked}
@@ -525,5 +552,9 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: GHDS_SPACING.touchElderPrimary,
     paddingHorizontal: GHDS_SPACING.s4,
+  },
+  bottomSafeGuard: {
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
 });

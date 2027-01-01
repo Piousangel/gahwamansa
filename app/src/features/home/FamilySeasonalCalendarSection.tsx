@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {StyleSheet, View, type ImageSourcePropType} from 'react-native';
 import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
@@ -196,16 +196,43 @@ export function FamilySeasonalCalendarSection({
       ? `${curationScope === 'season' ? activeSeason.label : `${activeMonthSummary.month}월`} 16쪽 펼침면 보기`
       : `${curationScope === 'season' ? activeSeason.label : `${activeMonthSummary.month}월`} 소책자 인쇄 준비`;
 
-  const fallbackPhotos = useMemo(
-    () => [
-      ...(curation.sourcePhotos.length > 0 ? curation.sourcePhotos.map(p => p.photo) : []),
-      STAGE_A_PHOTOS.seochonFilm,
-      STAGE_A_PHOTOS.tangerineFilm,
-      STAGE_A_PHOTOS.homemadeLunch,
-      STAGE_A_PHOTOS.ginkgoPark,
-    ],
-    [curation.sourcePhotos],
-  );
+  const resolvedSlotPhotos = useMemo(() => {
+    const distinctPool: ImageSourcePropType[] = [];
+    const pushUnique = (photo: ImageSourcePropType | undefined) => {
+      if (photo !== undefined && !distinctPool.includes(photo)) {
+        distinctPool.push(photo);
+      }
+    };
+    for (const p of curation.sourcePhotos) {
+      pushUnique(p.photo);
+    }
+    pushUnique(STAGE_A_PHOTOS.seochonFilm);
+    pushUnique(STAGE_A_PHOTOS.tangerineFilm);
+    pushUnique(STAGE_A_PHOTOS.homemadeLunch);
+    pushUnique(STAGE_A_PHOTOS.ginkgoPark);
+    pushUnique(STAGE_A_PHOTOS.sundayMorningTeacup);
+
+    const used = new Set<ImageSourcePropType>();
+    let curatedCursor = 0;
+    return curation.slots.map(slot => {
+      if (slot.status !== 'curated') {
+        return undefined;
+      }
+      let chosen: ImageSourcePropType | undefined;
+      if (slot.photo !== undefined && !used.has(slot.photo)) {
+        chosen = slot.photo;
+      } else {
+        chosen =
+          distinctPool.find(candidate => !used.has(candidate)) ??
+          distinctPool[curatedCursor % distinctPool.length];
+      }
+      if (chosen !== undefined) {
+        used.add(chosen);
+      }
+      curatedCursor += 1;
+      return chosen;
+    });
+  }, [curation.slots, curation.sourcePhotos]);
 
   return (
     <View
@@ -334,9 +361,7 @@ export function FamilySeasonalCalendarSection({
           <View style={styles.slotGrid} testID="seasonal-calendar-slot-grid">
             {curation.slots.map((slot, idx) => {
               const isCurated = slot.status === 'curated';
-              const resolvedPhoto =
-                slot.photo ??
-                (isCurated ? fallbackPhotos[idx % fallbackPhotos.length] : undefined);
+              const resolvedPhoto = resolvedSlotPhotos[idx];
               return (
                 <V4AlbumSlotCard
                   key={slot.pageNumber}

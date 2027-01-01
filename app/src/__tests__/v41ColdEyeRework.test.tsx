@@ -230,4 +230,101 @@ describe('가화만사성 v4.1 (Round 2) Cold-Eye Gate P0-1~P0-6 + P1 + 트리�
     // 런타임 값 임포트가 배럴 'phosphor-react-native'를 끌고 오지 않음 (import type만 허용)
     expect(iconSrc).not.toMatch(/^import\s+\{[^}]*\}\s+from\s+'phosphor-react-native';/m);
   });
+
+  test('[V4.1b-FIX1] ParentLivingFrameScreen 1.0x: 재생 시 heroHeight 76dp 탄력 축소(대기 레이아웃 불변) & 하단 액션 보존', async () => {
+    mockDims(390, 844, 1.0);
+    const view = render(
+      <ParentLivingFrameScreen
+        entries={FOUR_SEASON_FAMILY_LETTERS}
+        onOpenStandBy={jest.fn()}
+        onOpenVoiceReply={jest.fn()}
+      />,
+    );
+    try {
+      const idleHeight = flat(view.getByTestId('living-frame-photo').props.style).height;
+      expect(idleHeight).toBeGreaterThanOrEqual(440);
+      expect(idleHeight).toBeLessThanOrEqual(476);
+
+      // 재생 전환 시 76dp 탄력 축소 (Math.max(240, idleHeight - 76))
+      await act(async () => {
+        fireEvent.press(view.getByTestId('living-frame-listen-btn'));
+      });
+      const playingHeight = flat(view.getByTestId('living-frame-photo').props.style).height;
+      expect(playingHeight).toBe(Math.max(240, idleHeight - 76));
+      expect(view.getByTestId('living-frame-heart-btn')).toBeTruthy();
+      expect(view.getByTestId('living-frame-reply-btn')).toBeTruthy();
+
+      // 정지 시 대기 높이 원복
+      await act(async () => {
+        fireEvent.press(view.getByTestId('living-frame-listen-btn'));
+      });
+      expect(flat(view.getByTestId('living-frame-photo').props.style).height).toBe(idleHeight);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test('[V4.1b-FIX2] ParentLivingFrameScreen 1.5x: 초기 폴드 여유 확보를 위해 heroHeight 36dp 축소(<= 344dp)', () => {
+    mockDims(411, 914, 1.5);
+    const view = render(
+      <ParentLivingFrameScreen
+        entries={FOUR_SEASON_FAMILY_LETTERS}
+        onOpenStandBy={jest.fn()}
+        onOpenVoiceReply={jest.fn()}
+      />,
+    );
+    try {
+      const photo15H = flat(view.getByTestId('living-frame-photo').props.style).height;
+      expect(photo15H).toBeGreaterThanOrEqual(284);
+      expect(photo15H).toBeLessThanOrEqual(344);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test('[V4.1b-FIX3] ParentLivingFrameScreen 1.0x/1.5x/2.0x: ScrollView 바깥 최하단 불투명 한지(#F5EFE6) SafeArea 가드 배치', () => {
+    for (const scale of [1.0, 1.5, 2.0]) {
+      mockDims(390, 844, scale);
+      const view = render(
+        <ParentLivingFrameScreen
+          entries={FOUR_SEASON_FAMILY_LETTERS}
+          onOpenStandBy={jest.fn()}
+          onOpenVoiceReply={jest.fn()}
+        />,
+      );
+      try {
+        const guard = view.getByTestId('living-frame-bottom-safe-guard');
+        const guardStyle = flat(guard.props.style);
+        expect(guardStyle.backgroundColor).toBe('#F5EFE6');
+        expect(guardStyle.minHeight).toBeGreaterThanOrEqual(16);
+
+        // ScrollView 내부가 아니라 바깥에 배치되어 스크롤 콘텐츠의 제스처 바 관통을 원천 차단
+        const scrollView = view.getByTestId('parent-living-frame');
+        expect(within(scrollView).queryByTestId('living-frame-bottom-safe-guard')).toBeNull();
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  test('[V4.1b-FIX4] FamilySeasonalCalendarSection: 1~4쪽 V4AlbumSlotCard에 서로 다른 4장의 번들 가족 사진 중복 없이 배정', () => {
+    const adapter = createFamilySyncAdapter({modeOverride: 'mock', includeFourSeasonSeed: true});
+    const cal = render(
+      <FamilySeasonalCalendarSection
+        syncAdapter={adapter}
+        referenceNowMs={Date.UTC(2027, 0, 1, 3, 0, 0)}
+      />,
+    );
+    try {
+      const slotSources = [1, 2, 3, 4].map(page =>
+        cal.getByTestId(`seasonal-calendar-slot-${page}-photo`).props.source,
+      );
+      for (const src of slotSources) {
+        expect(src).toBeTruthy();
+      }
+      expect(new Set(slotSources).size).toBe(4);
+    } finally {
+      cal.unmount();
+    }
+  });
 });
