@@ -63,7 +63,7 @@ const TWENTY_FOUR_RATIOS = [
 const SEVEN_BAR_RATIOS = [0.42, 0.72, 0.96, 0.64, 1.0, 0.76, 0.46] as const;
 const FIVE_BAR_RATIOS = [0.48, 0.82, 1.0, 0.74, 0.46] as const;
 
-function AnimatedWaveBar({
+const AnimatedWaveBar = React.memo(function AnimatedWaveBarInner({
   baseRatio,
   maxHeight,
   delayMs,
@@ -141,7 +141,7 @@ function AnimatedWaveBar({
       ]}
     />
   );
-}
+});
 
 /**
  * 가화만사성 v4.2 — Reanimated 60fps UI 스레드 풀폭 24바 따뜻한 숨결 오디오 파형 스크러버.
@@ -231,6 +231,7 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'space-between',
     gap: 2,
+    overflow: 'hidden',
   },
   bar: {
     alignSelf: 'center',

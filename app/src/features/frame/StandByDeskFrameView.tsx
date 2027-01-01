@@ -94,6 +94,8 @@ export function StandByDeskFrameView({
   );
   const [driftStep, setDriftStep] = useState(0);
   const prevHeadIdRef = useRef<string | undefined>(adapter.getSnapshot().letters[0]?.id);
+  const playerRef = useRef<VoicePlayer | null>(null);
+  const clarityRef = useRef<AudioClarityController | null>(null);
 
   useEffect(() => {
     const initSnap = adapter.getSnapshot();
@@ -110,6 +112,9 @@ export function StandByDeskFrameView({
         const nextHeadId = snap.letters[0]?.id;
         if (nextHeadId && nextHeadId !== prevHeadIdRef.current) {
           prevHeadIdRef.current = nextHeadId;
+          stopStageAVoice(playerRef.current).catch(() => {});
+          clarityRef.current?.stop().catch(() => {});
+          setPlaying(false);
           setIndex(0);
         }
       }
@@ -131,8 +136,6 @@ export function StandByDeskFrameView({
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
   const [playing, setPlaying] = useState(false);
   const [liveClock, setLiveClock] = useState(() => clockLabel ?? kstClockLabel());
-  const playerRef = useRef<VoicePlayer | null>(null);
-  const clarityRef = useRef<AudioClarityController | null>(null);
   const resolvedInitClarity = initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref;
 
   useEffect(() => {

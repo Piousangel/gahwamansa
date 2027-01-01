@@ -129,9 +129,8 @@ export function V4SwipePhotoGallery({
             lastDirRef.current = -1;
             triggerTactileHaptic('pageTurn', {reduceMotion: effectiveReduce});
             onPrev();
-          } else {
-            dragX.value = effectiveReduce ? 0 : withSpring(0, SETTLE_SPRING);
           }
+          dragX.value = effectiveReduce ? 0 : withSpring(0, SETTLE_SPRING);
         },
         onPanResponderTerminate: () => {
           dragX.value = effectiveReduce ? 0 : withSpring(0, SETTLE_SPRING);

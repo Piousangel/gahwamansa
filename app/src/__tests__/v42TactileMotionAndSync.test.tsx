@@ -586,4 +586,103 @@ describe('가화만사성 v4.2 — 60fps Reanimated 촉각 모션 심화 + 실�
       print.unmount();
     }
   });
+
+  test('[V4.2-R2-M1/I1] ChildHome 24바 파형 독립 풀폭 행 분리(column/stretch/gap 6) · rowFull overflow hidden · AnimatedWaveBar React.memo', () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+      now: () => REF_NOW_2027_01_02,
+    });
+    const home = render(<ChildHome syncAdapter={adapter} onOpenSettings={jest.fn()} />);
+    try {
+      const metaWave = home.getByTestId('child-home-reply-meta-wave');
+      const st = flat(metaWave.props.style);
+      expect(st.flexDirection).toBe('column');
+      expect(st.alignItems).toBe('stretch');
+      expect(st.gap).toBe(6);
+
+      const wave = home.getByTestId('child-home-reply-waveform');
+      expect(flat(wave.props.style).overflow).toBe('hidden');
+      expect(home.getAllByTestId(/^child-home-reply-waveform-bar-\d+$/)).toHaveLength(24);
+    } finally {
+      home.unmount();
+    }
+
+    const waveSrc = fs.readFileSync(path.join(SRC_ROOT, 'ui/hybrid/VoiceWaveformBars.tsx'), 'utf8');
+    expect(waveSrc).toContain("overflow: 'hidden'");
+    expect(waveSrc).toContain('React.memo');
+  });
+
+  test('[V4.2-R2-M2] V4SwipePhotoGallery 단건 사진(transitionKey 불변) 스와이프 후에도 dragX 원위치 복귀(영구 이탈 고착 0건)', () => {
+    const swipeSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'ui/hybrid/V4SwipePhotoGallery.tsx'),
+      'utf8',
+    );
+    // else 분기에만 갇혀 있지 않고 onNext()/onPrev() 뒤에도 공통 dragX 복귀가 실행돼야 함
+    const releaseStart = swipeSrc.indexOf('onPanResponderRelease:');
+    const releaseEnd = swipeSrc.indexOf('onPanResponderTerminate:');
+    const releaseBlock = swipeSrc.slice(releaseStart, releaseEnd);
+    expect(releaseBlock).not.toMatch(/\}\s*else\s*\{\s*dragX\.value\s*=/);
+    expect(releaseBlock).toContain('dragX.value = effectiveReduce ? 0 : withSpring(0, SETTLE_SPRING);');
+  });
+
+  test('[V4.2-R2-M3] ParentLivingFrameScreen 외부 ElderCalmArrivalFrame 정적 transitionKey 고정(이중 엔진 opacity 딥 0건)', () => {
+    const livingSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'features/frame/ParentLivingFrameScreen.tsx'),
+      'utf8',
+    );
+    expect(livingSrc).toMatch(
+      /<ElderCalmArrivalFrame[\s\S]*?testID="living-frame-hanji-spread"[\s\S]*?transitionKey="living-frame-initial"/,
+    );
+    expect(livingSrc).not.toMatch(
+      /<ElderCalmArrivalFrame[\s\S]*?testID="living-frame-hanji-spread"[\s\S]*?transitionKey=\{safeIndex\}/,
+    );
+  });
+
+  test('[V4.2-R2-L1] 새 사진 도착 시 ParentLivingFrameScreen & StandByDeskFrameView 재생·하트 상태 즉시 초기화', async () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+      now: () => REF_NOW_2027_01_02,
+    });
+    const pair = render(
+      <View>
+        <ParentLivingFrameScreen syncAdapter={adapter} onOpenVoiceReply={jest.fn()} />
+        <StandByDeskFrameView syncAdapter={adapter} clockLabel="오전 9:12" onExitStandBy={jest.fn()} />
+      </View>,
+    );
+    try {
+      // 1) 직전 사진에서 거실 하트 + 거실 음성 재생 + OLED 음성 재생 활성화
+      await act(async () => {
+        fireEvent.press(pair.getByTestId('living-frame-heart-btn'));
+        fireEvent.press(pair.getByTestId('living-frame-listen-btn'));
+        fireEvent.press(pair.getByTestId('standby-play-btn'));
+      });
+      expect(pair.getByTestId('living-frame-heart-echo')).toBeTruthy();
+      expect(pair.getByTestId('living-frame-playing')).toBeTruthy();
+      expect(pair.getByText('목소리 잠시 멈추기')).toBeTruthy();
+
+      // 2) 자녀 새 사진 도착 → index 0 전환과 함께 하트/재생 상태 즉시 초기화
+      await act(async () => {
+        await adapter.sendFamilyLetter({
+          idempotencyKey: 'v42-r2-l1-arrival',
+          familyId: 'family-gahwa-1',
+          senderName: '수진',
+          senderRoleLabel: '큰딸',
+          caption: '새로 도착한 아침 인사 사진이에요',
+          hasVoice: true,
+          voiceDurationSec: 12,
+          bundledPhotoIndex: 1,
+        });
+      });
+
+      expect(extractText(pair.getByTestId('living-frame-counter'))).toBe('1 / 12');
+      expect(pair.queryByTestId('living-frame-heart-echo')).toBeNull();
+      expect(pair.queryByTestId('living-frame-playing')).toBeNull();
+      expect(pair.getByText('마음 전하기')).toBeTruthy();
+      expect(pair.getByText('목소리 다시 듣기')).toBeTruthy();
+    } finally {
+      pair.unmount();
+    }
+  });
 });

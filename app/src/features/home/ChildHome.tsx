@@ -412,21 +412,19 @@ export function ChildHome({
                 colorOverride={GHDS_COLORS.hanji.textPrimary}>
                 {replyQuoteText}
               </HybridText>
-              <View style={styles.replyMetaWaveRow}>
-                <View style={styles.replyWaveFlex}>
-                  <VoiceWaveformBars
-                    testID="child-home-reply-waveform"
-                    active={playingReply}
-                    barCount={24}
-                    progressRatio={
-                      playingReply ? Math.max(0.16, replyElapsedSec / replyDurationSec) : 0
-                    }
-                    maxHeight={14}
-                    tone="terracotta"
-                    reduceMotionOverride={resolvedReduceMotion ?? undefined}
-                  />
-                </View>
+              <View testID="child-home-reply-meta-wave" style={styles.replyMetaWaveRow}>
                 <HybridText variant="cardMeta">{`엄마 목소리 답장 · ${replyDurationLabel}`}</HybridText>
+                <VoiceWaveformBars
+                  testID="child-home-reply-waveform"
+                  active={playingReply}
+                  barCount={24}
+                  progressRatio={
+                    playingReply ? Math.max(0.16, replyElapsedSec / replyDurationSec) : 0
+                  }
+                  maxHeight={14}
+                  tone="terracotta"
+                  reduceMotionOverride={resolvedReduceMotion ?? undefined}
+                />
               </View>
             </View>
             <HybridCapsule
@@ -643,13 +641,9 @@ const styles = StyleSheet.create({
   },
   voiceReplyText: {flex: 1, gap: 6},
   replyMetaWaveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  replyWaveFlex: {
-    flex: 1,
-    minWidth: 72,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 6,
   },
   dialectRibbon: {
     borderRadius: GHDS_RADIUS.tile,
