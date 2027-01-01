@@ -349,11 +349,11 @@ const styles = StyleSheet.create({
   capsuleStack: {gap: 14},
   parentEntryBtn: {
     minHeight: GHDS_SPACING.touchElderRecord,
-    borderRadius: GHDS_RADIUS.row,
+    borderRadius: GHDS_RADIUS.tile,
   },
   childEntryBtn: {
     minHeight: 60,
-    borderRadius: GHDS_RADIUS.row,
+    borderRadius: GHDS_RADIUS.tile,
   },
   bottomArea: {marginTop: GHDS_SPACING.s2},
 });

@@ -41,6 +41,17 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
   const resolvedQr = qrSize ?? (compact ? 72 : 104);
   const milestoneCover = page.kind === 'cover' ? page.milestoneCover : undefined;
   const mcPalette = milestoneCover?.palette;
+  const compactPageRole =
+    page.kind === 'cover'
+      ? '표지'
+      : page.kind === 'toc'
+        ? '여는 차례'
+        : page.kind === 'photo_page'
+          ? '가족 사진첩'
+          : page.kind === 'sunday_story' || page.kind === 'sunday_story_rest'
+            ? '일요일 이야기'
+            : '판권';
+  const folioRightText = compact ? compactPageRole : `${page.pageNumber} / 16쪽`;
 
   return (
     <View
@@ -65,7 +76,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childCaption"
               colorOverride={mcPalette.bodyInk}
               style={styles.folioTextShrink}>
-              {`${page.pageNumber} / 16쪽`}
+              {folioRightText}
             </GhdsText>
           </>
         ) : (
@@ -82,7 +93,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childMeta"
               tone="walnut"
               style={styles.folioTextShrink}>
-              {`${page.pageNumber} / 16쪽`}
+              {folioRightText}
             </StageAText>
           </>
         )}
@@ -160,7 +171,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
           <StageAPhoto
             source={page.heroPhoto}
             aspectRatio={4 / 3}
-            radius={4}
+            radius={2}
             accessibilityLabel={page.heroPhotoAlt}
           />
           <View style={[styles.milestoneDedicationBox, {backgroundColor: mcPalette.innerMat}]}>
@@ -195,7 +206,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             role="childMeta"
             tone="pine"
             style={styles.folioTextShrink}>
-            {`${page.familyName} · ${page.issueLabel}`}
+            {compact ? page.familyName : `${page.familyName} · ${page.issueLabel}`}
           </StageAText>
           <StageAText
             role={compact ? 'childHeading' : 'elderQuestion'}
@@ -215,7 +226,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
           <StageAPhoto
             source={page.heroPhoto}
             aspectRatio={4 / 3}
-            radius={4}
+            radius={2}
             accessibilityLabel={page.heroPhotoAlt}
           />
           <View testID="magazine-cover-colophon" style={styles.coverColophonFlat}>
@@ -595,13 +606,13 @@ export function MagazineSpreadModal({
   const currentPage = pages[pageIdx] ?? pages[0];
   const scrimSafeStyle = {
     paddingTop: Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s2),
-    paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom + GHDS_SPACING.s2),
+    paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom + GHDS_SPACING.s3),
   };
 
   return (
     <Modal
       visible={visible}
-      transparent
+      transparent={false}
       statusBarTranslucent
       navigationBarTranslucent
       animationType="fade"
@@ -620,8 +631,8 @@ export function MagazineSpreadModal({
                 numberOfLines={fontScale >= 1.3 ? 2 : 1}
                 style={styles.folioTextShrink}>
                 {actualQrSummary.photoCount > 0
-                  ? `${currentPage.pageNumber}쪽 · 사진 ${actualQrSummary.photoCount}장 · 음성 QR ${actualQrSummary.totalQrCount}개`
-                  : `${currentPage.pageNumber}쪽 · 음성 QR ${actualQrSummary.totalQrCount}개`}
+                  ? `사진 ${actualQrSummary.photoCount}장 · 음성 QR ${actualQrSummary.totalQrCount}개`
+                  : `음성 QR ${actualQrSummary.totalQrCount}개`}
               </StageAText>
             </View>
             <StageAButton
@@ -699,16 +710,13 @@ export function MagazineSpreadModal({
 const styles = StyleSheet.create({
   scrim: {
     flex: 1,
-    backgroundColor: GHDS_COLORS.hanji.scrim,
-    justifyContent: 'center',
-    padding: GHDS_SPACING.s3,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.s4,
   },
   modalCard: {
-    maxHeight: '92%',
+    flex: 1,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-    borderRadius: GHDS_RADIUS.surface,
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
-    padding: GHDS_SPACING.s4,
     gap: GHDS_SPACING.s3,
   },
   modalTop: {
@@ -718,7 +726,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   closeBtn: {paddingHorizontal: GHDS_SPACING.s35},
-  modalScroll: {flexGrow: 0, overflow: 'hidden'},
+  modalScroll: {flex: 1, overflow: 'hidden'},
   modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s5},
   pagerRow: {
     flexDirection: 'row',
@@ -761,7 +769,7 @@ const styles = StyleSheet.create({
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     borderRadius: GHDS_RADIUS.sealMini,
     borderWidth: GHDS_ELEVATION.borderlessSurface.borderWidth,
-    elevation: 2,
+    elevation: 0,
     overflow: 'hidden',
   },
   bookSpreadStack: {

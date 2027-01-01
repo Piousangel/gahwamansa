@@ -18,7 +18,7 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     const onOpenSunday = jest.fn();
     const onOpenSettings = jest.fn();
 
-    const {getByTestId, getByText, queryByText} = render(
+    const {getByTestId, queryByText} = render(
       <ParentLivingFrameScreen
         entries={STAGE_A_LIVING_FRAME_ENTRIES}
         onOpenStandBy={onOpenStandBy}
@@ -28,8 +28,8 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
       />,
     );
 
+    expect(getByTestId('living-frame-sender-date').props.children).toContain('막내 지은 · 12월 26일');
     expect(getByTestId('living-frame-counter').props.children).toContain('1 / 5');
-    expect(getByText(/막내 지은 · 12월 26일 · 1 \/ 5/)).toBeTruthy();
     expect(queryByText(/단일 통합 액자|댓글 갈등/)).toBeNull();
 
     fireEvent.press(getByTestId('living-frame-next'));

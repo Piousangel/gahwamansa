@@ -31,6 +31,7 @@ import {
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {V4PrintSpecStrip} from '../../ui/hybrid/V4PrintSpecStrip';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
 import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
@@ -62,8 +63,8 @@ const BOOK_EXTRA_COPY = 40000;
 const SINGLE_ISSUE_PRICE = 14900;
 const EXTRA_RECIPIENT_PRICE = 8000;
 const TARGET_ISSUE_PHOTOS = 18;
-const STANDALONE_HERO_PHOTO_H = 266;
-const FULL_HERO_PHOTO_H = 274;
+const STANDALONE_HERO_PHOTO_H = 296;
+const FULL_HERO_PHOTO_H = 308;
 
 export function calculateAutobiographyPrice(copies: number): number {
   const safe = Math.max(1, Math.trunc(copies));
@@ -223,14 +224,12 @@ export function ChildPrintStoreScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* 첫 화면: 가용 뷰포트 높이 보장 → 하단 탭바 위 반 잘린 카드 0px */}
+        {/* 첫 화면: 가용 뷰포트 높이 보장(하단 반 잘림 0px) + 자연스러운 수직 밀도(빈 베이지 구멍 해소) */}
         <View
           testID="print-first-fold"
           style={[
             styles.firstFold,
-            viewportMinHeight !== undefined
-              ? [styles.firstFoldBalanced, {minHeight: viewportMinHeight}]
-              : null,
+            viewportMinHeight !== undefined ? {minHeight: viewportMinHeight} : null,
           ]}>
           <View>
             <View style={styles.masthead}>
@@ -272,12 +271,9 @@ export function ChildPrintStoreScreen({
               </HybridText>
             </View>
 
-            <HybridText
-              testID="print-spec-inline"
-              variant="b3Note"
-              style={styles.specInlineGap}>
-              A5 16쪽 한지 · 음성 QR 영구 인쇄 · ₩14,900
-            </HybridText>
+            <View style={styles.specInlineGap}>
+              <V4PrintSpecStrip testID="print-spec-inline" priceText={formatWon(SINGLE_ISSUE_PRICE)} />
+            </View>
           </View>
 
           <View style={styles.bottomCta}>
@@ -362,7 +358,9 @@ export function ChildPrintStoreScreen({
             <HybridCapsule
               testID="print-open-seasonal-calendar-link"
               variant="ghostWax"
-              label="계절별 기록 보기 ›"
+              trailingIcon="next"
+              iconSize={16}
+              label="계절별 기록 보기"
               onPress={() => {
                 if (onSelectTab) {
                   onSelectTab('album');
@@ -587,13 +585,10 @@ const styles = StyleSheet.create({
   },
   firstFold: {
     paddingTop: GHDS_SPACING.s35,
-    paddingBottom: GHDS_SPACING.s8,
+    paddingBottom: GHDS_SPACING.s6,
     paddingHorizontal: GHDS_SPACING.screenPadX,
     gap: GHDS_SPACING.s4,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-  },
-  firstFoldBalanced: {
-    justifyContent: 'space-between',
   },
   topRow: {
     minHeight: GHDS_SPACING.touchChildMin,

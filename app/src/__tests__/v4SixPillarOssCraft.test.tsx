@@ -103,13 +103,15 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
       expect(headlineStyle.lineHeight / headlineStyle.fontSize).toBeLessThanOrEqual(1.28);
 
       const parentStyle = flat(view.getByTestId('onboarding-start-parent').props.style);
-      expect(parentStyle.borderRadius).toBe(18);
+      expect(parentStyle.borderRadius).toBe(14);
       expect(parentStyle.borderWidth).toBe(1);
+      expect(parentStyle.elevation).toBe(0);
       expect(parentStyle.backgroundColor).toBe('#762A18');
 
       const childStyle = flat(view.getByTestId('onboarding-start-child').props.style);
-      expect(childStyle.borderRadius).toBe(18);
+      expect(childStyle.borderRadius).toBe(14);
       expect(childStyle.borderWidth).toBe(1);
+      expect(childStyle.elevation).toBe(0);
       expect(childStyle.backgroundColor).toBe('#EBE2D5');
     } finally {
       view.unmount();
@@ -140,14 +142,18 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
       const metaNav = pair.getByTestId('living-frame-meta-nav');
       expect(within(metaNav).getByTestId('living-frame-prev')).toBeTruthy();
       expect(within(metaNav).getByTestId('living-frame-next')).toBeTruthy();
-      expect(within(metaNav).getByTestId('living-frame-dots')).toBeTruthy();
+      expect(within(metaNav).getByTestId('living-frame-sender-date')).toBeTruthy();
+      expect(within(metaNav).getByTestId('living-frame-counter')).toBeTruthy();
+      // v4.1 P1: 1/11과 불일치하던 8개 도트 제거
+      expect(within(metaNav).queryByTestId('living-frame-dots')).toBeNull();
 
-      // 2) 독립 코튼 오디오 플레이어 바(#FCF9F3, radius 18, 1px 림) + 분리된 0.85x 또렷 토글
+      // 2) 독립 코튼 오디오 플레이어 바(#FCF9F3, radius 16, 1px 림, elevation 0) + 분리된 0.85x 또렷 토글
       const audioBar = pair.getByTestId('audio-player-bar');
       const barStyle = flat(audioBar.props.style);
       expect(barStyle.backgroundColor).toBe('#FCF9F3');
-      expect(barStyle.borderRadius).toBe(18);
+      expect(barStyle.borderRadius).toBe(16);
       expect(barStyle.borderWidth).toBe(1);
+      expect(barStyle.elevation).toBe(0);
       expect(within(audioBar).getByTestId('living-frame-listen-btn')).toBeTruthy();
       expect(within(audioBar).getByTestId('audio-player-waveform')).toBeTruthy();
       const clarityToggle = within(audioBar).getByTestId('living-frame-clarity-toggle');
@@ -165,26 +171,28 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
       );
       expect(pair.getByText('0.85x 또렷 듣기 · 켜짐')).toBeTruthy();
 
-      // 4) 하단 2보조 액션 스쿼클 린넨(radius 16, #EBE2D5, 1px 림, 56dp+)
+      // 4) 하단 2보조 액션 스쿼클 린넨(radius 14, #EBE2D5, 1px 림, elevation 0, 56dp+)
       const heartStyle = flat(pair.getByTestId('living-frame-heart-btn').props.style);
       const replyStyle = flat(pair.getByTestId('living-frame-reply-btn').props.style);
-      expect(heartStyle.borderRadius).toBe(16);
+      expect(heartStyle.borderRadius).toBe(14);
       expect(heartStyle.backgroundColor).toBe('#EBE2D5');
       expect(heartStyle.borderWidth).toBe(1);
+      expect(heartStyle.elevation).toBe(0);
       expect(heartStyle.minHeight).toBeGreaterThanOrEqual(56);
-      expect(replyStyle.borderRadius).toBe(16);
+      expect(replyStyle.borderRadius).toBe(14);
+      expect(replyStyle.elevation).toBe(0);
       expect(replyStyle.minHeight).toBeGreaterThanOrEqual(56);
     } finally {
       pair.unmount();
     }
 
-    // 5) 1.5x & 2.0x 대형 폰트 안전 확인
+    // 5) 1.5x & 2.0x 대형 폰트 안전 확인 (v4.1 P0-2/P0-3: 1.45x 이상 풀폭 적층)
     for (const scale of [1.5, 2.0]) {
       dimsSpy.mockReturnValue({width: 390, height: 844, scale: 2.625, fontScale: scale});
       const v = render(<ParentLivingFrameScreen entries={FOUR_SEASON_FAMILY_LETTERS} />);
       expect(v.getByTestId('audio-player-bar')).toBeTruthy();
       expect(flat(v.getByTestId('living-frame-gesture-bar').props.style).flexDirection).toBe(
-        scale >= 1.8 ? 'column' : 'row',
+        'column',
       );
       v.unmount();
     }
@@ -194,16 +202,17 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
     const adapter = createFamilySyncAdapter({modeOverride: 'mock', includeFourSeasonSeed: true});
     const view = render(<ChildHome syncAdapter={adapter} onOpenSettings={jest.fn()} />);
     try {
-      // 1) 컴포저 카드(#FCF9F3, radius 18, 1px 림) + 인라인 툴바(10초 목소리 + 사진첩 + 글자수)
+      // 1) 컴포저 카드(#FCF9F3, radius 16, 1px 림, elevation 0) + 인라인 툴바(10초 목소리 + N/80자 · 중복 사진 아이콘 제거)
       const composer = view.getByTestId('child-home-composer');
       expect(flat(composer.props.style).backgroundColor).toBe('#FCF9F3');
-      expect(flat(composer.props.style).borderRadius).toBe(18);
+      expect(flat(composer.props.style).borderRadius).toBe(16);
       expect(flat(composer.props.style).borderWidth).toBe(1);
+      expect(flat(composer.props.style).elevation).toBe(0);
 
       const toolbar = view.getByTestId('child-home-composer-toolbar');
       const voiceBtn = within(toolbar).getByTestId('child-home-voice-toolbar-btn');
-      expect(within(toolbar).getByTestId('child-home-toolbar-photo-btn')).toBeTruthy();
-      expect(view.getByTestId('child-home-memo-count')).toBeTruthy();
+      expect(within(toolbar).queryByTestId('child-home-toolbar-photo-btn')).toBeNull();
+      expect(String(view.getByTestId('child-home-memo-count').props.children)).toMatch(/^\d+\/80자$/);
       expect(voiceBtn.props.accessibilityState?.selected).toBe(true);
 
       await act(async () => {
@@ -213,14 +222,14 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
         false,
       );
 
-      // 2) 슬림 주제 칩 4종만 존재 (10초 목소리 칩 완전 분리) + 우측 페이드 마스크
+      // 2) 슬림 주제 칩 5종 (10초 목소리 칩 완전 분리) + 우측 페이드 마스크
       expect(view.queryByTestId('child-home-mission-voice_10s')).toBeNull();
-      for (const id of ['one_year_ago', 'sky_now', 'lunch_table', 'weekend_walk']) {
+      for (const id of ['one_year_ago', 'sky_now', 'lunch_table', 'weekend_walk', 'warm_tea']) {
         const chip = view.getByTestId(`child-home-mission-${id}`);
         const st = flat(chip.props.style);
         expect(st.height).toBe(36);
         expect(st.borderRadius).toBe(12);
-        expect(st.borderWidth).toBe(1);
+        expect(st.elevation).toBe(0);
       }
       expect(view.getByTestId('child-home-mission-fade-mask')).toBeTruthy();
       expect(view.getByTestId('child-home-reply-waveform')).toBeTruthy();
@@ -258,9 +267,9 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
         StyleSheet.hairlineWidth,
       );
 
-      // 활성 Send 탭은 fill, 비활성 Album/Print 탭은 regular
+      // 활성 Send 탭은 fill, 비활성 Album(ImageSquare)/Print 탭은 regular
       expect(view.getByTestId('phosphor-react-native-paper-plane-tilt-fill')).toBeTruthy();
-      expect(view.getByTestId('phosphor-react-native-images-regular')).toBeTruthy();
+      expect(view.getByTestId('phosphor-react-native-image-square-regular')).toBeTruthy();
       expect(view.getByTestId('phosphor-react-native-book-bookmark-regular')).toBeTruthy();
 
       fireEvent.press(view.getByTestId('child-tab-print'));

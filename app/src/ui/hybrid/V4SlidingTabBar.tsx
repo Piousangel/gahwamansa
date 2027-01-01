@@ -37,7 +37,7 @@ export interface V4SlidingTabBarProps {
   readonly style?: StyleProp<ViewStyle>;
 }
 
-const INDICATOR_WIDTH = 32;
+const INDICATOR_WIDTH = 24;
 const TAB_ACTIVE_COLOR = '#762A18';
 const TAB_INACTIVE_COLOR = '#695D53';
 const TAB_SURFACE_COLOR = '#FCF9F3';
@@ -130,7 +130,7 @@ export function V4SlidingTabBar({
               style={({pressed}) => [styles.tabBtn, pressed ? styles.tabBtnPressed : null]}>
               <HybridIcon
                 name={tab.icon}
-                size={23}
+                size={22}
                 color={tint}
                 weight={focused ? 'fill' : 'regular'}
               />
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     backgroundColor: TAB_HAIRLINE_COLOR,
   },
   indicatorTrack: {
-    height: 3,
+    height: 2.5,
     width: '100%',
     position: 'relative',
   },
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   },
   tabsRow: {
     flexDirection: 'row',
-    paddingTop: 5,
+    paddingTop: 8,
   },
   tabBtn: {
     flex: 1,

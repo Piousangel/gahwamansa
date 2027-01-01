@@ -27,7 +27,7 @@ export interface FamilyRelayMember {
 }
 
 export interface QuickMissionItem {
-  readonly id: 'one_year_ago' | 'sky_now' | 'lunch_table' | 'weekend_walk';
+  readonly id: 'one_year_ago' | 'sky_now' | 'lunch_table' | 'weekend_walk' | 'warm_tea';
   readonly title: string;
   readonly subtitle: string;
   readonly defaultMemo: string;
@@ -182,6 +182,13 @@ export const STAGE_A_QUICK_MISSIONS: readonly QuickMissionItem[] = [
     subtitle: '가족과 걸은 길 한 장 남기기',
     defaultMemo: '주말에 공원 산책하다가 어머니 생각이 났어요',
     photoIndex: 0,
+  },
+  {
+    id: 'warm_tea',
+    title: '따뜻한 차',
+    subtitle: '오후의 잠깐 쉬는 시간 나누기',
+    defaultMemo: '따뜻한 차 한 잔 마시며 엄마 생각하고 있어요',
+    photoIndex: 1,
   },
 ] as const;
 

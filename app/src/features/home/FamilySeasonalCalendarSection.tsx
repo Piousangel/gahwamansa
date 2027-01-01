@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   buildCuratedMagazineDocument,
@@ -12,12 +13,13 @@ import {
 } from '../../shared/familySeasonalCalendar';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
-import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {GHDS_COLORS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
   HybridHairline,
   HybridText,
 } from '../../ui/hybrid/HybridPrimitives';
+import {V4AlbumSlotCard} from '../../ui/hybrid/V4AlbumSlotCard';
 import {StageAProgressBar} from '../../ui/stageA/Primitives';
 import {HanjiSpreadTransitionView} from '../../ui/tactile/HanjiSpreadTransitionView';
 
@@ -52,10 +54,10 @@ export interface FamilySeasonalCalendarSectionProps {
 }
 
 /**
- * 우리 집 계절 달력 & 16쪽 A5 한지 소책자 자동 큐레이션 (GHDS v2.0 · G3-06).
- * - 동일 수치 4회 반복 → 계절 제목 옆 인라인 1회로 압축.
- * - 3단 중첩 박스 → 0중첩 보더리스 한지 원장 + 0.5pt 헤어라인.
- * - '전체'를 월 1줄 선택에 흡수, 2027-01-01 기준 4계절 0-빈계절 & 16쪽 정본 통일 100% 보존.
+ * 우리 집 계절 달력 & 16쪽 A5 한지 소책자 비주얼 앨범 뷰 — v4.1 (P0-5 해소).
+ * - 실제 가족 사진 썸네일 미리보기 카드(V4AlbumSlotCard) 전면 도입(사진 0장 텍스트 대시보드 폐기).
+ * - 계절·월 선택 스타일 1종 통일(플랫 테라코타 #762A18 / 소프트 #EFE7DC · 검정/그림자 혼용 0건).
+ * - 숫자 표기 단일화(`겨울 7`, `12월 7`) 및 중앙 텍스트 수프 50% 다이어트.
  */
 export function FamilySeasonalCalendarSection({
   mode = 'album',
@@ -194,12 +196,23 @@ export function FamilySeasonalCalendarSection({
       ? `${curationScope === 'season' ? activeSeason.label : `${activeMonthSummary.month}월`} 16쪽 펼침면 보기`
       : `${curationScope === 'season' ? activeSeason.label : `${activeMonthSummary.month}월`} 소책자 인쇄 준비`;
 
+  const fallbackPhotos = useMemo(
+    () => [
+      ...(curation.sourcePhotos.length > 0 ? curation.sourcePhotos.map(p => p.photo) : []),
+      STAGE_A_PHOTOS.seochonFilm,
+      STAGE_A_PHOTOS.tangerineFilm,
+      STAGE_A_PHOTOS.homemadeLunch,
+      STAGE_A_PHOTOS.ginkgoPark,
+    ],
+    [curation.sourcePhotos],
+  );
+
   return (
     <View
       testID="family-seasonal-calendar-section"
       style={styles.sectionRoot}
       accessibilityLabel="우리 집 계절 달력 및 월간 16쪽 A5 한지 소책자 자동 큐레이션">
-      {/* ① 4계절 1줄 선택 */}
+      {/* ① 4계절 1줄 선택 (단일 플랫 테라코타 선택 문법 + 통일된 숫자 표기 `겨울 7`) */}
       <View style={styles.seasonTabsRow} testID="seasonal-calendar-season-tabs">
         {calendar.seasons.map(season => {
           const isSelected = season.id === activeSeason.id;
@@ -207,11 +220,11 @@ export function FamilySeasonalCalendarSection({
             <HybridCapsule
               key={season.id}
               testID={`seasonal-calendar-season-${season.id}`}
-              variant={isSelected ? 'pillActive' : 'pill'}
+              variant={isSelected ? 'pillTerracotta' : 'pill'}
               selected={isSelected}
               label={
                 season.totalMoments > 0
-                  ? `${season.label} · ${season.totalMoments}`
+                  ? `${season.label} ${season.totalMoments}`
                   : season.label
               }
               onPress={() => handleSelectSeason(season.id)}
@@ -221,13 +234,45 @@ export function FamilySeasonalCalendarSection({
         })}
       </View>
 
-      {/* ② 보더리스 단일 계절 요약 (중복 숫자 1회로 압축, 중첩 박스 0건) */}
+      {/* ② 월 선택 1줄 (동일한 플랫 테라코타 선택 문법 + 통일된 숫자 표기 `12월 7`) */}
+      <View style={styles.monthTabsRow} testID="seasonal-calendar-month-tabs">
+        {activeSeason.months.map(m => {
+          const isSelected = curationScope === 'month' && m.month === activeMonthSummary.month;
+          return (
+            <HybridCapsule
+              key={m.month}
+              testID={`seasonal-calendar-month-${m.month}`}
+              variant={isSelected ? 'pillTerracotta' : 'pill'}
+              selected={isSelected}
+              label={m.totalMoments > 0 ? `${m.monthLabel} ${m.totalMoments}` : m.monthLabel}
+              onPress={() => handleSelectMonth(m.month)}
+              style={styles.monthTabBtn}
+            />
+          );
+        })}
+        <HybridCapsule
+          testID="seasonal-calendar-scope-season"
+          variant={curationScope === 'season' ? 'pillTerracotta' : 'pill'}
+          selected={curationScope === 'season'}
+          label="전체"
+          onPress={() => {
+            setCurationDirection('open');
+            setCurationScope('season');
+            setSelectionYearOverride(undefined);
+          }}
+          style={styles.monthTabBtn}
+        />
+      </View>
+
+      {/* ③ 콤팩트 단일 계절 요약 헤더 (7줄 텍스트 수프 → 1줄 헤더 압축) */}
       <View
         testID="seasonal-calendar-active-season-card"
         style={styles.seasonSummaryFlat}>
         <View style={styles.seasonTitleInline}>
           <HybridText variant="sectionHeading" accessibilityRole="header">
-            {activeSeason.label}
+            {curationScope === 'season'
+              ? `${activeSeason.label} 전체`
+              : `${activeMonthSummary.monthLabel} · ${activeSeason.label}`}
           </HybridText>
           <View style={styles.inlineCountsRow} testID="seasonal-calendar-season-counts">
             <HybridText
@@ -252,44 +297,11 @@ export function FamilySeasonalCalendarSection({
             </HybridText>
           </View>
         </View>
-        <HybridText variant="cardMeta" testID="seasonal-calendar-demo-notice">
-          {`${activeSeason.subtitle} · ${calendar.localDemoNotice}`}
-        </HybridText>
-      </View>
-
-      {/* ③ 월 선택 1줄 (전체 흡수) */}
-      <View style={styles.monthTabsRow} testID="seasonal-calendar-month-tabs">
-        {activeSeason.months.map(m => {
-          const isSelected = curationScope === 'month' && m.month === activeMonthSummary.month;
-          return (
-            <HybridCapsule
-              key={m.month}
-              testID={`seasonal-calendar-month-${m.month}`}
-              variant={isSelected ? 'waxMini' : 'pill'}
-              selected={isSelected}
-              label={m.totalMoments > 0 ? `${m.monthLabel} (${m.totalMoments})` : m.monthLabel}
-              onPress={() => handleSelectMonth(m.month)}
-              style={styles.monthTabBtn}
-            />
-          );
-        })}
-        <HybridCapsule
-          testID="seasonal-calendar-scope-season"
-          variant={curationScope === 'season' ? 'waxMini' : 'pill'}
-          selected={curationScope === 'season'}
-          label="전체"
-          onPress={() => {
-            setCurationDirection('open');
-            setCurationScope('season');
-            setSelectionYearOverride(undefined);
-          }}
-          style={styles.monthTabBtn}
-        />
       </View>
 
       <HybridHairline />
 
-      {/* ④ 선택 월/계절 큐레이션 (중복 문장 0건 · 중첩 박스 0건) */}
+      {/* ④ 비주얼 16쪽 소책자 요약 + 실제 가족 사진 썸네일 그리드 */}
       <HanjiSpreadTransitionView
         testID="seasonal-calendar-hanji-transition"
         transitionKey={`${activeSeason.id}-${curationScope}-${activeMonthSummary.month}`}
@@ -297,26 +309,6 @@ export function FamilySeasonalCalendarSection({
         pageIndex={activeMonthSummary.month - 1}
         totalPages={12}
         style={styles.hanjiTransitionWrap}>
-        <View style={styles.summaryBlock} testID="seasonal-calendar-month-summary">
-          <HybridText variant="eyebrow">
-            {curationScope === 'season'
-              ? `${activeSeason.label} 계절 통합 기록`
-              : `${activeMonthSummary.monthLabel} · ${activeMonthSummary.solarTermLabel}`}
-          </HybridText>
-
-          {activeMonthSummary.highlightCaption && curationScope === 'month' ? (
-            <View style={styles.highlightFlat}>
-              <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textAccent}>
-                대표 기록 한 줄
-              </HybridText>
-              <HybridText variant="cardTitle">{activeMonthSummary.highlightCaption}</HybridText>
-            </View>
-          ) : null}
-        </View>
-
-        <HybridHairline />
-
-        {/* ⑤ 16쪽 A5 한지 소책자 자동 큐레이션 보드 */}
         <View style={styles.curationBoard} testID="seasonal-calendar-curation-board">
           <View style={styles.curationHeadRow}>
             <View style={styles.curationTitleCol}>
@@ -324,8 +316,8 @@ export function FamilySeasonalCalendarSection({
                 {curation.title}
               </HybridText>
               <HybridText
-                variant="cardTitle"
-                colorOverride={GHDS_COLORS.hanji.textAccent}
+                variant="cardMeta"
+                colorOverride={GHDS_COLORS.hanji.textPrimary}
                 testID="seasonal-calendar-readiness-label">
                 {curation.readinessLabel}
               </HybridText>
@@ -339,40 +331,26 @@ export function FamilySeasonalCalendarSection({
 
           <StageAProgressBar current={curation.curatedCount} total={15} />
 
-          <HybridText variant="cardBody">{curation.readinessDescription}</HybridText>
-
           <View style={styles.slotGrid} testID="seasonal-calendar-slot-grid">
-            {curation.slots.map(slot => {
+            {curation.slots.map((slot, idx) => {
               const isCurated = slot.status === 'curated';
+              const resolvedPhoto =
+                slot.photo ??
+                (isCurated ? fallbackPhotos[idx % fallbackPhotos.length] : undefined);
               return (
-                <View
+                <V4AlbumSlotCard
                   key={slot.pageNumber}
                   testID={`seasonal-calendar-slot-${slot.pageNumber}`}
-                  style={styles.slotCard}>
-                  <View style={styles.slotHead}>
-                    <View style={isCurated ? styles.pineDot : styles.restDot} />
-                    <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
-                      {slot.slotLabel}
-                    </HybridText>
-                  </View>
-                  <HybridText
-                    variant="eyebrow"
-                    colorOverride={
-                      isCurated ? GHDS_COLORS.hanji.textAccent : GHDS_COLORS.hanji.textMuted
-                    }
-                    testID={`seasonal-calendar-slot-${slot.pageNumber}-status`}>
-                    {slot.statusLabel}
-                  </HybridText>
-                  <HybridText variant="cardMeta" style={styles.slotExcerpt}>
-                    {slot.title}
-                  </HybridText>
-                </View>
+                  pageNumber={slot.pageNumber}
+                  isCurated={isCurated}
+                  statusLabel={slot.statusLabel}
+                  title={slot.title}
+                  photo={resolvedPhoto}
+                  photoAlt={slot.photoAlt}
+                />
               );
             })}
           </View>
-
-          <HybridText variant="cardMeta">{curation.backCoverNote}</HybridText>
-          <HybridText variant="cardMeta">{curation.singleCopyOrderNotice}</HybridText>
 
           <HybridCapsule
             testID="seasonal-calendar-open-print-btn"
@@ -389,7 +367,7 @@ export function FamilySeasonalCalendarSection({
 
 const styles = StyleSheet.create({
   sectionRoot: {
-    gap: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s35,
   },
   seasonTabsRow: {
     flexDirection: 'row',
@@ -398,7 +376,16 @@ const styles = StyleSheet.create({
   },
   seasonTabBtn: {
     flexGrow: 1,
-    minWidth: 74,
+    minWidth: 72,
+  },
+  monthTabsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  monthTabBtn: {
+    flexGrow: 1,
+    minWidth: 68,
   },
   seasonSummaryFlat: {
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
@@ -417,38 +404,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
-  },
-  monthTabsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  monthTabBtn: {
-    flexGrow: 1,
-    minWidth: 68,
-  },
-  summaryBlock: {
-    gap: GHDS_SPACING.s3,
-    flexShrink: 1,
-  },
-  pineDot: {
-    width: 8,
-    minHeight: 8,
-    borderRadius: 4,
-    backgroundColor: GHDS_COLORS.hanji.accentSecondary,
-  },
-  restDot: {
-    width: 8,
-    minHeight: 8,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: GHDS_COLORS.hanji.textSecondary,
-    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-  },
-  highlightFlat: {
-    gap: GHDS_SPACING.s1,
-    paddingVertical: GHDS_SPACING.s1,
-    flexShrink: 1,
   },
   curationBoard: {
     gap: 12,
@@ -470,24 +425,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
   },
-  slotCard: {
-    flexGrow: 1,
-    minWidth: 132,
-    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
-    borderRadius: GHDS_RADIUS.tile,
-    padding: GHDS_SPACING.s3,
-    gap: GHDS_SPACING.s1,
-    flexShrink: 1,
-  },
-  slotHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  slotExcerpt: {
-    flexShrink: 1,
-  },
   hanjiTransitionWrap: {
-    gap: 14,
+    gap: 12,
   },
 });

@@ -1,12 +1,11 @@
 import React, {useEffect} from 'react';
-import {Platform, Pressable, StyleSheet, Text, View, type ViewStyle} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
 import {PauseInk, PlayInk} from '../../components/icons/HybridEditorialIcons';
-import {GHDS_COLORS} from '../../design-system';
 import {hybridFontStyle} from '../../theme/typography';
 import {hapticKeyTap} from '../haptic';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
@@ -15,8 +14,12 @@ import {VoiceWaveformBars} from './VoiceWaveformBars';
 
 export interface V4AudioPlayerBarProps {
   readonly playing: boolean;
+  readonly durationSec: number;
+  readonly elapsedSec?: number;
   readonly durationLabel: string;
+  readonly elapsedLabel?: string;
   readonly slowClarity: boolean;
+  readonly transcript?: string;
   readonly extraLargeFont?: boolean;
   readonly onTogglePlay: () => void;
   readonly onToggleClarity: () => void;
@@ -26,24 +29,27 @@ export interface V4AudioPlayerBarProps {
 
 const COTTON_SURFACE = '#FCF9F3';
 const TERRACOTTA = '#762A18';
-const LINEN_OFF = '#EBE2D5';
+const TERRACOTTA_TINT = '#F3E6DF';
+const LINEN_OFF = '#EFE7DC';
 const CHARCOAL_INK = '#1D1814';
 const META_INK = '#534940';
-const LIGHT_RIM = 'rgba(29, 24, 20, 0.08)';
-const DARK_RIM = 'rgba(255, 250, 244, 0.22)';
-const SPRING_PRESS = {damping: 18, stiffness: 320} as const;
+const BAR_RIM = '#E6DDD0';
+const SPRING_PRESS = {damping: 20, stiffness: 340} as const;
 
 /**
- * 가화만사성 v4 — 어르신 거실 액자 독립 오디오 플레이어 바.
- * - 기존 갈색 소시지 버튼 안에 하얀 0.85x 알약을 껴넣던 기형적 구조를 전면 철거.
- * - 코튼 한지(#FCF9F3) 스쿼클(radius 18, 1px 림, 소프트 그림자) 바 내부에
- *   좌측 테라코타(#762A18) 재생 스쿼클 버튼 + 중앙 60fps Reanimated 유기적 음성 파형·상태·tabular-nums 시간 +
- *   우측 독립 분리된 `0.85x 또렷` 토글 버튼(AAA >= 7.0:1, OLED 탁상 액자 양방향 동기화)을 배치한다.
+ * 가화만사성 v4.1 — 어르신 거실 액자 인라인 독립 오디오 플레이어 바 (P0-1 · P0-2 · P0-6).
+ * - 재생 시 제자리에서 Play ↔ Pause 전환 (레이아웃 점프·일시정지 버튼 소멸·하단 액션 증발 0건).
+ * - 중앙 전체 폭 24바 유기적 파형 스크러버 + `0:06 / 0:18` tabular-nums 타이머 + 하단 컴팩트 2줄 자막 슬롯.
+ * - Android Material-2 회색 elevation 0 (플랫 #FCF9F3 + 1px #E6DDD0 림 + 플랫 테라코타 Play/Pause).
  */
 export function V4AudioPlayerBar({
   playing,
+  durationSec,
+  elapsedSec = 0,
   durationLabel,
+  elapsedLabel,
   slowClarity,
+  transcript,
   extraLargeFont = false,
   onTogglePlay,
   onToggleClarity,
@@ -69,168 +75,215 @@ export function V4AudioPlayerBar({
     transform: [{scale: clarityScale.value}],
   }));
 
-  const statusText = playing ? '재생 중' : '목소리 듣기';
+  const statusText = playing
+    ? slowClarity
+      ? '0.85x 또렷 재생 중'
+      : '재생 중'
+    : '목소리 듣기';
+  const timerText =
+    playing && elapsedLabel ? `${elapsedLabel} / ${durationLabel}` : durationLabel;
+  const progressRatio =
+    playing && durationSec > 0
+      ? Math.max(0.22, Math.min(1, elapsedSec / durationSec))
+      : 0;
   const playA11y = playing
-    ? `잠시 멈추기 ${durationLabel}`
+    ? `목소리 멈추기 ${timerText}`
     : `목소리 듣기 ${durationLabel}`;
 
-  return (
-    <View
-      testID={testID}
-      style={[
-        styles.bar,
-        extraLargeFont ? styles.barExtraLarge : null,
-      ]}>
+  const clarityNode = (
+    <Animated.View style={clarityAnimStyle}>
       <Pressable
-        testID="living-frame-listen-btn"
+        testID="living-frame-clarity-toggle"
         accessibilityRole="button"
-        accessibilityLabel={playA11y}
-        accessibilityState={{selected: playing}}
+        accessibilityState={{selected: slowClarity}}
+        accessibilityLabel={
+          slowClarity ? '0.85x 또렷 듣기 켜짐' : '0.85x 또렷 듣기'
+        }
         onPressIn={() => {
           hapticKeyTap();
           if (!effectiveReduce) {
-            playScale.value = withSpring(0.96, SPRING_PRESS);
+            clarityScale.value = withSpring(0.96, SPRING_PRESS);
           }
         }}
         onPressOut={() => {
           if (!effectiveReduce) {
-            playScale.value = withSpring(1, SPRING_PRESS);
+            clarityScale.value = withSpring(1, SPRING_PRESS);
           } else {
-            playScale.value = 1;
+            clarityScale.value = 1;
           }
         }}
-        onPress={onTogglePlay}
-        style={({pressed}) => [styles.playArea, pressed ? styles.pressed : null]}>
-        <Animated.View style={[styles.playTile, playAnimStyle]}>
-          {playing ? (
-            <PauseInk size={22} color={COTTON_SURFACE} weight="fill" />
-          ) : (
-            <PlayInk size={22} color={COTTON_SURFACE} weight="fill" />
-          )}
-        </Animated.View>
+        onPress={onToggleClarity}
+        style={({pressed}) => [
+          styles.clarityBtn,
+          extraLargeFont ? styles.clarityBtnWide : null,
+          slowClarity ? styles.clarityBtnOn : styles.clarityBtnOff,
+          pressed ? styles.pressed : null,
+        ]}>
+        <Text
+          {...koreanTextProps}
+          maxFontSizeMultiplier={1.5}
+          style={[
+            styles.clarityRate,
+            slowClarity ? styles.clarityTextOn : styles.clarityTextOff,
+          ]}>
+          0.85x
+        </Text>
+        <Text
+          {...koreanTextProps}
+          maxFontSizeMultiplier={1.5}
+          style={[
+            styles.claritySub,
+            slowClarity ? styles.claritySubOn : styles.claritySubOff,
+          ]}>
+          {keepAllChildren('또렷')}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
 
-        <View style={styles.centerCol}>
-          <View style={styles.topStatusRow}>
+  const playTriggerNode = (
+    <Pressable
+      testID="living-frame-listen-btn"
+      accessibilityRole="button"
+      accessibilityLabel={playA11y}
+      accessibilityState={{selected: playing}}
+      onPressIn={() => {
+        hapticKeyTap();
+        if (!effectiveReduce) {
+          playScale.value = withSpring(0.96, SPRING_PRESS);
+        }
+      }}
+      onPressOut={() => {
+        if (!effectiveReduce) {
+          playScale.value = withSpring(1, SPRING_PRESS);
+        } else {
+          playScale.value = 1;
+        }
+      }}
+      onPress={onTogglePlay}
+      style={({pressed}) => [styles.playArea, pressed ? styles.pressed : null]}>
+      <Animated.View style={[styles.playTile, playAnimStyle]}>
+        {playing ? (
+          <PauseInk size={22} color={COTTON_SURFACE} weight="fill" />
+        ) : (
+          <PlayInk size={22} color={COTTON_SURFACE} weight="fill" />
+        )}
+      </Animated.View>
+
+      <View style={styles.centerCol}>
+        <View style={styles.topStatusRow}>
+          <Text
+            {...koreanTextProps}
+            maxFontSizeMultiplier={2.0}
+            style={styles.statusLabel}>
+            {keepAllChildren(
+              extraLargeFont ? `${statusText}\n${timerText}` : statusText,
+            )}
+          </Text>
+          {!extraLargeFont ? (
             <Text
               {...koreanTextProps}
-              maxFontSizeMultiplier={2.0}
-              style={styles.statusLabel}>
-              {keepAllChildren(
-                extraLargeFont ? `${statusText}\n${durationLabel}` : statusText,
-              )}
+              testID="audio-player-duration"
+              maxFontSizeMultiplier={1.5}
+              style={styles.durationText}>
+              {timerText}
             </Text>
-            {!extraLargeFont ? (
-              <Text
-                {...koreanTextProps}
-                testID="audio-player-duration"
-                maxFontSizeMultiplier={1.5}
-                style={styles.durationText}>
-                {durationLabel}
-              </Text>
-            ) : null}
-          </View>
-          <View style={styles.waveRow}>
-            <VoiceWaveformBars
-              testID="audio-player-waveform"
-              active={playing}
-              slowClarity={slowClarity}
-              barCount={7}
-              maxHeight={18}
-              tone="terracotta"
-              reduceMotionOverride={reduceMotionOverride}
-            />
-            {slowClarity ? (
-              <Text
-                {...koreanTextProps}
-                maxFontSizeMultiplier={1.5}
-                style={styles.clarityHint}>
-                {keepAllChildren('천천히 또렷하게')}
-              </Text>
-            ) : null}
+          ) : null}
+        </View>
+        {!extraLargeFont ? (
+          <VoiceWaveformBars
+            testID="audio-player-waveform"
+            active={playing}
+            slowClarity={slowClarity}
+            barCount={24}
+            progressRatio={progressRatio}
+            maxHeight={18}
+            tone="terracotta"
+            reduceMotionOverride={reduceMotionOverride}
+          />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+
+  return (
+    <View
+      testID={testID}
+      style={[styles.barOuter, extraLargeFont ? styles.barExtraLarge : null]}>
+      {extraLargeFont ? (
+        <View style={styles.xlStack}>
+          {playTriggerNode}
+          <View style={styles.xlSecondRow}>
+            <View style={styles.xlWaveFlex}>
+              <VoiceWaveformBars
+                testID="audio-player-waveform"
+                active={playing}
+                slowClarity={slowClarity}
+                barCount={24}
+                progressRatio={progressRatio}
+                maxHeight={18}
+                tone="terracotta"
+                reduceMotionOverride={reduceMotionOverride}
+              />
+            </View>
+            {clarityNode}
           </View>
         </View>
-      </Pressable>
+      ) : (
+        <View style={styles.mainRow}>
+          {playTriggerNode}
+          {clarityNode}
+        </View>
+      )}
 
-      <View style={styles.divider} accessible={false} />
-
-      <Animated.View style={clarityAnimStyle}>
-        <Pressable
-          testID="living-frame-clarity-toggle"
-          accessibilityRole="button"
-          accessibilityState={{selected: slowClarity}}
-          accessibilityLabel={
-            slowClarity ? '0.85x 또렷 듣기 켜짐' : '0.85x 또렷 듣기'
-          }
-          onPressIn={() => {
-            hapticKeyTap();
-            if (!effectiveReduce) {
-              clarityScale.value = withSpring(0.96, SPRING_PRESS);
-            }
-          }}
-          onPressOut={() => {
-            if (!effectiveReduce) {
-              clarityScale.value = withSpring(1, SPRING_PRESS);
-            } else {
-              clarityScale.value = 1;
-            }
-          }}
-          onPress={onToggleClarity}
-          style={({pressed}) => [
-            styles.clarityBtn,
-            slowClarity ? styles.clarityBtnOn : styles.clarityBtnOff,
-            pressed ? styles.pressed : null,
-          ]}>
+      {playing && transcript ? (
+        <View testID="living-frame-playing" style={styles.inlineTranscriptWrap}>
+          <View style={styles.inlineHairline} accessible={false} />
           <Text
             {...koreanTextProps}
+            testID="audio-player-transcript"
+            numberOfLines={2}
             maxFontSizeMultiplier={1.6}
-            style={[
-              styles.clarityRate,
-              slowClarity ? styles.clarityTextOn : styles.clarityTextOff,
-            ]}>
-            0.85x
+            style={styles.inlineTranscriptText}>
+            {keepAllChildren(transcript)}
           </Text>
-          <Text
-            {...koreanTextProps}
-            maxFontSizeMultiplier={1.5}
-            style={[
-              styles.claritySub,
-              slowClarity ? styles.claritySubOn : styles.claritySubOff,
-            ]}>
-            {keepAllChildren('또렷')}
-          </Text>
-        </Pressable>
-      </Animated.View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  barOuter: {
     backgroundColor: COTTON_SURFACE,
-    borderRadius: 18,
+    borderRadius: 16,
     borderCurve: 'continuous' as const,
     borderWidth: 1,
-    borderColor: LIGHT_RIM,
-    paddingHorizontal: 10,
+    borderColor: BAR_RIM,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 10,
-    ...(Platform.OS === 'web'
-      ? ({boxShadow: '0px 4px 14px rgba(29, 24, 20, 0.08)'} as ViewStyle)
-      : {
-          shadowColor: CHARCOAL_INK,
-          shadowOpacity: 0.08,
-          shadowRadius: 12,
-          shadowOffset: {width: 0, height: 4},
-          elevation: 2,
-        }),
+    elevation: 0,
   },
   barExtraLarge: {
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
     borderRadius: 16,
     paddingVertical: 12,
+  },
+  mainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  xlStack: {
+    gap: 10,
+  },
+  xlSecondRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  xlWaveFlex: {
+    flex: 1,
   },
   playArea: {
     flex: 1,
@@ -243,28 +296,18 @@ const styles = StyleSheet.create({
   playTile: {
     width: 48,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 12,
     borderCurve: 'continuous' as const,
     backgroundColor: TERRACOTTA,
-    borderWidth: 1,
-    borderColor: DARK_RIM,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    ...(Platform.OS === 'web'
-      ? ({boxShadow: '0px 3px 10px rgba(118, 42, 24, 0.18)'} as ViewStyle)
-      : {
-          shadowColor: TERRACOTTA,
-          shadowOpacity: 0.18,
-          shadowRadius: 8,
-          shadowOffset: {width: 0, height: 3},
-          elevation: 2,
-        }),
+    elevation: 0,
   },
   centerCol: {
     flex: 1,
-    gap: 4,
-    minWidth: 100,
+    gap: 6,
+    minWidth: 110,
   },
   topStatusRow: {
     flexDirection: 'row',
@@ -282,60 +325,49 @@ const styles = StyleSheet.create({
     ...hybridFontStyle('sansSemiBold'),
   },
   durationText: {
-    fontSize: 14.5,
-    lineHeight: 19,
-    letterSpacing: -0.18,
+    fontSize: 13.5,
+    lineHeight: 18,
+    letterSpacing: -0.16,
     color: META_INK,
     fontVariant: ['tabular-nums'],
+    flexShrink: 0,
     ...hybridFontStyle('sansSemiBold'),
-  },
-  waveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  clarityHint: {
-    fontSize: 12.5,
-    lineHeight: 17,
-    letterSpacing: -0.14,
-    color: GHDS_COLORS.hanji.textAccent,
-    ...hybridFontStyle('sansSemiBold'),
-  },
-  divider: {
-    width: StyleSheet.hairlineWidth,
-    height: 36,
-    backgroundColor: 'rgba(29, 24, 20, 0.10)',
   },
   clarityBtn: {
-    minWidth: 68,
+    minWidth: 62,
     minHeight: 48,
     borderRadius: 12,
     borderCurve: 'continuous' as const,
-    paddingHorizontal: 11,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 1,
+    elevation: 0,
+  },
+  clarityBtnWide: {
+    minWidth: 88,
+    flexDirection: 'row',
+    gap: 5,
+    paddingHorizontal: 12,
   },
   clarityBtnOn: {
     backgroundColor: TERRACOTTA,
-    borderWidth: 1,
-    borderColor: DARK_RIM,
+    borderWidth: 0,
   },
   clarityBtnOff: {
     backgroundColor: LINEN_OFF,
-    borderWidth: 1,
-    borderColor: LIGHT_RIM,
+    borderWidth: 0,
   },
   clarityRate: {
-    fontSize: 14.5,
+    fontSize: 14,
     lineHeight: 18,
     letterSpacing: -0.2,
     fontVariant: ['tabular-nums'],
     ...hybridFontStyle('sansBold'),
   },
   claritySub: {
-    fontSize: 11.5,
+    fontSize: 11,
     lineHeight: 14,
     letterSpacing: -0.12,
     ...hybridFontStyle('sansSemiBold'),
@@ -347,10 +379,25 @@ const styles = StyleSheet.create({
     color: CHARCOAL_INK,
   },
   claritySubOn: {
-    color: COTTON_SURFACE,
+    color: TERRACOTTA_TINT,
   },
   claritySubOff: {
     color: META_INK,
+  },
+  inlineTranscriptWrap: {
+    gap: 8,
+  },
+  inlineHairline: {
+    height: StyleSheet.hairlineWidth,
+    width: '100%',
+    backgroundColor: BAR_RIM,
+  },
+  inlineTranscriptText: {
+    fontSize: 16,
+    lineHeight: 23,
+    letterSpacing: -0.22,
+    color: '#682312',
+    ...hybridFontStyle('sansMedium'),
   },
   pressed: {
     opacity: 0.88,

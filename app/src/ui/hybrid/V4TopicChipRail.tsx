@@ -21,7 +21,6 @@ const TERRACOTTA = '#762A18';
 const COTTON = '#FCF9F3';
 const LINEN = '#EBE2D5';
 const CHARCOAL = '#1D1814';
-const DARK_RIM = 'rgba(255, 250, 244, 0.22)';
 const LIGHT_RIM = 'rgba(29, 24, 20, 0.08)';
 
 // #F5EFE6 한지 배경으로 자연스럽게 녹아드는 5단 우측 페이드 마스크 (칩 수직 절단 0%)
@@ -96,7 +95,6 @@ export function V4TopicChipRail({
 const styles = StyleSheet.create({
   railWrap: {
     position: 'relative',
-    marginHorizontal: -GHDS_SPACING.screenPadX,
   },
   scroll: {
     marginHorizontal: -GHDS_SPACING.screenPadX,
@@ -105,8 +103,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingLeft: GHDS_SPACING.screenPadX * 2,
-    paddingRight: GHDS_SPACING.screenPadX * 2 + 28,
+    paddingLeft: GHDS_SPACING.screenPadX,
+    paddingRight: GHDS_SPACING.screenPadX + 28,
     paddingVertical: 2,
   },
   chip: {
@@ -116,11 +114,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 0,
   },
   chipActive: {
     backgroundColor: TERRACOTTA,
-    borderWidth: 1,
-    borderColor: DARK_RIM,
+    borderWidth: 0,
   },
   chipIdle: {
     backgroundColor: LINEN,
@@ -146,8 +144,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    right: 0,
-    width: 36,
+    right: -GHDS_SPACING.screenPadX,
+    width: 32,
     flexDirection: 'row',
   },
   fadeStrip: {

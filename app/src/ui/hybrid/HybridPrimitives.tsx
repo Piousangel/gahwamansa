@@ -80,7 +80,7 @@ export type HybridTextVariant =
   | 'tabOn'
   | 'tabOff';
 
-// v4 에디토리얼 타이포 위계: Display -0.03em · lineHeight 1.22~1.28 · 숫자/시간/쪽수/가격 tabular-nums 강제
+// v4.1 에디토리얼 타이포 위계: Display -0.03em · lineHeight 1.22~1.28 · 숫자/시간/쪽수/가격 tabular-nums 강제
 const TEXT_VARIANTS: Record<HybridTextVariant, TextStyle> = {
   b1BrandName: {fontSize: 18, lineHeight: 23, letterSpacing: -0.54, color: hybridColors.espresso, ...hybridFontStyle('serifBold')},
   b1BrandSub: {fontSize: 12, lineHeight: 16, letterSpacing: -0.18, color: hybridColors.espressoMeta, ...hybridFontStyle('sansMedium')},
@@ -182,13 +182,13 @@ export type HybridCapsuleVariant =
   | 'waxMini'
   | 'pill'
   | 'pillActive'
+  | 'pillTerracotta'
   | 'hanjiPill';
 
-const DARK_RIM = 'rgba(255, 250, 244, 0.22)';
+const DARK_RIM = 'rgba(255, 250, 244, 0.16)';
 const LIGHT_RIM = 'rgba(29, 24, 20, 0.08)';
 const WARM_RIM = 'rgba(118, 42, 24, 0.22)';
-const CHARCOAL_SHADOW = '#1D1814';
-const TERRACOTTA_SHADOW = '#762A18';
+const SOFT_TINT_BG = '#EFE7DC';
 
 interface CapsuleSpec {
   readonly bg: string;
@@ -200,26 +200,21 @@ interface CapsuleSpec {
   readonly padH: number;
   readonly borderWidth?: number;
   readonly borderColor?: string;
-  readonly shadowColor?: string;
-  readonly shadowOpacity?: number;
-  readonly elevation?: number;
   readonly defaultWeight?: HybridIconWeight;
 }
 
+// v4.1 P0-6: 전 버튼·칩 Android elevation: 0 (탁한 회색 Material-2 그림자 완전 폐기 → 플랫 + 미세 1px 림 + scale(0.98) 스프링)
 const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
   espresso: {
     bg: hybridColors.espresso,
     fg: hybridColors.cottonHanji,
     accent: GHDS_COLORS.nightOled.textOnAccent,
-    minH: hybridTouch.primaryCapsule,
+    minH: 56,
     fontSize: 20,
-    radius: 18,
+    radius: 14,
     padH: 20,
     borderWidth: 1,
     borderColor: DARK_RIM,
-    shadowColor: CHARCOAL_SHADOW,
-    shadowOpacity: 0.14,
-    elevation: 3,
     defaultWeight: 'duotone',
   },
   wax: {
@@ -228,22 +223,19 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.cottonHanji,
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
-    radius: 18,
+    radius: 14,
     padH: 20,
     borderWidth: 1,
     borderColor: DARK_RIM,
-    shadowColor: TERRACOTTA_SHADOW,
-    shadowOpacity: 0.14,
-    elevation: 3,
     defaultWeight: 'duotone',
   },
   pressed: {
     bg: hybridColors.pressedPaper,
     fg: hybridColors.espresso,
     accent: hybridColors.waxAccent,
-    minH: hybridTouch.primaryCapsule,
+    minH: 56,
     fontSize: 20,
-    radius: 18,
+    radius: 14,
     padH: 20,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
@@ -255,11 +247,10 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.oledAmber,
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
-    radius: 18,
+    radius: 16,
     padH: 20,
     borderWidth: 1,
     borderColor: 'rgba(232, 152, 114, 0.24)',
-    elevation: 2,
     defaultWeight: 'duotone',
   },
   oledMuted: {
@@ -268,7 +259,7 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.oledAmber,
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
-    radius: 18,
+    radius: 16,
     padH: 20,
     borderWidth: 1,
     borderColor: 'rgba(232, 152, 114, 0.16)',
@@ -300,7 +291,7 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.waxAccent,
     minH: 56,
     fontSize: 20,
-    radius: 16,
+    radius: 14,
     padH: 10,
     defaultWeight: 'duotone',
   },
@@ -310,7 +301,7 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.waxAccent,
     minH: 56,
     fontSize: 20,
-    radius: 16,
+    radius: 14,
     padH: 10,
     defaultWeight: 'fill',
   },
@@ -320,8 +311,8 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.waxAccent,
     minH: 56,
     fontSize: 20,
-    radius: 16,
-    padH: 14,
+    radius: 14,
+    padH: 16,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
     defaultWeight: 'duotone',
@@ -332,8 +323,8 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.waxCta,
     minH: 56,
     fontSize: 20,
-    radius: 16,
-    padH: 14,
+    radius: 14,
+    padH: 16,
     borderWidth: 1,
     borderColor: WARM_RIM,
     defaultWeight: 'fill',
@@ -344,23 +335,23 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.waxAccent,
     minH: hybridTouch.primaryCapsule,
     fontSize: 20,
-    radius: 16,
+    radius: 14,
     padH: 20,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
     defaultWeight: 'duotone',
   },
+  // P1 축 3: 상단 탁상 액자/더보기 무테 경량 소프트 틴트 버튼 (8중 박스 다이어트)
   elderTopPill: {
-    bg: hybridColors.pressedPaper,
+    bg: SOFT_TINT_BG,
     fg: hybridColors.espresso,
     accent: hybridColors.waxAccent,
     minH: 48,
     fontSize: 15.5,
-    radius: 14,
-    padH: 14,
-    borderWidth: 1,
-    borderColor: LIGHT_RIM,
-    defaultWeight: 'duotone',
+    radius: 12,
+    padH: 13,
+    borderWidth: 0,
+    defaultWeight: 'regular',
   },
   oledGhost: {
     bg: 'transparent',
@@ -378,26 +369,22 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.cottonHanji,
     minH: 48,
     fontSize: 14,
-    radius: 14,
+    radius: 12,
     padH: 14,
-    borderWidth: 1,
-    borderColor: DARK_RIM,
-    shadowColor: TERRACOTTA_SHADOW,
-    shadowOpacity: 0.14,
-    elevation: 2,
+    borderWidth: 0,
     defaultWeight: 'fill',
   },
   pill: {
-    bg: hybridColors.pressedPaper,
-    fg: hybridColors.waxInk,
+    bg: SOFT_TINT_BG,
+    fg: hybridColors.espresso,
     accent: hybridColors.waxAccent,
     minH: 48,
     fontSize: 13.5,
-    radius: 14,
+    radius: 12,
     padH: 13,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
-    defaultWeight: 'duotone',
+    defaultWeight: 'regular',
   },
   pillActive: {
     bg: hybridColors.espresso,
@@ -405,10 +392,21 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: GHDS_COLORS.nightOled.textOnAccent,
     minH: 48,
     fontSize: 13.5,
-    radius: 14,
+    radius: 12,
     padH: 13,
-    borderWidth: 1,
-    borderColor: DARK_RIM,
+    borderWidth: 0,
+    defaultWeight: 'fill',
+  },
+  // P0-5: 계절/월 단일 선택 문법 (플랫 테라코타 · 그림자 0)
+  pillTerracotta: {
+    bg: hybridColors.waxCta,
+    fg: '#FCF9F3',
+    accent: hybridColors.cottonHanji,
+    minH: 48,
+    fontSize: 13.5,
+    radius: 12,
+    padH: 13,
+    borderWidth: 0,
     defaultWeight: 'fill',
   },
   hanjiPill: {
@@ -417,7 +415,7 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     accent: hybridColors.waxAccent,
     minH: 48,
     fontSize: 14,
-    radius: 14,
+    radius: 12,
     padH: 16,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
@@ -425,7 +423,7 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
   },
 };
 
-const SPRING_PRESS = {damping: 18, stiffness: 320} as const;
+const SPRING_PRESS = {damping: 20, stiffness: 340} as const;
 
 export function HybridCapsule({
   label,
@@ -475,7 +473,7 @@ export function HybridCapsule({
   }));
 
   const resolvedFontSize = labelFontSize ?? spec.fontSize;
-  const resolvedIconSize = iconSize ?? (spec.minH >= 56 ? 23 : 19);
+  const resolvedIconSize = iconSize ?? (spec.minH >= 56 ? 22 : 18);
   const resolvedWeight = iconWeight ?? (selected ? 'fill' : spec.defaultWeight);
   const resolvedFontScaleMax =
     maxFontSizeMultiplier ?? (resolvedFontSize >= 20 ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX);
@@ -492,33 +490,13 @@ export function HybridCapsule({
       }
     : {};
 
-  const shadowStyle: ViewStyle | null = spec.shadowColor
-    ? Platform.OS === 'web'
-      ? ({
-          boxShadow: `0px 4px 12px ${
-            spec.shadowColor === TERRACOTTA_SHADOW
-              ? 'rgba(118, 42, 24, 0.16)'
-              : 'rgba(29, 24, 20, 0.16)'
-          }`,
-        } as ViewStyle)
-      : {
-          shadowColor: spec.shadowColor,
-          shadowOpacity: spec.shadowOpacity ?? 0.14,
-          shadowRadius: 12,
-          shadowOffset: {width: 0, height: 4},
-          elevation: spec.elevation ?? 3,
-        }
-    : spec.elevation
-      ? {elevation: spec.elevation}
-      : null;
-
   const handlePressIn = () => {
     if (disabled) {
       return;
     }
     hapticKeyTap();
     if (!reduceMotion) {
-      scale.value = withSpring(0.97, SPRING_PRESS);
+      scale.value = withSpring(0.98, SPRING_PRESS);
     }
   };
 
@@ -554,8 +532,8 @@ export function HybridCapsule({
             borderCurve: 'continuous' as const,
             borderWidth: spec.borderWidth ?? 0,
             ...(spec.borderColor ? {borderColor: spec.borderColor} : {}),
+            elevation: 0,
           },
-          shadowStyle,
           pressed ? styles.pressed : null,
           disabled ? styles.disabled : null,
           style,
@@ -646,6 +624,13 @@ export function HybridPhotoMat({
         style,
       ]}>
       <Image source={source} resizeMode="cover" style={[styles.photoImg, photoExtraStyle as never]} />
+      {!nightDim ? (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          style={[styles.photoInnerRim, {borderRadius: radius}]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -687,7 +672,7 @@ export function HybridToneSurface({
   tone = 'pressed',
   padding = 18,
   gap = 12,
-  radius = 18,
+  radius = 16,
   testID,
   accessibilityLabel,
   style,
@@ -787,7 +772,7 @@ export function HybridTabPressable({
       accessibilityState={{selected: focused}}
       onPress={onPress}
       style={({pressed}) => [styles.tabItem, pressed ? styles.pressed : null]}>
-      <HybridIcon name={icon} size={23} color={iconColor} weight={focused ? 'fill' : 'regular'} />
+      <HybridIcon name={icon} size={22} color={iconColor} weight={focused ? 'fill' : 'regular'} />
       <HybridText variant={focused ? 'tabOn' : 'tabOff'}>{label}</HybridText>
     </Pressable>
   );
@@ -822,7 +807,7 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     color: hybridColors.espresso,
     backgroundColor: '#FCF9F3',
-    borderRadius: 16,
+    borderRadius: 14,
     borderCurve: 'continuous' as const,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
@@ -838,26 +823,28 @@ const styles = StyleSheet.create({
     width: '100%',
     overflow: 'hidden',
     borderWidth: 0,
+    position: 'relative',
   },
   photoImg: {
     width: '100%',
     height: '100%',
   },
+  photoInnerRim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(29, 24, 20, 0.08)',
+  },
   emblemBox: {
     width: 46,
     height: 46,
-    borderRadius: 13,
+    borderRadius: 14,
     borderCurve: 'continuous' as const,
     overflow: 'hidden',
-    ...(Platform.OS === 'web'
-      ? ({boxShadow: '0px 3px 10px rgba(29, 24, 20, 0.14)'} as ViewStyle)
-      : {
-          shadowColor: CHARCOAL_SHADOW,
-          shadowOpacity: 0.14,
-          shadowRadius: 8,
-          shadowOffset: {width: 0, height: 3},
-          elevation: 2,
-        }),
+    elevation: 0,
   },
   spotFrame: {
     width: '100%',
@@ -874,6 +861,7 @@ const styles = StyleSheet.create({
   },
   toneSurface: {
     borderWidth: 0,
+    elevation: 0,
   },
   tabItem: {
     flex: 1,

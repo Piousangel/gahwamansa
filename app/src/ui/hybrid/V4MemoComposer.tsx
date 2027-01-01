@@ -1,19 +1,17 @@
 import React, {useEffect} from 'react';
 import {
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
-  type ViewStyle,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import {CameraInk, VoiceMic} from '../../components/icons/HybridEditorialIcons';
+import {VoiceMic} from '../../components/icons/HybridEditorialIcons';
 import {hybridFontStyle} from '../../theme/typography';
 import {hapticKeyTap} from '../haptic';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
@@ -25,23 +23,25 @@ export interface V4MemoComposerProps {
   readonly voiceAttached: boolean;
   readonly recordingMemo: boolean;
   readonly onToggleVoice: () => void;
-  readonly onPickPhoto: () => void;
   readonly testID?: string;
 }
 
 const COTTON_BG = '#FCF9F3';
 const TERRACOTTA = '#762A18';
-const LINEN = '#EBE2D5';
+const TERRACOTTA_SOFT_BG = '#F3E6DF';
+const TERRACOTTA_SOFT_RIM = 'rgba(118, 42, 24, 0.26)';
+const LINEN = '#EFE7DC';
 const CHARCOAL = '#1D1814';
 const META = '#534940';
+const CARD_RIM = '#E6DDD0';
 const LIGHT_RIM = 'rgba(29, 24, 20, 0.08)';
-const DARK_RIM = 'rgba(255, 250, 244, 0.22)';
+const MAX_MEMO_CHARS = 80;
 const SPRING_PRESS = {damping: 18, stiffness: 320} as const;
 
 /**
- * 가화만사성 v4 — 자녀 홈 인라인 컴포저 카드 (#FCF9F3 스쿼클 radius 18, 1px 림).
- * - 기존 퀵 칩 사이에 섞여 있던 `10초 목소리`를 컴포저 내부 하단 인라인 툴바로 승격 분리.
- * - 좌측 `10초 목소리` 토글(Phosphor Microphone fill/regular + 켜짐/꺼짐) · `사진첩`(ImageSquare) · 우측 글자수 인디케이터.
+ * 가화만사성 v4.1 — 자녀 홈 인라인 컴포저 카드 (#FCF9F3 플랫 스쿼클 radius 16, 1px 림, elevation 0).
+ * - 중복 사진첩 아이콘 제거 (상단 `사진첩 열기` 단일 진입점).
+ * - 좌측 슬림 34dp 소프트 틴트 `10초 목소리` 토글 · 우측 `tabular-nums` 글자수 카운터(`N/80자`).
  */
 export function V4MemoComposer({
   value,
@@ -49,25 +49,19 @@ export function V4MemoComposer({
   voiceAttached,
   recordingMemo,
   onToggleVoice,
-  onPickPhoto,
   testID = 'child-home-composer',
 }: V4MemoComposerProps) {
   const reduceMotion = useReduceMotion();
   const voiceScale = useSharedValue(1);
-  const photoScale = useSharedValue(1);
 
   useEffect(() => {
     if (reduceMotion) {
       voiceScale.value = 1;
-      photoScale.value = 1;
     }
-  }, [photoScale, reduceMotion, voiceScale]);
+  }, [reduceMotion, voiceScale]);
 
   const voiceAnim = useAnimatedStyle(() => ({
     transform: [{scale: voiceScale.value}],
-  }));
-  const photoAnim = useAnimatedStyle(() => ({
-    transform: [{scale: photoScale.value}],
   }));
 
   const voiceActive = voiceAttached || recordingMemo;
@@ -85,6 +79,7 @@ export function V4MemoComposer({
         value={value}
         onChangeText={onChangeText}
         multiline
+        maxLength={MAX_MEMO_CHARS}
         maxFontSizeMultiplier={1.5}
         accessibilityLabel="엄마 액자 한 줄 메모"
         placeholder="어머니께 전할 한 줄 인사를 적어 보세요"
@@ -102,11 +97,11 @@ export function V4MemoComposer({
               accessibilityRole="button"
               accessibilityLabel={voiceLabel}
               accessibilityState={{selected: voiceActive}}
-              hitSlop={{top: 5, bottom: 5, left: 4, right: 4}}
+              hitSlop={{top: 7, bottom: 7, left: 4, right: 4}}
               onPressIn={() => {
                 hapticKeyTap();
                 if (!reduceMotion) {
-                  voiceScale.value = withSpring(0.96, SPRING_PRESS);
+                  voiceScale.value = withSpring(0.97, SPRING_PRESS);
                 }
               }}
               onPressOut={() => {
@@ -123,8 +118,8 @@ export function V4MemoComposer({
                 pressed ? styles.pressed : null,
               ]}>
               <VoiceMic
-                size={16}
-                color={voiceActive ? COTTON_BG : CHARCOAL}
+                size={15}
+                color={voiceActive ? TERRACOTTA : CHARCOAL}
                 weight={voiceActive ? 'fill' : 'regular'}
               />
               <Text
@@ -135,31 +130,6 @@ export function V4MemoComposer({
               </Text>
             </Pressable>
           </Animated.View>
-
-          <Animated.View style={photoAnim}>
-            <Pressable
-              testID="child-home-toolbar-photo-btn"
-              accessibilityRole="button"
-              accessibilityLabel="사진첩에서 고르기"
-              hitSlop={{top: 5, bottom: 5, left: 4, right: 4}}
-              onPressIn={() => {
-                hapticKeyTap();
-                if (!reduceMotion) {
-                  photoScale.value = withSpring(0.96, SPRING_PRESS);
-                }
-              }}
-              onPressOut={() => {
-                if (!reduceMotion) {
-                  photoScale.value = withSpring(1, SPRING_PRESS);
-                } else {
-                  photoScale.value = 1;
-                }
-              }}
-              onPress={onPickPhoto}
-              style={({pressed}) => [styles.iconOnlyBtn, pressed ? styles.pressed : null]}>
-              <CameraInk size={18} color={CHARCOAL} weight="duotone" />
-            </Pressable>
-          </Animated.View>
         </View>
 
         <Text
@@ -167,7 +137,7 @@ export function V4MemoComposer({
           testID="child-home-memo-count"
           maxFontSizeMultiplier={1.4}
           style={styles.countText}>
-          {charCount > 0 ? `${charCount}자` : '준비됨'}
+          {`${charCount}/${MAX_MEMO_CHARS}자`}
         </Text>
       </View>
     </View>
@@ -177,23 +147,15 @@ export function V4MemoComposer({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COTTON_BG,
-    borderRadius: 18,
+    borderRadius: 16,
     borderCurve: 'continuous' as const,
     borderWidth: 1,
-    borderColor: LIGHT_RIM,
+    borderColor: CARD_RIM,
     paddingHorizontal: 14,
     paddingTop: 12,
     paddingBottom: 10,
     gap: 10,
-    ...(Platform.OS === 'web'
-      ? ({boxShadow: '0px 3px 10px rgba(29, 24, 20, 0.06)'} as ViewStyle)
-      : {
-          shadowColor: CHARCOAL,
-          shadowOpacity: 0.06,
-          shadowRadius: 10,
-          shadowOffset: {width: 0, height: 3},
-          elevation: 2,
-        }),
+    elevation: 0,
   },
   input: {
     minHeight: 44,
@@ -209,7 +171,7 @@ const styles = StyleSheet.create({
   toolbarDivider: {
     height: StyleSheet.hairlineWidth,
     width: '100%',
-    backgroundColor: 'rgba(29, 24, 20, 0.08)',
+    backgroundColor: LIGHT_RIM,
   },
   toolbar: {
     flexDirection: 'row',
@@ -224,35 +186,25 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   toolBtn: {
-    minHeight: 36,
-    borderRadius: 11,
+    minHeight: 34,
+    borderRadius: 10,
     borderCurve: 'continuous' as const,
     paddingHorizontal: 11,
     paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    elevation: 0,
   },
   voiceBtnOn: {
-    backgroundColor: TERRACOTTA,
+    backgroundColor: TERRACOTTA_SOFT_BG,
     borderWidth: 1,
-    borderColor: DARK_RIM,
+    borderColor: TERRACOTTA_SOFT_RIM,
   },
   voiceBtnOff: {
     backgroundColor: LINEN,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
-  },
-  iconOnlyBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    borderCurve: 'continuous' as const,
-    backgroundColor: LINEN,
-    borderWidth: 1,
-    borderColor: LIGHT_RIM,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   toolLabel: {
     fontSize: 13,
@@ -262,7 +214,7 @@ const styles = StyleSheet.create({
     ...hybridFontStyle('sansSemiBold'),
   },
   toolLabelOn: {
-    color: COTTON_BG,
+    color: TERRACOTTA,
   },
   toolLabelOff: {
     color: CHARCOAL,

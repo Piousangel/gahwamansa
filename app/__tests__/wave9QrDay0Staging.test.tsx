@@ -181,7 +181,10 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));
     });
-    expect(living.getByTestId('living-frame-amber-breath-ring')).toBeTruthy();
+    expect(living.getByTestId('living-frame-playing')).toBeTruthy();
+    expect(living.getByTestId('living-frame-listen-btn').props.accessibilityLabel).toContain(
+      '목소리 멈추기',
+    );
     expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
     living.unmount();
   });
@@ -304,15 +307,16 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
     expect(living.getByTestId('living-frame-listen-btn')).toBeTruthy();
     expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
 
-    // 재생 시작 후 정지해도 도착 카드가 중복 등장하지 않는다
+    // 재생 시작 후 정지해도 도착 카드가 중복 등장하지 않는다 (v4.1 P0-1 인라인 Pause 토글)
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));
     });
-    expect(living.getByTestId('living-frame-amber-breath-ring')).toBeTruthy();
+    expect(living.getByTestId('living-frame-playing')).toBeTruthy();
     expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));
     });
+    expect(living.queryByTestId('living-frame-playing')).toBeNull();
     expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
     living.unmount();
 

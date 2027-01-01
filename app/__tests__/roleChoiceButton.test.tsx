@@ -24,11 +24,13 @@ test('v4 역할 선택 스쿼클 버튼: 어르신 화면 열기(#762A18 · 64dp
   const cs = style(child);
   expect(ps.backgroundColor).toBe('#762A18');
   expect(ps.borderWidth).toBe(1);
-  expect(ps.borderRadius).toBe(18);
+  expect(ps.borderRadius).toBe(14);
+  expect(ps.elevation).toBe(0);
   expect(ps.minHeight).toBe(64);
   expect(cs.backgroundColor).toBe('#EBE2D5');
   expect(cs.borderWidth).toBe(1);
-  expect(cs.borderRadius).toBe(18);
+  expect(cs.borderRadius).toBe(14);
+  expect(cs.elevation).toBe(0);
   expect(cs.minHeight).toBe(60);
   expect(within(parent).getByText('어르신 화면 열기')).toBeTruthy();
   expect(within(child).getByText('자녀 화면 열기')).toBeTruthy();

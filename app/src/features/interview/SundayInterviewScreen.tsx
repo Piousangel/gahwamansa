@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
+import {PageTurn} from '../../components/icons/HybridEditorialIcons';
 import {STAGE_A_DEMO_VOICE_URI} from '../../data/stageADemoData';
 import {
   LIFE_STORY_CHAPTERS,
@@ -27,6 +28,7 @@ import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../desi
 import {roundScale} from '../../ui/bigText';
 import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
 import {GhdsText} from '../../ui/ghds/GhdsText';
+import {V4ChapterChipRail} from '../../ui/hybrid/V4ChapterChipRail';
 import {
   StageAButton,
   StageACard,
@@ -60,9 +62,10 @@ function formatDuration(sec: number): string {
 }
 
 /**
- * 매주 일요일 구술 인생 인터뷰 — GHDS v2.0 (G3-04).
- * - 이중 화살표 바 제거: 단일 헤더(← 액자 / 지난 기록) + 질문 아래 조용한 1줄(다른 질문 듣기 ›).
- * - 저장 완료 시 중복 4문장 제거: 단일 인장 + 1문장("일요일 이야기를 잘 담아 두었어요.").
+ * 매주 일요일 구술 인생 인터뷰 — v4.1 (P0-4 해소).
+ * - 챕터 칩 가로 레일에 풀블리드 패딩 + 우측 32dp #F5EFE6 페이드 마스크 적용(숫자 4 절단 해소).
+ * - `다른 질문 듣기` 텍스트 꺾쇠(›) → Phosphor CaretRight 벡터 수직 중앙 정렬.
+ * - 녹음 대기 시 도넛/과녁 제거 → 깨끗한 마이크 배지, 녹음 중에만 3중 동심원 호박빛 리플 발동.
  */
 export function SundayInterviewScreen({
   initialWeek,
@@ -242,36 +245,23 @@ export function SundayInterviewScreen({
                 minHeight={GHDS_SPACING.touchElderPrimary}
                 elder
                 onPress={() => handleSelectChapter(ch.id)}
-                style={styles.chapterCellLargeFont}
+                style={[styles.chapterCell, styles.chapterCellLargeFont]}
               />
             ))}
           </View>
         ) : (
-          <ScrollView
+          <V4ChapterChipRail
             testID="sunday-chapter-grid"
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chapterScroll}
-            contentContainerStyle={styles.chapterScrollContent}>
-            {LIFE_STORY_CHAPTERS.map(ch => (
-              <StageATouchChip
-                key={ch.id}
-                testID={`sunday-chapter-${ch.id}`}
-                label={ch.seasonLabel}
-                selected={currentStory.chapterId === ch.id}
-                minHeight={GHDS_SPACING.touchMin}
-                elder
-                onPress={() => handleSelectChapter(ch.id)}
-                style={styles.chapterChipCompact}
-              />
-            ))}
-          </ScrollView>
+            items={LIFE_STORY_CHAPTERS.map(ch => ({id: ch.id, label: ch.seasonLabel}))}
+            selectedId={currentStory.chapterId}
+            onSelect={id => handleSelectChapter(id as LifeStoryChapterId)}
+          />
         )}
       </View>
 
       <StageACard
         tone="white"
-        padding={GHDS_SPACING.s35}
+        padding={GHDS_SPACING.s4}
         gap={GHDS_SPACING.s2}
         testID="sunday-question-card">
         <StageAText role="elderLabel" tone="pine" testID="sunday-season-holiday-badge">
@@ -294,9 +284,12 @@ export function SundayInterviewScreen({
               styles.quietNextLink,
               isLargeFont ? styles.quietNextLinkLargeFont : null,
             ]}>
-            <GhdsText role="elderBody" tone="secondary">
-              다른 질문 듣기 ›
-            </GhdsText>
+            <View style={styles.quietNextInner}>
+              <GhdsText role="elderBody" tone="secondary">
+                다른 질문 듣기
+              </GhdsText>
+              <PageTurn size={16} color={GHDS_COLORS.hanji.textSecondary} weight="bold" />
+            </View>
           </GhdsPressable>
         </View>
       </StageACard>
@@ -327,8 +320,8 @@ export function SundayInterviewScreen({
       ) : (
         <StageACard
           tone={recordState === 'recording' ? 'recordSoft' : 'sage'}
-          padding={GHDS_SPACING.s35}
-          gap={GHDS_SPACING.s2}
+          padding={GHDS_SPACING.s4}
+          gap={GHDS_SPACING.s3}
           testID="sunday-recorder-card">
           <View style={styles.recorderTopRow}>
             <StageAText
@@ -468,15 +461,6 @@ const styles = StyleSheet.create({
   topBtn: {paddingHorizontal: 14},
   topBtnLargeFont: {flexGrow: 1, minWidth: 140},
   chapterBlock: {gap: GHDS_SPACING.s2},
-  chapterScroll: {marginHorizontal: -GHDS_SPACING.s4},
-  chapterScrollContent: {
-    flexDirection: 'row',
-    gap: GHDS_SPACING.s2,
-    paddingHorizontal: GHDS_SPACING.s4,
-  },
-  chapterChipCompact: {
-    paddingHorizontal: GHDS_SPACING.s35,
-  },
   chapterGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -487,8 +471,8 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
   },
   chapterCell: {
-    minWidth: 140,
     flexGrow: 1,
+    minWidth: 140,
   },
   chapterCellLargeFont: {
     width: '100%',
@@ -509,6 +493,11 @@ const styles = StyleSheet.create({
   quietNextLinkLargeFont: {
     width: '100%',
     minHeight: GHDS_SPACING.touchElderPrimary,
+  },
+  quietNextInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   stackedRowLargeFont: {
     flexDirection: 'column',

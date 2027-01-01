@@ -1,37 +1,34 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
-import {
-  BookBookmark,
-  BookOpenText,
-  CaretLeft,
-  CaretRight,
-  CheckCircle,
-  DotsThreeOutline,
-  Ear,
-  GearSix,
-  Heart,
-  ImageSquare,
-  Images,
-  Microphone,
-  MoonStars,
-  PaperPlaneTilt,
-  Pause,
-  PencilSimpleLine,
-  Play,
-  SlidersHorizontal,
-  UserPlus,
-  UsersThree,
-  Waveform,
-  X,
-  type IconWeight,
-} from 'phosphor-react-native';
+import type {IconWeight} from 'phosphor-react-native';
+import {BookBookmark} from 'phosphor-react-native/src/icons/BookBookmark';
+import {BookOpenText} from 'phosphor-react-native/src/icons/BookOpenText';
+import {CaretLeft} from 'phosphor-react-native/src/icons/CaretLeft';
+import {CaretRight} from 'phosphor-react-native/src/icons/CaretRight';
+import {CheckCircle} from 'phosphor-react-native/src/icons/CheckCircle';
+import {DotsThree} from 'phosphor-react-native/src/icons/DotsThree';
+import {DotsThreeOutline} from 'phosphor-react-native/src/icons/DotsThreeOutline';
+import {Ear} from 'phosphor-react-native/src/icons/Ear';
+import {FrameCorners} from 'phosphor-react-native/src/icons/FrameCorners';
+import {GearSix} from 'phosphor-react-native/src/icons/GearSix';
+import {Heart} from 'phosphor-react-native/src/icons/Heart';
+import {ImageSquare} from 'phosphor-react-native/src/icons/ImageSquare';
+import {Microphone} from 'phosphor-react-native/src/icons/Microphone';
+import {MoonStars} from 'phosphor-react-native/src/icons/MoonStars';
+import {PaperPlaneTilt} from 'phosphor-react-native/src/icons/PaperPlaneTilt';
+import {Pause} from 'phosphor-react-native/src/icons/Pause';
+import {PencilSimpleLine} from 'phosphor-react-native/src/icons/PencilSimpleLine';
+import {Play} from 'phosphor-react-native/src/icons/Play';
+import {UserPlus} from 'phosphor-react-native/src/icons/UserPlus';
+import {UsersThree} from 'phosphor-react-native/src/icons/UsersThree';
+import {Waveform} from 'phosphor-react-native/src/icons/Waveform';
+import {X} from 'phosphor-react-native/src/icons/X';
 import {hybridColors} from '../../theme/hybridTokens';
 
 /**
- * 가화만사성 v4 — phosphor-react-native 기반 상용 1등 앱급 아이콘 시스템.
- * - 기존 수작업 5줄 raw SVG 아이콘 전면 폐기 → 검증된 인기 OSS `phosphor-react-native` 단일화.
- * - 활성·히어로 상태: `weight="fill"` 또는 `weight="duotone"` (테라코타 #762A18 · 차콜 #1D1814 조화).
- * - 비활성·보조 상태: `weight="regular"` (일관된 깔끔한 스트로크).
+ * 가화만사성 v4.1 — phosphor-react-native 서브패스 트리셰이킹 아이콘 시스템.
+ * - 배럴 import 대신 `phosphor-react-native/src/icons/*` 개별 서브패스로 번들 크기 최적화.
+ * - 의미 정합 교정: 탁상 액자 `FrameCorners`, 더보기 `DotsThree`, 가족 앨범 `ImageSquare`.
  */
 export type HybridIconWeight = IconWeight;
 
@@ -126,7 +123,7 @@ export function PhotoBook({
   return wrapIcon(<BookOpenText size={size} color={color} weight={weight} />, testID);
 }
 
-/** 7. 야간 탁상 액자 달빛 */
+/** 7. 야간 달빛 */
 export function NightMoon({
   size = 24,
   color = DEFAULT_INK,
@@ -134,6 +131,16 @@ export function NightMoon({
   testID,
 }: HybridIconProps) {
   return wrapIcon(<MoonStars size={size} color={color} weight={weight} />, testID);
+}
+
+/** 7b. 탁상 액자 프레임 (의미 직관) */
+export function StandByFrameIcon({
+  size = 24,
+  color = DEFAULT_INK,
+  weight = 'regular',
+  testID,
+}: HybridIconProps) {
+  return wrapIcon(<FrameCorners size={size} color={color} weight={weight} />, testID);
 }
 
 /** 8. 우리 가족 */
@@ -226,27 +233,27 @@ export function EditInk({
   return wrapIcon(<PencilSimpleLine size={size} color={color} weight={weight} />, testID);
 }
 
-/** 17. 가족 앨범 */
+/** 17. 가족 앨범 (단일 선명 ImageSquare: 22dp fill 뭉개짐 방지) */
 export function PhotoAlbum({
-  size = 24,
-  color = DEFAULT_INK,
-  weight = 'duotone',
-  testID,
-}: HybridIconProps) {
-  return wrapIcon(<Images size={size} color={color} weight={weight} />, testID);
-}
-
-/** 18. 더보기 슬라이더 */
-export function MoreSliders({
   size = 24,
   color = DEFAULT_INK,
   weight = 'regular',
   testID,
 }: HybridIconProps) {
-  return wrapIcon(<SlidersHorizontal size={size} color={color} weight={weight} />, testID);
+  return wrapIcon(<ImageSquare size={size} color={color} weight={weight} />, testID);
 }
 
-/** 19. 더보기 점 */
+/** 18. 더보기 메뉴 (DotsThree) */
+export function MoreSliders({
+  size = 24,
+  color = DEFAULT_INK,
+  weight = 'bold',
+  testID,
+}: HybridIconProps) {
+  return wrapIcon(<DotsThree size={size} color={color} weight={weight} />, testID);
+}
+
+/** 19. 더보기 외곽 점 */
 export function MoreDots({
   size = 24,
   color = DEFAULT_INK,
@@ -285,6 +292,7 @@ export type HybridIconName =
   | 'back'
   | 'book'
   | 'moon'
+  | 'frame'
   | 'family'
   | 'magazine'
   | 'settings'
@@ -309,6 +317,7 @@ export const HYBRID_EDITORIAL_ICON_NAMES: readonly HybridIconName[] = [
   'back',
   'book',
   'moon',
+  'frame',
   'family',
   'magazine',
   'settings',
@@ -350,6 +359,8 @@ export function HybridIcon({
       return <PhotoBook size={size} color={color} accentColor={accentColor} weight={weight} testID={testID} />;
     case 'moon':
       return <NightMoon size={size} color={color} accentColor={accentColor} weight={weight} testID={testID} />;
+    case 'frame':
+      return <StandByFrameIcon size={size} color={color} accentColor={accentColor} weight={weight} testID={testID} />;
     case 'family':
       return <FamilyGroup size={size} color={color} accentColor={accentColor} weight={weight} testID={testID} />;
     case 'magazine':

@@ -269,14 +269,17 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     expect(interview.queryByText(/서버로 전송|클라우드 업로드 완료/)).toBeNull();
     interview.unmount();
 
-    // 실배선 ② ParentLivingFrameScreen: 0.85x 또렷 듣기 재생 중 호박빛 호흡 링
+    // 실배선 ② ParentLivingFrameScreen: v4.1 P0-1 인라인 오디오 플레이어 바(Pause 보존 + 0.85x 또렷 재생 + 하단 액션 보존)
     const living = render(<ParentLivingFrameScreen />);
     fireEvent.press(living.getByTestId('living-frame-clarity-toggle'));
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));
     });
-    expect(living.getByTestId('living-frame-amber-breath-ring')).toBeTruthy();
-    expect(living.getByTestId('living-frame-amber-breath-ring-status').props.children).toContain('0.85x');
+    expect(living.getByTestId('audio-player-bar')).toBeTruthy();
+    expect(living.getByTestId('living-frame-playing')).toBeTruthy();
+    expect(living.getByTestId('living-frame-heart-btn')).toBeTruthy();
+    expect(living.getByTestId('living-frame-reply-btn')).toBeTruthy();
+    expect(living.getByText(/0\.85x 또렷 재생 중/)).toBeTruthy();
     living.unmount();
   });
 
@@ -725,10 +728,10 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     const negZero = computeAmberBreathRings('recording', -0, false);
     expect(Object.is(negZero.clampedIntensity, -0)).toBe(false);
 
-    // L-3: ParentLivingFrameScreen gap >= 12 및 embedded 무중첩 적용 확인
+    // L-3: ParentLivingFrameScreen 동색 HybridToneSurface 중첩 완전 제거(인라인 V4AudioPlayerBar) & SundayInterview embedded 적용 확인
     const livingSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/frame/ParentLivingFrameScreen.tsx'), 'utf8');
     expect(livingSrc).not.toContain('testID="living-frame-playing" padding={12} gap={10}');
-    expect(livingSrc).toContain('embedded');
+    expect(livingSrc).toContain('V4AudioPlayerBar');
     const interviewSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayInterviewScreen.tsx'), 'utf8');
     expect(interviewSrc).toContain('embedded');
   });

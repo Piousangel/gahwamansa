@@ -21,7 +21,6 @@ import {STAGE_A_LIVING_FRAME_ENTRIES, STAGE_A_PHOTOS, STAGE_A_SUNDAY_ARCHIVE} fr
 import {isFeatureOn, resetFeaturesForTest} from '../src/lib/features';
 import {verifyAndDecodeQrMatrix} from '../src/shared/qrMatrixCore';
 import {SUNDAY_FORBIDDEN_WORDS_38} from '../src/shared/sundayStoryPolicy';
-import {GHDS_COLORS} from '../src/design-system';
 import {hybridColors} from '../src/theme/hybridTokens';
 
 declare const __dirname: string;
@@ -917,18 +916,16 @@ describe('Wave 7B-2 — 우리 집 계절 달력 & 월간 15쪽 소책자 자동
     const ctaLabel = String(ctaBtn.props.accessibilityLabel ?? '');
     expect(ctaLabel.length).toBeLessThanOrEqual(15);
 
-    // L-1: restDot 색상이 GHDS bgPrimary(#F5EFE6) 위에서 WCAG SC 1.4.11 (>= 3.0:1) 충족
-    const sectionSrc = fs.readFileSync(
-      path.join(SRC_ROOT, 'features/home/FamilySeasonalCalendarSection.tsx'),
+    // L-1: V4AlbumSlotCard 한지 여백 카드 텍스트/아이콘 색상이 #EFE7DC 위에서 WCAG SC 1.4.11 (>= 3.0:1) 충족
+    const slotCardSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'ui/hybrid/V4AlbumSlotCard.tsx'),
       'utf8',
     );
-    const restDotBlock = sectionSrc.match(/restDot:\s*\{([^}]*)\}/);
-    expect(restDotBlock).not.toBeNull();
-    expect(restDotBlock![1]).not.toMatch(/inkTrack/);
-    const tokenMatch = restDotBlock![1].match(/GHDS_COLORS\.hanji\.(\w+)/);
-    expect(tokenMatch).not.toBeNull();
-    const restHex = GHDS_COLORS.hanji[tokenMatch![1] as keyof typeof GHDS_COLORS.hanji];
-    expect(contrastRatio(restHex, GHDS_COLORS.hanji.bgPrimary)).toBeGreaterThanOrEqual(3.0);
+    const restLabelMatch = slotCardSrc.match(/restLabel:\s*\{([^}]*)\}/);
+    expect(restLabelMatch).not.toBeNull();
+    const restHexMatch = restLabelMatch![1].match(/color:\s*'?(#[0-9A-Fa-f]{6})'?/);
+    expect(restHexMatch).not.toBeNull();
+    expect(contrastRatio(restHexMatch![1], '#EFE7DC')).toBeGreaterThanOrEqual(3.0);
   });
 
   test('[W7-14][M-2-R2] 1~2월 실앱 "겨울 전체" 큐레이션(2025-12 + 2026-01/02) 보존 및 상단 메트릭↔하단 큐레이션 100% 일치', async () => {

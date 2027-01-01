@@ -43,8 +43,10 @@ export interface AmberBreathRingProps {
 }
 
 const STATIC_RING_STROKE = 1.5;
-const CORE_ORB_SIZE = 30;
-const CORE_ORB_RADIUS = 15;
+const CORE_ORB_SIZE = 34;
+const CORE_ORB_RADIUS = 17;
+const IDLE_BADGE_SIZE = 48;
+const IDLE_BADGE_RADIUS = 14;
 const RIPPLE_ORIGIN_SCALE = 0.72;
 const RIPPLE_DISSOLVE_OPACITY = 0.14;
 
@@ -137,10 +139,9 @@ function ConcentricRippleLayer({
 }
 
 /**
- * 가화만사성 v4 — 어르신 음성 녹음·재생 Reanimated 60fps 3중 동심원 호박빛·테라코타 리플 호흡 링.
- * - 중앙 마이크·파형 코어에서 바깥으로 부드럽게 퍼지며 소멸하는 UI 스레드 60fps 리플(<= 0.45Hz 전정기관 안전).
- * - 최대 팽창 직경(<= 79.92dp)을 84dp orbSlot 내부에 완전 수용하여 클리핑·오버플로우를 차단한다.
- * - 동작 줄이기(reduceMotion=true) 시 정적 1.5px 링으로 즉각 폴백한다.
+ * 가화만사성 v4.1 — 어르신 음성 녹음·재생 Reanimated 60fps 3중 동심원 리플 호흡 링 (P0-4 해소).
+ * - 대기(idle) 상태에서는 과녁·도넛 원을 제거하고 깨끗한 Phosphor Microphone 스쿼클 아이콘 배지만 노출한다.
+ * - 녹음(recording)·재생(playing) 시에만 중앙 코어에서 바깥으로 부드럽게 퍼지는 3중 동심원 리플(<= 0.45Hz)이 발동한다.
  */
 export function AmberBreathRing({
   mode,
@@ -162,7 +163,6 @@ export function AmberBreathRing({
     [mode, resolvedIntensity, effectiveReduce],
   );
 
-  // 전정기관 안전 <= 0.45Hz 보장을 위해 최소 2600ms 호흡 주기로 안정화
   const safeSettleMs = Math.max(
     spec.arc.settleMs,
     GHDS_DURATIONS.breathPlayingMs - spec.arc.anticipationMs - spec.arc.breathPeakMs,
@@ -182,7 +182,7 @@ export function AmberBreathRing({
     [spec.rings],
   );
 
-  const visibleRings = mode === 'idle' ? spec.rings.slice(0, 1) : spec.rings;
+  const isIdle = mode === 'idle';
 
   return (
     <View
@@ -191,31 +191,38 @@ export function AmberBreathRing({
       accessibilityRole="text"
       accessibilityLabel={statusLabelOverride ?? spec.accessibilityLabel}
       style={[styles.container, containerSurfaceStyle]}>
-      <View
-        style={styles.orbSlot}
-        testID={spec.animated ? `${testID}-animated` : `${testID}-static`}
-        accessible={false}>
-        {visibleRings.map(ring => (
-          <ConcentricRippleLayer
-            key={`ring-${ring.index}`}
-            ring={ring}
-            animated={spec.animated}
-            anticipationMs={spec.arc.anticipationMs}
-            peakMs={spec.arc.breathPeakMs}
-            settleMs={safeSettleMs}
-            testID={`${testID}-layer-${ring.index}`}
-          />
-        ))}
-        <View style={[styles.coreOrb, coreColorStyle]}>
-          {mode === 'recording' ? (
-            <VoiceMic size={16} color={GHDS_COLORS.hanji.textOnAccent} weight="fill" />
-          ) : mode === 'playing' ? (
-            <VoiceWave size={16} color={GHDS_COLORS.hanji.textOnAccent} weight="bold" />
-          ) : (
-            <View style={styles.idleCoreInner} />
-          )}
+      {isIdle ? (
+        <View
+          style={styles.idleBadge}
+          testID={`${testID}-static`}
+          accessible={false}>
+          <VoiceMic size={22} color={GHDS_COLORS.hanji.accentPrimary} weight="duotone" />
         </View>
-      </View>
+      ) : (
+        <View
+          style={styles.orbSlot}
+          testID={spec.animated ? `${testID}-animated` : `${testID}-static`}
+          accessible={false}>
+          {spec.rings.map(ring => (
+            <ConcentricRippleLayer
+              key={`ring-${ring.index}`}
+              ring={ring}
+              animated={spec.animated}
+              anticipationMs={spec.arc.anticipationMs}
+              peakMs={spec.arc.breathPeakMs}
+              settleMs={safeSettleMs}
+              testID={`${testID}-layer-${ring.index}`}
+            />
+          ))}
+          <View style={[styles.coreOrb, coreColorStyle]}>
+            {mode === 'recording' ? (
+              <VoiceMic size={18} color={GHDS_COLORS.hanji.textOnAccent} weight="fill" />
+            ) : (
+              <VoiceWave size={18} color={GHDS_COLORS.hanji.textOnAccent} weight="bold" />
+            )}
+          </View>
+        </View>
+      )}
 
       <View style={styles.textCol}>
         <Text
@@ -251,6 +258,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: GHDS_SPACING.s1,
   },
+  idleBadge: {
+    width: IDLE_BADGE_SIZE,
+    height: IDLE_BADGE_SIZE,
+    borderRadius: IDLE_BADGE_RADIUS,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   orbSlot: {
     width: SENIOR_MOTION_SAFETY.orbSlotSizeDp,
     height: SENIOR_MOTION_SAFETY.orbSlotSizeDp,
@@ -266,12 +281,6 @@ const styles = StyleSheet.create({
     borderRadius: CORE_ORB_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  idleCoreInner: {
-    width: GHDS_SPACING.s2,
-    height: GHDS_SPACING.s2,
-    borderRadius: GHDS_RADIUS.edgeCue + GHDS_RADIUS.edgeCue,
-    backgroundColor: GHDS_COLORS.hanji.textOnAccent,
   },
   textCol: {
     flex: 1,

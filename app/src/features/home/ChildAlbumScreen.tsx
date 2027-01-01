@@ -97,7 +97,7 @@ export function ChildAlbumScreen({
             우리 집 앨범
           </HybridText>
           <HybridText testID="child-album-masthead-meta" variant="cardMeta">
-            {`${snapshot.letters.length}장 모임 · 일요 구술 ${shelfProgress.recordedCount}편`}
+            {`${snapshot.letters.length}장 모임 · 일요 구술 ${shelfProgress.recordedCount}편 · 총 ${snapshot.letters.length + shelfProgress.recordedCount}기록`}
           </HybridText>
         </View>
         {onOpenSettings ? (

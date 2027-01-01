@@ -295,10 +295,10 @@ export function ChildHome({
         {onOpenSettings ? (
           <HybridCapsule
             testID="child-home-settings-btn"
-            variant="ghost"
+            variant="pill"
             icon="settings"
             iconWeight="regular"
-            iconSize={20}
+            iconSize={17}
             label="설정"
             accessibilityLabel="설정"
             onPress={onOpenSettings}
@@ -407,8 +407,9 @@ export function ChildHome({
               testID="child-home-dialect-toggle"
               variant="ghostWax"
               icon="edit"
-              iconSize={18}
-              label={`엄마 일요일 이야기 ${unreviewedStories.length}편 · 오타 다듬기 ›`}
+              trailingIcon="next"
+              iconSize={16}
+              label={`엄마 일요일 이야기 ${unreviewedStories.length}편 · 오타 다듬기`}
               onPress={() => {
                 setPolishingStory(activeUnreviewedStory);
                 setPolishSheetOpen(true);
@@ -466,9 +467,6 @@ export function ChildHome({
             recordingMemo={recordingMemo}
             onToggleVoice={() => {
               handleToggleVoiceMemo().catch(() => {});
-            }}
-            onPickPhoto={() => {
-              handlePickCustomPhoto().catch(() => {});
             }}
           />
 
@@ -594,7 +592,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
   voiceReplyText: {flex: 1, gap: 6},
   replyMetaWaveRow: {
@@ -608,7 +606,7 @@ const styles = StyleSheet.create({
   alignStart: {alignSelf: 'flex-start'},
   thumbGrid: {flexDirection: 'row', gap: GHDS_SPACING.s2},
   composeSection: {gap: GHDS_SPACING.s3},
-  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 2},
+  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 4, paddingBottom: GHDS_SPACING.s6},
   uploadConfirmFlat: {gap: GHDS_SPACING.s3},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
 });
