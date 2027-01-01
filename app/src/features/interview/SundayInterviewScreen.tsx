@@ -28,6 +28,7 @@ import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../desi
 import {roundScale} from '../../ui/bigText';
 import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
 import {GhdsText} from '../../ui/ghds/GhdsText';
+import {HybridCapsule} from '../../ui/hybrid/HybridPrimitives';
 import {V4ChapterChipRail} from '../../ui/hybrid/V4ChapterChipRail';
 import {
   StageAButton,
@@ -198,26 +199,36 @@ export function SundayInterviewScreen({
     );
   };
 
+  const topBtnHeight = isLargeFont
+    ? GHDS_SPACING.touchElderPrimary
+    : GHDS_SPACING.touchElderSecondary;
+
   const header = (
     <View style={styles.topBar}>
-      <StageAButton
+      <HybridCapsule
         testID="sunday-back-btn"
+        variant="elderTopPill"
+        icon="back"
+        iconWeight="bold"
+        iconSize={18}
         label="액자"
-        icon="chevronLeft"
-        variant="paper"
-        minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-        elder
         onPress={onBack}
-        style={[styles.topBtn, isLargeFont ? styles.topBtnLargeFont : null]}
+        style={[
+          styles.topBtn,
+          {minHeight: topBtnHeight},
+          isLargeFont ? styles.topBtnLargeFont : null,
+        ]}
       />
-      <StageAButton
+      <HybridCapsule
         testID="sunday-archive-btn"
+        variant="elderTopPill"
         label="지난 기록"
-        variant="sage"
-        minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-        elder
         onPress={onOpenArchive}
-        style={[styles.topBtn, isLargeFont ? styles.topBtnLargeFont : null]}
+        style={[
+          styles.topBtn,
+          {minHeight: topBtnHeight},
+          isLargeFont ? styles.topBtnLargeFont : null,
+        ]}
       />
     </View>
   );

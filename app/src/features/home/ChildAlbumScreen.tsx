@@ -103,9 +103,12 @@ export function ChildAlbumScreen({
         {onOpenSettings ? (
           <HybridCapsule
             testID="child-album-settings-btn"
-            variant="ghost"
+            variant="childTopPill"
             icon="settings"
+            iconWeight="regular"
+            iconSize={16}
             label="설정"
+            accessibilityLabel="설정"
             onPress={onOpenSettings}
           />
         ) : null}

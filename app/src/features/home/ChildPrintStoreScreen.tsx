@@ -23,14 +23,14 @@ import {
   buildSundayChapterBookPreview,
   summarizeSundayShelfProgress,
 } from '../../shared/sundayStoryEngine';
-import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {GHDS_COLORS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
   HybridHairline,
-  HybridPhotoMat,
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {V4FamilyBookMockup} from '../../ui/hybrid/V4FamilyBookMockup';
 import {V4PrintSpecStrip} from '../../ui/hybrid/V4PrintSpecStrip';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {MagazineSpreadModal} from '../../ui/stageA/MagazineSpreadModal';
@@ -193,6 +193,32 @@ export function ChildPrintStoreScreen({
     return `우리 집 ${seasonLabel} 사진책`;
   }, [initialCalendarSelection]);
 
+  // v4.1c P2-5: 첫 화면 스톡 책자 사진(photoPhotobookStill) 제외, 실제 가족 사진 2장 차별화
+  const bookMockupPair = useMemo(() => {
+    const familyLetters = snapshot.letters.filter(
+      item => item.photo !== HYBRID_ASSETS.photoPhotobookStill,
+    );
+    const leftEntry = familyLetters[0];
+    const rightEntry = familyLetters.find(item => item.photo !== leftEntry?.photo);
+    return {
+      leftPhoto: leftEntry?.photo ?? HYBRID_ASSETS.photoSeochonFilm,
+      leftPhotoAlt:
+        leftEntry?.photoAlt ?? '서촌 한옥 돌담길을 어머니와 딸이 나란히 걷는 가족 사진',
+      leftCaption: leftEntry
+        ? `${leftEntry.thumbLabel} · ${leftEntry.senderRoleLabel} ${leftEntry.senderName}`
+        : '서촌 · 막내 지은',
+      rightPhoto: rightEntry?.photo ?? HYBRID_ASSETS.photoTangerineFilm,
+      rightPhotoAlt:
+        rightEntry?.photoAlt ?? '겨울 햇살 아래 할머니와 손자가 귤을 나누며 웃는 가족 사진',
+      rightCaption: rightEntry
+        ? rightEntry.caption.replace(/\n/g, ' ')
+        : '겨울 귤 까먹으며 할머니와 웃던 오후',
+      rightMeta: rightEntry
+        ? `${rightEntry.senderRoleLabel} ${rightEntry.senderName} · 음성 QR 수록`
+        : '큰딸 수진 · 음성 QR 수록',
+    };
+  }, [snapshot.letters]);
+
   return (
     <View style={styles.rootFlex} testID="child-print-store">
       <View
@@ -205,10 +231,12 @@ export function ChildPrintStoreScreen({
           {onOpenSettings ? (
             <HybridCapsule
               testID="print-settings-btn"
-              variant="ghost"
+              variant="childTopPill"
               icon="settings"
-              iconSize={20}
+              iconWeight="regular"
+              iconSize={16}
               label="설정"
+              accessibilityLabel="설정"
               onPress={onOpenSettings}
             />
           ) : null}
@@ -241,13 +269,18 @@ export function ChildPrintStoreScreen({
               </HybridText>
             </View>
 
-            <HybridPhotoMat
+            <V4FamilyBookMockup
               testID="print-magazine-photo"
-              source={HYBRID_ASSETS.photoPhotobookStill}
+              issueLabel={activeIssueMasthead}
+              bookTitle={activeBookTitle}
+              leftPhoto={bookMockupPair.leftPhoto}
+              leftPhotoAlt={bookMockupPair.leftPhotoAlt}
+              leftCaption={bookMockupPair.leftCaption}
+              rightPhoto={bookMockupPair.rightPhoto}
+              rightPhotoAlt={bookMockupPair.rightPhotoAlt}
+              rightCaption={bookMockupPair.rightCaption}
+              rightMeta={bookMockupPair.rightMeta}
               height={showStandaloneTabs ? STANDALONE_HERO_PHOTO_H : FULL_HERO_PHOTO_H}
-              radius={GHDS_RADIUS.photo}
-              objectPosition="center 52%"
-              accessibilityLabel="자연광 아래 펼쳐진 린넨 가족 사진책 정물"
               style={styles.heroGap}
             />
 

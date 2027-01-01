@@ -178,6 +178,7 @@ export type HybridCapsuleVariant =
   | 'elderLinenWarm'
   | 'elderHanji'
   | 'elderTopPill'
+  | 'childTopPill'
   | 'oledGhost'
   | 'waxMini'
   | 'pill'
@@ -350,6 +351,18 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     fontSize: 15.5,
     radius: 12,
     padH: 13,
+    borderWidth: 0,
+    defaultWeight: 'regular',
+  },
+  // v4.1c: 자녀 3탭 상단 공용 무테두리 소프트 린넨 틴트 필 (초대 4/8 · 설정 100% 통일)
+  childTopPill: {
+    bg: SOFT_TINT_BG,
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: 40,
+    fontSize: 13.5,
+    radius: 12,
+    padH: 12,
     borderWidth: 0,
     defaultWeight: 'regular',
   },

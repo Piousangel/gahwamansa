@@ -69,7 +69,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childCaption"
               colorOverride={mcPalette.accentInk}
               style={styles.folioTextShrink}>
-              가화만사성 특별판 소책자
+              가화만사성 아카이브
             </GhdsText>
             <GhdsText
               testID={`magazine-folio-page-${page.pageNumber}`}
@@ -86,7 +86,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childMeta"
               tone="muted"
               style={styles.folioTextShrink}>
-              가화만사성 월간 소식지
+              가화만사성 아카이브
             </StageAText>
             <StageAText
               testID={`magazine-folio-page-${page.pageNumber}`}
@@ -151,7 +151,18 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             role="childMetaLabel"
             colorOverride={mcPalette.accentInk}
             style={styles.folioTextShrink}>
-            {`${page.familyName} · ${page.issueLabel}`}
+            {(() => {
+              const strippedIssue = page.issueLabel
+                .replace(milestoneCover.badgeLabel, '')
+                .replace(/\s*·\s*·\s*/g, ' · ')
+                .replace(/^\s*·\s*|\s*·\s*$/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+              if (page.title.includes(page.familyName)) {
+                return strippedIssue || page.issueLabel;
+              }
+              return strippedIssue ? `${page.familyName} · ${strippedIssue}` : page.familyName;
+            })()}
           </GhdsText>
           <GhdsText
             testID="magazine-cover-milestone-title"
@@ -206,9 +217,14 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
             role="childMeta"
             tone="pine"
             style={styles.folioTextShrink}>
-            {compact ? page.familyName : `${page.familyName} · ${page.issueLabel}`}
+            {page.title.includes(page.familyName)
+              ? page.issueLabel.includes('제') || page.issueLabel.includes('·')
+                ? page.issueLabel
+                : `${page.issueLabel} · 제1권`
+              : `${page.familyName} · ${page.issueLabel}`}
           </StageAText>
           <StageAText
+            testID="magazine-cover-title"
             role={compact ? 'childHeading' : 'elderQuestion'}
             tone="primary"
             serif

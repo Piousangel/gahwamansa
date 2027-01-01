@@ -93,24 +93,28 @@ export function VoiceMic({
   return wrapIcon(<Microphone size={size} color={color} weight={weight} />, testID);
 }
 
-/** 5. 다음 장 */
+/** 5. 다음 장 (항상 열린 쉐브론 > 유지: Phosphor duotone/fill 닫힌 삼각형 방지) */
 export function PageTurn({
   size = 24,
   color = DEFAULT_INK,
   weight = 'bold',
   testID,
 }: HybridIconProps) {
-  return wrapIcon(<CaretRight size={size} color={color} weight={weight} />, testID);
+  const openChevronWeight: HybridIconWeight =
+    weight === 'duotone' || weight === 'fill' ? 'bold' : weight;
+  return wrapIcon(<CaretRight size={size} color={color} weight={openChevronWeight} />, testID);
 }
 
-/** 5b. 이전/뒤로 */
+/** 5b. 이전/뒤로 (항상 열린 쉐브론 < 유지: Phosphor duotone/fill 닫힌 삼각형 방지) */
 export function BackTurn({
   size = 24,
   color = DEFAULT_INK,
   weight = 'bold',
   testID,
 }: HybridIconProps) {
-  return wrapIcon(<CaretLeft size={size} color={color} weight={weight} />, testID);
+  const openChevronWeight: HybridIconWeight =
+    weight === 'duotone' || weight === 'fill' ? 'bold' : weight;
+  return wrapIcon(<CaretLeft size={size} color={color} weight={openChevronWeight} />, testID);
 }
 
 /** 6. 어르신 사진책 */

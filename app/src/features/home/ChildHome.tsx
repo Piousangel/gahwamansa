@@ -286,19 +286,20 @@ export function ChildHome({
       <View style={styles.headerActions}>
         <HybridCapsule
           testID="child-home-invite-btn"
-          variant="pill"
+          variant="childTopPill"
           icon="invite"
-          iconSize={17}
+          iconWeight="regular"
+          iconSize={16}
           label={inviteCopied ? '초대 링크 복사됨' : `초대 ${members.length}/8`}
           onPress={handleInvite}
         />
         {onOpenSettings ? (
           <HybridCapsule
             testID="child-home-settings-btn"
-            variant="pill"
+            variant="childTopPill"
             icon="settings"
             iconWeight="regular"
-            iconSize={17}
+            iconSize={16}
             label="설정"
             accessibilityLabel="설정"
             onPress={onOpenSettings}
@@ -332,7 +333,7 @@ export function ChildHome({
         footer={footer}
         hideBottomSafeGuard={!showStandaloneTabs}
         contentPadding={GHDS_SPACING.screenPadX}
-        gap={GHDS_SPACING.s4}>
+        gap={GHDS_SPACING.s35}>
         {inviteBannerVisible ? (
           <WarmSealCelebrationBanner
             testID="child-home-invite-seal-banner"
@@ -367,8 +368,11 @@ export function ChildHome({
 
           <View style={styles.voiceReplyRow}>
             <View style={styles.voiceReplyText}>
-              <HybridText variant="cardTitle" colorOverride={GHDS_COLORS.hanji.textPrimary}>
-                “서준이 많이 컸구나. 잘 봤다, 고맙다”
+              <HybridText
+                testID="child-home-reply-quote"
+                variant="cardTitle"
+                colorOverride={GHDS_COLORS.hanji.textPrimary}>
+                {'“서준이 많이 컸구나.\n잘 봤다, 고맙다”'}
               </HybridText>
               <View style={styles.replyMetaWaveRow}>
                 <VoiceWaveformBars
@@ -400,7 +404,7 @@ export function ChildHome({
         {activeUnreviewedStory ? (
           <HybridToneSurface
             testID="child-home-dialect-section"
-            padding={GHDS_SPACING.s3}
+            padding={GHDS_SPACING.s2}
             gap={0}
             style={styles.dialectRibbon}>
             <HybridCapsule
@@ -479,7 +483,7 @@ export function ChildHome({
         </View>
 
         {/* ⑤ 단일 스쿼클 메인 CTA + 한지 인장 확인 */}
-        <View style={styles.ctaWrap}>
+        <View testID="child-home-cta-wrap" style={styles.ctaWrap}>
           <HybridCapsule
             testID="child-home-submit-btn"
             variant="espresso"
@@ -602,11 +606,13 @@ const styles = StyleSheet.create({
   },
   dialectRibbon: {
     borderRadius: GHDS_RADIUS.tile,
+    paddingVertical: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s2,
   },
   alignStart: {alignSelf: 'flex-start'},
   thumbGrid: {flexDirection: 'row', gap: GHDS_SPACING.s2},
   composeSection: {gap: GHDS_SPACING.s3},
-  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 4, paddingBottom: GHDS_SPACING.s6},
+  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: GHDS_SPACING.s1, paddingBottom: GHDS_SPACING.s6},
   uploadConfirmFlat: {gap: GHDS_SPACING.s3},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
 });
