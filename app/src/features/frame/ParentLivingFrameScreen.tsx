@@ -9,7 +9,7 @@ import {
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {withSubjectParticle} from '../../lib/josa';
-import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   createAudioClarityController,
   type AudioClarityController,
@@ -36,6 +36,7 @@ import {V4SwipePhotoGallery} from '../../ui/hybrid/V4SwipePhotoGallery';
 import {useResolvedReduceMotion} from '../../ui/motion';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
+import {cancelPendingTactileHaptics, triggerTactileHaptic} from '../../ui/tactile/tactileHaptics';
 import {WarmHeartEchoBanner} from '../../ui/tactile/WarmHeartEchoBanner';
 import {ParentMoreSheet} from './ParentMoreSheet';
 
@@ -58,6 +59,7 @@ export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
   readonly initialIndex?: number;
   readonly isLinked?: boolean;
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly onOpenConnect?: () => void;
   readonly onOpenStandBy?: (entry: LivingFrameEntry, index: number) => void;
   readonly onOpenVoiceReply?: (entry: LivingFrameEntry) => void;
@@ -100,6 +102,7 @@ export function ParentLivingFrameScreen({
   entries,
   initialIndex = 0,
   isLinked = false,
+  syncAdapter,
   onOpenConnect,
   onOpenStandBy,
   onOpenVoiceReply,
@@ -116,23 +119,30 @@ export function ParentLivingFrameScreen({
   const isExtraLargeFont = fontScale >= 1.8 && isCompactPhone;
   const insets = useSafeInsetsOptional();
   const resolvedReduceMotion = useResolvedReduceMotion();
-  const adapter = getSharedFamilySyncAdapter();
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [sharedLetters, setSharedLetters] = useState<readonly LivingFrameEntry[]>(
     () => adapter.getSnapshot().letters,
   );
   const [slowClarity, setSlowClarity] = useState<boolean>(
     () => adapter.getSnapshot().elderAudioClarityPref,
   );
+  const prevHeadIdRef = useRef<string | undefined>(adapter.getSnapshot().letters[0]?.id);
 
   useEffect(() => {
     const initSnap = adapter.getSnapshot();
     if (entries === undefined) {
       setSharedLetters(initSnap.letters);
+      prevHeadIdRef.current = initSnap.letters[0]?.id;
     }
     setSlowClarity(initSnap.elderAudioClarityPref);
     return adapter.subscribe(snap => {
       if (entries === undefined) {
         setSharedLetters(snap.letters);
+        const nextHeadId = snap.letters[0]?.id;
+        if (nextHeadId && nextHeadId !== prevHeadIdRef.current) {
+          prevHeadIdRef.current = nextHeadId;
+          setIndex(0);
+        }
       }
       setSlowClarity(snap.elderAudioClarityPref);
     });
@@ -157,6 +167,7 @@ export function ParentLivingFrameScreen({
       speakerphone: true,
     });
     return () => {
+      cancelPendingTactileHaptics();
       releaseStageAVoice(playerRef.current).catch(() => {});
       clarityRef.current?.release().catch(() => {});
       playerRef.current = null;
@@ -257,8 +268,9 @@ export function ParentLivingFrameScreen({
     setHeartSent(prev => {
       const next = !prev;
       if (next) {
+        triggerTactileHaptic('heart', {reduceMotion: Boolean(resolvedReduceMotion)});
         setHeartSeq(seq => seq + 1);
-        getSharedFamilySyncAdapter()
+        adapter
           .recordPresenceEvent({
             familyId: 'family-gahwa-1',
             actorRole: 'parent',
@@ -366,7 +378,7 @@ export function ParentLivingFrameScreen({
                 radius={22}
                 objectPosition="center 22%"
                 accessibilityLabel={entry.photoAlt}
-                transitionKey={safeIndex}
+                transitionKey={entry.id}
                 onPrev={handlePrev}
                 onNext={handleNext}
                 reduceMotionOverride={resolvedReduceMotion ?? undefined}
@@ -444,6 +456,7 @@ export function ParentLivingFrameScreen({
                   iconWeight={heartSent ? 'fill' : 'duotone'}
                   iconSize={22}
                   selected={heartSent}
+                  hapticKind="none"
                   label={heartSent ? '마음 전함' : '마음 전하기'}
                   onPress={handleToggleHeart}
                   style={isStackedActions ? styles.gestureStackedBtn : styles.gestureFlex}

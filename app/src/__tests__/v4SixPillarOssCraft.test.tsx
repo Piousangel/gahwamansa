@@ -310,7 +310,7 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
       path.join(SRC_ROOT, 'ui/tactile/HanjiSpreadTransitionView.tsx'),
       'utf8',
     );
-    expect(hanjiSrc).toContain('PERSPECTIVE_DP = 1200');
+    expect(hanjiSrc).toContain('PERSPECTIVE_DP = 1100');
     expect(hanjiSrc).toContain('rotateY');
 
     for (const doc of [standardDoc, seollalDoc]) {

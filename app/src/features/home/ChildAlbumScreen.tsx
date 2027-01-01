@@ -3,6 +3,7 @@ import {StyleSheet, View} from 'react-native';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import type {FamilyCalendarSelection} from '../../shared/familySeasonalCalendar';
+import {selectFamilyTruthSummary} from '../../shared/familyTruthSelectors';
 import {
   buildSundayChapterBookPreview,
   getSundayStoryMeta,
@@ -65,6 +66,10 @@ export function ChildAlbumScreen({
   const [previewWeek, setPreviewWeek] = useState<number | undefined>(undefined);
 
   useEffect(() => {
+    setSegment(initialSegment);
+  }, [initialSegment]);
+
+  useEffect(() => {
     setSnapshot(adapter.getSnapshot());
     return adapter.subscribe(setSnapshot);
   }, [adapter]);
@@ -75,6 +80,7 @@ export function ChildAlbumScreen({
     () => summarizeSundayShelfProgress(snapshot.sundayArchive),
     [snapshot.sundayArchive],
   );
+  const truthSummary = useMemo(() => selectFamilyTruthSummary(snapshot), [snapshot]);
   const activeBookPreview = useMemo(
     () =>
       buildSundayChapterBookPreview(snapshot.sundayArchive, {
@@ -97,7 +103,7 @@ export function ChildAlbumScreen({
             우리 집 앨범
           </HybridText>
           <HybridText testID="child-album-masthead-meta" variant="cardMeta">
-            {`${snapshot.letters.length}장 모임 · 일요 구술 ${shelfProgress.recordedCount}편 · 총 ${snapshot.letters.length + shelfProgress.recordedCount}기록`}
+            {truthSummary.albumMastheadLabel}
           </HybridText>
         </View>
         {onOpenSettings ? (
@@ -326,6 +332,7 @@ export function ChildAlbumScreen({
       <MagazineSpreadModal
         visible={bookPreviewOpen}
         document={activeBookPreview.magazineDocument}
+        syncAdapter={adapter}
         initialSpreadIndex={7}
         onClose={() => setBookPreviewOpen(false)}
       />

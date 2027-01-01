@@ -74,6 +74,8 @@ export const GHDS_DURATIONS = {
   pageTurnGlideMs: 220,
   pageTurnOpenSettleMs: 80,
   pageTurnSettleMs: 100,
+  photoCrossfadeMs: 320,
+  hapticDoublePulseGapMs: 90,
   sealAnticipationMs: 120,
   sealImpactMs: 280,
   sealSettleMs: 420,

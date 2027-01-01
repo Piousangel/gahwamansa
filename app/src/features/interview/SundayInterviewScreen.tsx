@@ -30,6 +30,7 @@ import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
 import {GhdsText} from '../../ui/ghds/GhdsText';
 import {HybridCapsule} from '../../ui/hybrid/HybridPrimitives';
 import {V4ChapterChipRail} from '../../ui/hybrid/V4ChapterChipRail';
+import {useResolvedReduceMotion} from '../../ui/motion';
 import {
   StageAButton,
   StageACard,
@@ -39,6 +40,7 @@ import {
   StageAWaveform,
 } from '../../ui/stageA/Primitives';
 import {AmberBreathRing} from '../../ui/tactile/AmberBreathRing';
+import {triggerTactileHaptic} from '../../ui/tactile/tactileHaptics';
 import {WarmSealCelebrationBanner} from '../../ui/tactile/WarmSealCelebrationBanner';
 
 export type InterviewRecordState = 'idle' | 'recording' | 'recorded' | 'saved';
@@ -80,6 +82,7 @@ export function SundayInterviewScreen({
   const {width: winW, fontScale: rawFontScale} = useWindowDimensions();
   const fontScale = roundScale(rawFontScale);
   const isLargeFont = fontScale >= 1.5 && winW > 0 && winW < SUNDAY_COMPACT_MAX_W;
+  const resolvedReduceMotion = useResolvedReduceMotion();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [week, setWeek] = useState(() =>
     initialWeek === undefined
@@ -436,6 +439,9 @@ export function SundayInterviewScreen({
                   stopStageAVoice(playerRef.current).catch(() => {});
                   setPlaying(false);
                   setRecordState('saved');
+                  triggerTactileHaptic('recordSave', {
+                    reduceMotion: Boolean(resolvedReduceMotion),
+                  });
                   recordSeqRef.current += 1;
                   const seq = recordSeqRef.current;
                   const recordedAtMs = recordedAtMsRef.current || Date.now();

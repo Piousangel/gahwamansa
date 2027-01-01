@@ -9,7 +9,7 @@ import {
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {kstClockLabel} from '../../lib/kstDate';
-import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   createAudioClarityController,
   type AudioClarityController,
@@ -27,8 +27,9 @@ import {
   HybridPhotoMat,
   HybridText,
 } from '../../ui/hybrid/HybridPrimitives';
+import {useResolvedReduceMotion} from '../../ui/motion';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
-import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
+import {PhotoCrossfadeView} from '../../ui/tactile/PhotoCrossfadeView';
 
 const STANDBY_PHOTO_DEFAULT_H = 328;
 const STANDBY_PHOTO_LARGE_FONT_H = 256;
@@ -50,6 +51,7 @@ export interface StandByDeskFrameProps {
   readonly initialControlsOpen?: boolean;
   readonly initialSlowClear?: boolean;
   readonly clockLabel?: string;
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly onExitStandBy?: () => void;
 }
 
@@ -73,6 +75,7 @@ export function StandByDeskFrameView({
   initialControlsOpen = true,
   initialSlowClear,
   clockLabel,
+  syncAdapter,
   onExitStandBy,
 }: StandByDeskFrameProps) {
   const {width: winW, height: winH, fontScale: rawFontScale} = useWindowDimensions();
@@ -81,7 +84,8 @@ export function StandByDeskFrameView({
   const isLargeFont = fontScale >= 1.5 && isCompactPhone;
   const isExtraLargeFont = fontScale >= 1.8 && isCompactPhone;
   const insets = useSafeInsetsOptional();
-  const adapter = getSharedFamilySyncAdapter();
+  const resolvedReduceMotion = useResolvedReduceMotion();
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [sharedLetters, setSharedLetters] = useState<readonly LivingFrameEntry[]>(
     () => adapter.getSnapshot().letters,
   );
@@ -89,11 +93,13 @@ export function StandByDeskFrameView({
     () => initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref,
   );
   const [driftStep, setDriftStep] = useState(0);
+  const prevHeadIdRef = useRef<string | undefined>(adapter.getSnapshot().letters[0]?.id);
 
   useEffect(() => {
     const initSnap = adapter.getSnapshot();
     if (entries === undefined) {
       setSharedLetters(initSnap.letters);
+      prevHeadIdRef.current = initSnap.letters[0]?.id;
     }
     if (initialSlowClear === undefined) {
       setSlowClear(initSnap.elderAudioClarityPref);
@@ -101,6 +107,11 @@ export function StandByDeskFrameView({
     return adapter.subscribe(snap => {
       if (entries === undefined) {
         setSharedLetters(snap.letters);
+        const nextHeadId = snap.letters[0]?.id;
+        if (nextHeadId && nextHeadId !== prevHeadIdRef.current) {
+          prevHeadIdRef.current = nextHeadId;
+          setIndex(0);
+        }
       }
       setSlowClear(snap.elderAudioClarityPref);
     });
@@ -261,7 +272,10 @@ export function StandByDeskFrameView({
             </HybridText>
           </View>
 
-          <ElderCalmArrivalFrame testID="standby-photo-arrival" transitionKey={safeIndex}>
+          <PhotoCrossfadeView
+            testID="standby-photo-arrival"
+            transitionKey={entry.id}
+            reduceMotionOverride={resolvedReduceMotion ?? undefined}>
             <HybridPhotoMat
               testID="standby-photo"
               source={entry.photo}
@@ -272,7 +286,7 @@ export function StandByDeskFrameView({
               accessibilityLabel={entry.photoAlt}
               style={styles.photoGap}
             />
-          </ElderCalmArrivalFrame>
+          </PhotoCrossfadeView>
 
           {controlsOpen ? (
             <View testID="standby-hearing-panel" style={styles.subtitleWrap}>

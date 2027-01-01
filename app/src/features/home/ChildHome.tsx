@@ -43,6 +43,7 @@ import {
 } from '../../ui/stageA/Primitives';
 import {ChildDialectPolishSheet} from './ChildDialectPolishSheet';
 import {ChildFamilyInviteSheet} from './ChildFamilyInviteSheet';
+import {triggerTactileHaptic} from '../../ui/tactile/tactileHaptics';
 import {WarmSealCelebrationBanner} from '../../ui/tactile/WarmSealCelebrationBanner';
 
 export type ChildTabKey = 'send' | 'album' | 'print';
@@ -90,11 +91,15 @@ export function ChildHome({
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const resolvedReduceMotion = useResolvedReduceMotion();
   const [playingReply, setPlayingReply] = useState(false);
+  const [replyElapsedSec, setReplyElapsedSec] = useState(0);
   const [polishSheetOpen, setPolishSheetOpen] = useState(initialEditorOpen);
   const [polishingStory, setPolishingStory] = useState<SundayInterviewArchiveItem | null>(null);
   const [inviteSheetOpen, setInviteSheetOpen] = useState(false);
   const [sundayArchive, setSundayArchive] = useState(() => adapter.getSnapshot().sundayArchive);
   const [members, setMembers] = useState(() => adapter.getSnapshot().members);
+  const [latestParentReply, setLatestParentReply] = useState(
+    () => adapter.getSnapshot().latestParentReply,
+  );
   const [outboxQueuedCount, setOutboxQueuedCount] = useState(
     () => adapter.getOutboxEntries().filter(e => e.state === 'queued').length,
   );
@@ -125,11 +130,13 @@ export function ChildHome({
     const initialSnap = adapter.getSnapshot();
     setOutboxQueuedCount(initialSnap.outbox.filter(e => e.state === 'queued').length);
     setParentSentHeart(initialSnap.presenceEvents[0]?.eventType === 'sent_heart');
+    setLatestParentReply(initialSnap.latestParentReply);
     setSundayArchive(initialSnap.sundayArchive);
     setMembers(initialSnap.members);
     const unsub = adapter.subscribe(snap => {
       setOutboxQueuedCount(snap.outbox.filter(e => e.state === 'queued').length);
       setParentSentHeart(snap.presenceEvents[0]?.eventType === 'sent_heart');
+      setLatestParentReply(snap.latestParentReply);
       setSundayArchive(snap.sundayArchive);
       setMembers(snap.members);
     });
@@ -179,14 +186,43 @@ export function ChildHome({
     setUploadSealVisible(false);
   };
 
+  const replyDurationSec = latestParentReply?.durationSec ?? 11;
+  const replyDurationLabel = `0:${String(Math.min(59, Math.max(1, replyDurationSec))).padStart(2, '0')}`;
+  const replyQuoteText = latestParentReply
+    ? `“${latestParentReply.text}”`
+    : '“서준이 많이 컸구나.\n잘 봤다, 고맙다”';
+
+  useEffect(() => {
+    if (!playingReply) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setReplyElapsedSec(prev => {
+        if (prev + 1 >= replyDurationSec) {
+          setPlayingReply(false);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, GHDS_DURATIONS.interviewTickMs);
+    return () => clearInterval(timer);
+  }, [playingReply, replyDurationSec]);
+
   const handleTogglePlayReply = async () => {
     if (playingReply) {
       await stopStageAVoice(playerRef.current);
       setPlayingReply(false);
+      setReplyElapsedSec(0);
       return;
     }
+    setReplyElapsedSec(0);
     setPlayingReply(true);
-    await playStageAVoice(playerRef.current, chosenEntry.voiceUri, 11, 1.0);
+    await playStageAVoice(
+      playerRef.current,
+      latestParentReply?.voiceUri ?? chosenEntry.voiceUri,
+      replyDurationSec,
+      1.0,
+    );
   };
 
   const handleToggleVoiceMemo = async () => {
@@ -244,11 +280,13 @@ export function ChildHome({
         localPhotoUri,
       });
       if (res.status === 'queued') {
+        triggerTactileHaptic('recordSave', {reduceMotion: Boolean(resolvedReduceMotion)});
         setSentNotice('오프라인 대기열에 안전하게 담겼어요. 연결되면 엄마 액자에 바로 올라가요');
         setUploadSealSeq(seq => seq + 1);
         setUploadSealVisible(true);
         return;
       }
+      triggerTactileHaptic('recordSave', {reduceMotion: Boolean(resolvedReduceMotion)});
       setSentNotice(
         voiceAttached
           ? `엄마 거실 액자에 사진과 ${recordedVoiceSec}초 목소리를 올렸어요`
@@ -372,18 +410,23 @@ export function ChildHome({
                 testID="child-home-reply-quote"
                 variant="cardTitle"
                 colorOverride={GHDS_COLORS.hanji.textPrimary}>
-                {'“서준이 많이 컸구나.\n잘 봤다, 고맙다”'}
+                {replyQuoteText}
               </HybridText>
               <View style={styles.replyMetaWaveRow}>
-                <VoiceWaveformBars
-                  testID="child-home-reply-waveform"
-                  active={playingReply}
-                  barCount={5}
-                  maxHeight={14}
-                  tone="terracotta"
-                  reduceMotionOverride={resolvedReduceMotion ?? undefined}
-                />
-                <HybridText variant="cardMeta">엄마 목소리 답장 · 0:11</HybridText>
+                <View style={styles.replyWaveFlex}>
+                  <VoiceWaveformBars
+                    testID="child-home-reply-waveform"
+                    active={playingReply}
+                    barCount={24}
+                    progressRatio={
+                      playingReply ? Math.max(0.16, replyElapsedSec / replyDurationSec) : 0
+                    }
+                    maxHeight={14}
+                    tone="terracotta"
+                    reduceMotionOverride={resolvedReduceMotion ?? undefined}
+                  />
+                </View>
+                <HybridText variant="cardMeta">{`엄마 목소리 답장 · ${replyDurationLabel}`}</HybridText>
               </View>
             </View>
             <HybridCapsule
@@ -603,6 +646,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  replyWaveFlex: {
+    flex: 1,
+    minWidth: 72,
   },
   dialectRibbon: {
     borderRadius: GHDS_RADIUS.tile,

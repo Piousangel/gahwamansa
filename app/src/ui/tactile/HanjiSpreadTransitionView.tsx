@@ -6,9 +6,16 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING, resolveGhdsEasing} from '../../design-system';
+import {
+  GHDS_COLORS,
+  GHDS_RADIUS,
+  GHDS_SPACING,
+  GHDS_SPRINGS,
+  resolveGhdsEasing,
+} from '../../design-system';
 import {
   computeHanjiSpreadTransition,
   type HanjiTransitionDirection,
@@ -27,16 +34,21 @@ export interface HanjiSpreadTransitionViewProps {
   readonly children: React.ReactNode;
 }
 
-const PERSPECTIVE_DP = 1200;
-const FLIP_MAX_DEG = 12;
+const PERSPECTIVE_DP = 1100;
+const FLIP_MAX_DEG = 14;
 const FLIP_OPEN_DEG = 6;
 const SHADOW_SWEEP_START_X = 28;
 const SHADOW_SWEEP_MID_OPACITY = 0.14;
+const PAGE_FLIP_SPRING = {
+  damping: GHDS_SPRINGS.pageTurn.damping,
+  stiffness: GHDS_SPRINGS.pageTurn.stiffness,
+  mass: GHDS_SPRINGS.pageTurn.mass,
+} as const;
 
 /**
- * 가화만사성 v4 — Reanimated 60fps 3D 원근 한지 책장 플립 전환 컨테이너.
- * - 페이지 전환 시 UI 스레드에서 perspective: 1200, rotateY(±12deg → 0deg), opacity 및 미세 종이 섀도 이동을 구동한다.
- * - transform과 opacity만 사용하여 Android 저사양에서도 60fps 및 0-레이아웃 점프를 보장한다.
+ * 가화만사성 v4.2 — Reanimated 4.8 UI 스레드 60fps 스프링 3D 원근 한지 책장 플립 컨테이너.
+ * - perspective: 1100, rotateY(±14deg → 0deg withSpring), 미세 translateX 스프링, opacity 세틀 및 책등 하이라이트 감쇠를 구동한다.
+ * - 연타·빠른 스와이프 시 cancelAnimation으로 즉시 직전 프레임을 정리해 레이아웃 점프 0을 보장한다.
  * - 동작 줄이기(reduceMotion=true) 시 3D 회전 0deg, 160ms 부드러운 크로스페이드로 안전 폴백한다.
  */
 export function HanjiSpreadTransitionView({
@@ -85,6 +97,7 @@ export function HanjiSpreadTransitionView({
       scale.value = 1;
       rotateYDeg.value = 0;
       spineOpacity.value = 0;
+      shadowSweepX.value = 0;
       shadowSweepOpacity.value = 0;
       opacity.value = 1;
       return cancelAll;
@@ -112,13 +125,12 @@ export function HanjiSpreadTransitionView({
     const dirSign = spec.direction === 'prev' ? 1 : -1;
     const startDeg =
       spec.direction === 'open' ? -FLIP_OPEN_DEG : dirSign * FLIP_MAX_DEG;
-    const liftDeg = startDeg * 0.72;
 
     opacity.value = spec.arc.startOpacity;
     translateX.value = spec.arc.startTranslateX;
     scale.value = spec.arc.startScale;
     rotateYDeg.value = startDeg;
-    spineOpacity.value = 0.45;
+    spineOpacity.value = spec.spinePeakOpacity;
     shadowSweepX.value = dirSign * SHADOW_SWEEP_START_X;
     shadowSweepOpacity.value = SHADOW_SWEEP_MID_OPACITY;
 
@@ -132,34 +144,17 @@ export function HanjiSpreadTransitionView({
       withTiming(spec.arc.settle.finalOpacity, {duration: sMs, easing: gentleOut}),
     );
 
-    translateX.value = withSequence(
-      withTiming(spec.arc.anticipation.toTranslateX, {duration: aMs, easing: gentleOut}),
-      withTiming(spec.arc.glide.toTranslateX, {duration: gMs, easing: hanjiCurve}),
-      withTiming(spec.arc.settle.finalTranslateX, {duration: sMs, easing: gentleOut}),
-    );
-
-    scale.value = withSequence(
-      withTiming(spec.arc.anticipation.scale, {duration: aMs, easing: gentleOut}),
-      withTiming(spec.arc.glide.scale, {duration: gMs, easing: hanjiCurve}),
-      withTiming(spec.arc.settle.finalScale, {duration: sMs, easing: gentleOut}),
-    );
-
-    rotateYDeg.value = withSequence(
-      withTiming(liftDeg, {duration: aMs, easing: gentleOut}),
-      withTiming(dirSign * 1.2, {duration: gMs, easing: hanjiCurve}),
-      withTiming(0, {duration: sMs, easing: gentleOut}),
-    );
+    translateX.value = withSpring(spec.arc.settle.finalTranslateX, PAGE_FLIP_SPRING);
+    scale.value = withSpring(spec.arc.settle.finalScale, PAGE_FLIP_SPRING);
+    rotateYDeg.value = withSpring(0, PAGE_FLIP_SPRING);
 
     spineOpacity.value = withSequence(
       withTiming(spec.spinePeakOpacity, {duration: aMs, easing: gentleOut}),
-      withTiming(0.2, {duration: gMs, easing: hanjiCurve}),
+      withTiming(0.22, {duration: gMs, easing: hanjiCurve}),
       withTiming(0, {duration: sMs, easing: gentleOut}),
     );
 
-    shadowSweepX.value = withSequence(
-      withTiming(dirSign * 14, {duration: aMs, easing: gentleOut}),
-      withTiming(0, {duration: gMs + sMs, easing: hanjiCurve}),
-    );
+    shadowSweepX.value = withSpring(0, PAGE_FLIP_SPRING);
 
     shadowSweepOpacity.value = withSequence(
       withTiming(SHADOW_SWEEP_MID_OPACITY, {duration: aMs, easing: gentleOut}),
@@ -227,10 +222,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     position: 'relative',
     overflow: 'hidden',
+    elevation: 0,
   },
   sheet: {
     width: '100%',
     flexShrink: 1,
+    elevation: 0,
   },
   paperShadowSweep: {
     position: 'absolute',

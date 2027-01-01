@@ -7,7 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {PauseInk, PlayInk} from '../../components/icons/HybridEditorialIcons';
 import {hybridFontStyle} from '../../theme/typography';
-import {hapticKeyTap} from '../haptic';
+import {triggerTactileHaptic} from '../tactile/tactileHaptics';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useReduceMotion} from '../motion';
 import {VoiceWaveformBars} from './VoiceWaveformBars';
@@ -100,7 +100,7 @@ export function V4AudioPlayerBar({
           slowClarity ? '0.85x 또렷 듣기 켜짐' : '0.85x 또렷 듣기'
         }
         onPressIn={() => {
-          hapticKeyTap();
+          triggerTactileHaptic('tap', {reduceMotion: effectiveReduce});
           if (!effectiveReduce) {
             clarityScale.value = withSpring(0.96, SPRING_PRESS);
           }
@@ -148,7 +148,7 @@ export function V4AudioPlayerBar({
       accessibilityLabel={playA11y}
       accessibilityState={{selected: playing}}
       onPressIn={() => {
-        hapticKeyTap();
+        triggerTactileHaptic('tap', {reduceMotion: effectiveReduce});
         if (!effectiveReduce) {
           playScale.value = withSpring(0.96, SPRING_PRESS);
         }

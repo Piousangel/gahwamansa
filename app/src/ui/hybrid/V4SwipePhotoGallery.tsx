@@ -10,6 +10,7 @@ import {
 import Animated, {
   Easing,
   Extrapolation,
+  cancelAnimation,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -17,9 +18,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {GHDS_DURATIONS} from '../../design-system';
-import {hapticKeyTap} from '../haptic';
 import {useReduceMotion} from '../motion';
+import {triggerTactileHaptic} from '../tactile/tactileHaptics';
 import {HybridPhotoMat} from './HybridPrimitives';
+
+export const PHOTO_CROSSFADE_DURATION_MS = GHDS_DURATIONS.photoCrossfadeMs;
+export const PHOTO_SETTLE_DRIFT_DP = 4;
 
 export interface V4SwipePhotoGalleryProps {
   readonly source: ImageSourcePropType;
@@ -39,12 +43,12 @@ export interface V4SwipePhotoGalleryProps {
 const SWIPE_THRESHOLD_DX = 36;
 const PARALLAX_FACTOR = 0.35;
 const SETTLE_SPRING = {damping: 22, stiffness: 260, mass: 0.9} as const;
+const CROSSFADE_START_OPACITY = 0.45;
 
 /**
- * 가화만사성 v4 — 사진 위 오버레이 화살표 0건 · 60fps Reanimated 스와이프 크로스페이드 + 미세 패럴랙스 갤러리.
- * - 가족 사진 위에 얹혀 얼굴·풍경을 가리던 검은 원형 화살표 버튼을 전면 제거.
- * - 가로 스와이프 시 UI 스레드에서 translateX(0.35배율) · scale(0.985→1) · opacity 크로스페이드를 구동한다.
- * - reduceMotion=true 시 이동/스케일 0, 160ms 부드러운 투명도 페이드로 안전 폴백한다.
+ * 가화만사성 v4.2 — 사진 위 오버레이 화살표 0건 · 60fps Reanimated 소프트 크로스페이드 + 4px 드리프트 세틀(320ms) 갤러리.
+ * - 사진 전환 시 320ms 부드러운 투명도 크로스페이드(0.45→1)와 미세 4px 드리프트 세틀을 UI 스레드에서 구동한다.
+ * - 연타·빠른 스와이프 시 cancelAnimation으로 직전 프레임을 정리하고, reduceMotion=true 시 즉시 전환한다.
  */
 export function V4SwipePhotoGallery({
   source,
@@ -63,29 +67,47 @@ export function V4SwipePhotoGallery({
   const systemReduce = useReduceMotion();
   const effectiveReduce = reduceMotionOverride ?? systemReduce;
   const dragX = useSharedValue(0);
-  const enterProgress = useSharedValue(1);
+  const fadeOpacity = useSharedValue(1);
+  const driftX = useSharedValue(0);
   const lastDirRef = useRef<-1 | 0 | 1>(0);
   const prevKeyRef = useRef<number | string>(transitionKey);
 
   useEffect(() => {
+    const cancelAll = () => {
+      cancelAnimation(dragX);
+      cancelAnimation(fadeOpacity);
+      cancelAnimation(driftX);
+    };
+
     if (prevKeyRef.current === transitionKey) {
-      return;
+      return cancelAll;
     }
     prevKeyRef.current = transitionKey;
+    cancelAll();
     dragX.value = 0;
 
     if (effectiveReduce) {
-      enterProgress.value = 0.68;
-      enterProgress.value = withTiming(1, {
-        duration: GHDS_DURATIONS.reduceMotionFadeMs,
-        easing: Easing.out(Easing.quad),
-      });
-      return;
+      fadeOpacity.value = 1;
+      driftX.value = 0;
+      return cancelAll;
     }
 
-    enterProgress.value = 0;
-    enterProgress.value = withSpring(1, SETTLE_SPRING);
-  }, [dragX, effectiveReduce, enterProgress, transitionKey]);
+    const dir = lastDirRef.current === 0 ? 1 : lastDirRef.current;
+    const settleEasing = Easing.out(Easing.cubic);
+    fadeOpacity.value = CROSSFADE_START_OPACITY;
+    driftX.value = dir * PHOTO_SETTLE_DRIFT_DP;
+
+    fadeOpacity.value = withTiming(1, {
+      duration: PHOTO_CROSSFADE_DURATION_MS,
+      easing: settleEasing,
+    });
+    driftX.value = withTiming(0, {
+      duration: PHOTO_CROSSFADE_DURATION_MS,
+      easing: settleEasing,
+    });
+
+    return cancelAll;
+  }, [dragX, driftX, effectiveReduce, fadeOpacity, transitionKey]);
 
   const swipeResponder = useMemo(
     () =>
@@ -101,11 +123,11 @@ export function V4SwipePhotoGallery({
         onPanResponderRelease: (_evt, gesture) => {
           if (gesture.dx <= -SWIPE_THRESHOLD_DX) {
             lastDirRef.current = 1;
-            hapticKeyTap();
+            triggerTactileHaptic('pageTurn', {reduceMotion: effectiveReduce});
             onNext();
           } else if (gesture.dx >= SWIPE_THRESHOLD_DX) {
             lastDirRef.current = -1;
-            hapticKeyTap();
+            triggerTactileHaptic('pageTurn', {reduceMotion: effectiveReduce});
             onPrev();
           } else {
             dragX.value = effectiveReduce ? 0 : withSpring(0, SETTLE_SPRING);
@@ -121,23 +143,18 @@ export function V4SwipePhotoGallery({
   const animatedStyle = useAnimatedStyle(() => {
     if (effectiveReduce) {
       return {
-        opacity: enterProgress.value,
+        opacity: fadeOpacity.value,
       };
     }
-    const dir = lastDirRef.current;
-    const enterTranslate = interpolate(enterProgress.value, [0, 1], [dir * 22, 0], Extrapolation.CLAMP);
-    const enterScale = interpolate(enterProgress.value, [0, 1], [0.985, 1], Extrapolation.CLAMP);
-    const enterOpacity = interpolate(enterProgress.value, [0, 1], [0.78, 1], Extrapolation.CLAMP);
-
     const dragAbs = Math.abs(dragX.value);
-    const dragScale = interpolate(dragAbs, [0, 140], [1, 0.985], Extrapolation.CLAMP);
-    const dragOpacity = interpolate(dragAbs, [0, 140], [1, 0.86], Extrapolation.CLAMP);
+    const dragScale = interpolate(dragAbs, [0, 140], [1, 0.988], Extrapolation.CLAMP);
+    const dragOpacity = interpolate(dragAbs, [0, 140], [1, 0.88], Extrapolation.CLAMP);
 
     return {
-      opacity: enterOpacity * dragOpacity,
+      opacity: fadeOpacity.value * dragOpacity,
       transform: [
-        {translateX: dragX.value * PARALLAX_FACTOR + enterTranslate},
-        {scale: enterScale * dragScale},
+        {translateX: dragX.value * PARALLAX_FACTOR + driftX.value},
+        {scale: dragScale},
       ],
     };
   });
@@ -153,9 +170,11 @@ export function V4SwipePhotoGallery({
       onAccessibilityAction={event => {
         if (event.nativeEvent.actionName === 'increment') {
           lastDirRef.current = 1;
+          triggerTactileHaptic('pageTurn', {reduceMotion: effectiveReduce});
           onNext();
         } else if (event.nativeEvent.actionName === 'decrement') {
           lastDirRef.current = -1;
+          triggerTactileHaptic('pageTurn', {reduceMotion: effectiveReduce});
           onPrev();
         }
       }}

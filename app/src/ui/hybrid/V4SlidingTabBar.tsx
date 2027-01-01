@@ -15,7 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEditorialIcons';
 import {hybridFontStyle} from '../../theme/typography';
-import {hapticKeyTap} from '../haptic';
+import {triggerTactileHaptic} from '../tactile/tactileHaptics';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useReduceMotion} from '../motion';
 
@@ -123,7 +123,7 @@ export function V4SlidingTabBar({
               accessibilityState={{selected: focused}}
               onPress={() => {
                 if (!focused) {
-                  hapticKeyTap();
+                  triggerTactileHaptic('tap', {reduceMotion: effectiveReduce});
                 }
                 onSelectIndex(idx);
               }}

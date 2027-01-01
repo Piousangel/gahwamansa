@@ -13,14 +13,37 @@ import Animated, {
 import {GHDS_COLORS} from '../../design-system';
 import {useReduceMotion} from '../motion';
 
+export const WAVE_BASE_HALF_CYCLE_MS = 420;
+export const WAVE_SLOW_CLARITY_RATE = 0.85;
+const WAVE_BASE_STAGGER_STEP_MS = 55;
+
+/**
+ * 0.85x 또렷 듣기 ON일 때 파형 호흡 주기를 정확히 0.85x 속도(1 / 0.85 배 느린 차분한 리듬)로 동기 감속한다.
+ */
+export function computeWaveBreathHalfCycleMs(slowClarity: boolean): number {
+  return slowClarity
+    ? Math.round(WAVE_BASE_HALF_CYCLE_MS / WAVE_SLOW_CLARITY_RATE)
+    : WAVE_BASE_HALF_CYCLE_MS;
+}
+
+/**
+ * 바 인덱스별 위상 시차도 0.85x 또렷 듣기 시 동일 비율로 동기 감속한다.
+ */
+export function computeWaveStaggerDelayMs(barIndex: number, slowClarity: boolean): number {
+  const stepMs = slowClarity
+    ? Math.round(WAVE_BASE_STAGGER_STEP_MS / WAVE_SLOW_CLARITY_RATE)
+    : WAVE_BASE_STAGGER_STEP_MS;
+  return (Math.max(0, barIndex) % 6) * stepMs;
+}
+
 export interface VoiceWaveformBarsProps {
   /** 재생·녹음 활성 여부 */
   readonly active?: boolean;
-  /** 0.85x 또렷 듣기 시 더 차분한 느린 호흡 주기로 자동 연동 */
+  /** 0.85x 또렷 듣기 시 더 차분한 0.85x 호흡 주기로 자동 연동 */
   readonly slowClarity?: boolean;
-  /** 바 개수 (기본 24개 풀폭 스크러버, 7개 중간, 5개 컴팩트 자녀 답장 카드) */
+  /** 바 개수 (기본 24개 풀폭 스크러버, 7개 중간, 5개 컴팩트) */
   readonly barCount?: 5 | 7 | 24;
-  /** 재생 진행률 (0..1) — 좌측 테라코타 / 우측 샌드 톤 구분 */
+  /** 재생 진행률 (0..1) — 좌측 테라코타(#762A18) / 우측 샌드(#DDD3C5) 톤 구분 */
   readonly progressRatio?: number;
   /** 바 최대 높이(dp) */
   readonly maxHeight?: number;
@@ -45,21 +68,25 @@ function AnimatedWaveBar({
   maxHeight,
   delayMs,
   active,
+  gentleTail,
   slowClarity,
   reduceMotion,
   fillColor,
   barWidth,
   stretch,
+  testID,
 }: {
   readonly baseRatio: number;
   readonly maxHeight: number;
   readonly delayMs: number;
   readonly active: boolean;
+  readonly gentleTail: boolean;
   readonly slowClarity: boolean;
   readonly reduceMotion: boolean;
   readonly fillColor: string;
   readonly barWidth: number;
   readonly stretch: boolean;
+  readonly testID?: string;
 }) {
   const scaleY = useSharedValue(baseRatio);
 
@@ -69,9 +96,13 @@ function AnimatedWaveBar({
       scaleY.value = baseRatio;
       return;
     }
-    const halfCycleMs = slowClarity ? 620 : 420;
-    const minRatio = Math.max(0.24, baseRatio * 0.48);
-    const peakRatio = Math.min(1, Math.max(baseRatio, 0.78 + (1 - baseRatio) * 0.32));
+    const halfCycleMs = computeWaveBreathHalfCycleMs(slowClarity);
+    const minRatio = gentleTail
+      ? Math.max(0.28, baseRatio * 0.78)
+      : Math.max(0.24, baseRatio * 0.48);
+    const peakRatio = gentleTail
+      ? Math.min(1, baseRatio + (1 - baseRatio) * 0.18)
+      : Math.min(1, Math.max(baseRatio, 0.78 + (1 - baseRatio) * 0.32));
     const easing = Easing.inOut(Easing.sin);
 
     scaleY.value = withDelay(
@@ -88,7 +119,7 @@ function AnimatedWaveBar({
     return () => {
       cancelAnimation(scaleY);
     };
-  }, [active, baseRatio, delayMs, reduceMotion, scaleY, slowClarity]);
+  }, [active, baseRatio, delayMs, gentleTail, reduceMotion, scaleY, slowClarity]);
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{scaleY: scaleY.value}],
@@ -96,6 +127,7 @@ function AnimatedWaveBar({
 
   return (
     <Animated.View
+      testID={testID}
       style={[
         styles.bar,
         stretch ? styles.barFlex : null,
@@ -112,9 +144,10 @@ function AnimatedWaveBar({
 }
 
 /**
- * 가화만사성 v4.1 — Reanimated 60fps UI 스레드 풀폭 24바 유기적 음성 파형 스크러버.
- * - 재생 진행분은 테라코타(#762A18), 잔여분은 따뜻한 샌드 톤(#DDD3C5)으로 시각화한다.
- * - 0.85x 또렷 듣기 시 더 차분한 호흡 주기로 연동되며, reduceMotion=true 시 정적 파형으로 안착한다.
+ * 가화만사성 v4.2 — Reanimated 60fps UI 스레드 풀폭 24바 따뜻한 숨결 오디오 파형 스크러버.
+ * - 재생 진행분은 따뜻한 테라코타(#762A18), 잔여분은 샌드 톤(#DDD3C5)으로 매끄럽게 진행.
+ * - 0.85x 또렷 듣기 ON 시 파형 호흡 주기와 위상 시차가 정확히 0.85x 속도로 동기 감속.
+ * - reduceMotion=true 시 정적 진행 파형으로 즉시 폴백, 일시정지 시 cancelAnimation으로 즉시 정지.
  */
 export function VoiceWaveformBars({
   active = false,
@@ -158,22 +191,23 @@ export function VoiceWaveformBars({
       ]}>
       {ratios.map((ratio, idx) => {
         const position = (idx + 1) / ratios.length;
-        const isPlayed = active && position <= Math.max(0.18, clampedProgress);
-        const fillColor = active
-          ? isPlayed
-            ? playedColor
-            : remainingColor
-          : isFullScrubber
+        const effectiveThreshold = active ? Math.max(0.12, clampedProgress) : clampedProgress;
+        const isPlayed = effectiveThreshold > 0 && position <= effectiveThreshold;
+        const fillColor = isPlayed
+          ? playedColor
+          : active || isFullScrubber
             ? remainingColor
             : idleTintColor;
 
         return (
           <AnimatedWaveBar
             key={idx}
+            testID={testID ? `${testID}-bar-${idx}` : undefined}
             baseRatio={ratio}
             maxHeight={maxHeight}
-            delayMs={(idx % 6) * 65}
-            active={active && (isPlayed || !isFullScrubber)}
+            delayMs={computeWaveStaggerDelayMs(idx, slowClarity)}
+            active={active}
+            gentleTail={isFullScrubber && !isPlayed}
             slowClarity={slowClarity}
             reduceMotion={effectiveReduce}
             fillColor={fillColor}
