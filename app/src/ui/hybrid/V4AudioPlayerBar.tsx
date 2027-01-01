@@ -7,7 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {PauseInk, PlayInk} from '../../components/icons/HybridEditorialIcons';
 import {hybridFontStyle} from '../../theme/typography';
-import {hapticKeyTap} from '../haptic';
+import {triggerTactileHaptic} from '../tactile/tactileHaptics';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useReduceMotion} from '../motion';
 import {VoiceWaveformBars} from './VoiceWaveformBars';
@@ -75,11 +75,7 @@ export function V4AudioPlayerBar({
     transform: [{scale: clarityScale.value}],
   }));
 
-  const statusText = playing
-    ? slowClarity
-      ? '0.85x 또렷 재생 중'
-      : '재생 중'
-    : '목소리 듣기';
+  const statusText = playing ? '재생 중' : '목소리 듣기';
   const timerText =
     playing && elapsedLabel ? `${elapsedLabel} / ${durationLabel}` : durationLabel;
   const progressRatio =
@@ -87,7 +83,9 @@ export function V4AudioPlayerBar({
       ? Math.max(0.22, Math.min(1, elapsedSec / durationSec))
       : 0;
   const playA11y = playing
-    ? `목소리 멈추기 ${timerText}`
+    ? slowClarity
+      ? `0.85x 또렷 목소리 멈추기 ${timerText}`
+      : `목소리 멈추기 ${timerText}`
     : `목소리 듣기 ${durationLabel}`;
 
   const clarityNode = (
@@ -100,7 +98,7 @@ export function V4AudioPlayerBar({
           slowClarity ? '0.85x 또렷 듣기 켜짐' : '0.85x 또렷 듣기'
         }
         onPressIn={() => {
-          hapticKeyTap();
+          triggerTactileHaptic('tap', {reduceMotion: effectiveReduce});
           if (!effectiveReduce) {
             clarityScale.value = withSpring(0.96, SPRING_PRESS);
           }
@@ -148,7 +146,7 @@ export function V4AudioPlayerBar({
       accessibilityLabel={playA11y}
       accessibilityState={{selected: playing}}
       onPressIn={() => {
-        hapticKeyTap();
+        triggerTactileHaptic('tap', {reduceMotion: effectiveReduce});
         if (!effectiveReduce) {
           playScale.value = withSpring(0.96, SPRING_PRESS);
         }
@@ -170,10 +168,12 @@ export function V4AudioPlayerBar({
         )}
       </Animated.View>
 
-      <View style={styles.centerCol}>
-        <View style={styles.topStatusRow}>
+      <View testID="audio-player-center-col" style={styles.centerCol}>
+        <View testID="audio-player-status-row" style={styles.topStatusRow}>
           <Text
             {...koreanTextProps}
+            testID="audio-player-status"
+            numberOfLines={extraLargeFont ? 2 : 1}
             maxFontSizeMultiplier={2.0}
             style={styles.statusLabel}>
             {keepAllChildren(
@@ -306,12 +306,12 @@ const styles = StyleSheet.create({
   },
   centerCol: {
     flex: 1,
-    gap: 6,
+    gap: 8,
     minWidth: 110,
   },
   topStatusRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },

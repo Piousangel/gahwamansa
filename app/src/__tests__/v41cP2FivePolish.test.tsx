@@ -195,9 +195,10 @@ describe('가화만사성 v4.1c — P2 미세 마감 5건 Fail-Before-Fix 회귀
       const editionMark = extractText(modal.getByTestId('magazine-cover-edition-mark'));
       const coverTitle = extractText(modal.getByTestId('magazine-cover-title'));
 
-      // 상단 플레이트 메타: 좌 `가화만사성 아카이브`(월간 소식지 반복 0건) · 우 `표지`
-      expect(folioLabel).toBe('가화만사성 아카이브');
+      // 상단 플레이트 메타: 좌 `가화만사성`(아카이브/월간 소식지 반복 0건) · 우 `표지`
+      expect(folioLabel).toBe('가화만사성');
       expect(folioLabel).not.toContain('월간 소식지');
+      expect(folioLabel).not.toContain('아카이브');
       expect(folioPage).toBe('표지');
 
       // 갈색 아이브로우: 연월·권호 메타 동적 바인딩 (가족명 반복 0건)
@@ -239,7 +240,7 @@ describe('가화만사성 v4.1c — P2 미세 마감 5건 Fail-Before-Fix 회귀
       const msFolio = extractText(msModal.getByTestId('magazine-folio-label-1'));
       const msBadge = extractText(msModal.getByTestId('magazine-cover-milestone-badge'));
       const msEdition = extractText(msModal.getByTestId('magazine-cover-edition-mark'));
-      expect(msFolio).toBe('가화만사성 아카이브');
+      expect(msFolio).toBe('가화만사성');
       expect(msFolio).not.toContain('특별판');
       expect(msBadge).toContain('설날 특별판');
       expect(msEdition).not.toContain('설날 특별판');

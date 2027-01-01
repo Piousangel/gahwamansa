@@ -84,7 +84,18 @@ export interface PresenceEventRecord {
   readonly id: string;
   readonly familyId: string;
   readonly actorRole: 'parent' | 'child';
-  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart';
+  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart' | 'replied_voice';
+  readonly targetId: string;
+  readonly createdAt: string;
+}
+
+export interface ParentReplyRecord {
+  readonly id: string;
+  readonly familyId: string;
+  readonly kind: 'voice' | 'quick';
+  readonly text: string;
+  readonly durationSec?: number;
+  readonly voiceUri?: string;
   readonly targetId: string;
   readonly createdAt: string;
 }
@@ -107,6 +118,7 @@ export interface FamilySyncSnapshot {
   readonly sundayArchive: readonly SundayInterviewArchiveItem[];
   readonly members: readonly FamilyMemberRecord[];
   readonly presenceEvents: readonly PresenceEventRecord[];
+  readonly latestParentReply: ParentReplyRecord | null;
   readonly outbox: readonly SyncOutboxEntry[];
   readonly elderAudioClarityPref: boolean;
 }
@@ -215,7 +227,16 @@ export interface SavePolishedTranscriptSyncInput {
 export interface RecordPresenceSyncInput {
   readonly familyId: string;
   readonly actorRole: 'parent' | 'child';
-  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart';
+  readonly eventType: 'viewed_photo' | 'played_voice' | 'recorded_story' | 'sent_heart' | 'replied_voice';
+  readonly targetId: string;
+}
+
+export interface RecordParentReplySyncInput {
+  readonly familyId: string;
+  readonly kind: 'voice' | 'quick';
+  readonly text: string;
+  readonly durationSec?: number;
+  readonly voiceUri?: string;
   readonly targetId: string;
 }
 
@@ -228,6 +249,7 @@ export interface FamilySyncAdapter {
   savePolishedTranscript(input: SavePolishedTranscriptSyncInput): Promise<SyncOperationResult<SundayInterviewRecord>>;
   listFamilyMembers(familyId: string): Promise<readonly FamilyMemberRecord[]>;
   recordPresenceEvent(input: RecordPresenceSyncInput): Promise<PresenceEventRecord>;
+  recordParentReply?(input: RecordParentReplySyncInput): Promise<ParentReplyRecord>;
   flushOutbox(nowMs?: number): Promise<OutboxFlushResult>;
   hydrateOutbox(): Promise<readonly SyncOutboxEntry[]>;
   getOutboxEntries(): readonly SyncOutboxEntry[];
@@ -296,6 +318,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   const storageKey = options.storageKey ?? DEFAULT_OUTBOX_STORAGE_KEY;
   let offline = Boolean(options.offline);
   let elderAudioClarityPref = false;
+  let latestParentReply: ParentReplyRecord | null = null;
   let hydrated = !storage;
   let attachedMediaOutbox: {box: MediaOutbox; tag: string; sendMediaItem?: MediaOutboxSender} | null = null;
 
@@ -379,6 +402,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
     sundayArchive: [...sundayArchive],
     members: [...members],
     presenceEvents: [...presenceEvents],
+    latestParentReply,
     outbox: Array.from(outboxMap.values()),
     elderAudioClarityPref,
   });
@@ -436,6 +460,16 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         photo: resolvedPhoto,
         photoAlt: `${input.senderName}님이 보낸 가족 사진`,
       });
+      const memberIdx = members.findIndex(m => m.name === input.senderName);
+      if (memberIdx >= 0) {
+        const cur = members[memberIdx];
+        members[memberIdx] = {
+          ...cur,
+          sentCountThisWeek: cur.sentCountThisWeek + 1,
+          statusText: '방금 새 사진 올림',
+          isNextTurn: false,
+        };
+      }
     }
     return rec;
   };
@@ -756,6 +790,31 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         }
       }
       presenceEvents.unshift(rec);
+      emit();
+      return rec;
+    },
+
+    async recordParentReply(input) {
+      const tsIso = new Date(now()).toISOString();
+      const rec: ParentReplyRecord = {
+        id: `reply-${now()}-${presenceEvents.length + 1}`,
+        familyId: input.familyId,
+        kind: input.kind,
+        text: input.text.trim() || '목소리 답장을 보냈어요',
+        durationSec: input.durationSec,
+        voiceUri: input.voiceUri,
+        targetId: input.targetId,
+        createdAt: tsIso,
+      };
+      latestParentReply = rec;
+      presenceEvents.unshift({
+        id: `pres-${now()}-${presenceEvents.length + 1}`,
+        familyId: input.familyId,
+        actorRole: 'parent',
+        eventType: 'replied_voice',
+        targetId: input.targetId,
+        createdAt: tsIso,
+      });
       emit();
       return rec;
     },

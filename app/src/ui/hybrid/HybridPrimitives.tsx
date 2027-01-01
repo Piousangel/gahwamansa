@@ -25,7 +25,7 @@ import {
 import {GHDS_COLORS} from '../../design-system';
 import {hybridColors, hybridRadii, hybridTouch} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
-import {hapticKeyTap} from '../haptic';
+import {triggerTactileHaptic, type TactileHapticKind} from '../tactile/tactileHaptics';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
 import {useReduceMotion} from '../motion';
 
@@ -448,6 +448,7 @@ export function HybridCapsule({
   labelFontSize,
   stacked = false,
   maxFontSizeMultiplier,
+  hapticKind = 'tap',
   onPress,
   selected,
   disabled,
@@ -464,6 +465,7 @@ export function HybridCapsule({
   readonly labelFontSize?: number;
   readonly stacked?: boolean;
   readonly maxFontSizeMultiplier?: number;
+  readonly hapticKind?: TactileHapticKind | 'none';
   readonly onPress?: () => void;
   readonly selected?: boolean;
   readonly disabled?: boolean;
@@ -507,7 +509,9 @@ export function HybridCapsule({
     if (disabled) {
       return;
     }
-    hapticKeyTap();
+    if (hapticKind !== 'none') {
+      triggerTactileHaptic(hapticKind, {reduceMotion});
+    }
     if (!reduceMotion) {
       scale.value = withSpring(0.98, SPRING_PRESS);
     }
@@ -677,8 +681,26 @@ export function HybridTextInput({
   );
 }
 
-export function HybridHairline({style}: {readonly style?: StyleProp<ViewStyle>}) {
-  return <View style={[styles.hairlineRule, style]} />;
+export function HybridHairline({
+  tone = 'default',
+  testID,
+  style,
+}: {
+  readonly tone?: 'default' | 'chrome';
+  readonly testID?: string;
+  readonly style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View
+      testID={testID}
+      accessible={false}
+      style={[
+        styles.hairlineRule,
+        tone === 'chrome' ? styles.hairlineRuleChrome : null,
+        style,
+      ]}
+    />
+  );
 }
 
 export function HybridToneSurface({
@@ -831,6 +853,9 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     width: '100%',
     backgroundColor: hybridColors.inkTrack,
+  },
+  hairlineRuleChrome: {
+    backgroundColor: '#DED4C5',
   },
   photoFrame: {
     width: '100%',

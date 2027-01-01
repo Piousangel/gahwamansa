@@ -7,6 +7,7 @@ import {
   type LivingFrameEntry,
 } from '../../data/stageADemoData';
 import {toRecipientLabel} from '../../lib/josa';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {getRelationQuickReplies} from '../../shared/relationQuickReplies';
 import {
   cancelStageARecording,
@@ -17,6 +18,7 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {useResolvedReduceMotion} from '../../ui/motion';
 import {
   StageAButton,
   StageACard,
@@ -26,6 +28,7 @@ import {
   StageAText,
   StageAWaveform,
 } from '../../ui/stageA/Primitives';
+import {triggerTactileHaptic} from '../../ui/tactile/tactileHaptics';
 
 export type VoiceReplyStep = 'ready' | 'recording' | 'preview' | 'sent';
 
@@ -33,6 +36,7 @@ export interface SafeVoiceReplyProps {
   readonly entry?: LivingFrameEntry;
   readonly initialStep?: VoiceReplyStep;
   readonly initialRecordedSec?: number;
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly onBack?: () => void;
   readonly onSent?: (payload: {kind: 'voice' | 'quick'; text?: string; durationSec?: number; uri?: string}) => void;
 }
@@ -54,9 +58,12 @@ export function SafeVoiceReplyScreen({
   entry = STAGE_A_LIVING_FRAME_ENTRIES[0],
   initialStep = 'ready',
   initialRecordedSec = 0,
+  syncAdapter,
   onBack,
   onSent,
 }: SafeVoiceReplyProps) {
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+  const resolvedReduceMotion = useResolvedReduceMotion();
   const [step, setStep] = useState<VoiceReplyStep>(initialStep);
   const [recordedSec, setRecordedSec] = useState(initialRecordedSec);
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
@@ -135,16 +142,36 @@ export function SafeVoiceReplyScreen({
   const handleSendVoice = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     setPreviewPlaying(false);
+    triggerTactileHaptic('recordSave', {reduceMotion: Boolean(resolvedReduceMotion)});
     setSentNote(`${fullRecipient} 목소리 답장을 보냈어요`);
     setStep('sent');
+    adapter
+      .recordParentReply?.({
+        familyId: 'family-gahwa-1',
+        kind: 'voice',
+        text: `${fullRecipient} 보낸 따뜻한 목소리 답장`,
+        durationSec: Math.max(1, recordedSec),
+        voiceUri: recordedUri ?? STAGE_A_DEMO_VOICE_URI,
+        targetId: entry.id,
+      })
+      .catch(() => {});
     onSent?.({kind: 'voice', durationSec: recordedSec, uri: recordedUri});
   };
 
   const handleQuickReply = (text: string) => {
     stopStageAVoice(playerRef.current).catch(() => {});
     setPreviewPlaying(false);
+    triggerTactileHaptic('recordSave', {reduceMotion: Boolean(resolvedReduceMotion)});
     setSentNote(`${fullRecipient} "${text}" 인사를 보냈어요`);
     setStep('sent');
+    adapter
+      .recordParentReply?.({
+        familyId: 'family-gahwa-1',
+        kind: 'quick',
+        text,
+        targetId: entry.id,
+      })
+      .catch(() => {});
     onSent?.({kind: 'quick', text});
   };
 

@@ -5,13 +5,17 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {PERMANENT_FAMILY_PROMISES} from '../../shared/familyPromises';
 import {
   CALENDAR_SEASONS,
   type FamilyCalendarSelection,
 } from '../../shared/familySeasonalCalendar';
+import {
+  selectBookMockupPair,
+  selectFamilyTruthSummary,
+} from '../../shared/familyTruthSelectors';
 import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
 import {
   applyMilestoneCoverToMagazine,
@@ -19,10 +23,7 @@ import {
 } from '../../shared/milestoneBookletCovers';
 import type {PgPolicyTabId} from '../../shared/pgPolicyContent';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
-import {
-  buildSundayChapterBookPreview,
-  summarizeSundayShelfProgress,
-} from '../../shared/sundayStoryEngine';
+import {buildSundayChapterBookPreview} from '../../shared/sundayStoryEngine';
 import {GHDS_COLORS, GHDS_SPACING} from '../../design-system';
 import {
   HybridCapsule,
@@ -53,6 +54,7 @@ export interface ChildPrintStoreProps {
   readonly initialCalendarSelection?: FamilyCalendarSelection;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onBackToAlbum?: () => void;
+  readonly onOpenSeasonalCalendar?: () => void;
   readonly onOpenSettings?: () => void;
   readonly onOpenPgPolicy?: (tab?: PgPolicyTabId) => void;
 }
@@ -62,7 +64,6 @@ const BOOK_PAIR_SET = 84000;
 const BOOK_EXTRA_COPY = 40000;
 const SINGLE_ISSUE_PRICE = 14900;
 const EXTRA_RECIPIENT_PRICE = 8000;
-const TARGET_ISSUE_PHOTOS = 18;
 const STANDALONE_HERO_PHOTO_H = 296;
 const FULL_HERO_PHOTO_H = 308;
 
@@ -92,6 +93,7 @@ export function ChildPrintStoreScreen({
   initialCalendarSelection,
   onSelectTab,
   onBackToAlbum: _onBackToAlbum,
+  onOpenSeasonalCalendar,
   onOpenSettings,
   onOpenPgPolicy,
 }: ChildPrintStoreProps) {
@@ -100,6 +102,7 @@ export function ChildPrintStoreScreen({
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
+  const [monthlyRequestNotice, setMonthlyRequestNotice] = useState<string | null>(null);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
   const [spreadStartIndex, setSpreadStartIndex] = useState(0);
@@ -117,10 +120,6 @@ export function ChildPrintStoreScreen({
   const safeChapterIdx =
     sundayArchive.length > 0 ? Math.min(sundayPreviewIdx, sundayArchive.length - 1) : 0;
   const selectedChapterWeek = sundayArchive[safeChapterIdx]?.week;
-  const shelfProgress = useMemo(
-    () => summarizeSundayShelfProgress(sundayArchive),
-    [sundayArchive],
-  );
   const sundayBookPreview = useMemo(
     () =>
       buildSundayChapterBookPreview(sundayArchive, {
@@ -158,10 +157,17 @@ export function ChildPrintStoreScreen({
   const privacyPromise = PERMANENT_FAMILY_PROMISES[2];
   const totalBookPrice = calculateAutobiographyPrice(bookCopies);
   const singleOrderTotal = SINGLE_ISSUE_PRICE + (extraRecipient ? EXTRA_RECIPIENT_PRICE : 0);
-  const resolvedStoryCount = recordedStoryCount ?? shelfProgress.recordedCount;
-  const resolvedPhotoCount = collectedPhotoCount ?? snapshot.letters.length;
-  const clampedPhotos = Math.max(0, Math.min(TARGET_ISSUE_PHOTOS, resolvedPhotoCount));
-  const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
+  const truthSummary = useMemo(
+    () =>
+      selectFamilyTruthSummary(snapshot, {
+        collectedPhotoCount,
+        recordedStoryCount,
+      }),
+    [snapshot, collectedPhotoCount, recordedStoryCount],
+  );
+  const resolvedStoryCount = truthSummary.sundayStoryCount;
+  const clampedPhotos = truthSummary.clampedPrintPhotos;
+  const targetIssuePhotos = truthSummary.targetIssuePhotos;
   const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
   const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
   const topBarEstH = safeTopPad + GHDS_SPACING.touchChildMin + GHDS_SPACING.s2 + 1;
@@ -193,31 +199,11 @@ export function ChildPrintStoreScreen({
     return `우리 집 ${seasonLabel} 사진책`;
   }, [initialCalendarSelection]);
 
-  // v4.1c P2-5: 첫 화면 스톡 책자 사진(photoPhotobookStill) 제외, 실제 가족 사진 2장 차별화
-  const bookMockupPair = useMemo(() => {
-    const familyLetters = snapshot.letters.filter(
-      item => item.photo !== HYBRID_ASSETS.photoPhotobookStill,
-    );
-    const leftEntry = familyLetters[0];
-    const rightEntry = familyLetters.find(item => item.photo !== leftEntry?.photo);
-    return {
-      leftPhoto: leftEntry?.photo ?? HYBRID_ASSETS.photoSeochonFilm,
-      leftPhotoAlt:
-        leftEntry?.photoAlt ?? '서촌 한옥 돌담길을 어머니와 딸이 나란히 걷는 가족 사진',
-      leftCaption: leftEntry
-        ? `${leftEntry.thumbLabel} · ${leftEntry.senderRoleLabel} ${leftEntry.senderName}`
-        : '서촌 · 막내 지은',
-      rightPhoto: rightEntry?.photo ?? HYBRID_ASSETS.photoTangerineFilm,
-      rightPhotoAlt:
-        rightEntry?.photoAlt ?? '겨울 햇살 아래 할머니와 손자가 귤을 나누며 웃는 가족 사진',
-      rightCaption: rightEntry
-        ? rightEntry.caption.replace(/\n/g, ' ')
-        : '겨울 귤 까먹으며 할머니와 웃던 오후',
-      rightMeta: rightEntry
-        ? `${rightEntry.senderRoleLabel} ${rightEntry.senderName} · 음성 QR 수록`
-        : '큰딸 수진 · 음성 QR 수록',
-    };
-  }, [snapshot.letters]);
+  // v4.2 단일 진실 셀렉터 + Info-2 단건 폴백 엣지(photoTangerineFilm 중복 방지) 해소
+  const bookMockupPair = useMemo(
+    () => selectBookMockupPair(snapshot.letters),
+    [snapshot.letters],
+  );
 
   return (
     <View style={styles.rootFlex} testID="child-print-store">
@@ -241,9 +227,9 @@ export function ChildPrintStoreScreen({
             />
           ) : null}
         </View>
-        <View
+        <HybridHairline
           testID="print-top-safe-divider"
-          accessible={false}
+          tone="chrome"
           style={styles.topSafeDivider}
         />
       </View>
@@ -288,19 +274,17 @@ export function ChildPrintStoreScreen({
               <View style={styles.progressHead}>
                 <HybridText variant="b3ProgressLabel">이번 호에 모인 가족의 순간</HybridText>
                 <HybridText testID="print-photo-progress-count" variant="b3ProgressCount">
-                  {`${clampedPhotos} / ${TARGET_ISSUE_PHOTOS}장 모임`}
+                  {truthSummary.printProgressLabel}
                 </HybridText>
               </View>
               <View style={styles.progressTrackWrap}>
-                <StageAProgressBar current={clampedPhotos} total={TARGET_ISSUE_PHOTOS} />
+                <StageAProgressBar current={clampedPhotos} total={targetIssuePhotos} />
               </View>
               <HybridText
                 testID="print-photo-progress-note"
                 variant="b3Note"
                 style={styles.progressNoteGap}>
-                {remainingPhotos > 0
-                  ? `사진 ${remainingPhotos}장만 더 모이면 16쪽 코튼 한지 책자로 엮어 드립니다`
-                  : '16쪽 코튼 한지 책자로 바로 엮을 수 있는 사진이 모두 모였습니다'}
+                {truthSummary.printProgressNote}
               </HybridText>
             </View>
 
@@ -395,7 +379,9 @@ export function ChildPrintStoreScreen({
               iconSize={16}
               label="계절별 기록 보기"
               onPress={() => {
-                if (onSelectTab) {
+                if (onOpenSeasonalCalendar) {
+                  onOpenSeasonalCalendar();
+                } else if (onSelectTab) {
                   onSelectTab('album');
                 } else {
                   _onBackToAlbum?.();
@@ -443,8 +429,17 @@ export function ChildPrintStoreScreen({
               variant="wax"
               icon="magazine"
               label={`코튼 한지 책자 ${formatWon(singleOrderTotal)} 단권 신청하기`}
-              onPress={() => setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')}
+              onPress={() => {
+                const msg = '곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요';
+                setMonthlyRequestNotice(msg);
+                setRequestNotice(msg);
+              }}
             />
+            {monthlyRequestNotice ? (
+              <HybridText testID="print-monthly-request-notice" variant="eyebrow" align="center">
+                {monthlyRequestNotice}
+              </HybridText>
+            ) : null}
           </HybridToneSurface>
 
           <HybridToneSurface testID="print-annual-autobiography-card" padding={18} gap={12}>
@@ -590,6 +585,7 @@ export function ChildPrintStoreScreen({
       <MagazineSpreadModal
         visible={spreadPreviewOpen}
         document={customMagazineDoc ?? magazineDoc}
+        syncAdapter={adapter}
         initialSpreadIndex={spreadStartIndex}
         onClose={() => {
           setSpreadPreviewOpen(false);
@@ -606,14 +602,9 @@ const styles = StyleSheet.create({
   scrollContent: {flexGrow: 1},
   topSafeBar: {
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-    paddingHorizontal: GHDS_SPACING.screenPadX,
     zIndex: 2,
   },
   topSafeDivider: {
-    minHeight: 1,
-    alignSelf: 'stretch',
-    backgroundColor: GHDS_COLORS.hanji.inkTrack,
-    opacity: 0.45,
     marginTop: GHDS_SPACING.s2,
   },
   firstFold: {
@@ -625,6 +616,7 @@ const styles = StyleSheet.create({
   },
   topRow: {
     minHeight: GHDS_SPACING.touchChildMin,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

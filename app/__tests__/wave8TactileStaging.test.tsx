@@ -279,7 +279,10 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     expect(living.getByTestId('living-frame-playing')).toBeTruthy();
     expect(living.getByTestId('living-frame-heart-btn')).toBeTruthy();
     expect(living.getByTestId('living-frame-reply-btn')).toBeTruthy();
-    expect(living.getByText(/0\.85x 또렷 재생 중/)).toBeTruthy();
+    expect(living.getByTestId('audio-player-status').props.children).toBe('재생 중');
+    expect(living.getByTestId('living-frame-clarity-toggle').props.accessibilityState?.selected).toBe(
+      true,
+    );
     living.unmount();
   });
 

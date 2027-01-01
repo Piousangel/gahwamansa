@@ -7,7 +7,7 @@ import {GHDS_SPACING} from '../design-system';
 import type {ChildParams} from '../navigation/childParams';
 import type {FamilyCalendarSelection} from '../shared/familySeasonalCalendar';
 import {ChildHome} from '../features/home/ChildHome';
-import {ChildAlbumScreen} from '../features/home/ChildAlbumScreen';
+import {ChildAlbumScreen, type ChildAlbumSegment} from '../features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../features/home/ChildPrintStoreScreen';
 import {DeleteAccountScreen} from '../features/account/DeleteAccountScreen';
 import {DeleteDoneScreen} from '../features/account/DeleteDoneScreen';
@@ -33,7 +33,7 @@ export type {ChildParams} from '../navigation/childParams';
 
 type ChildTabParams = {
   Send: undefined;
-  Album: undefined;
+  Album: {initialSegment?: ChildAlbumSegment} | undefined;
   Print: {selection?: FamilyCalendarSelection} | undefined;
 };
 const Tab = createBottomTabNavigator<ChildTabParams>();
@@ -121,8 +121,10 @@ function SendTab() {
 
 function AlbumTab() {
   const navigation = useNavigation<NativeStackNavigationProp<ChildParams>>();
+  const route = useRoute<RouteProp<ChildTabParams, 'Album'>>();
   return (
     <ChildAlbumScreen
+      initialSegment={route.params?.initialSegment ?? 'photos'}
       onSelectTab={tab => {
         const screenMap = {send: 'Send', album: 'Album', print: 'Print'} as const;
         navigation.navigate('Tabs', {screen: screenMap[tab]} as never);
@@ -144,6 +146,9 @@ function PrintTab() {
     <ChildPrintStoreScreen
       initialCalendarSelection={route.params?.selection}
       onBackToAlbum={() => navigation.navigate('Tabs', {screen: 'Album'} as never)}
+      onOpenSeasonalCalendar={() =>
+        navigation.navigate('Tabs', {screen: 'Album', params: {initialSegment: 'calendar'}} as never)
+      }
       onSelectTab={tab => {
         const screenMap = {send: 'Send', album: 'Album', print: 'Print'} as const;
         navigation.navigate('Tabs', {screen: screenMap[tab]} as never);

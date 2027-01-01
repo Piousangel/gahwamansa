@@ -1,12 +1,12 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Modal, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Modal, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {
   GHDS_COLORS,
   GHDS_ELEVATION,
   GHDS_RADIUS,
   GHDS_SPACING,
 } from '../../design-system';
-import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
+import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   selectMagazineTruthSummary,
   type MagazinePage,
@@ -16,9 +16,11 @@ import {
 import {buildSundayChapterBookPreview} from '../../shared/sundayStoryEngine';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {GhdsText} from '../ghds/GhdsText';
-import {HybridHairline} from '../hybrid/HybridPrimitives';
+import {HybridCapsule, HybridHairline} from '../hybrid/HybridPrimitives';
+import {useResolvedReduceMotion} from '../motion';
 import {useSafeInsetsOptional} from '../safeInsets';
 import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
+import {triggerTactileHaptic} from '../tactile/tactileHaptics';
 import {
   StageAButton,
   StageADivider,
@@ -69,7 +71,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childCaption"
               colorOverride={mcPalette.accentInk}
               style={styles.folioTextShrink}>
-              가화만사성 아카이브
+              가화만사성
             </GhdsText>
             <GhdsText
               testID={`magazine-folio-page-${page.pageNumber}`}
@@ -86,7 +88,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childMeta"
               tone="muted"
               style={styles.folioTextShrink}>
-              가화만사성 아카이브
+              가화만사성
             </StageAText>
             <StageAText
               testID={`magazine-folio-page-${page.pageNumber}`}
@@ -565,33 +567,49 @@ export function MagazineSpreadCanvas({
   );
 }
 
+const SWIPE_FLIP_THRESHOLD_DX = 44;
+
 export interface MagazineSpreadModalProps {
   readonly visible: boolean;
   readonly document?: MonthlyMagazineDocument;
+  readonly syncAdapter?: FamilySyncAdapter;
   readonly initialSpreadIndex?: number;
   readonly onClose: () => void;
 }
 
 /**
  * 16쪽 종이 소식지 펼침면 탐색 모달 (ChildPrintStoreScreen 실연동).
- * - p.1~16 전체 8개 펼침면을 좌/우 탐색하며 실제 사진·큰글씨 명조·스캔 가능 QR을 확인한다.
+ * - p.1~16 전체 8개 펼침면을 이전/다음 버튼 및 좌우 스와이프 제스처로 Reanimated 스프링 플립 탐색.
+ * - document 미주입 시 공유 FamilySyncAdapter와 바로 연동해 사진/음성 QR 수를 단일 진실로 반영한다.
  * - 단권 주문형 안내만 표시, 디지털 패스 언급 0건.
  */
 export function MagazineSpreadModal({
   visible,
   document,
+  syncAdapter,
   initialSpreadIndex = 0,
   onClose,
 }: MagazineSpreadModalProps) {
+  const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
+  const [liveSnapshot, setLiveSnapshot] = useState(() => adapter.getSnapshot());
+  const resolvedReduceMotion = useResolvedReduceMotion();
+
+  useEffect(() => {
+    if (document) {
+      return undefined;
+    }
+    setLiveSnapshot(adapter.getSnapshot());
+    return adapter.subscribe(setLiveSnapshot);
+  }, [adapter, document]);
+
   const doc = useMemo(() => {
     if (document) {
       return document;
     }
-    const snap = getSharedFamilySyncAdapter().getSnapshot();
-    return buildSundayChapterBookPreview(snap.sundayArchive, {
-      ...(snap.letters.length > 0 ? {photos: snap.letters} : {}),
+    return buildSundayChapterBookPreview(liveSnapshot.sundayArchive, {
+      ...(liveSnapshot.letters.length > 0 ? {photos: liveSnapshot.letters} : {}),
     }).magazineDocument;
-  }, [document]);
+  }, [document, liveSnapshot.letters, liveSnapshot.sundayArchive]);
   const pages = doc.pages;
   const resolveInitialPage = (spreadIndex: number) =>
     Math.max(0, Math.min(pages.length - 1, spreadIndex * 2));
@@ -601,6 +619,48 @@ export function MagazineSpreadModal({
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [pageIdx, setPageIdx] = useState(() => resolveInitialPage(initialSpreadIndex));
   const [spreadDirection, setSpreadDirection] = useState<HanjiTransitionDirection>('open');
+  const pageIdxRef = useRef(pageIdx);
+  pageIdxRef.current = pageIdx;
+
+  const handleTurnPrev = useCallback(() => {
+    const current = pageIdxRef.current;
+    if (current <= 0) {
+      return;
+    }
+    const nextIdx = current - 1;
+    pageIdxRef.current = nextIdx;
+    setSpreadDirection('prev');
+    triggerTactileHaptic('pageTurn', {reduceMotion: Boolean(resolvedReduceMotion)});
+    setPageIdx(nextIdx);
+  }, [resolvedReduceMotion]);
+
+  const handleTurnNext = useCallback(() => {
+    const current = pageIdxRef.current;
+    if (current >= pages.length - 1) {
+      return;
+    }
+    const nextIdx = current + 1;
+    pageIdxRef.current = nextIdx;
+    setSpreadDirection('next');
+    triggerTactileHaptic('pageTurn', {reduceMotion: Boolean(resolvedReduceMotion)});
+    setPageIdx(nextIdx);
+  }, [pages.length, resolvedReduceMotion]);
+
+  const swipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, gesture) =>
+          Math.abs(gesture.dx) > 20 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.25,
+        onPanResponderRelease: (_evt, gesture) => {
+          if (gesture.dx <= -SWIPE_FLIP_THRESHOLD_DX) {
+            handleTurnNext();
+          } else if (gesture.dx >= SWIPE_FLIP_THRESHOLD_DX) {
+            handleTurnPrev();
+          }
+        },
+      }),
+    [handleTurnNext, handleTurnPrev],
+  );
 
   useEffect(() => {
     if (visible) {
@@ -651,31 +711,56 @@ export function MagazineSpreadModal({
                   : `음성 QR ${actualQrSummary.totalQrCount}개`}
               </StageAText>
             </View>
-            <StageAButton
+            <HybridCapsule
               testID="magazine-spread-close"
+              variant="childTopPill"
               label="닫기"
-              variant="paper"
-              minHeight={GHDS_SPACING.touchChildMin}
-              elder={false}
               onPress={onClose}
               style={styles.closeBtn}
             />
           </View>
 
-          <ScrollView
-            ref={scrollRef}
+          <View
+            testID="magazine-spread-swipe-surface"
             style={styles.modalScroll}
-            contentContainerStyle={styles.modalScrollContent}
-            showsVerticalScrollIndicator={false}>
-            <HanjiSpreadTransitionView
-              testID="magazine-hanji-spread-transition"
-              transitionKey={`${doc.issueLabel}-${pageIdx}`}
-              direction={spreadDirection}
-              pageIndex={pageIdx}
-              totalPages={pages.length}>
-              <MagazinePageSheet page={currentPage} compact qrSize={72} />
-            </HanjiSpreadTransitionView>
-          </ScrollView>
+            accessibilityActions={[
+              {name: 'increment', label: '다음 쪽'},
+              {name: 'decrement', label: '이전 쪽'},
+            ]}
+            onAccessibilityAction={event => {
+              if (event.nativeEvent.actionName === 'increment') {
+                handleTurnNext();
+              } else if (event.nativeEvent.actionName === 'decrement') {
+                handleTurnPrev();
+              }
+            }}>
+            <View
+              testID="magazine-spread-pan-layer"
+              style={styles.modalScroll}
+              {...swipeResponder.panHandlers}>
+              <ScrollView
+                ref={scrollRef}
+                style={styles.modalScroll}
+                contentContainerStyle={[
+                  styles.modalScrollContent,
+                  currentPage.kind === 'cover' ? styles.modalScrollContentCover : null,
+                ]}
+                showsVerticalScrollIndicator={false}>
+                <View
+                  testID={currentPage.kind === 'cover' ? 'magazine-cover-center-slot' : undefined}
+                  style={currentPage.kind === 'cover' ? styles.coverCenterSlot : undefined}>
+                  <HanjiSpreadTransitionView
+                    testID="magazine-hanji-spread-transition"
+                    transitionKey={`${doc.issueLabel}-${pageIdx}`}
+                    direction={spreadDirection}
+                    pageIndex={pageIdx}
+                    totalPages={pages.length}>
+                    <MagazinePageSheet page={currentPage} compact qrSize={72} />
+                  </HanjiSpreadTransitionView>
+                </View>
+              </ScrollView>
+            </View>
+          </View>
 
           <HybridHairline />
 
@@ -688,10 +773,7 @@ export function MagazineSpreadModal({
               minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               disabled={pageIdx <= 0}
-              onPress={() => {
-                setSpreadDirection('prev');
-                setPageIdx(i => Math.max(0, i - 1));
-              }}
+              onPress={handleTurnPrev}
               style={styles.pagerBtn}
             />
             <StageAText
@@ -710,10 +792,7 @@ export function MagazineSpreadModal({
               minHeight={GHDS_SPACING.touchChildMin}
               elder={false}
               disabled={pageIdx >= pages.length - 1}
-              onPress={() => {
-                setSpreadDirection('next');
-                setPageIdx(i => Math.min(pages.length - 1, i + 1));
-              }}
+              onPress={handleTurnNext}
               style={styles.pagerBtn}
             />
           </View>
@@ -744,6 +823,8 @@ const styles = StyleSheet.create({
   closeBtn: {paddingHorizontal: GHDS_SPACING.s35},
   modalScroll: {flex: 1, overflow: 'hidden'},
   modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s5},
+  modalScrollContentCover: {flexGrow: 1, justifyContent: 'center', paddingBottom: GHDS_SPACING.s2},
+  coverCenterSlot: {flex: 1, justifyContent: 'center'},
   pagerRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
