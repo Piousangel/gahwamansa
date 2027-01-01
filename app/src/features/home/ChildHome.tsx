@@ -371,7 +371,7 @@ export function ChildHome({
         footer={footer}
         hideBottomSafeGuard={!showStandaloneTabs}
         contentPadding={GHDS_SPACING.screenPadX}
-        gap={GHDS_SPACING.s35}>
+        gap={10}>
         {inviteBannerVisible ? (
           <WarmSealCelebrationBanner
             testID="child-home-invite-seal-banner"
@@ -383,11 +383,11 @@ export function ChildHome({
           />
         ) : null}
 
-        {/* ① 엄마의 최근 마음 & 목소리 답장 (미니 60fps Reanimated 파형 + 스쿼클 재생 버튼) */}
+        {/* ① 엄마의 최근 마음 & 목소리 답장 (전폭 24바 고대비 60fps Reanimated 파형 + 스쿼클 재생 버튼) */}
         <HybridToneSurface
           testID="child-home-presence-card"
-          padding={GHDS_SPACING.s4}
-          gap={GHDS_SPACING.s3}>
+          padding={GHDS_SPACING.s35}
+          gap={GHDS_SPACING.s2}>
           <View style={styles.presenceTop}>
             <HybridText
               testID="child-home-presence-fact"
@@ -404,39 +404,39 @@ export function ChildHome({
 
           <HybridHairline />
 
-          <View style={styles.voiceReplyRow}>
-            <View style={styles.voiceReplyText}>
-              <HybridText
-                testID="child-home-reply-quote"
-                variant="cardTitle"
-                colorOverride={GHDS_COLORS.hanji.textPrimary}>
-                {replyQuoteText}
-              </HybridText>
-              <View testID="child-home-reply-meta-wave" style={styles.replyMetaWaveRow}>
+          <View testID="child-home-reply-meta-wave" style={styles.replyMetaWaveRow}>
+            <View testID="child-home-reply-top-row" style={styles.voiceReplyRow}>
+              <View style={styles.voiceReplyText}>
+                <HybridText
+                  testID="child-home-reply-quote"
+                  variant="cardTitle"
+                  colorOverride={GHDS_COLORS.hanji.textPrimary}>
+                  {replyQuoteText}
+                </HybridText>
                 <HybridText variant="cardMeta">{`엄마 목소리 답장 · ${replyDurationLabel}`}</HybridText>
-                <VoiceWaveformBars
-                  testID="child-home-reply-waveform"
-                  active={playingReply}
-                  barCount={24}
-                  progressRatio={
-                    playingReply ? Math.max(0.16, replyElapsedSec / replyDurationSec) : 0
-                  }
-                  maxHeight={14}
-                  tone="terracotta"
-                  reduceMotionOverride={resolvedReduceMotion ?? undefined}
-                />
               </View>
+              <HybridCapsule
+                testID="child-home-play-reply"
+                variant="waxMini"
+                icon={playingReply ? 'pause' : 'play'}
+                iconWeight="fill"
+                iconSize={16}
+                label={playingReply ? '멈춤' : '듣기'}
+                onPress={() => {
+                  handleTogglePlayReply().catch(() => {});
+                }}
+              />
             </View>
-            <HybridCapsule
-              testID="child-home-play-reply"
-              variant="waxMini"
-              icon={playingReply ? 'pause' : 'play'}
-              iconWeight="fill"
-              iconSize={16}
-              label={playingReply ? '멈춤' : '듣기'}
-              onPress={() => {
-                handleTogglePlayReply().catch(() => {});
-              }}
+            <VoiceWaveformBars
+              testID="child-home-reply-waveform"
+              active={playingReply}
+              barCount={24}
+              progressRatio={
+                playingReply ? Math.max(0.16, replyElapsedSec / replyDurationSec) : 0
+              }
+              maxHeight={14}
+              tone="linen"
+              reduceMotionOverride={resolvedReduceMotion ?? undefined}
             />
           </View>
         </HybridToneSurface>
@@ -489,6 +489,7 @@ export function ChildHome({
                   source={item.photo}
                   accessibilityLabel={`${item.photoAlt} 선택`}
                   selected={active}
+                  compact
                   caption={item.thumbLabel}
                   onPress={() => {
                     setSelectedPhotoIdx(idx);
@@ -624,7 +625,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: GHDS_SPACING.s2,
   },
-  openSection: {gap: GHDS_SPACING.s3},
+  openSection: {gap: GHDS_SPACING.s2},
   presenceTop: {gap: GHDS_SPACING.s1},
   rowBetween: {
     flexDirection: 'row',
@@ -639,7 +640,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  voiceReplyText: {flex: 1, gap: 6},
+  voiceReplyText: {flex: 1, gap: 3},
   replyMetaWaveRow: {
     flexDirection: 'column',
     alignItems: 'stretch',
@@ -652,8 +653,8 @@ const styles = StyleSheet.create({
   },
   alignStart: {alignSelf: 'flex-start'},
   thumbGrid: {flexDirection: 'row', gap: GHDS_SPACING.s2},
-  composeSection: {gap: GHDS_SPACING.s3},
-  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: GHDS_SPACING.s1, paddingBottom: GHDS_SPACING.s6},
+  composeSection: {gap: GHDS_SPACING.s2},
+  ctaWrap: {gap: GHDS_SPACING.s2, paddingTop: GHDS_SPACING.s1, paddingBottom: 22},
   uploadConfirmFlat: {gap: GHDS_SPACING.s3},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
 });

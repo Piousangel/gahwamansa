@@ -18,6 +18,7 @@ import {resetSharedFamilySyncAdapterForTest} from '../lib/syncConfig';
 import {selectFamilyTruthSummary} from '../shared/familyTruthSelectors';
 import {buildSundayChapterBookPreview} from '../shared/sundayStoryEngine';
 import {HybridCapsule} from '../ui/hybrid/HybridPrimitives';
+import {V4AudioPlayerBar} from '../ui/hybrid/V4AudioPlayerBar';
 import {V4SlidingTabBar} from '../ui/hybrid/V4SlidingTabBar';
 import {
   PHOTO_CROSSFADE_DURATION_MS,
@@ -683,6 +684,130 @@ describe('가화만사성 v4.2 — 60fps Reanimated 촉각 모션 심화 + 실�
       expect(pair.getByText('목소리 다시 듣기')).toBeTruthy();
     } finally {
       pair.unmount();
+    }
+  });
+
+  test('[V4.2-CE-1] V4AudioPlayerBar: 0.85x 재생 중 상태 라벨 "재생 중" 단축(numberOfLines=1 · 수직 중앙 정렬 · 파형 간격 8dp)', () => {
+    const bar = render(
+      <V4AudioPlayerBar
+        playing
+        durationSec={18}
+        elapsedSec={3}
+        durationLabel="0:18"
+        elapsedLabel="0:03"
+        slowClarity
+        transcript="엄마, 서촌 돌담길 사진이에요."
+        onTogglePlay={jest.fn()}
+        onToggleClarity={jest.fn()}
+      />,
+    );
+    try {
+      const statusNode = bar.getByTestId('audio-player-status');
+      expect(extractText(statusNode)).toBe('재생 중');
+      expect(statusNode.props.numberOfLines).toBe(1);
+      expect(extractText(bar.getByTestId('audio-player-duration'))).toBe('0:03 / 0:18');
+
+      const statusRow = bar.getByTestId('audio-player-status-row');
+      expect(flat(statusRow.props.style).alignItems).toBe('center');
+      const centerCol = bar.getByTestId('audio-player-center-col');
+      expect(flat(centerCol.props.style).gap).toBeGreaterThanOrEqual(8);
+    } finally {
+      bar.unmount();
+    }
+  });
+
+  test('[V4.2-CE-2/3] ChildHome: CTA~탭바 여유 확보(슬림 상단 간격 + paddingBottom 22dp) · 24바 파형 카드 전폭 분리 + #BFA992 고대비', () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+      now: () => REF_NOW_2027_01_02,
+    });
+    const home = render(<ChildHome syncAdapter={adapter} onOpenSettings={jest.fn()} />);
+    try {
+      // 1) CTA 하단 여백 >= 22dp 및 상단 섹션 슬림화
+      expect(flat(home.getByTestId('child-home-cta-wrap').props.style).paddingBottom).toBeGreaterThanOrEqual(22);
+      expect(flat(home.getByTestId('child-home-picker-card').props.style).gap).toBeLessThanOrEqual(8);
+      expect(flat(home.getByTestId('child-home-compose-card').props.style).gap).toBeLessThanOrEqual(8);
+
+      // 2) 엄마 답장 카드 24바 파형이 인용구+듣기 버튼 가로행 아래 카드 전폭으로 배치 + 비활성 바 #BFA992 고대비
+      const replySection = home.getByTestId('child-home-reply-meta-wave');
+      const replyRow = within(replySection).getByTestId('child-home-reply-top-row');
+      expect(within(replyRow).queryByTestId('child-home-reply-waveform')).toBeNull();
+      expect(within(replySection).getByTestId('child-home-reply-waveform')).toBeTruthy();
+
+      const bars = home.getAllByTestId(/^child-home-reply-waveform-bar-\d+$/);
+      expect(bars).toHaveLength(24);
+      expect(flat(bars[0].props.style).backgroundColor).toBe('#BFA992');
+    } finally {
+      home.unmount();
+    }
+  });
+
+  test('[V4.2-CE-4] MagazineSpreadModal p.1: 표지 수직 중앙 정렬 · 폴리오 "가화만사성" · 푸터 "큰글씨 사진책 · 음성 QR 수록" · 닫기 무테 웜 틴트(#EFE7DC)', () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+      now: () => REF_NOW_2027_01_02,
+    });
+    const modal = render(<MagazineSpreadModal visible syncAdapter={adapter} onClose={jest.fn()} />);
+    try {
+      // 1) p.1 표지 수직 중앙 정렬 슬롯
+      const centerSlot = modal.getByTestId('magazine-cover-center-slot');
+      expect(flat(centerSlot.props.style).flex).toBe(1);
+      expect(flat(centerSlot.props.style).justifyContent).toBe('center');
+
+      // 2) 폴리오·푸터 아카이브/소식지 중복 0건
+      const folioLabel = extractText(modal.getByTestId('magazine-folio-label-1'));
+      expect(folioLabel).toBe('가화만사성');
+      const colophon = modal.getByTestId('magazine-cover-colophon');
+      expect(within(colophon).getByText('큰글씨 사진책 · 음성 QR 수록')).toBeTruthy();
+
+      // 3) 닫기 버튼 무테두리 웜 틴트(#EFE7DC, borderWidth 0, elevation 0)
+      const closeStyle = flat(modal.getByTestId('magazine-spread-close').props.style);
+      expect(closeStyle.backgroundColor).toBe('#EFE7DC');
+      expect(closeStyle.borderWidth).toBe(0);
+      expect(closeStyle.elevation).toBe(0);
+    } finally {
+      modal.unmount();
+    }
+  });
+
+  test('[V4.2-CE-5] ChildPrintStoreScreen: 풀폭 #DED4C5 헤어라인 헤더 구분선 & V4FamilyBookMockup 우측 2줄 균형 캡션(오후 고아 제거)', () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+      now: () => REF_NOW_2027_01_02,
+    });
+    const print = render(<ChildPrintStoreScreen syncAdapter={adapter} onOpenSettings={jest.fn()} />);
+    try {
+      const topSafeBarStyle = flat(print.getByTestId('print-top-safe-bar').props.style);
+      expect(topSafeBarStyle.paddingHorizontal ?? 0).toBe(0);
+      const dividerStyle = flat(print.getByTestId('print-top-safe-divider').props.style);
+      expect(dividerStyle.height).toBe(StyleSheet.hairlineWidth);
+      expect(dividerStyle.backgroundColor).toBe('#DED4C5');
+
+      const rightPage = print.getByTestId('v4-family-book-right-page');
+      expect(within(rightPage).getByText('겨울 귤 까먹으며\n할머니와 웃던 오후')).toBeTruthy();
+    } finally {
+      print.unmount();
+    }
+  });
+
+  test('[V4.2-CE-6] StandByDeskFrameView: 메타 순서를 "막내 지은 · 12월 26일 · 1 / 11"로 v42-02와 통일', () => {
+    const adapter = createFamilySyncAdapter({
+      modeOverride: 'mock',
+      includeFourSeasonSeed: true,
+      now: () => REF_NOW_2027_01_02,
+    });
+    const standby = render(
+      <StandByDeskFrameView syncAdapter={adapter} clockLabel="오전 1:22" onExitStandBy={jest.fn()} />,
+    );
+    try {
+      expect(extractText(standby.getByTestId('standby-date-meta'))).toBe(
+        '막내 지은 · 12월 26일 · 1 / 11',
+      );
+    } finally {
+      standby.unmount();
     }
   });
 });

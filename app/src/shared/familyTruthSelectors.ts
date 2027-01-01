@@ -97,10 +97,10 @@ export function selectBookMockupPair(letters: readonly LivingFrameEntry[]): Book
         ? '서촌 한옥 돌담길을 어머니와 딸이 나란히 걷는 가족 사진'
         : '겨울 햇살 아래 할머니와 손자가 귤을 나누며 웃는 가족 사진'),
     rightCaption: rightEntry
-      ? rightEntry.caption.replace(/\n/g, ' ')
+      ? rightEntry.caption.trim()
       : useSeochonFallbackRight
-        ? '서촌 돌담길 걸으며 어머니와 웃던 오후'
-        : '겨울 귤 까먹으며 할머니와 웃던 오후',
+        ? '서촌 돌담길 걸으며\n어머니와 웃던 오후'
+        : '겨울 귤 까먹으며\n할머니와 웃던 오후',
     rightMeta: rightEntry
       ? `${rightEntry.senderRoleLabel} ${rightEntry.senderName} · 음성 QR 수록`
       : useSeochonFallbackRight

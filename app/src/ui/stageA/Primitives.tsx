@@ -838,6 +838,7 @@ export function StageAPhotoTile({
   source,
   accessibilityLabel,
   selected = false,
+  compact = false,
   caption,
   onPress,
   testID,
@@ -845,6 +846,7 @@ export function StageAPhotoTile({
   source: ImageSourcePropType;
   accessibilityLabel: string;
   selected?: boolean;
+  compact?: boolean;
   caption: string;
   onPress?: () => void;
   testID?: string;
@@ -858,7 +860,12 @@ export function StageAPhotoTile({
       onPress={onPress}
       style={styles.photoTile}>
       <View style={[styles.photoTileRing, selected ? styles.photoTileRingActive : null]}>
-        <StageAPhoto source={source} aspectRatio={4 / 3} radius={10} accessibilityLabel={accessibilityLabel} />
+        <StageAPhoto
+          source={source}
+          aspectRatio={compact ? 1.45 : 4 / 3}
+          radius={10}
+          accessibilityLabel={accessibilityLabel}
+        />
       </View>
       <StageAText role="childMeta" tone={selected ? 'pine' : 'muted'} align="center">
         {caption}

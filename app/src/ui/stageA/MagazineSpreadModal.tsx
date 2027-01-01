@@ -16,7 +16,7 @@ import {
 import {buildSundayChapterBookPreview} from '../../shared/sundayStoryEngine';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {GhdsText} from '../ghds/GhdsText';
-import {HybridHairline} from '../hybrid/HybridPrimitives';
+import {HybridCapsule, HybridHairline} from '../hybrid/HybridPrimitives';
 import {useResolvedReduceMotion} from '../motion';
 import {useSafeInsetsOptional} from '../safeInsets';
 import {HanjiSpreadTransitionView} from '../tactile/HanjiSpreadTransitionView';
@@ -71,7 +71,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childCaption"
               colorOverride={mcPalette.accentInk}
               style={styles.folioTextShrink}>
-              가화만사성 아카이브
+              가화만사성
             </GhdsText>
             <GhdsText
               testID={`magazine-folio-page-${page.pageNumber}`}
@@ -88,7 +88,7 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
               role="childMeta"
               tone="muted"
               style={styles.folioTextShrink}>
-              가화만사성 아카이브
+              가화만사성
             </StageAText>
             <StageAText
               testID={`magazine-folio-page-${page.pageNumber}`}
@@ -711,12 +711,10 @@ export function MagazineSpreadModal({
                   : `음성 QR ${actualQrSummary.totalQrCount}개`}
               </StageAText>
             </View>
-            <StageAButton
+            <HybridCapsule
               testID="magazine-spread-close"
+              variant="childTopPill"
               label="닫기"
-              variant="paper"
-              minHeight={GHDS_SPACING.touchChildMin}
-              elder={false}
               onPress={onClose}
               style={styles.closeBtn}
             />
@@ -743,16 +741,23 @@ export function MagazineSpreadModal({
               <ScrollView
                 ref={scrollRef}
                 style={styles.modalScroll}
-                contentContainerStyle={styles.modalScrollContent}
+                contentContainerStyle={[
+                  styles.modalScrollContent,
+                  currentPage.kind === 'cover' ? styles.modalScrollContentCover : null,
+                ]}
                 showsVerticalScrollIndicator={false}>
-                <HanjiSpreadTransitionView
-                  testID="magazine-hanji-spread-transition"
-                  transitionKey={`${doc.issueLabel}-${pageIdx}`}
-                  direction={spreadDirection}
-                  pageIndex={pageIdx}
-                  totalPages={pages.length}>
-                  <MagazinePageSheet page={currentPage} compact qrSize={72} />
-                </HanjiSpreadTransitionView>
+                <View
+                  testID={currentPage.kind === 'cover' ? 'magazine-cover-center-slot' : undefined}
+                  style={currentPage.kind === 'cover' ? styles.coverCenterSlot : undefined}>
+                  <HanjiSpreadTransitionView
+                    testID="magazine-hanji-spread-transition"
+                    transitionKey={`${doc.issueLabel}-${pageIdx}`}
+                    direction={spreadDirection}
+                    pageIndex={pageIdx}
+                    totalPages={pages.length}>
+                    <MagazinePageSheet page={currentPage} compact qrSize={72} />
+                  </HanjiSpreadTransitionView>
+                </View>
               </ScrollView>
             </View>
           </View>
@@ -818,6 +823,8 @@ const styles = StyleSheet.create({
   closeBtn: {paddingHorizontal: GHDS_SPACING.s35},
   modalScroll: {flex: 1, overflow: 'hidden'},
   modalScrollContent: {gap: GHDS_SPACING.s3, paddingBottom: GHDS_SPACING.s5},
+  modalScrollContentCover: {flexGrow: 1, justifyContent: 'center', paddingBottom: GHDS_SPACING.s2},
+  coverCenterSlot: {flex: 1, justifyContent: 'center'},
   pagerRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

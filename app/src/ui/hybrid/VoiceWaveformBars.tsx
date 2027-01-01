@@ -47,8 +47,8 @@ export interface VoiceWaveformBarsProps {
   readonly progressRatio?: number;
   /** 바 최대 높이(dp) */
   readonly maxHeight?: number;
-  /** 톤: terracotta(기본) · record · dark */
-  readonly tone?: 'terracotta' | 'record' | 'dark';
+  /** 톤: terracotta(코튼 카드 기본) · linen(린넨 #EBE2D5 카드 고대비) · record · dark */
+  readonly tone?: 'terracotta' | 'linen' | 'record' | 'dark';
   /** 외부 동작 줄이기 강제 지정(테스트·화면 선해소 연동) */
   readonly reduceMotionOverride?: boolean;
   readonly testID?: string;
@@ -175,9 +175,17 @@ export function VoiceWaveformBars({
   const playedColor =
     tone === 'dark' ? GHDS_COLORS.nightOled.accentPrimary : '#762A18';
   const remainingColor =
-    tone === 'dark' ? GHDS_COLORS.nightOled.inkTrack : '#DDD3C5';
+    tone === 'dark'
+      ? GHDS_COLORS.nightOled.inkTrack
+      : tone === 'linen'
+        ? '#BFA992'
+        : '#DDD3C5';
   const idleTintColor =
-    tone === 'dark' ? GHDS_COLORS.nightOled.inkTrack : 'rgba(118, 42, 24, 0.28)';
+    tone === 'dark'
+      ? GHDS_COLORS.nightOled.inkTrack
+      : tone === 'linen'
+        ? '#BFA992'
+        : 'rgba(118, 42, 24, 0.28)';
 
   return (
     <View

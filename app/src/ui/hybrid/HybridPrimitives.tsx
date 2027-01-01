@@ -681,8 +681,26 @@ export function HybridTextInput({
   );
 }
 
-export function HybridHairline({style}: {readonly style?: StyleProp<ViewStyle>}) {
-  return <View style={[styles.hairlineRule, style]} />;
+export function HybridHairline({
+  tone = 'default',
+  testID,
+  style,
+}: {
+  readonly tone?: 'default' | 'chrome';
+  readonly testID?: string;
+  readonly style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View
+      testID={testID}
+      accessible={false}
+      style={[
+        styles.hairlineRule,
+        tone === 'chrome' ? styles.hairlineRuleChrome : null,
+        style,
+      ]}
+    />
+  );
 }
 
 export function HybridToneSurface({
@@ -835,6 +853,9 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     width: '100%',
     backgroundColor: hybridColors.inkTrack,
+  },
+  hairlineRuleChrome: {
+    backgroundColor: '#DED4C5',
   },
   photoFrame: {
     width: '100%',

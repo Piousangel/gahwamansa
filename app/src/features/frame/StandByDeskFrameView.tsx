@@ -271,7 +271,7 @@ export function StandByDeskFrameView({
               </HybridText>
             </View>
             <HybridText testID="standby-date-meta" variant="a3Date" style={styles.dateGap}>
-              {`${entry.dateLabel} · ${entry.senderRoleLabel} ${entry.senderName} · ${safeIndex + 1} / ${safeList.length}`}
+              {`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel} · ${safeIndex + 1} / ${safeList.length}`}
             </HybridText>
           </View>
 

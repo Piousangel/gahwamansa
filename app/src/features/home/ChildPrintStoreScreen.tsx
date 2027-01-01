@@ -227,9 +227,9 @@ export function ChildPrintStoreScreen({
             />
           ) : null}
         </View>
-        <View
+        <HybridHairline
           testID="print-top-safe-divider"
-          accessible={false}
+          tone="chrome"
           style={styles.topSafeDivider}
         />
       </View>
@@ -602,14 +602,9 @@ const styles = StyleSheet.create({
   scrollContent: {flexGrow: 1},
   topSafeBar: {
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-    paddingHorizontal: GHDS_SPACING.screenPadX,
     zIndex: 2,
   },
   topSafeDivider: {
-    minHeight: 1,
-    alignSelf: 'stretch',
-    backgroundColor: GHDS_COLORS.hanji.inkTrack,
-    opacity: 0.45,
     marginTop: GHDS_SPACING.s2,
   },
   firstFold: {
@@ -621,6 +616,7 @@ const styles = StyleSheet.create({
   },
   topRow: {
     minHeight: GHDS_SPACING.touchChildMin,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -275,7 +275,7 @@ export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazi
     heroPhoto: hero.photo,
     heroPhotoAlt: hero.photoAlt,
     paperSpecLabel:
-      milestoneCover?.paperSpecLabel || '가화만사성 가족 아카이브 · 큰글씨 소식지',
+      milestoneCover?.paperSpecLabel || '큰글씨 사진책 · 음성 QR 수록',
     milestoneCover,
   };
 
