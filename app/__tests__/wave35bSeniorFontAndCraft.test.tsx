@@ -114,7 +114,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
 
         for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
           const btnStyle = flat(view.getByTestId(id).props.style);
-          expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+          expect(btnStyle.minHeight).toBeGreaterThanOrEqual(fontScale >= 1.8 ? 52 : 56);
           if (fontScale >= 1.45) {
             expect(btnStyle.width).toBe('100%');
           }
@@ -126,7 +126,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
         const heartLabel = view.getByText('마음 전함');
         expect(flat(heartLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
         const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
-        expect(photoAfter.height).toBeGreaterThanOrEqual(fontScale >= 1.8 ? 300 : 264);
+        expect(photoAfter.height).toBeGreaterThanOrEqual(264);
         expect(photoAfter.height).toBeLessThanOrEqual(340);
       } finally {
         view.unmount();

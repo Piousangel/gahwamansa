@@ -442,23 +442,30 @@ describe('Wave 3B-9 Four-Season Boot Seed Regression (11 photos · 5 stories · 
     resetSharedFamilySyncAdapterForTest(null);
   });
 
-  test('[R3.2-boot-seed] AppRoot boot auto-configures 4-season seed (11 photos & 봄2·여름1·가을1·겨울1 = 5 stories) in mock mode before ParentStack/ChildStack mount', async () => {
+  test('[R3.2-boot-seed] AppRoot cold boot isolates Day 0 empty state (C-3) and 1-tap demo_tour loads full 4-season seed (11 photos · 봄2·여름1·가을1·겨울1 = 5 stories)', async () => {
     resetSharedFamilySyncAdapterForTest(null);
     const view = render(<AppRoot api={createFakeApi({demoSeed: true})} />);
 
-    // 1) 별도 configureSharedFamilySyncAdapter 호출 없이 바로 어르신 액자 진입 → 1 / 11 노출
+    // 1) 신규 콜드부트 어르신 액자 진입 → Day 0 빈 가족 격리 확인 후 1탭 [둘러보기 체험] → 1 / 11 노출
     await act(async () => {
       fireEvent.press(view.getByTestId('onboarding-start-parent'));
     });
-    await waitFor(() => view.getByTestId('parent-living-frame'));
+    await waitFor(() => view.getByTestId('living-frame-day0-empty'));
+    await act(async () => {
+      fireEvent.press(view.getByTestId('living-frame-enter-demo-tour'));
+    });
+    await waitFor(() => view.getByTestId('living-frame-counter'));
     expect(String(view.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
 
-    // 2) 더보기 시트 → 자녀 화면 전환 → 가족 앨범 탭 진입 → 11장 모임 & 4계절 5편(봄2·여름1·가을1·겨울1, 빈 계절 0개)
+    // 2) 더보기 시트 → 자녀 화면 전환(M-1 2단계 길게 누르기+확인 보호) → 가족 앨범 탭 진입 → 11장 모임 & 4계절 5편(봄2·여름1·가을1·겨울1, 빈 계절 0개)
     await act(async () => {
       fireEvent.press(view.getByTestId('living-frame-more-btn'));
     });
     await act(async () => {
-      fireEvent.press(view.getByTestId('living-frame-switch-child-btn'));
+      fireEvent(view.getByTestId('living-frame-switch-child-btn'), 'longPress');
+    });
+    await act(async () => {
+      fireEvent.press(view.getByTestId('parent-more-confirm-reset-role'));
     });
     await waitFor(() => view.getByTestId('child-home-screen'));
     await act(async () => {

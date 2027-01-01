@@ -12,13 +12,14 @@ import {selectFamilyTruthSummary} from '../../shared/familyTruthSelectors';
 import {
   cancelStageARecording,
   createSafeStageAPlayer,
-  pickStageAFamilyPhoto,
+  pickStageAFamilyPhotoDetailed,
   playStageAVoice,
   releaseStageAVoice,
   startStageARecording,
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {ElderPermissionGuideCard} from '../../ui/stageA/ElderPermissionGuideCard';
 import {
   GHDS_COLORS,
   GHDS_DURATIONS,
@@ -117,11 +118,17 @@ export function ChildHome({
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   const [pickedPhotoSource, setPickedPhotoSource] = useState<ImageSourcePropType | null>(null);
   const [selectedMissionId, setSelectedMissionId] = useState<string>('one_year_ago');
-  const [memo, setMemo] = useState('서촌 돌담길 걸으며 찍은 사진 올려요');
+  const [memo, setMemo] = useState(() =>
+    adapter.getSnapshot().letters.length === 0 && adapter.getSnapshot().familyMode !== 'demo_tour'
+      ? ''
+      : '서촌 돌담길 걸으며 찍은 사진 올려요',
+  );
   const [voiceAttached, setVoiceAttached] = useState(true);
   const [recordedVoiceUri, setRecordedVoiceUri] = useState<string | undefined>(undefined);
   const [recordedVoiceSec, setRecordedVoiceSec] = useState<number>(15);
   const [recordingMemo, setRecordingMemo] = useState(false);
+  const [galleryPermissionDenied, setGalleryPermissionDenied] = useState(false);
+  const [micPermissionDenied, setMicPermissionDenied] = useState(false);
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [uploadSealVisible, setUploadSealVisible] = useState(false);
   const [uploadSealSeq, setUploadSealSeq] = useState(0);
@@ -180,11 +187,23 @@ export function ChildHome({
   };
 
   const handlePickCustomPhoto = async () => {
-    const picked = await pickStageAFamilyPhoto();
-    if (picked) {
-      setPickedPhotoSource({uri: picked.uri});
+    setGalleryPermissionDenied(false);
+    const result = await pickStageAFamilyPhotoDetailed();
+    if (result.status === 'permission_denied') {
+      setGalleryPermissionDenied(true);
+      return;
+    }
+    if (result.status === 'picked') {
+      setPickedPhotoSource({uri: result.photo.uri});
       setSentNotice(null);
       setUploadSealVisible(false);
+      return;
+    }
+    if (result.status === 'cancelled') {
+      return;
+    }
+    if (isDay0Empty) {
+      setSentNotice('사진첩에서 가족 사진을 골라 올려 보세요');
       return;
     }
     const nextIdx = (selectedPhotoIdx + 1) % recentPhotos.length;
@@ -252,7 +271,12 @@ export function ChildHome({
       setRecordedVoiceUri(undefined);
       return;
     }
+    setMicPermissionDenied(false);
     const res = await startStageARecording(15_000);
+    if (res.mode === 'permission_denied') {
+      setMicPermissionDenied(true);
+      return;
+    }
     if (res.mode === 'native') {
       setRecordingMemo(true);
     } else {
@@ -414,6 +438,48 @@ export function ChildHome({
           />
         ) : null}
 
+        {/* C-3: 둘러보기 체험 상태에서도 내 가족 방 만들기(FamilyRoomSetup) 상시 진입 배너 */}
+        {snapshot.familyMode === 'demo_tour' && onOpenRoomSetup ? (
+          <HybridToneSurface
+            testID="child-home-demo-banner"
+            tone="pressed"
+            padding={GHDS_SPACING.s3}
+            gap={GHDS_SPACING.s2}>
+            <View style={styles.rowBetween}>
+              <HybridText variant="cardMeta">둘러보기 체험 중</HybridText>
+              <HybridCapsule
+                testID="child-home-demo-create-room-btn"
+                variant="waxMini"
+                icon="family"
+                label="내 가족 방 만들기"
+                onPress={onOpenRoomSetup}
+              />
+            </View>
+          </HybridToneSurface>
+        ) : null}
+
+        {galleryPermissionDenied ? (
+          <ElderPermissionGuideCard
+            permission="gallery"
+            onRetry={() => {
+              setGalleryPermissionDenied(false);
+              handlePickCustomPhoto().catch(() => {});
+            }}
+            onDismiss={() => setGalleryPermissionDenied(false)}
+          />
+        ) : null}
+
+        {micPermissionDenied ? (
+          <ElderPermissionGuideCard
+            permission="microphone"
+            onRetry={() => {
+              setMicPermissionDenied(false);
+              handleToggleVoiceMemo().catch(() => {});
+            }}
+            onDismiss={() => setMicPermissionDenied(false)}
+          />
+        ) : null}
+
         {/* ① 엄마의 최근 마음 & 목소리 답장 (전폭 24바 고대비 60fps Reanimated 파형 + 스쿼클 재생 버튼) */}
         <HybridToneSurface
           testID="child-home-presence-card"
@@ -565,29 +631,41 @@ export function ChildHome({
               }}
             />
           </View>
-          <View style={styles.thumbGrid}>
-            {recentPhotos.map((item, idx) => {
-              const active = !pickedPhotoSource && idx === selectedPhotoIdx;
-              return (
-                <StageAPhotoTile
-                  key={item.id}
-                  testID={`child-home-thumb-${idx}`}
-                  source={item.photo}
-                  accessibilityLabel={`${item.photoAlt} 선택`}
-                  selected={active}
-                  compact
-                  caption={item.thumbLabel}
-                  onPress={() => {
-                    setSelectedPhotoIdx(idx);
-                    setPickedPhotoSource(null);
-                    setMemo(item.caption.replace(/\n/g, ' '));
-                    setSentNotice(null);
-                    setUploadSealVisible(false);
-                  }}
-                />
-              );
-            })}
-          </View>
+          {isDay0Empty ? (
+            <HybridToneSurface
+              testID="child-home-day0-photo-empty"
+              tone="pressed"
+              padding={GHDS_SPACING.s35}
+              gap={GHDS_SPACING.s2}>
+              <HybridText variant="cardMeta">
+                첫 가족 사진을 기다리고 있어요. 위 사진첩 열기를 눌러 사진을 골라 보세요
+              </HybridText>
+            </HybridToneSurface>
+          ) : (
+            <View style={styles.thumbGrid}>
+              {recentPhotos.map((item, idx) => {
+                const active = !pickedPhotoSource && idx === selectedPhotoIdx;
+                return (
+                  <StageAPhotoTile
+                    key={item.id}
+                    testID={`child-home-thumb-${idx}`}
+                    source={item.photo}
+                    accessibilityLabel={`${item.photoAlt} 선택`}
+                    selected={active}
+                    compact
+                    caption={item.thumbLabel}
+                    onPress={() => {
+                      setSelectedPhotoIdx(idx);
+                      setPickedPhotoSource(null);
+                      setMemo(item.caption.replace(/\n/g, ' '));
+                      setSentNotice(null);
+                      setUploadSealVisible(false);
+                    }}
+                  />
+                );
+              })}
+            </View>
+          )}
         </View>
 
         {/* ④ 코튼 스쿼클 컴포저(인라인 10초 목소리·사진첩 툴바) & 슬림 주제 칩 + 우측 페이드 */}

@@ -172,6 +172,7 @@ export function ParentMoreSheet({
                     label="자녀 화면으로 바꾸기"
                     onPress={() => handleProtectedPress('child', onSwitchToChild)}
                     onLongPress={guardEnabled ? () => handleProtectedLongPress('child') : undefined}
+                    delayLongPress={2000}
                     style={styles.primaryMenuBtn}
                   />
                 </View>
@@ -200,6 +201,7 @@ export function ParentMoreSheet({
                       label="처음 화면으로"
                       onPress={() => handleProtectedPress('reset', onResetRole)}
                       onLongPress={guardEnabled ? () => handleProtectedLongPress('reset') : undefined}
+                      delayLongPress={2000}
                       style={styles.secondaryBtn}
                     />
                   ) : null}

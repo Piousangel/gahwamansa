@@ -159,8 +159,12 @@ export function V4AudioPlayerBar({
         }
       }}
       onPress={onTogglePlay}
-      style={({pressed}) => [styles.playArea, pressed ? styles.pressed : null]}>
-      <Animated.View style={[styles.playTile, playAnimStyle]}>
+      style={({pressed}) => [
+        styles.playArea,
+        extraLargeFont ? styles.playAreaCompact : null,
+        pressed ? styles.pressed : null,
+      ]}>
+      <Animated.View style={[styles.playTile, extraLargeFont ? styles.playTileCompact : null, playAnimStyle]}>
         {playing ? (
           <PauseInk size={22} color={COTTON_SURFACE} weight="fill" />
         ) : (
@@ -173,22 +177,19 @@ export function V4AudioPlayerBar({
           <Text
             {...koreanTextProps}
             testID="audio-player-status"
-            numberOfLines={extraLargeFont ? 2 : 1}
-            maxFontSizeMultiplier={2.0}
-            style={styles.statusLabel}>
-            {keepAllChildren(
-              extraLargeFont ? `${statusText}\n${timerText}` : statusText,
-            )}
+            numberOfLines={1}
+            maxFontSizeMultiplier={extraLargeFont ? 1.35 : 2.0}
+            style={[styles.statusLabel, extraLargeFont ? styles.statusLabelCompact : null]}>
+            {keepAllChildren(statusText)}
           </Text>
-          {!extraLargeFont ? (
-            <Text
-              {...koreanTextProps}
-              testID="audio-player-duration"
-              maxFontSizeMultiplier={1.5}
-              style={styles.durationText}>
-              {timerText}
-            </Text>
-          ) : null}
+          <Text
+            {...koreanTextProps}
+            testID="audio-player-duration"
+            numberOfLines={1}
+            maxFontSizeMultiplier={extraLargeFont ? 1.35 : 1.5}
+            style={styles.durationText}>
+            {timerText}
+          </Text>
         </View>
         {!extraLargeFont ? (
           <VoiceWaveformBars
@@ -268,7 +269,7 @@ const styles = StyleSheet.create({
   barExtraLarge: {
     borderRadius: 16,
     paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingVertical: 6,
     gap: 6,
   },
   mainRow: {
@@ -295,6 +296,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  playAreaCompact: {
+    minHeight: 44,
+    gap: 10,
+  },
   playTile: {
     width: 48,
     height: 48,
@@ -305,6 +310,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
     elevation: 0,
+  },
+  playTileCompact: {
+    width: 44,
+    height: 44,
   },
   centerCol: {
     flex: 1,
@@ -325,6 +334,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
     ...hybridFontStyle('sansSemiBold'),
+  },
+  statusLabelCompact: {
+    fontSize: 19,
+    lineHeight: 24,
   },
   durationText: {
     fontSize: 13.5,
@@ -348,10 +361,12 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   clarityBtnWide: {
-    minWidth: 88,
+    minWidth: 84,
+    minHeight: 44,
     flexDirection: 'row',
     gap: 5,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   clarityBtnOn: {
     backgroundColor: TERRACOTTA,

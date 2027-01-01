@@ -78,7 +78,7 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     expect(afterFirst.voiceUri).toBe(STAGE_A_DEMO_VOICE_URI);
     expect(afterFirst.voiceDurationSec).toBeGreaterThan(0);
 
-    // 어르신 화면 전환 → 더보기 시트 → 다시 자녀 화면 복귀 (ChildStack 재마운트)
+    // 어르신 화면 전환 → 더보기 시트 → 다시 자녀 화면 복귀 (v4.3 M-1 2단계 길게 누르기+확인 보호, ChildStack 재마운트)
     await act(async () => {
       fireEvent.press(screen.getByTestId('child-home-switch-parent-btn'));
     });
@@ -87,7 +87,10 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
       fireEvent.press(screen.getByTestId('living-frame-more-btn'));
     });
     await act(async () => {
-      fireEvent.press(screen.getByTestId('living-frame-switch-child-btn'));
+      fireEvent(screen.getByTestId('living-frame-switch-child-btn'), 'longPress');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('parent-more-confirm-reset-role'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
@@ -317,7 +320,10 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
       fireEvent.press(screen.getByTestId('living-frame-more-btn'));
     });
     await act(async () => {
-      fireEvent.press(screen.getByTestId('living-frame-switch-child-btn'));
+      fireEvent(screen.getByTestId('living-frame-switch-child-btn'), 'longPress');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('parent-more-confirm-reset-role'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
     expect(screen.getByTestId('child-home-presence-fact').props.children).toContain(

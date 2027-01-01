@@ -150,8 +150,8 @@ export function ParentLivingFrameScreen({
   }, [adapter, entries]);
 
   const resolvedEntries = entries ?? sharedLetters;
-  const isDay0Empty =
-    entries === undefined && resolvedEntries.length === 0 && familyMode !== 'demo_tour';
+  // C-2: ParentStack이 entries={[]}를 넘겨도 Day 0 빈 가족에서는 데모 폴백 0건 보장
+  const isDay0Empty = resolvedEntries.length === 0 && familyMode !== 'demo_tour';
   const safeList = resolvedEntries.length > 0 ? resolvedEntries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
@@ -176,7 +176,9 @@ export function ParentLivingFrameScreen({
     };
   }, []);
 
-  const requireRoleLongPressGuard = pairedLockActive || familyMode === 'family_live';
+  // M-1: 서버 연결(isLinked) · 로컬 페어링(pairedLockActive) · 실제 가족(family_live) 모두 2단계 길게 누르기 보호
+  const requireRoleLongPressGuard =
+    isLinked || pairedLockActive || familyMode === 'family_live';
 
   // G-E05: 연결된 어르신 거실 액자에서 실수 뒤로가기 버튼으로 액자 이탈 방지
   useEffect(() => {
@@ -469,7 +471,9 @@ export function ParentLivingFrameScreen({
                   ? styles.folioBarLargeFont
                   : null,
             ]}>
-            <HybridText variant="b2Folio" accessibilityRole="header">
+            <HybridText
+              variant={isExtraLargeFont ? 'b2FolioCompact' : 'b2Folio'}
+              accessibilityRole="header">
               가화만사성
             </HybridText>
             <View
@@ -538,6 +542,7 @@ export function ParentLivingFrameScreen({
                 currentIndex={safeIndex}
                 totalCount={safeList.length}
                 stacked={isLargeFont}
+                extraLargeFont={isExtraLargeFont}
                 onPrev={handlePrev}
                 onNext={handleNext}
               />
@@ -597,7 +602,15 @@ export function ParentLivingFrameScreen({
                 ]}>
                 <HybridCapsule
                   testID="living-frame-heart-btn"
-                  variant={heartSent ? 'elderLinenWarm' : 'elderLinen'}
+                  variant={
+                    isExtraLargeFont
+                      ? heartSent
+                        ? 'elderLinenWarmCompact'
+                        : 'elderLinenCompact'
+                      : heartSent
+                        ? 'elderLinenWarm'
+                        : 'elderLinen'
+                  }
                   icon="heart"
                   iconWeight={heartSent ? 'fill' : 'duotone'}
                   iconSize={22}
@@ -615,7 +628,7 @@ export function ParentLivingFrameScreen({
                 />
                 <HybridCapsule
                   testID="living-frame-reply-btn"
-                  variant="elderLinen"
+                  variant={isExtraLargeFont ? 'elderLinenCompact' : 'elderLinen'}
                   icon="mic"
                   iconWeight="duotone"
                   iconSize={22}
@@ -750,8 +763,8 @@ const styles = StyleSheet.create({
   },
   gestureStackedBtnCompact: {
     width: '100%',
-    minHeight: 56,
-    paddingHorizontal: GHDS_SPACING.s4,
+    minHeight: 52,
+    paddingHorizontal: GHDS_SPACING.s35,
   },
   emptyCardWrap: {
     paddingHorizontal: GHDS_SPACING.screenPadX,

@@ -6,8 +6,26 @@ import {photoPicker, type PickedPhoto} from '../native/photoPicker';
 import {voiceRecorder, type VoiceRecordingResult} from '../native/voiceRecorder';
 
 export interface SafeRecordStartResult {
-  readonly mode: 'native' | 'fallback';
+  readonly mode: 'native' | 'fallback' | 'permission_denied';
   readonly uri?: string;
+}
+
+export type SafePhotoPickResult =
+  | {readonly status: 'picked'; readonly photo: PickedPhoto}
+  | {readonly status: 'cancelled'}
+  | {readonly status: 'permission_denied'}
+  | {readonly status: 'fallback'};
+
+function isPermissionDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  const code = 'code' in err ? String((err as {code?: unknown}).code ?? '') : '';
+  if (code === 'permission_denied' || code === 'E_PERMISSION_DENIED') {
+    return true;
+  }
+  const message = 'message' in err ? String((err as {message?: unknown}).message ?? '') : '';
+  return /permission/i.test(message);
 }
 
 export interface SafeRecordStopResult {
@@ -117,7 +135,10 @@ export async function startStageARecording(maxDurationMs: number): Promise<SafeR
   try {
     const started = await voiceRecorder().startRecording(maxDurationMs);
     return {mode: 'native', uri: started.uri};
-  } catch {
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      return {mode: 'permission_denied'};
+    }
     return {mode: 'fallback'};
   }
 }
@@ -149,10 +170,22 @@ export async function cancelStageARecording(): Promise<void> {
   }
 }
 
-export async function pickStageAFamilyPhoto(): Promise<PickedPhoto | null> {
+export async function pickStageAFamilyPhotoDetailed(): Promise<SafePhotoPickResult> {
   try {
-    return await photoPicker().pickPhoto();
-  } catch {
-    return null;
+    const picked = await photoPicker().pickPhoto();
+    if (!picked) {
+      return {status: 'cancelled'};
+    }
+    return {status: 'picked', photo: picked};
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      return {status: 'permission_denied'};
+    }
+    return {status: 'fallback'};
   }
+}
+
+export async function pickStageAFamilyPhoto(): Promise<PickedPhoto | null> {
+  const result = await pickStageAFamilyPhotoDetailed();
+  return result.status === 'picked' ? result.photo : null;
 }

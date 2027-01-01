@@ -10,6 +10,7 @@ export interface V4PhotoMetaNavRowProps {
   readonly currentIndex: number;
   readonly totalCount: number;
   readonly stacked?: boolean;
+  readonly extraLargeFont?: boolean;
   readonly onPrev: () => void;
   readonly onNext: () => void;
 }
@@ -24,10 +25,13 @@ export function V4PhotoMetaNavRow({
   currentIndex,
   totalCount,
   stacked = false,
+  extraLargeFont = false,
   onPrev,
   onNext,
 }: V4PhotoMetaNavRowProps) {
   const counterLabel = `${currentIndex + 1} / ${totalCount}`;
+  const useStacked = stacked && !extraLargeFont;
+  const metaMaxScale = extraLargeFont ? 1.25 : undefined;
 
   return (
     <View testID="living-frame-meta-nav" style={styles.row}>
@@ -43,20 +47,31 @@ export function V4PhotoMetaNavRow({
         <BackTurn size={20} color={GHDS_COLORS.hanji.textSecondary} weight="bold" />
       </Pressable>
 
-      <View style={[styles.center, stacked ? styles.centerStacked : styles.centerInline]}>
+      <View
+        style={[
+          styles.center,
+          extraLargeFont
+            ? styles.centerCompactSingleLine
+            : useStacked
+              ? styles.centerStacked
+              : styles.centerInline,
+        ]}>
         <GhdsText
           testID="living-frame-sender-date"
           role="elderMeta"
           tone="secondary"
           align="center"
+          numberOfLines={extraLargeFont ? 1 : undefined}
+          maxFontSizeMultiplier={metaMaxScale}
           style={styles.metaText}>
           {senderDateText}
         </GhdsText>
-        {!stacked ? (
+        {!useStacked ? (
           <GhdsText
             role="elderMeta"
             tone="secondary"
             align="center"
+            maxFontSizeMultiplier={metaMaxScale}
             style={styles.sepDot}
             accessibilityRole="none">
             ·
@@ -68,6 +83,7 @@ export function V4PhotoMetaNavRow({
           tone="secondary"
           align="center"
           numberOfLines={1}
+          maxFontSizeMultiplier={metaMaxScale}
           style={styles.counterToken}>
           {counterLabel}
         </GhdsText>
@@ -122,6 +138,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     columnGap: 6,
     rowGap: 2,
+  },
+  centerCompactSingleLine: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    columnGap: 4,
   },
   centerStacked: {
     flexDirection: 'column',

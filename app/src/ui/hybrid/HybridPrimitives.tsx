@@ -35,10 +35,12 @@ const HYBRID_FONT_SCALE_MAX_BODY = 2.0;
 const VARIANT_FONT_SCALE_MAX: Partial<Record<HybridTextVariant, number>> = {
   a3Clock: 1.15,
   a3Meridiem: 1.35,
-  b2CaptionCompact: 1.45,
+  b2FolioCompact: 1.2,
+  b2CaptionCompact: 1.3,
 };
 
 const VARIANT_MAX_LINES: Partial<Record<HybridTextVariant, number>> = {
+  b2FolioCompact: 1,
   b2CaptionCompact: 2,
 };
 
@@ -57,6 +59,7 @@ export type HybridTextVariant =
   | 'b1Lead'
   | 'b1Trust'
   | 'b2Folio'
+  | 'b2FolioCompact'
   | 'b2Caption'
   | 'b2CaptionCompact'
   | 'b2Body'
@@ -95,8 +98,9 @@ const TEXT_VARIANTS: Record<HybridTextVariant, TextStyle> = {
   b1Lead: {fontSize: 15, lineHeight: 22.5, letterSpacing: -0.22, color: hybridColors.espressoMeta, ...hybridFontStyle('sansMedium')},
   b1Trust: {fontSize: 12.5, lineHeight: 18, letterSpacing: -0.15, color: hybridColors.espressoMeta, textAlign: 'center', ...hybridFontStyle('sansMedium')},
   b2Folio: {fontSize: 21, lineHeight: 27, letterSpacing: -0.63, color: hybridColors.espresso, ...hybridFontStyle('serifBold')},
+  b2FolioCompact: {fontSize: 19, lineHeight: 24, letterSpacing: -0.5, color: hybridColors.espresso, flexShrink: 1, ...hybridFontStyle('serifBold')},
   b2Caption: {fontSize: 22, lineHeight: 28, letterSpacing: -0.66, color: hybridColors.espresso, textAlign: 'center', ...hybridFontStyle('serifSemiBold')},
-  b2CaptionCompact: {fontSize: 20, lineHeight: 26, letterSpacing: -0.5, color: hybridColors.espresso, textAlign: 'center', ...hybridFontStyle('serifSemiBold')},
+  b2CaptionCompact: {fontSize: 20, lineHeight: 24, letterSpacing: -0.45, color: hybridColors.espresso, textAlign: 'center', ...hybridFontStyle('serifSemiBold')},
   b2Body: {fontSize: 20, lineHeight: 29, letterSpacing: -0.3, color: hybridColors.espressoMetaSoft, ...hybridFontStyle('sansRegular')},
   b2Meta: {fontSize: 14, lineHeight: 19, letterSpacing: -0.18, color: hybridColors.espressoMeta, textAlign: 'center', fontVariant: ['tabular-nums'], ...hybridFontStyle('sansMedium')},
   a3BackLabel: {fontSize: 15.5, lineHeight: 21, letterSpacing: -0.31, color: hybridColors.oledAmber, ...hybridFontStyle('sansSemiBold')},
@@ -187,6 +191,8 @@ export type HybridCapsuleVariant =
   | 'elderGhostWax'
   | 'elderLinen'
   | 'elderLinenWarm'
+  | 'elderLinenCompact'
+  | 'elderLinenWarmCompact'
   | 'elderHanji'
   | 'elderTopPill'
   | 'elderTopPillCompact'
@@ -211,6 +217,8 @@ interface CapsuleSpec {
   readonly fontSize: number;
   readonly radius: number;
   readonly padH: number;
+  readonly padV?: number;
+  readonly maxFontScale?: number;
   readonly borderWidth?: number;
   readonly borderColor?: string;
   readonly defaultWeight?: HybridIconWeight;
@@ -338,6 +346,34 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     fontSize: 20,
     radius: 14,
     padH: 16,
+    borderWidth: 1,
+    borderColor: WARM_RIM,
+    defaultWeight: 'fill',
+  },
+  elderLinenCompact: {
+    bg: hybridColors.pressedPaper,
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: 52,
+    fontSize: 20,
+    radius: 14,
+    padH: 14,
+    padV: 6,
+    maxFontScale: 1.35,
+    borderWidth: 1,
+    borderColor: LIGHT_RIM,
+    defaultWeight: 'duotone',
+  },
+  elderLinenWarmCompact: {
+    bg: hybridColors.recordSoft,
+    fg: hybridColors.waxInk,
+    accent: hybridColors.waxCta,
+    minH: 52,
+    fontSize: 20,
+    radius: 14,
+    padH: 14,
+    padV: 6,
+    maxFontScale: 1.35,
     borderWidth: 1,
     borderColor: WARM_RIM,
     defaultWeight: 'fill',
@@ -519,6 +555,7 @@ export function HybridCapsule({
   const resolvedWeight = iconWeight ?? (selected ? 'fill' : spec.defaultWeight);
   const resolvedFontScaleMax =
     maxFontSizeMultiplier ??
+    spec.maxFontScale ??
     (variant === 'elderTopPillCompact'
       ? 1.15
       : resolvedFontSize >= 20
@@ -579,6 +616,7 @@ export function HybridCapsule({
             minHeight: spec.minH,
             minWidth: 48,
             paddingHorizontal: stacked ? 2 : spec.padH,
+            ...(spec.padV !== undefined ? {paddingVertical: spec.padV} : {}),
             borderRadius: spec.radius,
             borderCurve: 'continuous' as const,
             borderWidth: spec.borderWidth ?? 0,

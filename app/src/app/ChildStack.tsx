@@ -160,6 +160,7 @@ function AlbumTab() {
       onOpenPrintWithSelection={selection =>
         navigation.navigate('Tabs', {screen: 'Print', params: {selection}} as never)
       }
+      onOpenSundayInbox={week => navigation.navigate('SundayInbox', {initialWeek: week})}
       onOpenSettings={() => navigation.navigate('Settings')}
       onOpenTerms={() => navigation.navigate('Web', {target: 'terms'})}
       onOpenPrivacy={() => navigation.navigate('Web', {target: 'privacy'})}

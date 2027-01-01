@@ -143,6 +143,24 @@ export function SundayInterviewScreen({
     };
   }, []);
 
+  // H-2: idle 상태 마운트 및 week 전환 시 이번 주 질문 1회 자동 음성 낭독 (녹음 시작·언마운트 시 즉시 정지)
+  useEffect(() => {
+    if (recordState !== 'idle') {
+      return undefined;
+    }
+    let alive = true;
+    setReadingQuestion(true);
+    playStageAVoice(playerRef.current, STAGE_A_DEMO_VOICE_URI, 4, 0.85).catch(() => {
+      if (alive) {
+        setReadingQuestion(false);
+      }
+    });
+    return () => {
+      alive = false;
+      stopStageAVoice(playerRef.current).catch(() => {});
+    };
+  }, [week, recordState]);
+
   // G-E03: 녹음 중 전화 수신/화면 꺼짐/앱 전환 시 임시 보존 + 복귀 안내
   useEffect(() => {
     const sub = AppState.addEventListener('change', nextState => {
@@ -224,7 +242,11 @@ export function SundayInterviewScreen({
     recordedAtMsRef.current = Date.now();
     setRecordState('recording');
     try {
-      await startStageARecording(GHDS_DURATIONS.interviewMaxDurationMs);
+      const started = await startStageARecording(GHDS_DURATIONS.interviewMaxDurationMs);
+      if (started.mode === 'permission_denied') {
+        setRecordState('idle');
+        setMicPermissionDenied(true);
+      }
     } catch {
       setRecordState('idle');
       setMicPermissionDenied(true);

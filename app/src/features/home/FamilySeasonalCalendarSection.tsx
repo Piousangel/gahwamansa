@@ -49,6 +49,7 @@ export interface FamilySeasonalCalendarSectionProps {
   readonly referenceNowMs?: number;
   readonly familyName?: string;
   readonly initialSelection?: FamilyCalendarSelection;
+  readonly onCurationChange?: (curatedCount: number) => void;
   readonly onOpenPrintStore?: (selection: FamilyCalendarSelection) => void;
   readonly onOpenCuratedSpread?: (document: MonthlyMagazineDocument) => void;
 }
@@ -65,6 +66,7 @@ export function FamilySeasonalCalendarSection({
   referenceNowMs,
   familyName,
   initialSelection,
+  onCurationChange,
   onOpenPrintStore,
   onOpenCuratedSpread,
 }: FamilySeasonalCalendarSectionProps) {
@@ -156,6 +158,10 @@ export function FamilySeasonalCalendarSection({
     ],
   );
 
+  useEffect(() => {
+    onCurationChange?.(curation.curatedCount);
+  }, [curation.curatedCount, onCurationChange]);
+
   const handleSelectSeason = (seasonId: CalendarSeasonId) => {
     const order: readonly CalendarSeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
     const prevIdx = order.indexOf(selectedSeasonId);
@@ -213,11 +219,14 @@ export function FamilySeasonalCalendarSection({
     for (const p of curation.sourcePhotos) {
       pushUnique(p.photo);
     }
+    // H-1: 계절별 폴백 사진 풀 분리 (겨울호에 가을 은행나무 사진 ginkgoPark 절대 배정 금지)
     pushUnique(STAGE_A_PHOTOS.seochonFilm);
     pushUnique(STAGE_A_PHOTOS.tangerineFilm);
     pushUnique(STAGE_A_PHOTOS.homemadeLunch);
-    pushUnique(STAGE_A_PHOTOS.ginkgoPark);
     pushUnique(STAGE_A_PHOTOS.sundayMorningTeacup);
+    if (activeSeason.id === 'autumn') {
+      pushUnique(STAGE_A_PHOTOS.ginkgoPark);
+    }
 
     const used = new Set<ImageSourcePropType>();
     let curatedCursor = 0;
@@ -240,7 +249,7 @@ export function FamilySeasonalCalendarSection({
       curatedCursor += 1;
       return chosen;
     });
-  }, [curation.slots, curation.sourcePhotos]);
+  }, [activeSeason.id, curation.slots, curation.sourcePhotos]);
 
   return (
     <View

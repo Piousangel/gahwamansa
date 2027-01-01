@@ -89,14 +89,21 @@ export function computeLivingFrameLayoutBudget(
   const usableViewportHeight = Math.max(320, winH - bottomSafeGuardH);
 
   if (isExtraLargeFont) {
+    // 실제 스타일 토큰과 1:1 공식 동기화 (C-1):
+    // - safeTopPad = max(8, insetTop + 4)
+    // - headerHeight = 46 (b2FolioCompact 24*1.2=28.8 + elderTopPillCompact 44, 1줄 고정)
+    // - captionBlockHeight = ceil(24*1.3*2) + 48(V4PhotoMetaNavRow 단줄 44+4) = 111dp (<= 112dp)
+    // - audioBarHeight = paddingV(12) + border(2) + playRow(44) + gap(6) + secondRow(44) = 108dp (재생 시 +54dp 자막)
+    // - actionsHeight = 52*2 + gap(8) = 112dp (elderLinenCompact minH 52, padV 6, maxScale 1.35)
+    // - gaps = firstFold(8*2) + editorialDock(6) + actionsBlock(8) = 30dp
     const safeTopPad = Math.max(8, input.insetTop + 4);
     const headerHeight = 46;
-    const captionBlockHeight = 82;
-    const audioBarHeight = input.playing ? 118 : 88;
+    const captionBlockHeight = Math.ceil(24 * 1.3 * 2) + 48; // 111dp
+    const audioBarHeight = input.playing ? 108 + 54 : 108;
     const heartBannerH = input.heartSent ? 46 : 0;
-    const actionsHeight = 116; // 54dp * 2 + 8dp gap
+    const actionsHeight = 52 * 2 + 8; // 112dp
     const firstFoldBottomPad = 10;
-    const gaps = 24;
+    const gaps = 8 * 2 + 6 + 8; // 30dp
     const fixedChrome =
       safeTopPad +
       headerHeight +
@@ -106,16 +113,10 @@ export function computeLivingFrameLayoutBudget(
       actionsHeight +
       firstFoldBottomPad +
       gaps;
-    const maxFittingHero = Math.max(200, usableViewportHeight - fixedChrome);
-    // 360x780에서도 사진 300dp 이상 확보하면서 총 높이가 usableViewportHeight 이하(0px 충돌) 유지
-    const heroHeight = Math.max(
-      220,
-      Math.min(312, Math.max(300, Math.min(312, maxFittingHero))),
-    );
-    const resolvedHero =
-      fixedChrome + heroHeight <= usableViewportHeight
-        ? heroHeight
-        : Math.max(220, usableViewportHeight - fixedChrome);
+    const availableForHero = usableViewportHeight - fixedChrome;
+    // 360x740(insets 24/24, usable 716): fixedChrome=445 -> heroHeight=min(300, 271)=271 (충돌 0px)
+    // 360x780(insets 0/0, usable 764): fixedChrome=425 -> heroHeight=min(300, 339)=300 (충돌 0px, >=300)
+    const resolvedHero = Math.max(200, Math.min(300, availableForHero));
     const estimatedFirstFoldHeight = fixedChrome + resolvedHero;
     return {
       isCompactPhone,

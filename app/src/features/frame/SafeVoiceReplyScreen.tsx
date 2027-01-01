@@ -158,7 +158,11 @@ export function SafeVoiceReplyScreen({
     setRecordedSec(0);
     setStep('recording');
     try {
-      await startStageARecording(MAX_REPLY_SEC * 1000);
+      const started = await startStageARecording(MAX_REPLY_SEC * 1000);
+      if (started.mode === 'permission_denied') {
+        setStep('ready');
+        setMicPermissionDenied(true);
+      }
     } catch {
       setStep('ready');
       setMicPermissionDenied(true);
@@ -236,7 +240,7 @@ export function SafeVoiceReplyScreen({
     setStep('sent');
     adapter
       .recordParentReply?.({
-        familyId: 'family-gahwa-1',
+        familyId: adapter.getSnapshot().familyProfile?.familyId ?? 'family-gahwa-1',
         kind: 'quick',
         text,
         targetId: entry.id,

@@ -6,6 +6,7 @@ import {finishFlight} from '../src/app/splash';
 import {createFakeApi} from '../src/features/fakeApi';
 import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
 import {ChildHome} from '../src/features/home/ChildHome';
+import {resetSharedFamilySyncAdapterForTest} from '../src/lib/syncConfig';
 import {resetFirstScreenMotion} from '../src/features/link/RoleSelect';
 import {
   buildChildInviteShareMessage,
@@ -293,6 +294,7 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
   });
 
   test('[H-02] ChildHome 하드코딩 가짜 번호(482915) 제거 · copyText 실패 가드 · 2.5초 복원 · ChildStack 실배선', async () => {
+    resetSharedFamilySyncAdapterForTest(null);
     jest.useFakeTimers();
     try {
       // 1) inviteCode 미전달 시 가짜 데모 번호 482915 절대 복사 금지 (초대 4/8 시트 → 번호 만들기)

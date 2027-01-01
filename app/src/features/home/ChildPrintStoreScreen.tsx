@@ -17,7 +17,10 @@ import {
   selectBookMockupPair,
   selectFamilyTruthSummary,
 } from '../../shared/familyTruthSelectors';
-import type {MonthlyMagazineDocument} from '../../shared/magazineLayoutCore';
+import {
+  formatCurrentKstIssueLabel,
+  type MonthlyMagazineDocument,
+} from '../../shared/magazineLayoutCore';
 import {
   applyMilestoneCoverToMagazine,
   type MilestoneBookletCoverSpec,
@@ -114,6 +117,8 @@ export function ChildPrintStoreScreen({
   );
   const [orderValidationError, setOrderValidationError] = useState<string | null>(null);
   const [preorderConfirmed, setPreorderConfirmed] = useState(false);
+  const [bookValidationError, setBookValidationError] = useState<string | null>(null);
+  const [bookPreorderConfirmed, setBookPreorderConfirmed] = useState(false);
   const [pdfShareNotice, setPdfShareNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
   const [spreadStartIndex, setSpreadStartIndex] = useState(0);
@@ -194,9 +199,10 @@ export function ChildPrintStoreScreen({
     fontScale < 1.3 && winH > 0
       ? Math.max(580, Math.round(winH - topBarEstH - tabBarEstH))
       : undefined;
+  const isDay0Empty = snapshot.letters.length === 0 && snapshot.familyMode !== 'demo_tour';
   const activeIssueMasthead = useMemo(() => {
     if (!initialCalendarSelection) {
-      return '2026년 12월호 · 제1권';
+      return `${formatCurrentKstIssueLabel()} · 제1권`;
     }
     const selYear = initialCalendarSelection.year ?? new Date().getFullYear();
     if (initialCalendarSelection.scope === 'season') {
@@ -270,6 +276,23 @@ export function ChildPrintStoreScreen({
     }
   };
 
+  const handleRequestAnnualBook = () => {
+    const cleanAddr = shippingAddress.trim();
+    if (cleanAddr.length < 5) {
+      const msg = '연간 가족 문집을 받으실 배송지 주소를 먼저 입력해 주세요';
+      setBookValidationError(msg);
+      setBookPreorderConfirmed(false);
+      setRequestNotice(msg);
+      return;
+    }
+    adapter.updateShippingAddress?.(cleanAddr);
+    setBookValidationError(null);
+    setBookPreorderConfirmed(true);
+    setRequestNotice(
+      `${bookCopies}권(${formatWon(totalBookPrice)}) 사전예약이 접수되었어요 · 정식 결제 오픈 시 별도 안내해 드려요`,
+    );
+  };
+
   // v4.2 단일 진실 셀렉터 + Info-2 단건 폴백 엣지(photoTangerineFilm 중복 방지) 해소
   const bookMockupPair = useMemo(
     () => selectBookMockupPair(snapshot.letters),
@@ -326,20 +349,37 @@ export function ChildPrintStoreScreen({
               </HybridText>
             </View>
 
-            <V4FamilyBookMockup
-              testID="print-magazine-photo"
-              issueLabel={activeIssueMasthead}
-              bookTitle={activeBookTitle}
-              leftPhoto={bookMockupPair.leftPhoto}
-              leftPhotoAlt={bookMockupPair.leftPhotoAlt}
-              leftCaption={bookMockupPair.leftCaption}
-              rightPhoto={bookMockupPair.rightPhoto}
-              rightPhotoAlt={bookMockupPair.rightPhotoAlt}
-              rightCaption={bookMockupPair.rightCaption}
-              rightMeta={bookMockupPair.rightMeta}
-              height={showStandaloneTabs ? STANDALONE_HERO_PHOTO_H : FULL_HERO_PHOTO_H}
-              style={styles.heroGap}
-            />
+            {isDay0Empty ? (
+              <HybridToneSurface
+                testID="print-day0-empty-mockup"
+                tone="pressed"
+                padding={GHDS_SPACING.s5}
+                gap={GHDS_SPACING.s2}
+                style={styles.heroGap}>
+                <HybridText variant="eyebrow">{activeIssueMasthead}</HybridText>
+                <HybridText variant="sectionHeading">
+                  첫 가족 사진이 모이면 여기에 책자 표지가 펼쳐져요
+                </HybridText>
+                <HybridText variant="cardMeta">
+                  보내기 탭에서 사진과 목소리를 올려 우리 집 첫 호를 시작해 보세요
+                </HybridText>
+              </HybridToneSurface>
+            ) : (
+              <V4FamilyBookMockup
+                testID="print-magazine-photo"
+                issueLabel={activeIssueMasthead}
+                bookTitle={activeBookTitle}
+                leftPhoto={bookMockupPair.leftPhoto}
+                leftPhotoAlt={bookMockupPair.leftPhotoAlt}
+                leftCaption={bookMockupPair.leftCaption}
+                rightPhoto={bookMockupPair.rightPhoto}
+                rightPhotoAlt={bookMockupPair.rightPhotoAlt}
+                rightCaption={bookMockupPair.rightCaption}
+                rightMeta={bookMockupPair.rightMeta}
+                height={showStandaloneTabs ? STANDALONE_HERO_PHOTO_H : FULL_HERO_PHOTO_H}
+                style={styles.heroGap}
+              />
+            )}
 
             <View style={styles.progressBlock}>
               <View style={styles.progressHead}>
@@ -354,6 +394,12 @@ export function ChildPrintStoreScreen({
               <View style={styles.progressTrackWrap}>
                 <StageAProgressBar current={clampedPhotos} total={targetIssuePhotos} />
               </View>
+              <HybridText
+                testID="print-photo-tier-guide"
+                variant="b3Note"
+                style={styles.progressNoteGap}>
+                최소 6장부터 제작 가능 · 권장 18장 (최대 24장 수록)
+              </HybridText>
               <HybridText
                 testID="print-photo-progress-note"
                 variant="b3Note"
@@ -646,15 +692,36 @@ export function ChildPrintStoreScreen({
 
             <StageAButton
               testID="print-book-cta"
-              label={`${bookCopies}권 ${formatWon(totalBookPrice)} 안전결제로 신청하기`}
+              label={`${bookCopies}권 ${formatWon(totalBookPrice)} 사전예약 신청하기`}
               icon="book"
               variant="espresso"
               minHeight={GHDS_SPACING.touchChildPrimary}
               elder={false}
-              onPress={() =>
-                setRequestNotice('곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요')
-              }
+              onPress={handleRequestAnnualBook}
             />
+
+            {bookValidationError ? (
+              <HybridText
+                testID="print-book-validation-error"
+                variant="cardMeta"
+                colorOverride={GHDS_COLORS.hanji.statusError}
+                accessibilityLiveRegion="polite">
+                {bookValidationError}
+              </HybridText>
+            ) : null}
+
+            {bookPreorderConfirmed ? (
+              <HybridToneSurface
+                testID="print-book-preorder-confirm"
+                tone="pressed"
+                padding={GHDS_SPACING.s3}
+                gap={4}>
+                <HybridText variant="eyebrow">연간 가족 문집 사전예약 확인 · 지금 결제되지 않아요</HybridText>
+                <HybridText variant="cardMeta">
+                  {`배송지(${shippingAddress.trim()})로 ${bookCopies}권 사전예약이 접수되었어요. 결제 수단 연동 전에는 비용이 청구되지 않아요`}
+                </HybridText>
+              </HybridToneSurface>
+            ) : null}
 
             {requestNotice ? (
               <HybridText testID="print-request-notice" variant="eyebrow" align="center">

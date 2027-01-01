@@ -35,7 +35,7 @@ import {trackOnce} from '../features/track';
 import {configureCoverQueue} from '../ui/ds/coverQueue';
 import {prefs} from '../lib/prefs';
 import {isFeatureOn} from '../lib/features';
-import {ensureAppFourSeasonSeedAdapter} from '../lib/syncConfig';
+import {ensureAppDay0Adapter} from '../lib/syncConfig';
 import {flushFamilyMediaOutbox} from '../shared/familyMediaOutbox';
 
 // 덮개 하루 하나(A8): 마지막으로 보인 날을 이 기기에 남긴다(ui 는 저장소를 모르므로 조립 계층에서 붙인다)
@@ -59,9 +59,9 @@ export function AppRoot({
   restore?: boolean;
   initialChildRoute?: ChildStart;
 }) {
-  // 실앱 부팅(staging/mock)에서 ParentStack·ChildStack 마운트 전에 4계절 11장·5편 시드를 1회 보장한다.
+  // v4.3 신규 콜드부트: 저장된 가족 방이 없으면 emptyDay0 빈 가족으로 초기화(둘러보기 체험은 명시 탭 시에만 진입).
   useState(() => {
-    ensureAppFourSeasonSeedAdapter();
+    ensureAppDay0Adapter();
     return true;
   });
   const [content, setContent] = useState<TodayContent | null | undefined>(undefined);

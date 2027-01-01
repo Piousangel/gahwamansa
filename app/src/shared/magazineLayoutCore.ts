@@ -12,6 +12,17 @@ export const MAGAZINE_PAGE_COUNT = 16;
 export const MAGAZINE_MAX_PHOTOS = 24;
 export const MAGAZINE_MAX_PARTICIPANTS = 8;
 
+/**
+ * 현재 KST 기준 연월 호수 라벨 동적 생성기 (하드코딩 '2026년 12월호' 제거).
+ */
+export function formatCurrentKstIssueLabel(nowMs: number = Date.now()): string {
+  const safeMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const kst = new Date(safeMs + 9 * 60 * 60 * 1000);
+  const year = kst.getUTCFullYear();
+  const month = kst.getUTCMonth() + 1;
+  return `${year}년 ${month}월호`;
+}
+
 export const MAGAZINE_PAPER_SPEC = {
   format: 'A5 (148×210mm)',
   paperStock: '고급 무광 코튼 한지 (준등기 185g 규격)',
@@ -246,7 +257,7 @@ const PHOTO_SPREAD_TITLES_BY_SEASON: Readonly<Record<MagazineSeasonId, readonly 
  */
 export function buildMonthlyMagazine(input: MonthlyMagazineInput): MonthlyMagazineDocument {
   const familyName = input.familyName.trim() || '우리 집';
-  const issueLabel = input.issueLabel.trim() || '2026년 12월호';
+  const issueLabel = input.issueLabel.trim() || formatCurrentKstIssueLabel();
   const seasonTitles = PHOTO_SPREAD_TITLES_BY_SEASON[input.seasonId ?? 'winter'];
   const boundedPhotos = input.photos.slice(0, MAGAZINE_MAX_PHOTOS);
   const qrUrls: string[] = [];
@@ -566,9 +577,9 @@ export function createDefaultMonthlyMagazine(overrides?: {
       senderName: '현우',
       senderRoleLabel: '사위',
       dateLabel: '12월 18일 금요일',
-      caption: '주말 산책길에 늦가을 햇살이 남아 있어 사진으로 남겼습니다',
-      photo: STAGE_A_PHOTOS.ginkgoPark,
-      photoAlt: '산책길 은행나무 공원 사진',
+      caption: '주말 겨울 산책길에 따스한 햇살이 내려앉아 사진으로 남겼습니다',
+      photo: STAGE_A_PHOTOS.seochonFilm,
+      photoAlt: '겨울 햇살 아래 가족이 나란히 걷는 산책길 사진',
       voiceToken: 'walk2612g',
       voiceDurationSec: 14,
     },
@@ -622,8 +633,8 @@ export function createDefaultMonthlyMagazine(overrides?: {
       senderRoleLabel: '사위',
       dateLabel: '12월 28일 월요일',
       caption: '한 해 동안 건강히 지내 주셔서 감사합니다. 새해 복 많이 받으세요',
-      photo: STAGE_A_PHOTOS.ginkgoPark,
-      photoAlt: '공원 산책 가족 사진',
+      photo: STAGE_A_PHOTOS.sundayMorningTeacup,
+      photoAlt: '겨울 아침 따뜻한 찻잔이 놓인 가족 식탁 사진',
       voiceToken: 'yearend2612l',
       voiceDurationSec: 22,
     },
@@ -635,7 +646,7 @@ export function createDefaultMonthlyMagazine(overrides?: {
     overrides?.photos && overrides.photos.length > 0 ? overrides.photos : extendedCaptions;
   return buildMonthlyMagazine({
     familyName: overrides?.familyName ?? '우리 집 가족',
-    issueLabel: overrides?.issueLabel ?? '2026년 12월호',
+    issueLabel: overrides?.issueLabel ?? formatCurrentKstIssueLabel(),
     photos: resolvedPhotos,
     sundayHighlight: {
       week: highlightOverride?.week ?? sunday.week,

@@ -51,6 +51,7 @@ export interface GhdsTextProps {
   readonly emphasis?: 'regular' | 'bold';
   readonly align?: 'left' | 'center' | 'right';
   readonly numberOfLines?: number;
+  readonly maxFontSizeMultiplier?: number;
   readonly style?: StyleProp<TextStyle>;
   readonly testID?: string;
   readonly accessibilityRole?: 'header' | 'text' | 'none';
@@ -84,6 +85,7 @@ export function GhdsText({
   emphasis,
   align,
   numberOfLines,
+  maxFontSizeMultiplier,
   style,
   testID,
   accessibilityRole,
@@ -116,7 +118,7 @@ export function GhdsText({
       textBreakStrategy={textBreakStrategy}
       numberOfLines={numberOfLines}
       onLayout={onLayout}
-      maxFontSizeMultiplier={spec.maxFontSizeMultiplier}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? spec.maxFontSizeMultiplier}
       style={[
         {
           fontSize: spec.fontSize,

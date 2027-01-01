@@ -87,12 +87,15 @@ describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4
     });
     await waitFor(() => screen.getByTestId('parent-living-frame'));
 
-    // 2) 어르신 액자 더보기 시트 → 자녀 화면으로 바꾸기 → 자녀 홈 즉시 진입
+    // 2) 어르신 액자 더보기 시트 → 자녀 화면으로 바꾸기(v4.3 M-1 2단계 길게 누르기+확인 보호) → 자녀 홈 즉시 진입
     await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-more-btn'));
     });
     await act(async () => {
-      fireEvent.press(screen.getByTestId('living-frame-switch-child-btn'));
+      fireEvent(screen.getByTestId('living-frame-switch-child-btn'), 'longPress');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('parent-more-confirm-reset-role'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
@@ -106,12 +109,15 @@ describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4
     });
     await waitFor(() => screen.getByTestId('parent-living-frame'));
 
-    // 4) 어르신 액자 더보기 시트 → 처음 화면으로 → RoleSelect 복귀
+    // 4) 어르신 액자 더보기 시트 → 처음 화면으로(v4.3 M-1 2단계 길게 누르기+확인 보호) → RoleSelect 복귀
     await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-more-btn'));
     });
     await act(async () => {
-      fireEvent.press(screen.getByTestId('living-frame-reset-role-btn'));
+      fireEvent(screen.getByTestId('living-frame-reset-role-btn'), 'longPress');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('parent-more-confirm-reset-role'));
     });
     await waitFor(() => screen.getByTestId('onboarding-start-parent'));
   });
