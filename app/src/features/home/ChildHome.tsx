@@ -461,6 +461,7 @@ export function ChildHome({
             testID="child-home-mission-row"
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.missionScroll}
             contentContainerStyle={styles.missionRow}>
             {STAGE_A_QUICK_MISSIONS.map(m => {
               const isVoiceChip = m.id === 'voice_10s';
@@ -610,10 +611,14 @@ const styles = StyleSheet.create({
   alignStart: {alignSelf: 'flex-start'},
   thumbGrid: {flexDirection: 'row', gap: GHDS_SPACING.s2},
   composeSection: {gap: GHDS_SPACING.s3},
+  missionScroll: {
+    marginHorizontal: -GHDS_SPACING.screenPadX,
+  },
   missionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: GHDS_SPACING.s2,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
     paddingVertical: 2,
   },
   ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 4},

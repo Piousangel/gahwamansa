@@ -345,9 +345,9 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     expect(flatStyle(questionNode.props.style).fontSize).toBeGreaterThanOrEqual(20);
     expect(questionNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
 
-    const guiltFreeNode = interview.getByTestId('sunday-guilt-free-note');
-    expect(flatStyle(guiltFreeNode.props.style).fontSize).toBeGreaterThanOrEqual(20);
-    expect(guiltFreeNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
+    const hintNode = interview.getByTestId('sunday-question-hint');
+    expect(flatStyle(hintNode.props.style).fontSize).toBeGreaterThanOrEqual(20);
+    expect(hintNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
 
     // 터치타겟 >= 48dp (주 CTA >= 56dp)
     const startBtn = interview.getByTestId('sunday-start-record');

@@ -109,45 +109,58 @@ export function ChildFamilyInviteSheet({
           <ScrollView
             contentContainerStyle={styles.memberList}
             showsVerticalScrollIndicator={false}>
-            {members.map((member, idx) => (
-              <View key={member.id}>
-                {idx > 0 ? <HybridHairline /> : null}
-                <View
-                  testID={`child-invite-sheet-member-${member.id}`}
-                  style={styles.memberRow}>
-                  <View style={styles.memberNameCol}>
-                    <HybridText variant="cardTitle">
-                      {`${member.roleLabel} ${member.name}`}
-                    </HybridText>
-                    <HybridText variant="cardMeta">
-                      {member.statusText}
+            {members.map((member, idx) => {
+              const countLabel = `이번 주 ${member.sentCountThisWeek}장`;
+              const showStatusLine =
+                member.statusText.trim().length > 0 && member.statusText.trim() !== countLabel;
+              return (
+                <View key={member.id}>
+                  {idx > 0 ? <HybridHairline /> : null}
+                  <View
+                    testID={`child-invite-sheet-member-${member.id}`}
+                    style={styles.memberRow}>
+                    <View style={styles.memberNameCol}>
+                      <HybridText variant="cardTitle">
+                        {`${member.roleLabel} ${member.name}`}
+                      </HybridText>
+                      {showStatusLine ? (
+                        <HybridText variant="cardMeta">{member.statusText}</HybridText>
+                      ) : null}
+                    </View>
+                    <HybridText
+                      variant="cardMeta"
+                      colorOverride={
+                        member.isNextTurn
+                          ? GHDS_COLORS.hanji.textAccent
+                          : GHDS_COLORS.hanji.textSecondary
+                      }>
+                      {countLabel}
                     </HybridText>
                   </View>
-                  <HybridText
-                    variant="cardMeta"
-                    colorOverride={
-                      member.isNextTurn
-                        ? GHDS_COLORS.hanji.textAccent
-                        : GHDS_COLORS.hanji.textSecondary
-                    }>
-                    {`이번 주 ${member.sentCountThisWeek}장`}
-                  </HybridText>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </ScrollView>
 
           <HybridHairline />
 
           <View style={styles.actionsCol}>
             {inviteCode ? (
-              <HybridCapsule
-                testID="child-invite-sheet-copy-btn"
-                variant="espresso"
-                icon="send"
-                label={copiedLocal ? '초대 링크 복사됨' : '초대 링크 복사하기'}
-                onPress={handleCopyInvite}
-              />
+              <>
+                <HybridText
+                  testID="child-invite-sheet-code"
+                  variant="eyebrow"
+                  align="center">
+                  {`현재 6자리 초대 번호 · ${inviteCode.slice(0, 3)}-${inviteCode.slice(3)}`}
+                </HybridText>
+                <HybridCapsule
+                  testID="child-invite-sheet-copy-btn"
+                  variant="espresso"
+                  icon="send"
+                  label={copiedLocal ? '초대 링크 복사됨' : '초대 링크 복사하기'}
+                  onPress={handleCopyInvite}
+                />
+              </>
             ) : null}
             <HybridCapsule
               testID="child-invite-sheet-issue-btn"

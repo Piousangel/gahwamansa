@@ -106,7 +106,7 @@ export function MilestoneCoverShowcase({
             <HybridCapsule
               key={theme.id}
               testID={`milestone-chip-${theme.id}`}
-              variant={isSelected ? 'pillActive' : 'hanjiPill'}
+              variant={isSelected ? 'pillActive' : 'pill'}
               selected={isSelected}
               label={isRecommended ? `${theme.label} · 추천` : theme.label}
               accessibilityLabel={`${theme.label} 특별 표지${isRecommended ? ', 다가오는 기념일 추천' : ''}`}

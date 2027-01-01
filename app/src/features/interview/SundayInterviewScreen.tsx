@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, useWindowDimensions, View} from 'react-native';
+import {ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {STAGE_A_DEMO_VOICE_URI, STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {STAGE_A_DEMO_VOICE_URI} from '../../data/stageADemoData';
 import {
   LIFE_STORY_CHAPTERS,
   SUNDAY_LIFE_QUESTIONS_52,
@@ -30,7 +30,6 @@ import {GhdsText} from '../../ui/ghds/GhdsText';
 import {
   StageAButton,
   StageACard,
-  StageAPhoto,
   StageAScreen,
   StageAText,
   StageATouchChip,
@@ -52,7 +51,6 @@ export interface SundayInterviewProps {
 }
 
 const MAX_INTERVIEW_SEC = GHDS_DURATIONS.interviewMaxDurationMs / GHDS_DURATIONS.interviewTickMs;
-const SUNDAY_LARGE_FONT_PHOTO_H = 116;
 const SUNDAY_COMPACT_MAX_W = 520;
 
 function formatDuration(sec: number): string {
@@ -225,59 +223,65 @@ export function SundayInterviewScreen({
     <StageAScreen
       testID="parent-sunday-interview"
       header={header}
-      contentPadding={GHDS_SPACING.s5}
-      gap={GHDS_SPACING.s4}>
+      contentPadding={GHDS_SPACING.s4}
+      gap={GHDS_SPACING.s3}>
       <View style={styles.chapterBlock}>
         <StageAText role="elderLabel" tone="pine" testID="sunday-chapter-heading">
           {`일요일 인생 이야기 · ${week} / ${SUNDAY_LIFE_QUESTIONS_52.length}주`}
         </StageAText>
-        <View
-          testID="sunday-chapter-grid"
-          style={[styles.chapterGrid, isLargeFont ? styles.chapterGridLargeFont : null]}>
-          {LIFE_STORY_CHAPTERS.map(ch => (
-            <StageATouchChip
-              key={ch.id}
-              testID={`sunday-chapter-${ch.id}`}
-              label={ch.seasonLabel}
-              selected={currentStory.chapterId === ch.id}
-              minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-              elder
-              onPress={() => handleSelectChapter(ch.id)}
-              style={isLargeFont ? styles.chapterCellLargeFont : styles.chapterCell}
-            />
-          ))}
-        </View>
+        {isLargeFont ? (
+          <View
+            testID="sunday-chapter-grid"
+            style={[styles.chapterGrid, styles.chapterGridLargeFont]}>
+            {LIFE_STORY_CHAPTERS.map(ch => (
+              <StageATouchChip
+                key={ch.id}
+                testID={`sunday-chapter-${ch.id}`}
+                label={ch.seasonLabel}
+                selected={currentStory.chapterId === ch.id}
+                minHeight={GHDS_SPACING.touchElderPrimary}
+                elder
+                onPress={() => handleSelectChapter(ch.id)}
+                style={styles.chapterCellLargeFont}
+              />
+            ))}
+          </View>
+        ) : (
+          <ScrollView
+            testID="sunday-chapter-grid"
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chapterScroll}
+            contentContainerStyle={styles.chapterScrollContent}>
+            {LIFE_STORY_CHAPTERS.map(ch => (
+              <StageATouchChip
+                key={ch.id}
+                testID={`sunday-chapter-${ch.id}`}
+                label={ch.seasonLabel}
+                selected={currentStory.chapterId === ch.id}
+                minHeight={GHDS_SPACING.touchMin}
+                elder
+                onPress={() => handleSelectChapter(ch.id)}
+                style={styles.chapterChipCompact}
+              />
+            ))}
+          </ScrollView>
+        )}
       </View>
-
-      {recordState !== 'saved' ? (
-        <StageAPhoto
-          testID="sunday-editorial-photo"
-          source={STAGE_A_PHOTOS.sundayMorningTeacup}
-          aspectRatio={isLargeFont ? undefined : 2.4}
-          height={isLargeFont ? SUNDAY_LARGE_FONT_PHOTO_H : undefined}
-          accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
-        />
-      ) : null}
 
       <StageACard
         tone="white"
-        padding={GHDS_SPACING.s45}
-        gap={GHDS_SPACING.touchGapMin}
+        padding={GHDS_SPACING.s35}
+        gap={GHDS_SPACING.s2}
         testID="sunday-question-card">
         <StageAText role="elderLabel" tone="pine" testID="sunday-season-holiday-badge">
           {`${currentStory.seasonLabel} · ${currentStory.holidayTag}`}
-        </StageAText>
-        <StageAText role="elderBody" tone="walnut">
-          {currentStory.chapterTitle}
         </StageAText>
         <StageAText role="elderQuestion" tone="primary" testID="sunday-question-text">
           {currentStory.parentQuestion}
         </StageAText>
         <StageAText role="elderBody" tone="muted" testID="sunday-question-hint">
           {`떠올려 보기 · ${currentStory.hint}`}
-        </StageAText>
-        <StageAText role="elderBody" tone="muted" testID="sunday-guilt-free-note">
-          어느 질문이든 건너뛰고 편한 계절부터 들려주세요
         </StageAText>
         <View style={styles.weekNavRow}>
           <GhdsPressable
@@ -323,8 +327,8 @@ export function SundayInterviewScreen({
       ) : (
         <StageACard
           tone={recordState === 'recording' ? 'recordSoft' : 'sage'}
-          padding={GHDS_SPACING.s45}
-          gap={GHDS_SPACING.touchGapMin}
+          padding={GHDS_SPACING.s35}
+          gap={GHDS_SPACING.s2}
           testID="sunday-recorder-card">
           <View style={styles.recorderTopRow}>
             <StageAText
@@ -350,10 +354,12 @@ export function SundayInterviewScreen({
             embedded
           />
 
-          <StageAWaveform
-            active={recordState === 'recording' || playing}
-            tone={recordState === 'recording' ? 'record' : 'pine'}
-          />
+          {recordState === 'recording' || playing ? (
+            <StageAWaveform
+              active
+              tone={recordState === 'recording' ? 'record' : 'pine'}
+            />
+          ) : null}
 
           <StageAText role="elderBody" tone="muted" testID="sunday-reassure">
             자녀가 오타를 다듬어 드려요 · 영구 보관
@@ -461,7 +467,16 @@ const styles = StyleSheet.create({
   },
   topBtn: {paddingHorizontal: 14},
   topBtnLargeFont: {flexGrow: 1, minWidth: 140},
-  chapterBlock: {gap: 12},
+  chapterBlock: {gap: GHDS_SPACING.s2},
+  chapterScroll: {marginHorizontal: -GHDS_SPACING.s4},
+  chapterScrollContent: {
+    flexDirection: 'row',
+    gap: GHDS_SPACING.s2,
+    paddingHorizontal: GHDS_SPACING.s4,
+  },
+  chapterChipCompact: {
+    paddingHorizontal: GHDS_SPACING.s35,
+  },
   chapterGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

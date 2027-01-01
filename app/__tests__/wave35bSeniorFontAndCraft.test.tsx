@@ -104,7 +104,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
       );
 
       const photoStyle = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoStyle.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 240 : 300);
+      expect(photoStyle.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 240 : 380);
       expect(photoStyle.height).toBeGreaterThanOrEqual(216);
 
       const gestureBarStyle = flat(view.getByTestId('living-frame-gesture-bar').props.style);
@@ -124,7 +124,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
       const heartLabel = view.getByText('마음 전함');
       expect(flat(heartLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
       const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoAfter.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 216 : 264);
+      expect(photoAfter.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 216 : 340);
       view.unmount();
     },
   );
@@ -173,8 +173,8 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
         expect(chipStyle.minHeight).toBeGreaterThanOrEqual(58);
       }
 
-      const photoStyle = flat(view.getByTestId('sunday-editorial-photo').props.style);
-      expect(photoStyle.height).toBeLessThanOrEqual(120);
+      // [H-01] 상단 장식 사진 제거 → 녹음 CTA 1st-fold 안착
+      expect(view.queryByTestId('sunday-editorial-photo')).toBeNull();
 
       const navStyle = flat(view.getByTestId('sunday-next-week').props.style);
       expect(navStyle.width).toBe('100%');
@@ -592,8 +592,8 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
 
     const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     fireEvent.press(printStore.getByTestId('print-open-spread-preview'));
-    // p.3(3/16쪽)에서 1번 이전 -> p.2(2/16쪽) 차례 검증
-    fireEvent.press(printStore.getByTestId('magazine-spread-prev'));
+    // [H-02] p.1(1/16쪽)에서 1번 다음 -> p.2(2/16쪽) 차례 검증
+    fireEvent.press(printStore.getByTestId('magazine-spread-next'));
     expect(printStore.getByText('가족 사진과 목소리 편지 (11장)')).toBeTruthy();
     expect(printStore.getByText('막내 지은')).toBeTruthy();
     expect(printStore.queryByText('손자 서준')).toBeNull();

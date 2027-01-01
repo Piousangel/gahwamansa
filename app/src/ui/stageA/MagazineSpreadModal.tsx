@@ -101,7 +101,9 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       )}
 
       {page.kind === 'cover' && milestoneCover && mcPalette ? (
-        <View style={styles.coverBodyFlex}>
+        <View
+          testID="magazine-cover-body"
+          style={[styles.coverBodyFlex, !compact ? styles.coverBodyWide : null]}>
           <View style={styles.milestoneTopRow}>
             <View style={styles.milestoneBadgeGroup}>
               {milestoneCover.sealStamp ? (
@@ -185,7 +187,9 @@ export function MagazinePageSheet({page, compact = false, qrSize}: MagazinePageS
       ) : null}
 
       {page.kind === 'cover' && !milestoneCover ? (
-        <View style={styles.coverBodyFlex}>
+        <View
+          testID="magazine-cover-body"
+          style={[styles.coverBodyFlex, !compact ? styles.coverBodyWide : null]}>
           <StageAText
             testID="magazine-cover-edition-mark"
             role="childMeta"
@@ -549,7 +553,7 @@ export interface MagazineSpreadModalProps {
 export function MagazineSpreadModal({
   visible,
   document,
-  initialSpreadIndex = 1,
+  initialSpreadIndex = 0,
   onClose,
 }: MagazineSpreadModalProps) {
   const doc = useMemo(() => {
@@ -809,9 +813,11 @@ const styles = StyleSheet.create({
     borderRadius: GHDS_RADIUS.edgeCue,
   },
   coverBodyFlex: {
-    flex: 1,
     minWidth: 0,
     gap: GHDS_SPACING.s3,
+  },
+  coverBodyWide: {
+    flex: 1,
   },
   milestoneTopRow: {
     flexDirection: 'row',

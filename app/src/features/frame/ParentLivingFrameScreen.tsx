@@ -282,8 +282,8 @@ export function ParentLivingFrameScreen({
       ? HERO_XL_FONT_HEART
       : HERO_XL_FONT_BASE
     : heartSent
-      ? HERO_LARGE_FONT_HEART
-      : HERO_LARGE_FONT_BASE;
+      ? Math.max(HERO_LARGE_FONT_HEART, Math.min(340, Math.round(availableHeroH)))
+      : Math.max(HERO_LARGE_FONT_BASE, Math.min(380, Math.round(availableHeroH)));
   const heroHeight = isLargeFont
     ? largeFontHeroHeight
     : heartSent
@@ -463,9 +463,13 @@ export function ParentLivingFrameScreen({
                       tone="onAccent"
                       align="center"
                       style={styles.voiceListenLabel}>
-                      {playing
-                        ? `잠시 멈추기 · ${formatSec(entry.voiceDurationSec)}`
-                        : `목소리 듣기 · ${formatSec(entry.voiceDurationSec)}`}
+                      {isExtraLargeFont
+                        ? playing
+                          ? `잠시 멈추기\n${formatSec(entry.voiceDurationSec)}`
+                          : `목소리 듣기\n${formatSec(entry.voiceDurationSec)}`
+                        : playing
+                          ? `잠시 멈추기 · ${formatSec(entry.voiceDurationSec)}`
+                          : `목소리 듣기 · ${formatSec(entry.voiceDurationSec)}`}
                     </GhdsText>
                   </GhdsPressable>
 

@@ -149,8 +149,8 @@ export const STAGE_A_LIVING_FRAME_ENTRIES: readonly LivingFrameEntry[] = [
 
 export const STAGE_A_FAMILY_RELAY: readonly FamilyRelayMember[] = [
   {id: 'm-1', name: '수진', roleLabel: '큰딸', statusText: '오늘 차례', sentCountThisWeek: 1, isNextTurn: true},
-  {id: 'm-2', name: '민수', roleLabel: '아들', statusText: '이번 주 2장', sentCountThisWeek: 2},
-  {id: 'm-3', name: '현우', roleLabel: '사위', statusText: '이번 주 1장', sentCountThisWeek: 1},
+  {id: 'm-2', name: '민수', roleLabel: '아들', statusText: '겨울 사진책 올림', sentCountThisWeek: 2},
+  {id: 'm-3', name: '현우', roleLabel: '사위', statusText: '집밥 사진 올림', sentCountThisWeek: 1},
   {id: 'm-4', name: '지은', roleLabel: '막내', statusText: '서촌 사진 올림', sentCountThisWeek: 1},
 ] as const;
 

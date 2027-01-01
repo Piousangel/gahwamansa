@@ -114,7 +114,7 @@ export function ParentMoreSheet({
                 <HybridHairline />
                 <View testID="living-frame-connect-bridge" style={styles.menuGroup}>
                   <HybridText testID="living-frame-connect-guide" variant="b2Body">
-                    가족에게 받은 6자리 번호로 바로 연결해 우리 집 사진을 받아 보세요
+                    {'가족에게 받은 6자리 번호를 누르면\n우리 집 사진을 바로 받아 볼 수 있어요'}
                   </HybridText>
                   <HybridCapsule
                     testID="living-frame-connect-btn"
@@ -154,7 +154,7 @@ export function ParentMoreSheet({
                   {onOpenSettings ? (
                     <HybridCapsule
                       testID="living-frame-settings-btn"
-                      variant="elderHanji"
+                      variant="pressed"
                       icon="settings"
                       label="설정"
                       onPress={() => runAndClose(onOpenSettings)}
@@ -164,7 +164,7 @@ export function ParentMoreSheet({
                   {onResetRole ? (
                     <HybridCapsule
                       testID="living-frame-reset-role-btn"
-                      variant="elderHanji"
+                      variant="pressed"
                       icon="back"
                       label="처음 화면으로"
                       onPress={() => runAndClose(onResetRole)}

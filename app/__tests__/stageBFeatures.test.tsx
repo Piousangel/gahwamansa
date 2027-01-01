@@ -216,13 +216,13 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
     const albumView = render(<ChildAlbumScreen syncAdapter={adapter} />);
     expect(albumView.getByText(savedText)).toBeTruthy();
 
-    // 16쪽 소식지 1쪽 풀 뷰 미리보기 열기 -> p.15까지 탐색 시 교정 원고 반영 확인
+    // 16쪽 소식지 1쪽 풀 뷰 미리보기 열기(p.1 시작) -> p.15까지 탐색 시 교정 원고 반영 확인
     const printView = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     fireEvent.press(printView.getByTestId('print-open-spread-preview'));
     expect(printView.getByTestId('magazine-spread-modal')).toBeTruthy();
-    expect(printView.getByTestId('magazine-spread-indicator').props.children).toBe('3 / 16쪽');
+    expect(printView.getByTestId('magazine-spread-indicator').props.children).toBe('1 / 16쪽');
     // p.15(15 / 16쪽)까지 이동
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       fireEvent.press(printView.getByTestId('magazine-spread-next'));
     }
     expect(printView.getByTestId('magazine-spread-indicator').props.children).toBe('15 / 16쪽');
@@ -405,7 +405,7 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
 
     const printView = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     fireEvent.press(printView.getByTestId('print-open-spread-preview'));
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       fireEvent.press(printView.getByTestId('magazine-spread-next'));
     }
     expect(

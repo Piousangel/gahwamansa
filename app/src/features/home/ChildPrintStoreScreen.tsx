@@ -101,7 +101,7 @@ export function ChildPrintStoreScreen({
   const [bookCopies, setBookCopies] = useState(2);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
-  const [spreadStartIndex, setSpreadStartIndex] = useState(1);
+  const [spreadStartIndex, setSpreadStartIndex] = useState(0);
   const [customMagazineDoc, setCustomMagazineDoc] = useState<MonthlyMagazineDocument | null>(null);
   const [sundayPreviewIdx, setSundayPreviewIdx] = useState(0);
   const [chapterDirection, setChapterDirection] = useState<HanjiTransitionDirection>('open');
@@ -288,7 +288,7 @@ export function ChildPrintStoreScreen({
               label="16쪽 펼침면 미리보기"
               onPress={() => {
                 setCustomMagazineDoc(null);
-                setSpreadStartIndex(1);
+                setSpreadStartIndex(0);
                 setSpreadPreviewOpen(true);
               }}
             />

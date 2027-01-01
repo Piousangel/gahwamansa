@@ -74,7 +74,7 @@ export function ChildPgPolicyScreen({initialTab}: ChildPgPolicyScreenProps) {
       testID="child-pg-policy-screen"
       header={header}
       contentPadding={GHDS_SPACING.screenPadX}
-      gap={GHDS_SPACING.s4}>
+      gap={GHDS_SPACING.s3}>
       <View style={styles.tabsRow} testID="pg-policy-tabs">
         {PG_POLICY_TABS.map(tab => {
           const selected = tab.id === activeTab.id;
@@ -212,16 +212,16 @@ const styles = StyleSheet.create({
   ledgerSurface: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     borderRadius: GHDS_RADIUS.surface,
-    padding: GHDS_SPACING.s5,
+    padding: GHDS_SPACING.s4,
   },
   panelStack: {
     gap: GHDS_SPACING.s4,
   },
   ledgerSection: {
-    gap: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s2,
   },
   bulletList: {
-    gap: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s2,
   },
   bulletRow: {
     flexDirection: 'row',
@@ -239,13 +239,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   infoList: {
-    gap: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s2,
   },
   infoBlock: {
-    gap: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s2,
   },
   infoRow: {
-    gap: GHDS_SPACING.s1,
+    gap: 2,
   },
   footerNoteWrap: {
     paddingTop: GHDS_SPACING.s2,

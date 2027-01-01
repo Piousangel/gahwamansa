@@ -7,6 +7,8 @@ import {
   FOUR_SEASON_FAMILY_LETTERS,
   FOUR_SEASON_SUNDAY_ARCHIVE,
 } from '../data/fourSeasonFamilySeed';
+import {STAGE_A_FAMILY_RELAY} from '../data/stageADemoData';
+import {LIFE_STORY_CHAPTERS} from '../data/sundayLifeQuestions52';
 import {GHDS_COLORS} from '../design-system';
 import {ChildPgPolicyScreen} from '../features/child/ChildPgPolicyScreen';
 import {createFakeApi} from '../features/fakeApi';
@@ -191,20 +193,24 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       fireEvent.press(view.getByTestId('living-frame-prev'));
       expect(String(view.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
 
-      // 더보기 시트(G3-S2): 비-상업 3대 메뉴 도달 확인
+      // 더보기 시트(G3-S2 + M-04): 비-상업 3대 메뉴 + 하단 2버튼 무테(borderWidth 0) + 자연 2줄 안내문
       fireEvent.press(view.getByTestId('living-frame-more-btn'));
       const sheet = view.getByTestId('parent-more-sheet');
       expect(within(sheet).getByTestId('living-frame-sunday-btn')).toBeTruthy();
       expect(within(sheet).getByTestId('living-frame-connect-btn')).toBeTruthy();
       expect(within(sheet).getByTestId('living-frame-switch-child-btn')).toBeTruthy();
+      expect(flat(within(sheet).getByTestId('living-frame-settings-btn').props.style).borderWidth).toBe(0);
+      expect(String(within(sheet).getByTestId('living-frame-connect-guide').props.children)).toContain(
+        '\n우리 집',
+      );
       fireEvent.press(within(sheet).getByTestId('living-frame-sunday-btn'));
       expect(onOpenSunday).toHaveBeenCalledTimes(1);
     } finally {
       view.unmount();
     }
 
-    // 1.5x 대형 폰트에서도 2보조 액션은 2열 유지 (5단 풀폭 캡슐벽 금지!)
-    dimsSpy.mockReturnValue({width: 390, height: 844, scale: 2.625, fontScale: 1.5});
+    // 1.5x 대형 폰트: 2열 유지 + [L-03] 411x914 등 큰 화면에서 300~380dp 탄력 사진 높이
+    dimsSpy.mockReturnValue({width: 411, height: 914, scale: 2.625, fontScale: 1.5});
     const view15 = render(
       <ParentLivingFrameScreen
         entries={FOUR_SEASON_FAMILY_LETTERS}
@@ -221,11 +227,14 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
         'row',
       );
       expect(view15.queryByTestId('living-frame-below-fold')).toBeNull();
+      const photo15H = flat(view15.getByTestId('living-frame-photo').props.style).height;
+      expect(photo15H).toBeGreaterThan(300);
+      expect(photo15H).toBeLessThanOrEqual(380);
     } finally {
       view15.unmount();
     }
 
-    // [P1-3] >= 1.8x(2.0x) 대형 폰트 2줄 알약 borderRadius === GHDS_RADIUS.surface (16)
+    // [P1-3 & L-04] >= 1.8x(2.0x) 대형 폰트 2줄 알약 borderRadius === 16 + 명시적 2줄('목소리 듣기\n...') 고립 가운뎃점 0건
     dimsSpy.mockReturnValue({width: 390, height: 844, scale: 2.625, fontScale: 2.0});
     const view20 = render(
       <ParentLivingFrameScreen
@@ -238,6 +247,13 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       expect(flat(view20.getByTestId('living-frame-voice-control').props.style).borderRadius).toBe(
         16,
       );
+      const listenText20 = view20
+        .getByTestId('living-frame-listen-btn')
+        .findAll(n => String(n.type) === 'Text' && typeof n.props?.children === 'string')
+        .map(n => String(n.props.children).replace(/\u2060/g, ''))
+        .join('');
+      expect(listenText20).toMatch(/^목소리 듣기\n\d+:\d{2}$/);
+      expect(listenText20).not.toContain('·');
     } finally {
       view20.unmount();
     }
@@ -319,6 +335,25 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
     } finally {
       view.unmount();
     }
+
+    // [H-01 & M-02] idle 1.0x 첫 화면: 상단 장식 사진 제거 + 1~4부 인생 챕터명(봄/여름/가을/겨울 계절 충돌 0건) + 녹음 CTA 1st-fold 안착
+    expect(LIFE_STORY_CHAPTERS.map(c => c.seasonLabel)).toEqual([
+      '1부 · 어린 날',
+      '2부 · 청춘',
+      '3부 · 가족',
+      '4부 · 당부',
+    ]);
+    mockDims(393, 873, 1.0);
+    const idleView = render(<SundayInterviewScreen initialWeek={1} initialRecordState="idle" />);
+    try {
+      expect(idleView.queryByTestId('sunday-editorial-photo')).toBeNull();
+      expect(idleView.getByText('1부 · 어린 날')).toBeTruthy();
+      expect(idleView.queryByText('1부 · 봄')).toBeNull();
+      expect(idleView.getByTestId('sunday-amber-breath-ring')).toBeTruthy();
+      expect(idleView.getByTestId('sunday-start-record')).toBeTruthy();
+    } finally {
+      idleView.unmount();
+    }
   });
 
   test('[V3-G3-S1] ConnectScreen: 방어 문구(돈이나 통장 번호) 삭제 → 가족이 보내 준 숫자 6자리를 눌러 주세요', async () => {
@@ -365,7 +400,13 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       expect(view.getByTestId('child-home-dialect-section')).toBeTruthy();
       expect(view.getByTestId('child-home-mission-row')).toBeTruthy();
 
-      // [A-H02] 초대 4/8 탭 → 가족 4명 현황 & 최대 8명 무료 1회 안내 시트 열림 → 초대 경로 도달
+      // [A-H02 & M-03 & L-01] 초대 4/8 시트 가족 4명(좌·우 중복 문구 0건) + 퀵 칩 풀블리드 스크롤
+      const missionScrollStyle = flat(view.getByTestId('child-home-mission-row').props.style);
+      expect(missionScrollStyle.marginHorizontal).toBeLessThan(0);
+
+      for (const m of STAGE_A_FAMILY_RELAY) {
+        expect(m.statusText).not.toBe(`이번 주 ${m.sentCountThisWeek}장`);
+      }
       fireEvent.press(view.getByTestId('child-home-invite-btn'));
       const inviteSheet = view.getByTestId('child-family-invite-sheet');
       expect(within(inviteSheet).getByText(/최대 8명 가족 함께 무료/)).toBeTruthy();
@@ -373,6 +414,9 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       expect(within(inviteSheet).getByText(/민수/)).toBeTruthy();
       expect(within(inviteSheet).getByText(/현우/)).toBeTruthy();
       expect(within(inviteSheet).getByText(/지은/)).toBeTruthy();
+      // 민수·현우 행 내 좌우 동일 '이번 주 N장' 중복 0건
+      expect(within(within(inviteSheet).getByTestId('child-invite-sheet-member-m-2')).getAllByText('이번 주 2장')).toHaveLength(1);
+      expect(within(within(inviteSheet).getByTestId('child-invite-sheet-member-m-3')).getAllByText('이번 주 1장')).toHaveLength(1);
       fireEvent.press(within(inviteSheet).getByTestId('child-invite-sheet-issue-btn'));
       expect(onInvite).toHaveBeenCalledTimes(1);
 
@@ -448,6 +492,10 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       // [P1-6] Tab 3 중복 계절 달력 제거 → 1줄 링크('계절별 기록 보기 ›') 치환
       expect(print.queryByTestId('family-seasonal-calendar-section')).toBeNull();
       expect(print.getByTestId('print-open-seasonal-calendar-link')).toBeTruthy();
+      // [H-02] '16쪽 펼침면 미리보기' 탭 시 초기 진입 p.1(1 / 16쪽) 통일
+      fireEvent.press(print.getByTestId('print-open-spread-preview'));
+      expect(String(print.getByTestId('magazine-spread-indicator').props.children)).toBe('1 / 16쪽');
+      expect(print.getByTestId('magazine-page-1')).toBeTruthy();
     } finally {
       print.unmount();
     }
@@ -455,8 +503,11 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
     const ms = render(<MilestoneCoverShowcase referenceDate="2027-01-01" reduceMotionOverride />);
     try {
       expect(ms.getByText('설날')).toBeTruthy();
-      // [B-H02 & A-L02] 최외곽 투명 평면 View + spineRibbon 제거
+      // [B-H02 & A-L02] 최외곽 투명 평면 View + spineRibbon 제거 + [L-02] 비선택 칩 린넨 표면(#EBE2D5)
       expect(flat(ms.getByTestId('milestone-cover-showcase').props.style).backgroundColor).toBeUndefined();
+      expect(flat(ms.getByTestId('milestone-chip-chuseok').props.style).backgroundColor).toBe(
+        GHDS_COLORS.hanji.bgSecondary,
+      );
     } finally {
       ms.unmount();
     }
@@ -493,6 +544,8 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       // [B-H03] 모바일 1쪽 풀 뷰: p.1만 렌더, p.2 동시 적층 0건 → 2 / 16쪽 하단 잘림 0px
       expect(modal.getByTestId('magazine-page-1')).toBeTruthy();
       expect(modal.queryByTestId('magazine-page-2')).toBeNull();
+      // [C-01] compact(모바일) p.1 표지 본문 coverBodyFlex에 flex: 1 제거 → Android Yoga 수직 붕괴 0건
+      expect(flat(modal.getByTestId('magazine-cover-body').props.style).flex).toBeUndefined();
       expect(flat(modal.getByTestId('magazine-page-1').props.style).borderRadius).toBe(6);
       expect(String(modal.getByTestId('magazine-spread-indicator').props.children)).toContain('1 / 16');
       fireEvent.press(modal.getByTestId('magazine-spread-next'));
@@ -542,13 +595,19 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
     );
     expect(moreSheetSrc).not.toContain('HybridToneSurface');
 
-    // 3) PG 정책 뷰어(G3-S3): 보더리스 단일 원장 + 법정 문구/대괄호 100% 보존
+    // 3) PG 정책 뷰어(G3-S3 + M-01): 보더리스 단일 원장 + 컴팩트 간격(사업자 정보 6종 1st-fold 절단 0px) + 법정 문구/대괄호 100% 보존
     const pg = render(<ChildPgPolicyScreen initialTab="business" />);
     try {
       expect(pg.getByTestId('pg-policy-ledger')).toBeTruthy();
+      expect(flat(pg.getByTestId('pg-policy-ledger').props.style).padding).toBeLessThanOrEqual(16);
       expect(pg.getByText('[사업자등록 확정 후 기입 예정]')).toBeTruthy();
+      expect(pg.getByText('[대표 전화번호 개통 후 기입 예정]')).toBeTruthy();
     } finally {
       pg.unmount();
     }
+
+    // [R2-L1] ChildStack SendTab: inviteInfo.code가 이미 있어도 Code 화면 이동 경로 차단하지 않음
+    const childStackSrc = fs.readFileSync(path.join(SRC_ROOT, 'app/ChildStack.tsx'), 'utf8');
+    expect(childStackSrc).not.toMatch(/if\s*\(\s*inviteInfo\.code\s*\|\|\s*issuingRef\.current\s*\)/);
   });
 });
