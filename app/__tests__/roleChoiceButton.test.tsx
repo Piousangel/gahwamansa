@@ -15,7 +15,7 @@ const style = (el: {props: Record<string, any>}, pressed = false): Record<string
   return StyleSheet.flatten(typeof st === 'function' ? st({pressed}) : st) ?? {};
 };
 
-test('v3 역할 선택 캡슐: 어르신 화면 열기(#762A18 · 64dp) · 자녀 화면 열기(#EBE2D5 · 60dp) 2버튼 통합 (중복 링크 0건)', () => {
+test('v4 역할 선택 스쿼클 버튼: 어르신 화면 열기(#762A18 · 64dp · 1px 림) · 자녀 화면 열기(#EBE2D5 · 60dp · 1px 림) 2버튼 통합 (중복 링크 0건)', () => {
   render(<AppRoot api={createFakeApi()} />);
   const parent = screen.getByRole('button', {name: '어르신 화면 열기'});
   const child = screen.getByRole('button', {name: '자녀 화면 열기'});
@@ -23,10 +23,12 @@ test('v3 역할 선택 캡슐: 어르신 화면 열기(#762A18 · 64dp) · 자�
   const ps = style(parent);
   const cs = style(child);
   expect(ps.backgroundColor).toBe('#762A18');
-  expect(ps.borderWidth).toBe(0);
+  expect(ps.borderWidth).toBe(1);
+  expect(ps.borderRadius).toBe(18);
   expect(ps.minHeight).toBe(64);
   expect(cs.backgroundColor).toBe('#EBE2D5');
-  expect(cs.borderWidth).toBe(0);
+  expect(cs.borderWidth).toBe(1);
+  expect(cs.borderRadius).toBe(18);
   expect(cs.minHeight).toBe(60);
   expect(within(parent).getByText('어르신 화면 열기')).toBeTruthy();
   expect(within(child).getByText('자녀 화면 열기')).toBeTruthy();

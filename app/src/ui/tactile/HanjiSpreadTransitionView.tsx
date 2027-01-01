@@ -1,6 +1,14 @@
-import React, {useEffect, useMemo, useRef} from 'react';
-import {Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle} from 'react-native';
-import {GHDS_RADIUS, GHDS_SPACING, resolveGhdsEasing} from '../../design-system';
+import React, {useEffect, useMemo} from 'react';
+import {StyleSheet, View, type StyleProp, type ViewStyle} from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING, resolveGhdsEasing} from '../../design-system';
 import {
   computeHanjiSpreadTransition,
   type HanjiTransitionDirection,
@@ -19,11 +27,17 @@ export interface HanjiSpreadTransitionViewProps {
   readonly children: React.ReactNode;
 }
 
+const PERSPECTIVE_DP = 1200;
+const FLIP_MAX_DEG = 12;
+const FLIP_OPEN_DEG = 6;
+const SHADOW_SWEEP_START_X = 28;
+const SHADOW_SWEEP_MID_OPACITY = 0.14;
+
 /**
- * 한지 책장 펼침·페이지 전개 이징 컨테이너 (GHDS v1.0 SSOT 적용, 순수 비-상업 공용 UI).
- * - Anticipation(60ms 미세 들림) -> Unfold(220ms cubic-bezier 0.22,1,0.36,1 본편 전개) -> Settle(100ms 안착).
- * - transform과 opacity만 사용하여 360dp 및 2.0x 큰글씨에서도 레이아웃 점프 0을 보장한다.
- * - OS 동작 줄이기(reduceMotion) 판정 완료 전 첫 프레임 모션을 보류하고, 켜짐 시 160ms 크로스페이드로 전환한다.
+ * 가화만사성 v4 — Reanimated 60fps 3D 원근 한지 책장 플립 전환 컨테이너.
+ * - 페이지 전환 시 UI 스레드에서 perspective: 1200, rotateY(±12deg → 0deg), opacity 및 미세 종이 섀도 이동을 구동한다.
+ * - transform과 opacity만 사용하여 Android 저사양에서도 60fps 및 0-레이아웃 점프를 보장한다.
+ * - 동작 줄이기(reduceMotion=true) 시 3D 회전 0deg, 160ms 부드러운 크로스페이드로 안전 폴백한다.
  */
 export function HanjiSpreadTransitionView({
   transitionKey,
@@ -45,157 +59,159 @@ export function HanjiSpreadTransitionView({
     [direction, pageIndex, totalPages, effectiveReduce],
   );
 
-  const opacity = useRef(new Animated.Value(1)).current;
-  const translateX = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(1)).current;
-  const spineOpacity = useRef(new Animated.Value(0)).current;
-  const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const opacity = useSharedValue(1);
+  const translateX = useSharedValue(0);
+  const scale = useSharedValue(1);
+  const rotateYDeg = useSharedValue(0);
+  const spineOpacity = useSharedValue(0);
+  const shadowSweepX = useSharedValue(0);
+  const shadowSweepOpacity = useSharedValue(0);
 
   useEffect(() => {
-    const stopActive = () => {
-      activeAnimRef.current?.stop();
-      activeAnimRef.current = null;
+    const cancelAll = () => {
+      cancelAnimation(opacity);
+      cancelAnimation(translateX);
+      cancelAnimation(scale);
+      cancelAnimation(rotateYDeg);
+      cancelAnimation(spineOpacity);
+      cancelAnimation(shadowSweepX);
+      cancelAnimation(shadowSweepOpacity);
     };
 
-    stopActive();
+    cancelAll();
 
     if (!isMotionResolved) {
-      translateX.setValue(0);
-      scale.setValue(1);
-      spineOpacity.setValue(0);
-      opacity.setValue(1);
-      return stopActive;
+      translateX.value = 0;
+      scale.value = 1;
+      rotateYDeg.value = 0;
+      spineOpacity.value = 0;
+      shadowSweepOpacity.value = 0;
+      opacity.value = 1;
+      return cancelAll;
     }
 
     const gentleOut = resolveGhdsEasing(Easing, 'gentleOut');
     const reduceFade = resolveGhdsEasing(Easing, 'reduceFade');
 
     if (spec.reduceMotion) {
-      translateX.setValue(0);
-      scale.setValue(1);
-      spineOpacity.setValue(0);
-      opacity.setValue(spec.arc.glide.fromOpacity);
-      const fade = Animated.timing(opacity, {
-        toValue: spec.arc.glide.toOpacity,
+      translateX.value = 0;
+      scale.value = 1;
+      rotateYDeg.value = 0;
+      spineOpacity.value = 0;
+      shadowSweepX.value = 0;
+      shadowSweepOpacity.value = 0;
+      opacity.value = spec.arc.glide.fromOpacity;
+      opacity.value = withTiming(spec.arc.glide.toOpacity, {
         duration: spec.totalDurationMs,
         easing: reduceFade,
-        useNativeDriver: true,
       });
-      activeAnimRef.current = fade;
-      fade.start();
-      return stopActive;
+      return cancelAll;
     }
 
     const hanjiCurve = resolveGhdsEasing(Easing, 'hanjiUnfold');
+    const dirSign = spec.direction === 'prev' ? 1 : -1;
+    const startDeg =
+      spec.direction === 'open' ? -FLIP_OPEN_DEG : dirSign * FLIP_MAX_DEG;
+    const liftDeg = startDeg * 0.72;
 
-    opacity.setValue(spec.arc.startOpacity);
-    translateX.setValue(spec.arc.startTranslateX);
-    scale.setValue(spec.arc.startScale);
-    spineOpacity.setValue(0.45);
+    opacity.value = spec.arc.startOpacity;
+    translateX.value = spec.arc.startTranslateX;
+    scale.value = spec.arc.startScale;
+    rotateYDeg.value = startDeg;
+    spineOpacity.value = 0.45;
+    shadowSweepX.value = dirSign * SHADOW_SWEEP_START_X;
+    shadowSweepOpacity.value = SHADOW_SWEEP_MID_OPACITY;
 
-    const sequence = Animated.sequence([
-      // Phase 1: Anticipation (미세 종이 들림 · 책등 음영 심화)
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: spec.arc.anticipation.liftOpacity,
-          duration: spec.arc.anticipation.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateX, {
-          toValue: spec.arc.anticipation.toTranslateX,
-          duration: spec.arc.anticipation.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: spec.arc.anticipation.scale,
-          duration: spec.arc.anticipation.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-        Animated.timing(spineOpacity, {
-          toValue: spec.spinePeakOpacity,
-          duration: spec.arc.anticipation.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-      ]),
-      // Phase 2: Unfold (본편 한지 전개 · 최고 속도 구간)
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: spec.arc.glide.toOpacity,
-          duration: spec.arc.glide.durationMs,
-          easing: hanjiCurve,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateX, {
-          toValue: spec.arc.glide.toTranslateX,
-          duration: spec.arc.glide.durationMs,
-          easing: hanjiCurve,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: spec.arc.glide.scale,
-          duration: spec.arc.glide.durationMs,
-          easing: hanjiCurve,
-          useNativeDriver: true,
-        }),
-        Animated.timing(spineOpacity, {
-          toValue: 0.2,
-          duration: spec.arc.glide.durationMs,
-          easing: hanjiCurve,
-          useNativeDriver: true,
-        }),
-      ]),
-      // Phase 3: Settle (여유로운 정갈한 안착)
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: spec.arc.settle.finalOpacity,
-          duration: spec.arc.settle.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateX, {
-          toValue: spec.arc.settle.finalTranslateX,
-          duration: spec.arc.settle.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: spec.arc.settle.finalScale,
-          duration: spec.arc.settle.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-        Animated.timing(spineOpacity, {
-          toValue: 0,
-          duration: spec.arc.settle.durationMs,
-          easing: gentleOut,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]);
+    const aMs = spec.arc.anticipation.durationMs;
+    const gMs = spec.arc.glide.durationMs;
+    const sMs = spec.arc.settle.durationMs;
 
-    activeAnimRef.current = sequence;
-    sequence.start();
-    return stopActive;
-  }, [transitionKey, isMotionResolved, spec, opacity, translateX, scale, spineOpacity]);
+    opacity.value = withSequence(
+      withTiming(spec.arc.anticipation.liftOpacity, {duration: aMs, easing: gentleOut}),
+      withTiming(spec.arc.glide.toOpacity, {duration: gMs, easing: hanjiCurve}),
+      withTiming(spec.arc.settle.finalOpacity, {duration: sMs, easing: gentleOut}),
+    );
 
-  const animatedWrapStyle = {
+    translateX.value = withSequence(
+      withTiming(spec.arc.anticipation.toTranslateX, {duration: aMs, easing: gentleOut}),
+      withTiming(spec.arc.glide.toTranslateX, {duration: gMs, easing: hanjiCurve}),
+      withTiming(spec.arc.settle.finalTranslateX, {duration: sMs, easing: gentleOut}),
+    );
+
+    scale.value = withSequence(
+      withTiming(spec.arc.anticipation.scale, {duration: aMs, easing: gentleOut}),
+      withTiming(spec.arc.glide.scale, {duration: gMs, easing: hanjiCurve}),
+      withTiming(spec.arc.settle.finalScale, {duration: sMs, easing: gentleOut}),
+    );
+
+    rotateYDeg.value = withSequence(
+      withTiming(liftDeg, {duration: aMs, easing: gentleOut}),
+      withTiming(dirSign * 1.2, {duration: gMs, easing: hanjiCurve}),
+      withTiming(0, {duration: sMs, easing: gentleOut}),
+    );
+
+    spineOpacity.value = withSequence(
+      withTiming(spec.spinePeakOpacity, {duration: aMs, easing: gentleOut}),
+      withTiming(0.2, {duration: gMs, easing: hanjiCurve}),
+      withTiming(0, {duration: sMs, easing: gentleOut}),
+    );
+
+    shadowSweepX.value = withSequence(
+      withTiming(dirSign * 14, {duration: aMs, easing: gentleOut}),
+      withTiming(0, {duration: gMs + sMs, easing: hanjiCurve}),
+    );
+
+    shadowSweepOpacity.value = withSequence(
+      withTiming(SHADOW_SWEEP_MID_OPACITY, {duration: aMs, easing: gentleOut}),
+      withTiming(0, {duration: gMs + sMs, easing: gentleOut}),
+    );
+
+    return cancelAll;
+  }, [
+    transitionKey,
+    isMotionResolved,
+    spec,
     opacity,
-    transform: [{translateX}, {scale}],
-  };
-  const spineStyle = {
-    opacity: spineOpacity,
+    translateX,
+    scale,
+    rotateYDeg,
+    spineOpacity,
+    shadowSweepX,
+    shadowSweepOpacity,
+  ]);
+
+  const animatedWrapStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [
+      {perspective: PERSPECTIVE_DP},
+      {translateX: translateX.value},
+      {rotateY: `${rotateYDeg.value}deg`},
+      {scale: scale.value},
+    ],
+  }));
+
+  const spineStyle = useAnimatedStyle(() => ({
+    opacity: spineOpacity.value,
     backgroundColor: spec.spineColor,
-  };
+  }));
+
+  const paperShadowStyle = useAnimatedStyle(() => ({
+    opacity: shadowSweepOpacity.value,
+    transform: [{translateX: shadowSweepX.value}],
+  }));
 
   return (
     <View testID={testID} style={[styles.outer, style]}>
-      <Animated.View style={[styles.sheet, contentStyle, animatedWrapStyle]}>
+      <Animated.View
+        testID={spec.reduceMotion ? `${testID}-reduced` : `${testID}-flip`}
+        style={[styles.sheet, contentStyle, animatedWrapStyle]}>
         {children}
       </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        accessible={false}
+        style={[styles.paperShadowSweep, paperShadowStyle]}
+      />
       <Animated.View
         pointerEvents="none"
         accessible={false}
@@ -210,10 +226,19 @@ const styles = StyleSheet.create({
     width: '100%',
     flexShrink: 1,
     position: 'relative',
+    overflow: 'hidden',
   },
   sheet: {
     width: '100%',
     flexShrink: 1,
+  },
+  paperShadowSweep: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: GHDS_SPACING.s8,
+    backgroundColor: GHDS_COLORS.hanji.hanjiSpine,
   },
   hanjiEdgeCue: {
     position: 'absolute',

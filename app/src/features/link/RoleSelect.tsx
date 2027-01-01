@@ -177,7 +177,7 @@ export function RoleSelect({onChoose, codeFound}: RoleSelectProps) {
           onLayout={onSeatLayout}
           style={fromSplash && !landed ? styles.seatHidden : null}>
           <HybridEmblemBox>
-            <BrandSymbol size={42} />
+            <BrandSymbol size={46} />
           </HybridEmblemBox>
         </View>
         <View style={styles.brandTextCol}>

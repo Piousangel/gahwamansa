@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ScrollView, StyleSheet, View, type ImageSourcePropType} from 'react-native';
+import {StyleSheet, View, type ImageSourcePropType} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {
   STAGE_A_LIVING_FRAME_ENTRIES,
@@ -30,14 +30,15 @@ import {
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {V4MemoComposer} from '../../ui/hybrid/V4MemoComposer';
+import {V4TopicChipRail} from '../../ui/hybrid/V4TopicChipRail';
+import {VoiceWaveformBars} from '../../ui/hybrid/VoiceWaveformBars';
 import {useResolvedReduceMotion} from '../../ui/motion';
 import {
-  StageAInput,
   StageAPhotoTile,
   StageAScreen,
   StageATabBar,
   StageAText,
-  StageAWaveform,
   type StageAIconName,
 } from '../../ui/stageA/Primitives';
 import {ChildDialectPolishSheet} from './ChildDialectPolishSheet';
@@ -49,7 +50,7 @@ export type ChildPresenceState = 'active' | 'quiet_48h';
 
 export const CHILD_STAGE_A_TABS: readonly {key: ChildTabKey; label: string; icon: StageAIconName}[] = [
   {key: 'send', label: '보내기', icon: 'send'},
-  {key: 'album', label: '가족 앨범', icon: 'users'},
+  {key: 'album', label: '가족 앨범', icon: 'album'},
   {key: 'print', label: '종이 소식지', icon: 'newspaper'},
 ] as const;
 
@@ -69,10 +70,10 @@ export interface ChildHomeProps {
 let childLetterSubmitSeq = 0;
 
 /**
- * 자녀 탭 1 · 보내기 — GHDS v2.0 (G3-05).
- * - 개발자 배지("가족 액자 동기화 완료") 및 3+1 고아 가족 칩 제거, 10초 사진 발송 집중.
- * - 미검수 일요 구술 존재 시 1줄 리본, 가로 1줄 퀵 칩(1년 전 오늘 · 지금 하늘 · 오늘 밥상 · 10초 목소리).
- * - 엄마 액자에 올리기 → WarmSealCelebrationBanner → 1탭 어르신 액자 전환 양방향 동기화 100% 보존.
+ * 자녀 탭 1 · 보내기 — v4 6대 UI/모션 크래프트 전면 재건.
+ * - `10초 목소리`를 주제 칩에서 분리해 `#FCF9F3` 스쿼클 컴포저 인라인 툴바로 승격.
+ * - 슬림 주제 칩(36px · radius 12 · 1px 림) + 우측 다단 `#F5EFE6` 페이드 마스크로 칩 수직 절단 0%.
+ * - 엄마 목소리 답장 카드에 60fps Reanimated 미니 파형 + Phosphor Play/Pause 스쿼클 버튼 적용.
  */
 export function ChildHome({
   presenceState = 'active',
@@ -155,13 +156,9 @@ export function ChildHome({
       return;
     }
     setSelectedMissionId(found.id);
-    if (found.id === 'voice_10s') {
-      handleToggleVoiceMemo().catch(() => {});
-    } else {
-      setSelectedPhotoIdx(found.photoIndex);
-      setPickedPhotoSource(null);
-      setMemo(found.defaultMemo);
-    }
+    setSelectedPhotoIdx(found.photoIndex);
+    setPickedPhotoSource(null);
+    setMemo(found.defaultMemo);
     setSentNotice(null);
     setUploadSealVisible(false);
   };
@@ -290,6 +287,8 @@ export function ChildHome({
         <HybridCapsule
           testID="child-home-invite-btn"
           variant="pill"
+          icon="invite"
+          iconSize={17}
           label={inviteCopied ? '초대 링크 복사됨' : `초대 ${members.length}/8`}
           onPress={handleInvite}
         />
@@ -298,6 +297,8 @@ export function ChildHome({
             testID="child-home-settings-btn"
             variant="ghost"
             icon="settings"
+            iconWeight="regular"
+            iconSize={20}
             label="설정"
             accessibilityLabel="설정"
             onPress={onOpenSettings}
@@ -331,7 +332,7 @@ export function ChildHome({
         footer={footer}
         hideBottomSafeGuard={!showStandaloneTabs}
         contentPadding={GHDS_SPACING.screenPadX}
-        gap={GHDS_SPACING.s45}>
+        gap={GHDS_SPACING.s4}>
         {inviteBannerVisible ? (
           <WarmSealCelebrationBanner
             testID="child-home-invite-seal-banner"
@@ -343,10 +344,10 @@ export function ChildHome({
           />
         ) : null}
 
-        {/* ① 엄마의 최근 마음 & 목소리 답장 (개발자 동기화 배지 0건) */}
+        {/* ① 엄마의 최근 마음 & 목소리 답장 (미니 60fps Reanimated 파형 + 스쿼클 재생 버튼) */}
         <HybridToneSurface
           testID="child-home-presence-card"
-          padding={GHDS_SPACING.s45}
+          padding={GHDS_SPACING.s4}
           gap={GHDS_SPACING.s3}>
           <View style={styles.presenceTop}>
             <HybridText
@@ -369,24 +370,33 @@ export function ChildHome({
               <HybridText variant="cardTitle" colorOverride={GHDS_COLORS.hanji.textPrimary}>
                 “서준이 많이 컸구나. 잘 봤다, 고맙다”
               </HybridText>
-              <HybridText variant="cardMeta">엄마 목소리 답장 · 0:11</HybridText>
+              <View style={styles.replyMetaWaveRow}>
+                <VoiceWaveformBars
+                  testID="child-home-reply-waveform"
+                  active={playingReply}
+                  barCount={5}
+                  maxHeight={14}
+                  tone="terracotta"
+                  reduceMotionOverride={resolvedReduceMotion ?? undefined}
+                />
+                <HybridText variant="cardMeta">엄마 목소리 답장 · 0:11</HybridText>
+              </View>
             </View>
             <HybridCapsule
               testID="child-home-play-reply"
               variant="waxMini"
-              icon={playingReply ? 'pause' : 'wave'}
-              iconSize={19}
+              icon={playingReply ? 'pause' : 'play'}
+              iconWeight="fill"
+              iconSize={16}
               label={playingReply ? '멈춤' : '듣기'}
               onPress={() => {
                 handleTogglePlayReply().catch(() => {});
               }}
             />
           </View>
-
-          {playingReply ? <StageAWaveform active tone="pine" /> : null}
         </HybridToneSurface>
 
-        {/* ② 미검수 일요 구술 1줄 리본 (미검수 건이 있을 때만 조건부 표시) */}
+        {/* ② 미검수 일요 구술 1줄 리본 */}
         {activeUnreviewedStory ? (
           <HybridToneSurface
             testID="child-home-dialect-section"
@@ -447,54 +457,36 @@ export function ChildHome({
           </View>
         </View>
 
-        {/* ④ 한 줄 메모 & 가로 1줄 퀵 주제 (10초 목소리 칩에 음성 토글 통합) */}
+        {/* ④ 코튼 스쿼클 컴포저(인라인 10초 목소리·사진첩 툴바) & 슬림 주제 칩 + 우측 페이드 */}
         <View style={styles.composeSection} testID="child-home-compose-card">
-          <StageAInput
-            testID="child-home-memo-input"
+          <V4MemoComposer
             value={memo}
             onChangeText={setMemo}
-            flat
-            accessibilityLabel="엄마 액자 한 줄 메모"
+            voiceAttached={voiceAttached}
+            recordingMemo={recordingMemo}
+            onToggleVoice={() => {
+              handleToggleVoiceMemo().catch(() => {});
+            }}
+            onPickPhoto={() => {
+              handlePickCustomPhoto().catch(() => {});
+            }}
           />
 
-          <ScrollView
+          <V4TopicChipRail
             testID="child-home-mission-row"
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.missionScroll}
-            contentContainerStyle={styles.missionRow}>
-            {STAGE_A_QUICK_MISSIONS.map(m => {
-              const isVoiceChip = m.id === 'voice_10s';
-              const isSelected = isVoiceChip
-                ? voiceAttached || recordingMemo
-                : selectedMissionId === m.id;
-              const chipLabel = isVoiceChip
-                ? recordingMemo
-                  ? '녹음 마침'
-                  : voiceAttached
-                    ? '10초 목소리 · 켜짐'
-                    : m.title
-                : m.title;
-              return (
-                <HybridCapsule
-                  key={m.id}
-                  testID={`child-home-mission-${m.id}`}
-                  variant={isSelected ? 'waxMini' : 'pill'}
-                  selected={isSelected}
-                  label={chipLabel}
-                  onPress={() => handleSelectMission(m.id)}
-                />
-              );
-            })}
-          </ScrollView>
+            items={STAGE_A_QUICK_MISSIONS}
+            selectedId={selectedMissionId}
+            onSelect={handleSelectMission}
+          />
         </View>
 
-        {/* ⑤ 단일 메인 CTA + 1레벨 한지 인장 확인 (3중 중첩 0건 · 발송 전 중복 전환 버튼 제거) */}
+        {/* ⑤ 단일 스쿼클 메인 CTA + 한지 인장 확인 */}
         <View style={styles.ctaWrap}>
           <HybridCapsule
             testID="child-home-submit-btn"
             variant="espresso"
             icon="send"
+            iconWeight="fill"
             label="엄마 액자에 올리기"
             onPress={() => {
               handleUploadToFrame().catch(() => {});
@@ -602,26 +594,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
-  voiceReplyText: {flex: 1, gap: 4},
+  voiceReplyText: {flex: 1, gap: 6},
+  replyMetaWaveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   dialectRibbon: {
     borderRadius: GHDS_RADIUS.tile,
   },
   alignStart: {alignSelf: 'flex-start'},
   thumbGrid: {flexDirection: 'row', gap: GHDS_SPACING.s2},
   composeSection: {gap: GHDS_SPACING.s3},
-  missionScroll: {
-    marginHorizontal: -GHDS_SPACING.screenPadX,
-  },
-  missionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: GHDS_SPACING.s2,
-    paddingHorizontal: GHDS_SPACING.screenPadX,
-    paddingVertical: 2,
-  },
-  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 4},
+  ctaWrap: {gap: GHDS_SPACING.s3, paddingTop: 2},
   uploadConfirmFlat: {gap: GHDS_SPACING.s3},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
 });

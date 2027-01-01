@@ -27,7 +27,7 @@ export interface FamilyRelayMember {
 }
 
 export interface QuickMissionItem {
-  readonly id: 'one_year_ago' | 'sky_now' | 'voice_10s' | 'lunch_table';
+  readonly id: 'one_year_ago' | 'sky_now' | 'lunch_table' | 'weekend_walk';
   readonly title: string;
   readonly subtitle: string;
   readonly defaultMemo: string;
@@ -170,18 +170,18 @@ export const STAGE_A_QUICK_MISSIONS: readonly QuickMissionItem[] = [
     photoIndex: 1,
   },
   {
-    id: 'voice_10s',
-    title: '10초 목소리',
-    subtitle: '사진 없이 목소리만 편하게 전하기',
-    defaultMemo: '엄마, 저녁은 따뜻하게 챙겨 드셨어요',
-    photoIndex: 0,
-  },
-  {
     id: 'lunch_table',
     title: '오늘 밥상',
     subtitle: '점심 한 끼 사진으로 따뜻한 마음 전하기',
     defaultMemo: '엄마가 주신 김치로 점심 맛있게 먹었어요',
     photoIndex: 2,
+  },
+  {
+    id: 'weekend_walk',
+    title: '주말 산책',
+    subtitle: '가족과 걸은 길 한 장 남기기',
+    defaultMemo: '주말에 공원 산책하다가 어머니 생각이 났어요',
+    photoIndex: 0,
   },
 ] as const;
 

@@ -79,6 +79,8 @@ export function ParentMoreSheet({
             <HybridCapsule
               testID="parent-more-close"
               variant="elderTopPill"
+              icon="close"
+              iconSize={16}
               label="닫기"
               onPress={onClose}
             />

@@ -115,26 +115,26 @@ export const GHDS_EASINGS = {
   sealLanding: [0.215, 0.61, 0.355, 1] as readonly [number, number, number, number],
 } as const;
 
-export interface GhdsEasingProvider {
+export interface GhdsEasingProvider<TBezier = (t: number) => number> {
   readonly quad: (t: number) => number;
   readonly cubic: (t: number) => number;
   readonly sin: (t: number) => number;
   readonly out: (fn: (t: number) => number) => (t: number) => number;
   readonly inOut: (fn: (t: number) => number) => (t: number) => number;
-  readonly bezier: (x1: number, y1: number, x2: number, y2: number) => (t: number) => number;
+  readonly bezier: (x1: number, y1: number, x2: number, y2: number) => TBezier;
 }
 
 const LINEAR_EASING = (t: number): number => t;
 
 /**
- * React Native Easing 객체를 주입받아 GHDS 정본 이징 함수를 반환한다.
+ * React Native / Reanimated Easing 객체를 주입받아 GHDS 정본 이징 함수를 반환한다.
  * 컴포넌트 내부에 매직 베지어·이징 조합이 흩어지지 않도록 단일 진입점으로 통합하며,
  * 비정상 또는 null 공급자 주입 시 예외 없이 선형 이징으로 안전 폴백한다.
  */
-export function resolveGhdsEasing(
-  easingApi: GhdsEasingProvider | null | undefined,
+export function resolveGhdsEasing<TBezier = (t: number) => number>(
+  easingApi: GhdsEasingProvider<TBezier> | null | undefined,
   key: GhdsEasingKey,
-): (t: number) => number {
+): ((t: number) => number) | TBezier {
   if (!easingApi || typeof easingApi !== 'object') {
     return LINEAR_EASING;
   }

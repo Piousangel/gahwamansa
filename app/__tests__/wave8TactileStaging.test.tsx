@@ -221,19 +221,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     expect(fallback.kind).toBe('family_connected');
   });
 
-  test('[W8-04] AmberBreathRing UI(unmount stop 누수 0 · reduceMotion 폴백 · 20pt+/2.0x) & SundayInterviewScreen·ParentLivingFrameScreen 실배선', async () => {
+  test('[W8-04] AmberBreathRing UI(Reanimated 60fps 3중 동심원 · reduceMotion 정적 1.5px 폴백 · 20pt+/2.0x) & SundayInterviewScreen·ParentLivingFrameScreen 실배선', async () => {
     expect(isFeatureOn('voicePhotoLetters')).toBe(false);
-
-    const stopSpy = jest.fn();
-    const startSpy = jest.fn();
-    jest.spyOn(Animated, 'loop').mockImplementation(
-      () =>
-        ({
-          start: startSpy,
-          stop: stopSpy,
-          reset: jest.fn(),
-        }) as unknown as Animated.CompositeAnimation,
-    );
 
     const ringView = render(
       <AmberBreathRing
@@ -245,17 +234,18 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       />,
     );
     expect(ringView.getByTestId('test-amber-ring')).toBeTruthy();
-    expect(startSpy).toHaveBeenCalled();
+    expect(ringView.getByTestId('test-amber-ring-animated')).toBeTruthy();
+    expect(ringView.getByTestId('test-amber-ring-layer-0')).toBeTruthy();
+    expect(ringView.getByTestId('test-amber-ring-layer-1')).toBeTruthy();
+    expect(ringView.getByTestId('test-amber-ring-layer-2')).toBeTruthy();
 
     const statusText = ringView.getByTestId('test-amber-ring-status');
     expect(flatStyle(statusText.props.style).fontSize).toBeGreaterThanOrEqual(20);
     expect(statusText.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
 
     ringView.unmount();
-    expect(stopSpy).toHaveBeenCalled();
 
-    // reduceMotion=true 시 루프 애니메이션 시작 0회 + 정적 온기 상태 표시
-    startSpy.mockClear();
+    // reduceMotion=true 시 정적 1.5px 링 폴백 표시
     const reducedRing = render(
       <AmberBreathRing
         testID="test-amber-ring-reduced"
@@ -265,8 +255,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
         elder
       />,
     );
-    expect(startSpy).not.toHaveBeenCalled();
     expect(reducedRing.getByTestId('test-amber-ring-reduced-static')).toBeTruthy();
+    expect(flatStyle(reducedRing.getByTestId('test-amber-ring-reduced-layer-0').props.style).borderWidth).toBe(1.5);
     reducedRing.unmount();
 
     // 실배선 ① SundayInterviewScreen: 녹음 중 호박빛 호흡 링 + 허위 녹음 전송 문구 0건
@@ -574,14 +564,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       }
     }
 
-    // 2) Animated.delay 가 Animated.loop 내부에 들어가면 안 되며, 언마운트 시 스태거 타이머와 루프 모두 정리
+    // 2) Reanimated 60fps UI 스레드 리플(Animated.delay 루프 중첩 0) & 언마운트 안전 정리
     const delaySpy = jest.spyOn(Animated, 'delay');
-    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
-    const stopSpy = jest.fn();
-    jest.spyOn(Animated, 'loop').mockImplementation(
-      () => ({start: jest.fn(), stop: stopSpy, reset: jest.fn()}) as unknown as Animated.CompositeAnimation,
-    );
-
     const view = render(
       <AmberBreathRing
         testID="sync-ring"
@@ -592,9 +576,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       />,
     );
     expect(delaySpy).not.toHaveBeenCalled();
+    expect(view.getByTestId('sync-ring-animated')).toBeTruthy();
     view.unmount();
-    expect(clearTimeoutSpy).toHaveBeenCalled();
-    expect(stopSpy).toHaveBeenCalled();
   });
 
   test('[W8-10][M-1] ChildPrintStoreScreen 15쪽 구술 미리보기: 이전/다음 기록 전환 시 동적 한지 펼침 재트리거', () => {

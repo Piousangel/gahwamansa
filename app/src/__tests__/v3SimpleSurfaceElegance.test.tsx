@@ -165,19 +165,20 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       expect(heroPhotoStyle.height).toBeGreaterThanOrEqual(440);
       expect(heroPhotoStyle.borderRadius).toBe(22);
 
-      // 단일 메인 알약 안에 목소리 듣기 + 인라인 0.85x 통합 + [B-M03] OFF 경계 대비(borderColor #FAF6F0, borderWidth >= 1.5)
-      const voicePill = view.getByTestId('living-frame-voice-control');
-      expect(flat(voicePill.props.style).backgroundColor).toBe(GHDS_COLORS.hanji.accentPrimary);
-      expect(flat(voicePill.props.style).flexDirection).toBe('row');
-      expect(within(voicePill).getByTestId('living-frame-listen-btn')).toBeTruthy();
-      const clarityBtn = within(voicePill).getByTestId('living-frame-clarity-toggle');
+      // v4 독립 코튼 오디오 플레이어 바(#FCF9F3, radius 18, 1px 림): 좌측 재생 + 중앙 파형 + 우측 분리된 0.85x 또렷 토글
+      const audioBar = view.getByTestId('audio-player-bar');
+      expect(flat(audioBar.props.style).backgroundColor).toBe('#FCF9F3');
+      expect(flat(audioBar.props.style).flexDirection).toBe('row');
+      expect(flat(audioBar.props.style).borderRadius).toBe(18);
+      expect(within(audioBar).getByTestId('living-frame-listen-btn')).toBeTruthy();
+      expect(within(audioBar).getByTestId('audio-player-waveform')).toBeTruthy();
+      const clarityBtn = within(audioBar).getByTestId('living-frame-clarity-toggle');
       expect(clarityBtn).toBeTruthy();
       const clarityOffStyle = flat(clarityBtn.props.style);
-      expect(clarityOffStyle.borderWidth).toBeGreaterThanOrEqual(1.5);
-      expect(clarityOffStyle.borderColor).toBe(GHDS_COLORS.hanji.surfaceElevated);
-      expect(clarityOffStyle.backgroundColor).not.toBe(GHDS_COLORS.hanji.textPrimary);
+      expect(clarityOffStyle.borderRadius).toBe(12);
+      expect(clarityOffStyle.backgroundColor).toBe('#EBE2D5');
 
-      // 하단 절제된 2보조 액션만 존재
+      // 하단 절제된 2보조 스쿼클 액션만 존재
       const gestureBar = view.getByTestId('living-frame-gesture-bar');
       expect(within(gestureBar).getAllByRole('button')).toHaveLength(2);
       expect(within(gestureBar).getByTestId('living-frame-heart-btn')).toBeTruthy();
@@ -187,19 +188,21 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       // belowFold 적층 0건 (잘림 0px)
       expect(view.queryByTestId('living-frame-below-fold')).toBeNull();
 
-      // 사진 좌우 화살표 & 접근성 스와이프 전환
+      // 사진 바깥 메타 행 이전/다음 & 접근성 스와이프 전환 (사진 위 오버레이 화살표 0건)
+      expect(within(view.getByTestId('living-frame-photo-swipe')).queryByTestId('living-frame-prev')).toBeNull();
+      expect(within(view.getByTestId('living-frame-photo-swipe')).queryByTestId('living-frame-next')).toBeNull();
       fireEvent.press(view.getByTestId('living-frame-next'));
       expect(String(view.getByTestId('living-frame-counter').props.children)).toContain('2 / 11');
       fireEvent.press(view.getByTestId('living-frame-prev'));
       expect(String(view.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
 
-      // 더보기 시트(G3-S2 + M-04): 비-상업 3대 메뉴 + 하단 2버튼 무테(borderWidth 0) + 자연 2줄 안내문
+      // 더보기 시트(G3-S2 + M-04): 비-상업 3대 메뉴 + v4 스쿼클 미세 림 + 자연 2줄 안내문
       fireEvent.press(view.getByTestId('living-frame-more-btn'));
       const sheet = view.getByTestId('parent-more-sheet');
       expect(within(sheet).getByTestId('living-frame-sunday-btn')).toBeTruthy();
       expect(within(sheet).getByTestId('living-frame-connect-btn')).toBeTruthy();
       expect(within(sheet).getByTestId('living-frame-switch-child-btn')).toBeTruthy();
-      expect(flat(within(sheet).getByTestId('living-frame-settings-btn').props.style).borderWidth).toBe(0);
+      expect(flat(within(sheet).getByTestId('living-frame-settings-btn').props.style).borderRadius).toBe(18);
       expect(String(within(sheet).getByTestId('living-frame-connect-guide').props.children)).toContain(
         '\n우리 집',
       );
@@ -223,9 +226,7 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       expect(flat(view15.getByTestId('living-frame-gesture-bar').props.style).flexDirection).toBe(
         'row',
       );
-      expect(flat(view15.getByTestId('living-frame-voice-control').props.style).flexDirection).toBe(
-        'row',
-      );
+      expect(flat(view15.getByTestId('audio-player-bar').props.style).flexDirection).toBe('row');
       expect(view15.queryByTestId('living-frame-below-fold')).toBeNull();
       const photo15H = flat(view15.getByTestId('living-frame-photo').props.style).height;
       expect(photo15H).toBeGreaterThan(300);
@@ -234,7 +235,7 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       view15.unmount();
     }
 
-    // [P1-3 & L-04] >= 1.8x(2.0x) 대형 폰트 2줄 알약 borderRadius === 16 + 명시적 2줄('목소리 듣기\n...') 고립 가운뎃점 0건
+    // [P1-3 & L-04] >= 1.8x(2.0x) 대형 폰트 2줄 오디오 바 borderRadius === 16 + 명시적 2줄('목소리 듣기\n...') 고립 가운뎃점 0건
     dimsSpy.mockReturnValue({width: 390, height: 844, scale: 2.625, fontScale: 2.0});
     const view20 = render(
       <ParentLivingFrameScreen
@@ -244,9 +245,7 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
       />,
     );
     try {
-      expect(flat(view20.getByTestId('living-frame-voice-control').props.style).borderRadius).toBe(
-        16,
-      );
+      expect(flat(view20.getByTestId('audio-player-bar').props.style).borderRadius).toBe(16);
       const listenText20 = view20
         .getByTestId('living-frame-listen-btn')
         .findAll(n => String(n.type) === 'Text' && typeof n.props?.children === 'string')

@@ -61,6 +61,16 @@ export interface GhdsTextProps {
   readonly children: React.ReactNode;
 }
 
+const TABULAR_NUM_ROLES = new Set<GhdsTextRole>([
+  'nightClock',
+  'elderCodeDisplay',
+  'elderCodeDisplayOneLine',
+  'elderButton',
+  'elderMeta',
+  'childMetaLabel',
+  'childCaption',
+]);
+
 /**
  * GHDS v1.2 정본 타이포그래피 프리미티브.
  * - 크기·줄높이·자간·폰트 확대 상한·색상을 전량 GHDS_TYPOGRAPHY 및 GHDS_COLORS SSOT에서 도출한다.
@@ -114,6 +124,7 @@ export function GhdsText({
           letterSpacing: spec.letterSpacing,
           color: colorOverride ?? resolveToneColor(theme, tone),
         },
+        TABULAR_NUM_ROLES.has(role) ? {fontVariant: ['tabular-nums']} : null,
         hybridFontStyle(fontKey),
         align ? {textAlign: align} : null,
         style,

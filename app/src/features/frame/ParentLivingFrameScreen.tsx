@@ -1,19 +1,12 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   Image,
-  PanResponder,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {
-  BackTurn,
-  PageTurn,
-  PauseInk,
-  VoiceWave,
-} from '../../components/icons/HybridEditorialIcons';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {withSubjectParticle} from '../../lib/josa';
 import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
@@ -29,32 +22,31 @@ import {
   releaseStageAVoice,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {GHDS_COLORS, GHDS_SPACING} from '../../design-system';
 import {roundScale} from '../../ui/bigText';
-import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
 import {GhdsText} from '../../ui/ghds/GhdsText';
 import {
   HybridCapsule,
-  HybridPhotoMat,
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {V4AudioPlayerBar} from '../../ui/hybrid/V4AudioPlayerBar';
+import {V4PhotoMetaNavRow} from '../../ui/hybrid/V4PhotoMetaNavRow';
+import {V4SwipePhotoGallery} from '../../ui/hybrid/V4SwipePhotoGallery';
 import {useResolvedReduceMotion} from '../../ui/motion';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
-import {StageAWaveform} from '../../ui/stageA/Primitives';
 import {AmberBreathRing} from '../../ui/tactile/AmberBreathRing';
 import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 import {WarmHeartEchoBanner} from '../../ui/tactile/WarmHeartEchoBanner';
 import {ParentMoreSheet} from './ParentMoreSheet';
 
-const HERO_RESERVED_VERTICAL_DP_BASE = 320;
-const HERO_RESERVED_VERTICAL_DP_HEART = 390;
+const HERO_RESERVED_VERTICAL_DP_BASE = 328;
+const HERO_RESERVED_VERTICAL_DP_HEART = 396;
 const COMPACT_LARGE_FONT_MAX_W = 520;
 const HERO_LARGE_FONT_BASE = 300;
 const HERO_LARGE_FONT_HEART = 264;
 const HERO_XL_FONT_BASE = 240;
 const HERO_XL_FONT_HEART = 216;
-const SWIPE_THRESHOLD_DX = 36;
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -92,11 +84,10 @@ function extractPhotoUri(source: LivingFrameEntry['photo']): string | null {
 }
 
 /**
- * 부모님 거실 가족 액자 — GHDS v2.0 (G3-02 · G3-S2 · G3-S4).
- * - 무테 대형 가족 사진(1.0x 화면 54%+) + 좌우 은은한 화살표 및 가로 스와이프
- * - 단일 조각형 메인 CTA(목소리 듣기 + 우측 인라인 0.85x 통합) + 절제된 2보조 액션(마음 전하기 · 목소리 답장)
- * - 1.5x 대형 폰트에서도 2열 보조 유지(5단 풀폭 캡슐벽 금지), belowFold 잘린 카드 0px
- * - 부가 기능(일요일 이야기 · 가족 번호 연결 · 자녀 화면 전환 · 설정)은 비-상업 ParentMoreSheet에 수납
+ * 부모님 거실 가족 액자 — v4 6대 UI/모션 크래프트 전면 재건.
+ * - 사진 위 오버레이 화살표 0건: 60fps Reanimated 스와이프 크로스페이드 + 미세 패럴랙스 + 사진 바깥 메타 탐색.
+ * - 독립 오디오 플레이어 바(#FCF9F3 코튼 스쿼클): 좌측 테라코타 재생 버튼 + 중앙 60fps 음성 파형·시간 + 우측 독립 0.85x 또렷 토글.
+ * - 하단 2보조 액션(마음 전하기 · 목소리 답장): 린넨 스쿼클(radius 16, 1px 림, 20pt+, 56dp+, 1.5x 2열 유지).
  */
 export function ParentLivingFrameScreen({
   entries,
@@ -206,22 +197,6 @@ export function ParentLivingFrameScreen({
     });
   }, [safeList.length]);
 
-  const swipeResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_evt, gesture) =>
-          Math.abs(gesture.dx) > 16 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-        onPanResponderRelease: (_evt, gesture) => {
-          if (gesture.dx <= -SWIPE_THRESHOLD_DX) {
-            handleNext();
-          } else if (gesture.dx >= SWIPE_THRESHOLD_DX) {
-            handlePrev();
-          }
-        },
-      }),
-    [handleNext, handlePrev],
-  );
-
   const handleToggleClarity = () => {
     const next = !slowClarity;
     setSlowClarity(next);
@@ -304,7 +279,7 @@ export function ParentLivingFrameScreen({
             isExtraLargeFont ? styles.firstFoldExtraLarge : null,
             {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
           ]}>
-          {/* 상단 무테두리 폴리오: 좌 가화만사성 · 우 탁상 액자 + 더보기 */}
+          {/* 상단 폴리오: 좌 가화만사성 · 우 스쿼클 탁상 액자 + 더보기 */}
           <View
             testID="living-frame-folio-bar"
             style={[styles.folioBar, isLargeFont ? styles.folioBarLargeFont : null]}>
@@ -315,80 +290,54 @@ export function ParentLivingFrameScreen({
               <HybridCapsule
                 testID="living-frame-standby-btn"
                 variant="elderTopPill"
+                icon="moon"
+                iconSize={18}
                 label="탁상 액자"
                 onPress={() => onOpenStandBy?.(entry, safeIndex)}
               />
               <HybridCapsule
                 testID="living-frame-more-btn"
                 variant="elderTopPill"
+                icon="more"
+                iconSize={18}
                 label="더보기"
                 onPress={() => setMoreOpen(true)}
               />
             </View>
           </View>
 
-          {/* 무테 대형 가족 사진 히어로(1.0x 54%+) + 가로 스와이프 + 은은한 좌우 탐색 화살표 */}
+          {/* 무테 대형 가족 사진 히어로: 오버레이 화살표 0건 · 60fps 스와이프 크로스페이드 + 미세 패럴랙스 */}
           <ElderCalmArrivalFrame testID="living-frame-hanji-spread" transitionKey={safeIndex}>
-            <View
-              testID="living-frame-photo-swipe"
-              style={styles.photoMat}
-              accessibilityActions={[
-                {name: 'increment', label: '다음 장'},
-                {name: 'decrement', label: '이전 장'},
-              ]}
-              onAccessibilityAction={event => {
-                if (event.nativeEvent.actionName === 'increment') {
-                  handleNext();
-                } else if (event.nativeEvent.actionName === 'decrement') {
-                  handlePrev();
-                }
-              }}
-              {...swipeResponder.panHandlers}>
-              <HybridPhotoMat
-                testID="living-frame-photo"
+            <View style={styles.photoMat}>
+              <V4SwipePhotoGallery
+                testID="living-frame-photo-swipe"
+                photoTestID="living-frame-photo"
                 source={entry.photo}
                 height={heroHeight}
                 radius={22}
                 objectPosition="center 22%"
                 accessibilityLabel={entry.photoAlt}
+                transitionKey={safeIndex}
+                onPrev={handlePrev}
+                onNext={handleNext}
+                reduceMotionOverride={resolvedReduceMotion ?? undefined}
               />
-              <GhdsPressable
-                testID="living-frame-prev"
-                accessibilityRole="button"
-                accessibilityLabel="이전 장"
-                onPress={handlePrev}
-                style={[styles.edgeNavBtn, styles.edgeNavLeft]}>
-                <View style={styles.edgeNavCircle}>
-                  <BackTurn size={20} color={GHDS_COLORS.hanji.textWarm} />
-                </View>
-              </GhdsPressable>
-              <GhdsPressable
-                testID="living-frame-next"
-                accessibilityRole="button"
-                accessibilityLabel="다음 장"
-                onPress={handleNext}
-                style={[styles.edgeNavBtn, styles.edgeNavRight]}>
-                <View style={styles.edgeNavCircle}>
-                  <PageTurn size={20} color={GHDS_COLORS.hanji.textWarm} />
-                </View>
-              </GhdsPressable>
             </View>
           </ElderCalmArrivalFrame>
 
-          {/* 킨포크 모노그래프 북플레이트 도크 */}
+          {/* 북플레이트 도크 + 사진 바깥 메타 탐색 + 독립 오디오 플레이어 바 + 2보조 스쿼클 액션 */}
           <View style={styles.editorialDock}>
             <View style={styles.bookplateHead}>
               <HybridText testID="living-frame-caption" variant="b2Caption">
                 {entry.caption}
               </HybridText>
-              <GhdsText
-                testID="living-frame-counter"
-                role="elderMeta"
-                tone="secondary"
-                align="center"
-                style={styles.metaGap}>
-                {`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel} · ${safeIndex + 1} / ${safeList.length}`}
-              </GhdsText>
+              <V4PhotoMetaNavRow
+                metaText={`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel} · ${safeIndex + 1} / ${safeList.length}`}
+                currentIndex={safeIndex}
+                totalCount={safeList.length}
+                onPrev={handlePrev}
+                onNext={handleNext}
+              />
             </View>
 
             {playing ? (
@@ -408,7 +357,6 @@ export function ParentLivingFrameScreen({
                   elder
                   embedded
                 />
-                <StageAWaveform active tone="pine" />
                 <HybridText variant="b2Body" colorOverride={GHDS_COLORS.hanji.textAccent} align="center">
                   {entry.voiceTranscript}
                 </HybridText>
@@ -427,72 +375,18 @@ export function ParentLivingFrameScreen({
 
             <View style={styles.actionsBlock}>
               {entry.voiceDurationSec > 0 ? (
-                <View
-                  testID="living-frame-voice-control"
-                  style={[
-                    styles.voiceMainPill,
-                    isExtraLargeFont ? styles.voiceMainPillExtraLarge : null,
-                  ]}>
-                  <GhdsPressable
-                    testID="living-frame-listen-btn"
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      playing
-                        ? `잠시 멈추기 ${formatSec(entry.voiceDurationSec)}`
-                        : `목소리 듣기 ${formatSec(entry.voiceDurationSec)}`
-                    }
-                    onPress={() => {
-                      handleTogglePlay().catch(() => {});
-                    }}
-                    style={styles.voiceListenArea}>
-                    {playing ? (
-                      <PauseInk
-                        size={24}
-                        color={GHDS_COLORS.hanji.textOnAccent}
-                        accentColor={GHDS_COLORS.hanji.bgPrimary}
-                      />
-                    ) : (
-                      <VoiceWave
-                        size={24}
-                        color={GHDS_COLORS.hanji.textOnAccent}
-                        accentColor={GHDS_COLORS.hanji.bgPrimary}
-                      />
-                    )}
-                    <GhdsText
-                      role="elderButton"
-                      tone="onAccent"
-                      align="center"
-                      style={styles.voiceListenLabel}>
-                      {isExtraLargeFont
-                        ? playing
-                          ? `잠시 멈추기\n${formatSec(entry.voiceDurationSec)}`
-                          : `목소리 듣기\n${formatSec(entry.voiceDurationSec)}`
-                        : playing
-                          ? `잠시 멈추기 · ${formatSec(entry.voiceDurationSec)}`
-                          : `목소리 듣기 · ${formatSec(entry.voiceDurationSec)}`}
-                    </GhdsText>
-                  </GhdsPressable>
-
-                  <GhdsPressable
-                    testID="living-frame-clarity-toggle"
-                    accessibilityRole="button"
-                    accessibilityState={{selected: slowClarity}}
-                    accessibilityLabel={
-                      slowClarity ? '0.85x 또렷 듣기 켜짐' : '0.85x 또렷 듣기'
-                    }
-                    onPress={handleToggleClarity}
-                    style={[
-                      styles.inlineClarityBtn,
-                      slowClarity ? styles.inlineClarityActive : styles.inlineClarityOff,
-                    ]}>
-                    <GhdsText
-                      role="elderButton"
-                      tone={slowClarity ? 'accent' : 'onAccent'}
-                      align="center">
-                      0.85x
-                    </GhdsText>
-                  </GhdsPressable>
-                </View>
+                <V4AudioPlayerBar
+                  testID="audio-player-bar"
+                  playing={playing}
+                  durationLabel={formatSec(entry.voiceDurationSec)}
+                  slowClarity={slowClarity}
+                  extraLargeFont={isExtraLargeFont}
+                  onTogglePlay={() => {
+                    handleTogglePlay().catch(() => {});
+                  }}
+                  onToggleClarity={handleToggleClarity}
+                  reduceMotionOverride={resolvedReduceMotion ?? undefined}
+                />
               ) : (
                 <HybridToneSurface
                   testID="living-frame-text-only-note"
@@ -505,7 +399,7 @@ export function ParentLivingFrameScreen({
                 </HybridToneSurface>
               )}
 
-              {/* 절제된 2보조 액션: 1.0x·1.5x 모두 2열 균형 유지 (5단 풀폭 캡슐벽 금지), 2.0x에서만 안전 세로 스택 */}
+              {/* 하단 2보조 스쿼클 액션: radius 16, #EBE2D5 린넨 + 1px 림, 20pt+, 56dp+, 1.5x 2열 유지 */}
               <View
                 testID="living-frame-gesture-bar"
                 style={[
@@ -514,8 +408,9 @@ export function ParentLivingFrameScreen({
                 ]}>
                 <HybridCapsule
                   testID="living-frame-heart-btn"
-                  variant={heartSent ? 'elderGhostWax' : 'elderGhost'}
+                  variant={heartSent ? 'elderLinenWarm' : 'elderLinen'}
                   icon="heart"
+                  iconWeight={heartSent ? 'fill' : 'duotone'}
                   iconSize={22}
                   selected={heartSent}
                   label={heartSent ? '마음 전함' : '마음 전하기'}
@@ -524,8 +419,9 @@ export function ParentLivingFrameScreen({
                 />
                 <HybridCapsule
                   testID="living-frame-reply-btn"
-                  variant="elderGhost"
+                  variant="elderLinen"
                   icon="mic"
+                  iconWeight="duotone"
                   iconSize={22}
                   label="목소리 답장"
                   onPress={() => onOpenVoiceReply?.(entry)}
@@ -591,82 +487,13 @@ const styles = StyleSheet.create({
   },
   photoMat: {
     paddingHorizontal: GHDS_SPACING.s4,
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  edgeNavBtn: {
-    position: 'absolute',
-    minWidth: GHDS_SPACING.touchMin,
-    minHeight: GHDS_SPACING.touchMin,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  edgeNavLeft: {
-    left: GHDS_SPACING.s5,
-  },
-  edgeNavRight: {
-    right: GHDS_SPACING.s5,
-  },
-  edgeNavCircle: {
-    minWidth: 36,
-    minHeight: 36,
-    borderRadius: GHDS_RADIUS.capsule,
-    backgroundColor: GHDS_COLORS.hanji.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   editorialDock: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
     gap: GHDS_SPACING.s3,
   },
   bookplateHead: {alignItems: 'center'},
-  metaGap: {marginTop: GHDS_SPACING.s1},
   actionsBlock: {gap: 12},
-  voiceMainPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: GHDS_SPACING.touchElderRecord,
-    borderRadius: GHDS_RADIUS.capsule,
-    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
-    paddingLeft: GHDS_SPACING.s4,
-    paddingRight: GHDS_SPACING.s2,
-    paddingVertical: GHDS_SPACING.s1,
-    gap: GHDS_SPACING.s2,
-  },
-  voiceMainPillExtraLarge: {
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    borderRadius: GHDS_RADIUS.surface,
-    paddingVertical: GHDS_SPACING.s2,
-  },
-  voiceListenArea: {
-    flex: 1,
-    minHeight: GHDS_SPACING.touchElderPrimary,
-    minWidth: 160,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: GHDS_SPACING.s2,
-  },
-  voiceListenLabel: {
-    flexShrink: 1,
-  },
-  inlineClarityBtn: {
-    minHeight: GHDS_SPACING.touchMin,
-    minWidth: 72,
-    borderRadius: GHDS_RADIUS.capsule,
-    paddingHorizontal: GHDS_SPACING.s3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inlineClarityOff: {
-    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
-    borderWidth: 2,
-    borderColor: GHDS_COLORS.hanji.surfaceElevated,
-  },
-  inlineClarityActive: {
-    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
-  },
   gestureBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -687,7 +514,6 @@ const styles = StyleSheet.create({
   gestureExtraLargeBtn: {
     width: '100%',
     minHeight: GHDS_SPACING.touchElderPrimary,
-    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     paddingHorizontal: GHDS_SPACING.s4,
   },
 });
