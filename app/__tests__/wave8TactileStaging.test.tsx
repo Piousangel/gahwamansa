@@ -293,15 +293,15 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
   test('[W8-05] HanjiSpreadTransitionView UI(unmount stop 누수 0 · reduceMotion 폴백) & MagazineSpreadModal·FamilySeasonalCalendarSection·ChildPrintStoreScreen 실배선', () => {
     const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
 
-    // 1) MagazineSpreadModal 실배선 & 펼침면 전환
+    // 1) MagazineSpreadModal 실배선 & 모바일 1쪽 풀 뷰 전환
     const modal = render(
       <MagazineSpreadModal visible initialSpreadIndex={1} onClose={() => {}} />,
     );
     expect(modal.getByTestId('magazine-hanji-spread-transition')).toBeTruthy();
     fireEvent.press(modal.getByTestId('magazine-spread-next'));
-    expect(modal.getByTestId('magazine-spread-indicator').props.children).toContain('3 / 8');
+    expect(modal.getByTestId('magazine-spread-indicator').props.children).toContain('4 / 16');
     fireEvent.press(modal.getByTestId('magazine-spread-prev'));
-    expect(modal.getByTestId('magazine-spread-indicator').props.children).toContain('2 / 8');
+    expect(modal.getByTestId('magazine-spread-indicator').props.children).toContain('3 / 16');
     modal.unmount();
 
     // 2) FamilySeasonalCalendarSection 실배선 & 계절/월 전환
@@ -369,11 +369,12 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     expect(bannerReduced.queryByTestId('seal-reduced-petal-0')).toBeNull();
     bannerReduced.unmount();
 
-    // 2) 실배선 ① ChildHome 초대 링크 복사 시 따뜻한 인장 여운
+    // 2) 실배선 ① ChildHome 초대 4/8 시트 → 초대 실행 시 따뜻한 인장 여운
     const adapter = createFamilySyncAdapter({modeOverride: 'mock'});
     const childHome = render(<ChildHome syncAdapter={adapter} />);
     expect(childHome.queryByTestId('child-home-invite-seal-banner')).toBeNull();
     fireEvent.press(childHome.getByTestId('child-home-invite-btn'));
+    fireEvent.press(childHome.getByTestId('child-invite-sheet-issue-btn'));
     expect(childHome.getByTestId('child-home-invite-seal-banner')).toBeTruthy();
     childHome.unmount();
 
@@ -680,6 +681,7 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       const childHome = render(<ChildHome syncAdapter={adapter} />);
 
       fireEvent.press(childHome.getByTestId('child-home-invite-btn'));
+      fireEvent.press(childHome.getByTestId('child-invite-sheet-issue-btn'));
       expect(childHome.getByTestId('child-home-invite-seal-banner')).toBeTruthy();
 
       await act(async () => {
@@ -689,6 +691,7 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
 
       // 재클릭 시 다시 나타나며 재트리거 가능
       fireEvent.press(childHome.getByTestId('child-home-invite-btn'));
+      fireEvent.press(childHome.getByTestId('child-invite-sheet-issue-btn'));
       expect(childHome.getByTestId('child-home-invite-seal-banner')).toBeTruthy();
       childHome.unmount();
     } finally {

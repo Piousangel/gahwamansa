@@ -377,9 +377,9 @@ describe('Wave 10B-2 — 한국 가족 4대 기념일 특별 16쪽 한지 표지
     fireEvent.press(printStore.getByTestId('milestone-chip-chuseok'));
     fireEvent.press(printStore.getByTestId('milestone-open-booklet-btn'));
 
-    // MagazineSpreadModal 이 Spread 1 (1–2쪽)로 열리고 1쪽 표지에 추석 테마·제목·헌사 실제 반영
+    // MagazineSpreadModal 이 Page 1 (1 / 16쪽)로 열리고 1쪽 표지에 추석 테마·제목·헌사 실제 반영
     expect(printStore.getByTestId('magazine-spread-modal')).toBeTruthy();
-    expect(printStore.getByTestId('magazine-spread-indicator').props.children).toContain('1–2쪽');
+    expect(printStore.getByTestId('magazine-spread-indicator').props.children).toContain('1 / 16');
     const page1 = printStore.getByTestId('magazine-page-1');
     expect(flatStyle(page1.props.style).backgroundColor).toBe('#231D19');
     expect(printStore.getByTestId('magazine-cover-milestone-badge').props.children).toBe('추석 특별판');
@@ -636,10 +636,11 @@ describe('Wave 10B-2 — 한국 가족 4대 기념일 특별 16쪽 한지 표지
   });
 
   test('[W10-11][L-1][L-2] 세로 낙관 인장(sealStamp)·정직한 타이포 orientation & 12월 기준 전 4대 기념일 차기 연도 일관성', () => {
-    // L-1: 모든 테마가 2글자 세로 낙관(sealStamp)과 정직한 horizontal large-print orientation 정의
+    // L-1: 모든 테마가 1줄 정사각 낙관(sealStamp · 억지 줄바꿈 0건)과 정직한 horizontal large-print orientation 정의
     for (const theme of MILESTONE_BOOKLET_COVERS) {
       expect(theme.typography.orientation).toBe('editorial-large-print-with-vertical-seal');
-      expect(theme.sealStamp.split('\n')).toHaveLength(2);
+      expect(theme.sealStamp).not.toContain('\n');
+      expect(theme.sealStamp.length).toBe(2);
     }
 
     // L-2: 2026-12-30 기준 이미 지난 설날·어버이날·추석 및 연말 생신 모두 차기 2027년으로 일관 표시

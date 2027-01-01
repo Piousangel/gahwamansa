@@ -26,9 +26,10 @@ const MAILTO = `mailto:help@example.test?subject=${encodeURIComponent('[가화�
 // 첫 테스트만 콜드 스타트를 떠안지 않게 파일 시작 때 한 번 그렸다 내린다(PR #101 리뷰, testUtils/warm)
 setupWarmAppRoot();
 
-// 앱 전체(AppRoot)로 홈 → 설정 → 모두 지우기. 지운 뒤 스택이 비는지(이전 화면이 남지 않음)를 보는 첫 테스트만 쓴다
+// 앱 전체(AppRoot)로 홈 → 더보기 → 설정 → 모두 지우기. 지운 뒤 스택이 비는지(이전 화면이 남지 않음)를 보는 첫 테스트만 쓴다
 async function openParentDeleteFromHome(api: ReturnType<typeof createFakeApi>) {
   await toHomeConsented(api);
+  await press('더보기');
   await press('설정');
   await press('모두 지우기');
   await waitFor(() => screen.getByText('모두 지울까요?'));

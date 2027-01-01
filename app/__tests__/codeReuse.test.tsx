@@ -13,8 +13,8 @@ import {setupWarmAppRoot} from '../testUtils/warm';
 setupWarmAppRoot();
 
 async function loginAsChild(api: ReturnType<typeof createFakeApi>) {
-  render(<AppRoot api={api} />);
-  await press(/자녀로 시작/);
+  render(<AppRoot api={api} role="child" initialChildRoute="Gate" />);
+  await waitFor(() => screen.getByRole('button', {name: '이메일로 시작하기'}));
   await press('이메일로 시작하기');
   fireEvent.changeText(screen.getByLabelText('이메일 주소'), 'kid@example.test');
   await press('인증번호 받기');

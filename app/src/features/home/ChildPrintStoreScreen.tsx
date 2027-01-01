@@ -3,6 +3,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {HYBRID_ASSETS, STAGE_A_PHOTOS} from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
@@ -41,7 +42,6 @@ import {
   StageAText,
 } from '../../ui/stageA/Primitives';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
-import {FamilySeasonalCalendarSection} from './FamilySeasonalCalendarSection';
 import {MilestoneCoverShowcase} from './MilestoneCoverShowcase';
 
 export interface ChildPrintStoreProps {
@@ -90,17 +90,18 @@ export function ChildPrintStoreScreen({
   syncAdapter,
   initialCalendarSelection,
   onSelectTab,
-  onBackToAlbum,
+  onBackToAlbum: _onBackToAlbum,
   onOpenSettings,
   onOpenPgPolicy,
 }: ChildPrintStoreProps) {
   const insets = useSafeInsetsOptional();
+  const {height: winH, fontScale} = useWindowDimensions();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [extraRecipient, setExtraRecipient] = useState(false);
   const [bookCopies, setBookCopies] = useState(2);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
-  const [spreadStartIndex, setSpreadStartIndex] = useState(1);
+  const [spreadStartIndex, setSpreadStartIndex] = useState(0);
   const [customMagazineDoc, setCustomMagazineDoc] = useState<MonthlyMagazineDocument | null>(null);
   const [sundayPreviewIdx, setSundayPreviewIdx] = useState(0);
   const [chapterDirection, setChapterDirection] = useState<HanjiTransitionDirection>('open');
@@ -162,6 +163,12 @@ export function ChildPrintStoreScreen({
   const remainingPhotos = Math.max(0, TARGET_ISSUE_PHOTOS - clampedPhotos);
   const safeTopPad = Math.max(GHDS_SPACING.s35, insets.top + GHDS_SPACING.s2);
   const safeBottomPad = Math.max(GHDS_SPACING.s8, insets.bottom + GHDS_SPACING.s6);
+  const topBarEstH = safeTopPad + GHDS_SPACING.touchChildMin + GHDS_SPACING.s2 + 1;
+  const tabBarEstH = GHDS_SPACING.tabBarHeight + insets.bottom;
+  const viewportMinHeight =
+    fontScale < 1.3 && winH > 0
+      ? Math.max(580, Math.round(winH - topBarEstH - tabBarEstH))
+      : undefined;
   const activeIssueMasthead = useMemo(() => {
     if (!initialCalendarSelection) {
       return '2026년 12월호 · 제1권';
@@ -191,22 +198,19 @@ export function ChildPrintStoreScreen({
         testID="print-top-safe-bar"
         style={[styles.topSafeBar, {paddingTop: safeTopPad}]}>
         <View style={styles.topRow}>
-          <HybridCapsule
-            testID="print-back-album"
-            variant="ghost"
-            icon="back"
-            iconSize={22}
-            label="사진첩으로"
-            onPress={() => (onBackToAlbum ? onBackToAlbum() : onSelectTab?.('album'))}
-          />
-          <HybridCapsule
-            testID="print-settings-btn"
-            variant="ghost"
-            icon="settings"
-            iconSize={22}
-            label="제작 설정"
-            onPress={onOpenSettings}
-          />
+          <HybridText variant="sectionHeading" accessibilityRole="header">
+            종이 소식지
+          </HybridText>
+          {onOpenSettings ? (
+            <HybridCapsule
+              testID="print-settings-btn"
+              variant="ghost"
+              icon="settings"
+              iconSize={20}
+              label="설정"
+              onPress={onOpenSettings}
+            />
+          ) : null}
         </View>
         <View
           testID="print-top-safe-divider"
@@ -219,8 +223,15 @@ export function ChildPrintStoreScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* 첫 화면: 자연 흐름 배치 (200dp 빈 공백 0dp) */}
-        <View style={styles.firstFold}>
+        {/* 첫 화면: 가용 뷰포트 높이 보장 → 하단 탭바 위 반 잘린 카드 0px */}
+        <View
+          testID="print-first-fold"
+          style={[
+            styles.firstFold,
+            viewportMinHeight !== undefined
+              ? [styles.firstFoldBalanced, {minHeight: viewportMinHeight}]
+              : null,
+          ]}>
           <View>
             <View style={styles.masthead}>
               <HybridText variant="b3Eyebrow" testID="print-active-issue-label">
@@ -261,24 +272,12 @@ export function ChildPrintStoreScreen({
               </HybridText>
             </View>
 
-            <HybridToneSurface
-              padding={14}
-              gap={8}
-              accessibilityLabel="실물 책자 제작 사양"
-              style={styles.specStrip}>
-              <View style={styles.specCell}>
-                <HybridText variant="b3SpecKey">판형 · 용지</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>A5 16쪽 한지</HybridText>
-              </View>
-              <View style={styles.specCell}>
-                <HybridText variant="b3SpecKey">목소리 기록</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>QR 영구 인쇄</HybridText>
-              </View>
-              <View style={styles.specCell}>
-                <HybridText variant="b3SpecKey">실물 1권 제작</HybridText>
-                <HybridText variant="b3SpecVal" style={styles.specValGap}>₩14,900</HybridText>
-              </View>
-            </HybridToneSurface>
+            <HybridText
+              testID="print-spec-inline"
+              variant="b3Note"
+              style={styles.specInlineGap}>
+              A5 16쪽 한지 · 음성 QR 영구 인쇄 · ₩14,900
+            </HybridText>
           </View>
 
           <View style={styles.bottomCta}>
@@ -289,7 +288,7 @@ export function ChildPrintStoreScreen({
               label="16쪽 펼침면 미리보기"
               onPress={() => {
                 setCustomMagazineDoc(null);
-                setSpreadStartIndex(1);
+                setSpreadStartIndex(0);
                 setSpreadPreviewOpen(true);
               }}
             />
@@ -358,16 +357,22 @@ export function ChildPrintStoreScreen({
             </HybridToneSurface>
           </HanjiSpreadTransitionView>
 
-          <FamilySeasonalCalendarSection
-            mode="print"
-            syncAdapter={adapter}
-            initialSelection={initialCalendarSelection}
-            onOpenCuratedSpread={doc => {
-              setCustomMagazineDoc(doc);
-              setSpreadStartIndex(0);
-              setSpreadPreviewOpen(true);
-            }}
-          />
+          {/* [P1-6] Tab 2 계절 달력 단일 소유: 중복 내장 제거 → 1줄 링크로 치환 */}
+          <View style={styles.seasonalLinkRow}>
+            <HybridCapsule
+              testID="print-open-seasonal-calendar-link"
+              variant="ghostWax"
+              label="계절별 기록 보기 ›"
+              onPress={() => {
+                if (onSelectTab) {
+                  onSelectTab('album');
+                } else {
+                  _onBackToAlbum?.();
+                }
+              }}
+              style={styles.alignStart}
+            />
+          </View>
 
           <HybridToneSurface testID="print-monthly-magazine-card" padding={18} gap={12}>
             <View style={styles.panelTitleRow}>
@@ -581,11 +586,14 @@ const styles = StyleSheet.create({
     marginTop: GHDS_SPACING.s2,
   },
   firstFold: {
-    paddingTop: GHDS_SPACING.s3,
-    paddingBottom: GHDS_SPACING.s4,
+    paddingTop: GHDS_SPACING.s35,
+    paddingBottom: GHDS_SPACING.s8,
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    gap: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.s4,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+  },
+  firstFoldBalanced: {
+    justifyContent: 'space-between',
   },
   topRow: {
     minHeight: GHDS_SPACING.touchChildMin,
@@ -604,13 +612,8 @@ const styles = StyleSheet.create({
   },
   progressTrackWrap: {marginTop: 10},
   progressNoteGap: {marginTop: 9},
-  specStrip: {
-    marginTop: 14,
-    flexDirection: 'row',
-  },
-  specCell: {flex: 1, alignItems: 'center'},
-  specValGap: {marginTop: 3},
-  bottomCta: {marginTop: 14, gap: 10},
+  specInlineGap: {marginTop: GHDS_SPACING.s3},
+  bottomCta: {marginTop: GHDS_SPACING.s3, gap: 10},
   noticePad: {paddingHorizontal: 6},
   belowFold: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
@@ -627,6 +630,7 @@ const styles = StyleSheet.create({
   },
   editorialNotes: {gap: 4, paddingVertical: 2},
   alignStart: {alignSelf: 'flex-start'},
+  seasonalLinkRow: {paddingVertical: GHDS_SPACING.s1},
   storyProgress: {gap: 8},
   tierChoiceRow: {flexDirection: 'row', gap: 8},
   flexOne: {flex: 1, paddingHorizontal: 10},

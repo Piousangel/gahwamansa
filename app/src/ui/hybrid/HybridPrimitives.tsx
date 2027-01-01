@@ -85,7 +85,7 @@ const TEXT_VARIANTS: Record<HybridTextVariant, TextStyle> = {
   a3Meridiem: {fontSize: 22, lineHeight: 28, letterSpacing: -0.44, color: hybridColors.oledAmberMeta, ...hybridFontStyle('sansSemiBold')},
   a3Clock: {fontSize: 64, lineHeight: 68, letterSpacing: -2.24, color: hybridColors.oledAmber, fontVariant: ['tabular-nums'], ...hybridFontStyle('sansSemiBold')},
   a3Date: {fontSize: 13.5, lineHeight: 19, color: hybridColors.oledAmberMeta, fontVariant: ['tabular-nums'], ...hybridFontStyle('sansMedium')},
-  a3Subtitle: {fontSize: 20, lineHeight: 29, letterSpacing: -0.5, color: '#E8B899', textAlign: 'center', ...hybridFontStyle('serifBold')},
+  a3Subtitle: {fontSize: 20, lineHeight: 29, letterSpacing: -0.5, color: GHDS_COLORS.nightOled.textWarm, textAlign: 'center', ...hybridFontStyle('serifBold')},
   a3Bedside: {fontSize: 12.5, lineHeight: 18, letterSpacing: -0.12, color: hybridColors.oledAmberMeta, textAlign: 'center', ...hybridFontStyle('sansMedium')},
   b3NavLabel: {fontSize: 14.5, lineHeight: 20, color: hybridColors.espressoMeta, ...hybridFontStyle('sansSemiBold')},
   b3Eyebrow: {fontSize: 13.5, lineHeight: 19, letterSpacing: 0.54, color: hybridColors.waxInk, ...hybridFontStyle('serifSemiBold')},
@@ -333,6 +333,7 @@ export function HybridCapsule({
   icon,
   trailingIcon,
   iconSize,
+  labelFontSize,
   stacked = false,
   maxFontSizeMultiplier,
   onPress,
@@ -347,6 +348,7 @@ export function HybridCapsule({
   readonly icon?: HybridIconName;
   readonly trailingIcon?: HybridIconName;
   readonly iconSize?: number;
+  readonly labelFontSize?: number;
   readonly stacked?: boolean;
   readonly maxFontSizeMultiplier?: number;
   readonly onPress?: () => void;
@@ -357,9 +359,10 @@ export function HybridCapsule({
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const spec = CAPSULE_SPECS[variant];
+  const resolvedFontSize = labelFontSize ?? spec.fontSize;
   const resolvedIconSize = iconSize ?? (spec.minH >= 56 ? 24 : 21);
   const resolvedFontScaleMax =
-    maxFontSizeMultiplier ?? (spec.fontSize >= 20 ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX);
+    maxFontSizeMultiplier ?? (resolvedFontSize >= 20 ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX);
   return (
     <Pressable
       testID={testID}
@@ -399,8 +402,8 @@ export function HybridCapsule({
             styles.capsuleText,
             {
               color: spec.fg,
-              fontSize: spec.fontSize,
-              lineHeight: Math.round(spec.fontSize * 1.35),
+              fontSize: resolvedFontSize,
+              lineHeight: Math.round(resolvedFontSize * 1.35),
             },
           ]}>
           {keepAllChildren(label)}
@@ -640,7 +643,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   hairlineRule: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     width: '100%',
     backgroundColor: hybridColors.inkTrack,
   },

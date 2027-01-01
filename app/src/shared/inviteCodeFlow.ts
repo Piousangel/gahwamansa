@@ -297,7 +297,7 @@ const INVITE_ERROR_GUIDES: Readonly<Record<InviteErrorKind, InviteErrorGuide>> =
     title: '숫자 6자리를 모두 채워 주세요',
     body: '가족에게 받은 6자리 숫자를 천천히 눌러 주시면 바로 확인해요',
     primaryAction: {type: 'retry_input', label: '번호 다시 입력하기'},
-    secondaryAction: {type: 'return_preview', label: '먼저 펼쳐보기로 돌아가기'},
+    secondaryAction: {type: 'return_preview', label: '어르신 액자로 돌아가기'},
   },
   invalid_code: {
     kind: 'invalid_code',
@@ -311,28 +311,28 @@ const INVITE_ERROR_GUIDES: Readonly<Record<InviteErrorKind, InviteErrorGuide>> =
     title: '번호를 쓸 수 있는 시간이 지났어요',
     body: '자녀에게 새 6자리 번호를 부탁하시면 바로 이어서 연결해요',
     primaryAction: {type: 'request_new_code', label: '자녀에게 새 번호 부탁하기'},
-    secondaryAction: {type: 'return_preview', label: '먼저 펼쳐보기로 돌아가기'},
+    secondaryAction: {type: 'return_preview', label: '어르신 액자로 돌아가기'},
   },
   already_linked: {
     kind: 'already_linked',
     title: '이미 가족과 연결돼 있어요',
     body: '지금 바로 거실 액자에서 가족 사진과 목소리를 열어 보세요',
     primaryAction: {type: 'open_living_frame', label: '가족 액자 열기'},
-    secondaryAction: {type: 'return_preview', label: '먼저 펼쳐보기로 돌아가기'},
+    secondaryAction: {type: 'return_preview', label: '어르신 액자로 돌아가기'},
   },
   network_offline: {
     kind: 'network_offline',
     title: '인터넷이 잠깐 쉬고 있어요',
     body: '와이파이나 데이터가 켜지면 같은 번호로 바로 다시 연결해요',
     primaryAction: {type: 'retry_connection', label: '번호 다시 입력하기'},
-    secondaryAction: {type: 'return_preview', label: '먼저 펼쳐보기로 돌아가기'},
+    secondaryAction: {type: 'return_preview', label: '어르신 액자로 돌아가기'},
   },
   rate_limited: {
     kind: 'rate_limited',
     title: '잠깐 숨을 고른 뒤 이어 해요',
     body: '조금만 기다리셨다가 천천히 번호를 다시 눌러 주시면 돼요',
     primaryAction: {type: 'retry_input', label: '번호 다시 입력하기'},
-    secondaryAction: {type: 'return_preview', label: '먼저 펼쳐보기로 돌아가기'},
+    secondaryAction: {type: 'return_preview', label: '어르신 액자로 돌아가기'},
   },
 });
 
@@ -440,13 +440,12 @@ export function buildChildInviteShareMessage(params: ChildInviteShareParams): st
     `${title}, 우리 집 사진과 목소리를 함께 보는 가화만사성 초대 번호예요.`,
     `연결 번호: ${hyphenCode}`,
     `바로 열기: ${link}`,
-    '위 링크를 누르시거나 앱에서 어르신으로 시작을 눌러 6자리 번호를 써 주세요.',
+    '위 링크를 누르시거나 앱에서 어르신 화면 열기를 눌러 6자리 번호를 써 주세요.',
   );
 
   const safeExpiry = sanitizeExpiryLabel(params.expiryLabel);
   if (safeExpiry) {
     lines.push(safeExpiry);
   }
-  lines.push('이 앱은 돈이나 통장 번호를 묻지 않아요.');
   return lines.join('\n');
 }

@@ -22,8 +22,7 @@ const EXIT = '부모님은 로그인하지 않아요\u00A0· 처음으로';
 
 async function openC0(w: number, h: number, fontScale = 1) {
   jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({width: w, height: h, scale: 2.625, fontScale});
-  render(<AppRoot api={createFakeApi()} />);
-  await press(/자녀로 시작/);
+  render(<AppRoot api={createFakeApi()} role="child" initialChildRoute="Gate" />);
   await waitFor(() => screen.getByTestId('legal-child'));
 }
 
@@ -70,7 +69,7 @@ test('P-13: 부모님 출구는 제목 바로 다음(안내·약관보다 앞), 
   expect(StyleSheet.flatten(exit.props.style).minHeight).toBeGreaterThanOrEqual(64);
   expect(StyleSheet.flatten(within(exit).getByText(EXIT).props.style).fontSize).toBeGreaterThanOrEqual(20);
   await act(async () => fireEvent.press(exit));
-  await waitFor(() => screen.getByText(/어르신으로 시작/));
+  await waitFor(() => screen.getByText(/어르신 화면 열기/));
 });
 
 test('\'이런 앱이에요\' 카드는 키 760 이상에서만, 심볼·카드는 글자 150% 이상이면 숨김', async () => {
@@ -130,7 +129,6 @@ test('C0-c 인증번호: BackLink \'이메일 주소로\', 보이는 라벨 \'�
   await openC0(360, 640);
   await press('이메일로 시작하기');
   await waitFor(() => screen.getByText('이메일로 시작해요'));
-  const {fireEvent} = require('@testing-library/react-native');
   fireEvent.changeText(screen.getByLabelText('이메일 주소'), 'kid@example.test');
   await press('인증번호 받기');
   await waitFor(() => screen.getByText('메일로 받은 인증번호 6자리를 써 주세요'));

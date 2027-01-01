@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, useWindowDimensions, View} from 'react-native';
+import {ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
-import {STAGE_A_DEMO_VOICE_URI, STAGE_A_PHOTOS} from '../../data/stageADemoData';
+import {STAGE_A_DEMO_VOICE_URI} from '../../data/stageADemoData';
 import {
   LIFE_STORY_CHAPTERS,
   SUNDAY_LIFE_QUESTIONS_52,
@@ -23,12 +23,13 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
-import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
+import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {roundScale} from '../../ui/bigText';
+import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
+import {GhdsText} from '../../ui/ghds/GhdsText';
 import {
   StageAButton,
   StageACard,
-  StageAPhoto,
   StageAScreen,
   StageAText,
   StageATouchChip,
@@ -50,7 +51,6 @@ export interface SundayInterviewProps {
 }
 
 const MAX_INTERVIEW_SEC = GHDS_DURATIONS.interviewMaxDurationMs / GHDS_DURATIONS.interviewTickMs;
-const SUNDAY_LARGE_FONT_PHOTO_H = 116;
 const SUNDAY_COMPACT_MAX_W = 520;
 
 function formatDuration(sec: number): string {
@@ -60,9 +60,9 @@ function formatDuration(sec: number): string {
 }
 
 /**
- * 매주 일요일 1분 구술 인생 인터뷰 (FAMILY-ARCHIVE-BIBLE.md §1.2 해자 2 · 제4장 52선 직연동).
- * - 기본 진입은 'idle'(0:00 / 3:00), 전 가족 무료, 실제 녹음 상한 3:00 개방.
- * - 부모 화면 타자 부담 0%: "자녀가 오타를 다듬어 드려요 · 영구 보관".
+ * 매주 일요일 구술 인생 인터뷰 — GHDS v2.0 (G3-04).
+ * - 이중 화살표 바 제거: 단일 헤더(← 액자 / 지난 기록) + 질문 아래 조용한 1줄(다른 질문 듣기 ›).
+ * - 저장 완료 시 중복 4문장 제거: 단일 인장 + 1문장("일요일 이야기를 잘 담아 두었어요.").
  */
 export function SundayInterviewScreen({
   initialWeek,
@@ -150,12 +150,6 @@ export function SundayInterviewScreen({
     }
   };
 
-  const handlePrevWeek = () => {
-    stopStageAVoice(playerRef.current).catch(() => {});
-    setPlaying(false);
-    setWeek(w => resolveNextSundayStoryWeek(w, 'prev').week);
-  };
-
   const handleNextWeek = () => {
     stopStageAVoice(playerRef.current).catch(() => {});
     setPlaying(false);
@@ -205,7 +199,7 @@ export function SundayInterviewScreen({
     <View style={styles.topBar}>
       <StageAButton
         testID="sunday-back-btn"
-        label="액자로"
+        label="액자"
         icon="chevronLeft"
         variant="paper"
         minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
@@ -216,7 +210,6 @@ export function SundayInterviewScreen({
       <StageAButton
         testID="sunday-archive-btn"
         label="지난 기록"
-        trailingIcon="chevronRight"
         variant="sage"
         minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
         elder
@@ -230,50 +223,59 @@ export function SundayInterviewScreen({
     <StageAScreen
       testID="parent-sunday-interview"
       header={header}
-      contentPadding={GHDS_SPACING.s5}
-      gap={GHDS_SPACING.s4}>
+      contentPadding={GHDS_SPACING.s4}
+      gap={GHDS_SPACING.s3}>
       <View style={styles.chapterBlock}>
         <StageAText role="elderLabel" tone="pine" testID="sunday-chapter-heading">
           {`일요일 인생 이야기 · ${week} / ${SUNDAY_LIFE_QUESTIONS_52.length}주`}
         </StageAText>
-        <View
-          testID="sunday-chapter-grid"
-          style={[styles.chapterGrid, isLargeFont ? styles.chapterGridLargeFont : null]}>
-          {LIFE_STORY_CHAPTERS.map(ch => (
-            <StageATouchChip
-              key={ch.id}
-              testID={`sunday-chapter-${ch.id}`}
-              label={ch.seasonLabel}
-              selected={currentStory.chapterId === ch.id}
-              minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-              elder
-              onPress={() => handleSelectChapter(ch.id)}
-              style={isLargeFont ? styles.chapterCellLargeFont : styles.chapterCell}
-            />
-          ))}
-        </View>
+        {isLargeFont ? (
+          <View
+            testID="sunday-chapter-grid"
+            style={[styles.chapterGrid, styles.chapterGridLargeFont]}>
+            {LIFE_STORY_CHAPTERS.map(ch => (
+              <StageATouchChip
+                key={ch.id}
+                testID={`sunday-chapter-${ch.id}`}
+                label={ch.seasonLabel}
+                selected={currentStory.chapterId === ch.id}
+                minHeight={GHDS_SPACING.touchElderPrimary}
+                elder
+                onPress={() => handleSelectChapter(ch.id)}
+                style={styles.chapterCellLargeFont}
+              />
+            ))}
+          </View>
+        ) : (
+          <ScrollView
+            testID="sunday-chapter-grid"
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chapterScroll}
+            contentContainerStyle={styles.chapterScrollContent}>
+            {LIFE_STORY_CHAPTERS.map(ch => (
+              <StageATouchChip
+                key={ch.id}
+                testID={`sunday-chapter-${ch.id}`}
+                label={ch.seasonLabel}
+                selected={currentStory.chapterId === ch.id}
+                minHeight={GHDS_SPACING.touchMin}
+                elder
+                onPress={() => handleSelectChapter(ch.id)}
+                style={styles.chapterChipCompact}
+              />
+            ))}
+          </ScrollView>
+        )}
       </View>
-
-      {recordState !== 'saved' ? (
-        <StageAPhoto
-          testID="sunday-editorial-photo"
-          source={STAGE_A_PHOTOS.sundayMorningTeacup}
-          aspectRatio={isLargeFont ? undefined : 2.4}
-          height={isLargeFont ? SUNDAY_LARGE_FONT_PHOTO_H : undefined}
-          accessibilityLabel="따뜻한 일요일 아침 찻잔이 놓인 고요한 식탁 사진"
-        />
-      ) : null}
 
       <StageACard
         tone="white"
-        padding={GHDS_SPACING.s45}
-        gap={GHDS_SPACING.touchGapMin}
+        padding={GHDS_SPACING.s35}
+        gap={GHDS_SPACING.s2}
         testID="sunday-question-card">
         <StageAText role="elderLabel" tone="pine" testID="sunday-season-holiday-badge">
           {`${currentStory.seasonLabel} · ${currentStory.holidayTag}`}
-        </StageAText>
-        <StageAText role="elderBody" tone="walnut">
-          {currentStory.chapterTitle}
         </StageAText>
         <StageAText role="elderQuestion" tone="primary" testID="sunday-question-text">
           {currentStory.parentQuestion}
@@ -281,192 +283,176 @@ export function SundayInterviewScreen({
         <StageAText role="elderBody" tone="muted" testID="sunday-question-hint">
           {`떠올려 보기 · ${currentStory.hint}`}
         </StageAText>
-        <StageAText role="elderBody" tone="muted" testID="sunday-guilt-free-note">
-          어느 질문이든 건너뛰고 편한 계절부터 들려주세요
-        </StageAText>
-        <View style={[styles.weekNavRow, isLargeFont ? styles.stackedRowLargeFont : null]}>
-          <StageAButton
-            testID="sunday-prev-week"
-            label="이전 질문"
-            icon="chevronLeft"
-            variant="paper"
-            minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-            elder
-            onPress={handlePrevWeek}
-            style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
-          />
-          <StageAButton
+        <View style={styles.weekNavRow}>
+          <GhdsPressable
             testID="sunday-next-week"
-            label="다른 질문"
-            trailingIcon="chevronRight"
-            variant="paper"
-            minHeight={isLargeFont ? GHDS_SPACING.touchElderPrimary : GHDS_SPACING.touchElderSecondary}
-            elder
+            accessibilityRole="button"
+            accessibilityLabel="다른 질문 듣기"
+            pressedFeedback="surface"
             onPress={handleNextWeek}
-            style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
-          />
+            style={[
+              styles.quietNextLink,
+              isLargeFont ? styles.quietNextLinkLargeFont : null,
+            ]}>
+            <GhdsText role="elderBody" tone="secondary">
+              다른 질문 듣기 ›
+            </GhdsText>
+          </GhdsPressable>
         </View>
       </StageACard>
 
-      <StageACard
-        tone={recordState === 'recording' ? 'recordSoft' : 'sage'}
-        padding={GHDS_SPACING.s45}
-        gap={GHDS_SPACING.touchGapMin}
-        testID="sunday-recorder-card">
-        <View style={styles.recorderTopRow}>
-          <StageAText
-            role="elderLabel"
-            tone={recordState === 'recording' ? 'record' : 'pine'}
-            style={styles.shrinkText}>
-            {recordState === 'recording'
-              ? '이야기를 듣고 있어요'
-              : recordState === 'saved'
-                ? '가족 책자에 영구 보관됐어요'
-                : '편하게 말씀해 주세요'}
-          </StageAText>
-          <StageAText
-            role="elderCounter"
-            tone="walnut"
-            testID="sunday-timer"
-            style={styles.shrinkText}>
-            {`${formatDuration(durationSec)} / 3:00`}
-          </StageAText>
-        </View>
-
-        <AmberBreathRing
-          testID="sunday-amber-breath-ring"
-          mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
-          intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
-          statusLabelOverride={
-            recordState === 'saved' ? '이야기가 소중히 보관되었어요' : undefined
-          }
-          elder
-          embedded
-        />
-
-        <StageAWaveform
-          active={recordState === 'recording' || playing}
-          tone={recordState === 'recording' ? 'record' : 'pine'}
-        />
-
-        <StageAText role="elderBody" tone="muted" testID="sunday-reassure">
-          자녀가 오타를 다듬어 드려요 · 영구 보관
-        </StageAText>
-
-        {recordState === 'idle' ? (
+      {recordState === 'saved' ? (
+        <View testID="sunday-recorder-card" style={styles.actionStack}>
+          <WarmSealCelebrationBanner
+            testID="sunday-saved-seal-banner"
+            kind="sunday_saved"
+            titleOverride="일요일 이야기를 잘 담아 두었어요."
+            subtitleOverride=""
+            visible
+            elder
+          />
           <StageAButton
-            testID="sunday-start-record"
-            label="이야기 녹음 시작"
+            testID="sunday-record-another"
+            label="이야기 더 보태기"
             icon="mic"
-            variant="pine"
-            minHeight={GHDS_SPACING.touchElderRecord}
+            variant="outline"
+            minHeight={GHDS_SPACING.touchElderPrimary}
             elder
             onPress={() => {
               handleStartRecord().catch(() => {});
             }}
+            style={styles.savedRecordBtn}
           />
-        ) : null}
+        </View>
+      ) : (
+        <StageACard
+          tone={recordState === 'recording' ? 'recordSoft' : 'sage'}
+          padding={GHDS_SPACING.s35}
+          gap={GHDS_SPACING.s2}
+          testID="sunday-recorder-card">
+          <View style={styles.recorderTopRow}>
+            <StageAText
+              role="elderLabel"
+              tone={recordState === 'recording' ? 'record' : 'pine'}
+              style={styles.shrinkText}>
+              {recordState === 'recording' ? '이야기를 듣고 있어요' : '편하게 말씀해 주세요'}
+            </StageAText>
+            <StageAText
+              role="elderCounter"
+              tone="walnut"
+              testID="sunday-timer"
+              style={styles.shrinkText}>
+              {`${formatDuration(durationSec)} / 3:00`}
+            </StageAText>
+          </View>
 
-        {recordState === 'recording' ? (
-          <StageAButton
-            testID="sunday-stop-record"
-            label="이야기 마침"
-            icon="check"
-            variant="record"
-            minHeight={GHDS_SPACING.touchElderRecord}
+          <AmberBreathRing
+            testID="sunday-amber-breath-ring"
+            mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
+            intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
             elder
-            onPress={() => {
-              handleStopRecord().catch(() => {});
-            }}
+            embedded
           />
-        ) : null}
 
-        {recordState === 'recorded' ? (
-          <View style={styles.actionStack}>
-            <View style={[styles.twoColRow, isLargeFont ? styles.stackedRowLargeFont : null]}>
-              <StageAButton
-                testID="sunday-listen-btn"
-                label={playing ? '멈추기' : '목소리 듣기'}
-                icon={playing ? 'pause' : 'volume'}
-                variant="paper"
-                minHeight={GHDS_SPACING.touchElderPrimary}
-                elder
-                onPress={() => {
-                  handleTogglePlay().catch(() => {});
-                }}
-                style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
-              />
-              <StageAButton
-                testID="sunday-retry-btn"
-                label="다시 말하기"
-                icon="rotateCcw"
-                variant="paper"
-                minHeight={GHDS_SPACING.touchElderPrimary}
-                elder
-                onPress={() => {
-                  handleStartRecord().catch(() => {});
-                }}
-                style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
-              />
-            </View>
+          {recordState === 'recording' || playing ? (
+            <StageAWaveform
+              active
+              tone={recordState === 'recording' ? 'record' : 'pine'}
+            />
+          ) : null}
+
+          <StageAText role="elderBody" tone="muted" testID="sunday-reassure">
+            자녀가 오타를 다듬어 드려요 · 영구 보관
+          </StageAText>
+
+          {recordState === 'idle' ? (
             <StageAButton
-              testID="sunday-save-btn"
-              label="영구 보관하기"
-              icon="check"
+              testID="sunday-start-record"
+              label="이야기 녹음 시작"
+              icon="mic"
               variant="pine"
               minHeight={GHDS_SPACING.touchElderRecord}
               elder
               onPress={() => {
-                stopStageAVoice(playerRef.current).catch(() => {});
-                setPlaying(false);
-                setRecordState('saved');
-                recordSeqRef.current += 1;
-                const seq = recordSeqRef.current;
-                const recordedAtMs = recordedAtMsRef.current || Date.now();
-                adapter
-                  .saveSundayInterview({
-                    idempotencyKey: `sunday-w${currentStory.week}-${seq}-${recordedAtMs}`,
-                    familyId: 'family-gahwa-1',
-                    week: currentStory.week,
-                    chapterTitle: currentStory.chapterTitle,
-                    question: currentStory.parentQuestion,
-                    recordedDate: kstDateLine(),
-                    durationSec: Math.max(1, durationSec),
-                    rawTranscript: `${currentStory.parentQuestion} (${currentStory.hint})`,
-                  })
-                  .catch(() => {});
-              }}
-            />
-          </View>
-        ) : null}
-
-        {recordState === 'saved' ? (
-          <View style={styles.actionStack}>
-            <WarmSealCelebrationBanner
-              testID="sunday-saved-seal-banner"
-              kind="sunday_saved"
-              visible
-              elder
-            />
-            <StageAButton
-              testID="sunday-record-another"
-              label="이야기 더 보태기"
-              icon="mic"
-              variant="outline"
-              minHeight={GHDS_SPACING.touchElderPrimary}
-              elder
-              onPress={() => {
                 handleStartRecord().catch(() => {});
               }}
-              style={styles.savedRecordBtn}
             />
-          </View>
-        ) : null}
+          ) : null}
 
-        <StageAText role="elderBody" tone="pine">
-          남기신 목소리는 가족 모두가 언제든 다시 들을 수 있어요
-        </StageAText>
-      </StageACard>
+          {recordState === 'recording' ? (
+            <StageAButton
+              testID="sunday-stop-record"
+              label="이야기 마침"
+              icon="check"
+              variant="record"
+              minHeight={GHDS_SPACING.touchElderRecord}
+              elder
+              onPress={() => {
+                handleStopRecord().catch(() => {});
+              }}
+            />
+          ) : null}
+
+          {recordState === 'recorded' ? (
+            <View style={styles.actionStack}>
+              <View style={[styles.twoColRow, isLargeFont ? styles.stackedRowLargeFont : null]}>
+                <StageAButton
+                  testID="sunday-listen-btn"
+                  label={playing ? '멈추기' : '목소리 듣기'}
+                  icon={playing ? 'pause' : 'volume'}
+                  variant="paper"
+                  minHeight={GHDS_SPACING.touchElderPrimary}
+                  elder
+                  onPress={() => {
+                    handleTogglePlay().catch(() => {});
+                  }}
+                  style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
+                />
+                <StageAButton
+                  testID="sunday-retry-btn"
+                  label="다시 말하기"
+                  icon="rotateCcw"
+                  variant="paper"
+                  minHeight={GHDS_SPACING.touchElderPrimary}
+                  elder
+                  onPress={() => {
+                    handleStartRecord().catch(() => {});
+                  }}
+                  style={isLargeFont ? styles.fullWidthBtnLargeFont : styles.weekNavBtn}
+                />
+              </View>
+              <StageAButton
+                testID="sunday-save-btn"
+                label="영구 보관하기"
+                icon="check"
+                variant="pine"
+                minHeight={GHDS_SPACING.touchElderRecord}
+                elder
+                onPress={() => {
+                  stopStageAVoice(playerRef.current).catch(() => {});
+                  setPlaying(false);
+                  setRecordState('saved');
+                  recordSeqRef.current += 1;
+                  const seq = recordSeqRef.current;
+                  const recordedAtMs = recordedAtMsRef.current || Date.now();
+                  adapter
+                    .saveSundayInterview({
+                      idempotencyKey: `sunday-w${currentStory.week}-${seq}-${recordedAtMs}`,
+                      familyId: 'family-gahwa-1',
+                      week: currentStory.week,
+                      chapterTitle: currentStory.chapterTitle,
+                      question: currentStory.parentQuestion,
+                      recordedDate: kstDateLine(),
+                      durationSec: Math.max(1, durationSec),
+                      rawTranscript: `${currentStory.parentQuestion} (${currentStory.hint})`,
+                    })
+                    .catch(() => {});
+                }}
+              />
+            </View>
+          ) : null}
+        </StageACard>
+      )}
     </StageAScreen>
   );
 }
@@ -481,7 +467,16 @@ const styles = StyleSheet.create({
   },
   topBtn: {paddingHorizontal: 14},
   topBtnLargeFont: {flexGrow: 1, minWidth: 140},
-  chapterBlock: {gap: 12},
+  chapterBlock: {gap: GHDS_SPACING.s2},
+  chapterScroll: {marginHorizontal: -GHDS_SPACING.s4},
+  chapterScrollContent: {
+    flexDirection: 'row',
+    gap: GHDS_SPACING.s2,
+    paddingHorizontal: GHDS_SPACING.s4,
+  },
+  chapterChipCompact: {
+    paddingHorizontal: GHDS_SPACING.s35,
+  },
   chapterGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -502,7 +497,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
-    paddingTop: 4,
+    paddingTop: GHDS_SPACING.s1,
+  },
+  quietNextLink: {
+    minHeight: GHDS_SPACING.touchMin,
+    justifyContent: 'center',
+    paddingVertical: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s1,
+    borderRadius: GHDS_RADIUS.chip,
+  },
+  quietNextLinkLargeFont: {
+    width: '100%',
+    minHeight: GHDS_SPACING.touchElderPrimary,
   },
   stackedRowLargeFont: {
     flexDirection: 'column',

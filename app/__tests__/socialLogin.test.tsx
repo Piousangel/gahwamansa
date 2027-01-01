@@ -18,8 +18,7 @@ const KakaoUser = require('@react-native-kakao/user');
 const Google = require('@react-native-google-signin/google-signin');
 
 async function openChildLogin(api: ReturnType<typeof createFakeApi>) {
-  render(<AppRoot api={api} />);
-  await press(/자녀로 시작/);
+  render(<AppRoot api={api} role="child" initialChildRoute="Gate" />);
   await waitFor(() => screen.getByRole('button', {name: '카카오 로그인'}));
 }
 
@@ -92,8 +91,7 @@ test('이메일로 받기 → 이메일 화면(C0-b), BackLink \'로그인으로
 test('어르신 폰에서는 소셜 로그인 화면에 들어가지 않는다', async () => {
   const api = createFakeApi({linked: true});
   const social = jest.spyOn(api, 'signInWithSocial');
-  render(<AppRoot api={api} />);
-  await press(/자녀로 시작/);
+  render(<AppRoot api={api} role="child" initialChildRoute="Gate" />);
   await waitFor(() => screen.getByText('이 폰은 부모님 휴대폰으로 쓰고 있어요'));
   expect(screen.queryByRole('button', {name: '카카오 로그인'})).toBeNull();
   expect(social).not.toHaveBeenCalled();

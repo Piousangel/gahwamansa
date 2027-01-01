@@ -68,7 +68,14 @@ function SendTab() {
   }, [api]);
 
   const handleInviteFamily = () => {
-    if (inviteInfo.code || issuingRef.current) {
+    if (issuingRef.current) {
+      return;
+    }
+    if (inviteInfo.code) {
+      navigation.navigate('Code', {
+        code: inviteInfo.code,
+        title: inviteInfo.title ?? '부모님',
+      });
       return;
     }
     issuingRef.current = true;

@@ -20,22 +20,18 @@ afterEach(() => {
 });
 
 describe('Wave 2B-1 — 5× 비주얼·시니어 촉각·소책자/표지·Android SafeArea 회귀 테스트', () => {
-  test('[W2B-01] RoleSelect 첫인상: ElderCalmArrivalFrame 안착 · 1탭 어르신/자녀 둘러보기 · GHDS 무테두리 톤 리프트', () => {
+  test('[W2B-01] RoleSelect 첫인상: ElderCalmArrivalFrame 안착 · 1탭 어르신/자녀 직행 2버튼 · GHDS 무테두리 톤 리프트', () => {
     const onChoose = jest.fn();
-    const onExplore = jest.fn();
-    const onExploreChild = jest.fn();
-    const view = render(
-      <RoleSelect onChoose={onChoose} onExplore={onExplore} onExploreChild={onExploreChild} />,
-    );
+    const view = render(<RoleSelect onChoose={onChoose} />);
 
     expect(view.getByTestId('role-select-arrival-frame')).toBeTruthy();
     expect(view.getByTestId('onboarding-start-parent')).toBeTruthy();
     expect(view.getByTestId('onboarding-start-child')).toBeTruthy();
-    expect(view.getByTestId('onboarding-explore-btn')).toBeTruthy();
-    expect(view.getByTestId('onboarding-explore-child-btn')).toBeTruthy();
+    expect(view.queryByTestId('onboarding-explore-btn')).toBeNull();
+    expect(view.queryByTestId('onboarding-explore-child-btn')).toBeNull();
 
-    fireEvent.press(view.getByTestId('onboarding-explore-child-btn'));
-    expect(onExploreChild).toHaveBeenCalledTimes(1);
+    fireEvent.press(view.getByTestId('onboarding-start-child'));
+    expect(onChoose).toHaveBeenCalledWith('child');
     view.unmount();
   });
 

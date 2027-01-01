@@ -188,7 +188,7 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
 
     expect(seenActions.has('번호 다시 입력하기')).toBe(true);
     expect(seenActions.has('자녀에게 새 번호 부탁하기')).toBe(true);
-    expect(seenActions.has('먼저 펼쳐보기로 돌아가기')).toBe(true);
+    expect(seenActions.has('어르신 액자로 돌아가기')).toBe(true);
     expect(seenActions.has('가족 액자 열기')).toBe(true);
 
     // [H-03] 미지 에러 키·프로토타입 키 입력 시 invalid_code 안전 폴백
@@ -295,11 +295,12 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
   test('[H-02] ChildHome 하드코딩 가짜 번호(482915) 제거 · copyText 실패 가드 · 2.5초 복원 · ChildStack 실배선', async () => {
     jest.useFakeTimers();
     try {
-      // 1) inviteCode 미전달 시 가짜 데모 번호 482915 절대 복사 금지
+      // 1) inviteCode 미전달 시 가짜 데모 번호 482915 절대 복사 금지 (초대 4/8 시트 → 번호 만들기)
       const copySpy = jest.spyOn(clipboardMod, 'copyText').mockReturnValue(true);
       const onInvite = jest.fn();
       const noCodeHome = render(<ChildHome onInviteFamily={onInvite} />);
       fireEvent.press(noCodeHome.getByTestId('child-home-invite-btn'));
+      fireEvent.press(noCodeHome.getByTestId('child-invite-sheet-issue-btn'));
       expect(copySpy).not.toHaveBeenCalled();
       expect(onInvite).toHaveBeenCalledTimes(1);
       expect(noCodeHome.queryByText('초대 링크 복사됨')).toBeNull();
@@ -309,6 +310,7 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
       copySpy.mockReturnValue(false);
       const failCopyHome = render(<ChildHome inviteCode="654321" parentTitle="아빠" />);
       fireEvent.press(failCopyHome.getByTestId('child-home-invite-btn'));
+      fireEvent.press(failCopyHome.getByTestId('child-invite-sheet-copy-btn'));
       expect(copySpy).toHaveBeenCalledTimes(1);
       expect(failCopyHome.queryByText('초대 링크 복사됨')).toBeNull();
       failCopyHome.unmount();
@@ -318,17 +320,17 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
       copySpy.mockReturnValue(true);
       const okHome = render(<ChildHome inviteCode="654321" parentTitle="아빠" />);
       fireEvent.press(okHome.getByTestId('child-home-invite-btn'));
+      fireEvent.press(okHome.getByTestId('child-invite-sheet-copy-btn'));
       expect(copySpy).toHaveBeenCalledTimes(1);
       expect(copySpy.mock.calls[0][0]).toContain('654-321');
       expect(copySpy.mock.calls[0][0]).toContain('아빠,');
       expect(copySpy.mock.calls[0][0]).not.toContain('482-915');
-      expect(okHome.getByText('초대 링크 복사됨')).toBeTruthy();
+      expect(okHome.getAllByText('초대 링크 복사됨').length).toBeGreaterThanOrEqual(1);
 
       act(() => {
         jest.advanceTimersByTime(2500);
       });
-      expect(okHome.queryByText('초대 링크 복사됨')).toBeNull();
-      expect(okHome.getByText('가족 4/8명 · 초대 +')).toBeTruthy();
+      expect(okHome.getByText('초대 4/8')).toBeTruthy();
       okHome.unmount();
     } finally {
       jest.useRealTimers();
@@ -346,6 +348,7 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
       await Promise.resolve();
     });
     fireEvent.press(tabsView.getByTestId('child-home-invite-btn'));
+    fireEvent.press(tabsView.getByTestId('child-invite-sheet-copy-btn'));
     expect(copySpy2).toHaveBeenCalledTimes(1);
     expect(copySpy2.mock.calls[0][0]).toContain('123-456');
     expect(copySpy2.mock.calls[0][0]).toContain('할머니,');
@@ -370,6 +373,9 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
     await act(async () => {
       fireEvent.press(expTabsView.getByTestId('child-home-invite-btn'));
     });
+    await act(async () => {
+      fireEvent.press(expTabsView.getByTestId('child-invite-sheet-issue-btn'));
+    });
     await waitFor(() => expect(issueSpy).toHaveBeenCalledTimes(1));
     await waitFor(() => expTabsView.getByTestId('code-show'));
     expect(copySpy2).not.toHaveBeenCalled();
@@ -377,9 +383,10 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
   });
 
   test('[W5-05 / H-01 / M-04] [먼저 펼쳐보기]→1탭 브리지(20pt+·58dp·flexShrink·AAA) & 이미 연결된 부모 restore 시 브리지 0% 노출', async () => {
-    // 1) 단독 컴포넌트 토큰·접근성·M-04 flexShrink 정밀 검증
+    // 1) 단독 컴포넌트 더보기 시트 브리지 토큰·접근성·M-04 flexShrink 정밀 검증
     const onOpenConnect = jest.fn();
     const standalone = render(<ParentLivingFrameScreen isLinked={false} onOpenConnect={onOpenConnect} />);
+    fireEvent.press(standalone.getByTestId('living-frame-more-btn'));
     const bridge = standalone.getByTestId('living-frame-connect-bridge');
     const bridgeStyle = flatStyle(bridge.props.style);
     expect(bridgeStyle.gap).toBeGreaterThanOrEqual(12);
@@ -410,8 +417,9 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
     expect(onOpenConnect).toHaveBeenCalledTimes(1);
     standalone.unmount();
 
-    // 이미 연결된 어르신에게는 미연결 브리지를 숨긴다
+    // 이미 연결된 어르신에게는 더보기 시트에서도 미연결 브리지를 숨긴다
     const linkedView = render(<ParentLivingFrameScreen isLinked={true} onOpenConnect={onOpenConnect} />);
+    fireEvent.press(linkedView.getByTestId('living-frame-more-btn'));
     expect(linkedView.queryByTestId('living-frame-connect-bridge')).toBeNull();
     linkedView.unmount();
 
@@ -421,15 +429,19 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
     const restoredView = render(<AppRoot api={restoredApi} restore />);
     await waitFor(() => restoredView.getByTestId('parent-living-frame'));
     await waitFor(() => expect(startTodaySpy).toHaveBeenCalledTimes(1));
+    fireEvent.press(restoredView.getByTestId('living-frame-more-btn'));
     expect(restoredView.queryByTestId('living-frame-connect-bridge')).toBeNull();
     restoredView.unmount();
 
-    // 3) E2E 네비게이션: RoleSelect [먼저 펼쳐보기] → ParentLivingFrame → 1탭 [가족 번호로 연결하기] → ConnectScreen
+    // 3) E2E 네비게이션: RoleSelect [어르신 화면 열기] → ParentLivingFrame → 더보기 → [가족 번호로 연결하기] → ConnectScreen
     render(<AppRoot api={createFakeApi()} />);
     await act(async () => {
-      fireEvent.press(screen.getByTestId('onboarding-explore-btn'));
+      fireEvent.press(screen.getByTestId('onboarding-start-parent'));
     });
     expect(screen.getByTestId('parent-living-frame')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('living-frame-more-btn'));
+    });
     expect(screen.getByTestId('living-frame-connect-bridge')).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-connect-btn'));
@@ -624,11 +636,15 @@ describe('Wave 5B-2 — 가화만사성 첫 60초 가족 초대·연결 전환 &
     });
 
     const inviteBtn = view.getByTestId('child-home-invite-btn');
-    // 초고속 3연타: 발급 완료 전 중복 issueInviteCode 호출 차단 검증
+    // 초고속 3연타: 시트 오픈 후 발급 버튼 초고속 연타 시 중복 issueInviteCode 호출 차단 검증
     await act(async () => {
       fireEvent.press(inviteBtn);
-      fireEvent.press(inviteBtn);
-      fireEvent.press(inviteBtn);
+    });
+    const issueBtn = view.getByTestId('child-invite-sheet-issue-btn');
+    await act(async () => {
+      fireEvent.press(issueBtn);
+      fireEvent.press(issueBtn);
+      fireEvent.press(issueBtn);
       await Promise.resolve();
       await Promise.resolve();
     });

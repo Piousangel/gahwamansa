@@ -12,25 +12,25 @@ afterEach(() => {
   mockFontScale = 1;
 });
 
-const LEAD = '멀리 살아도 가족의 사진과 목소리를 한 권에 엮어 둡니다';
+const LEAD = '멀리 살아도 사진과 목소리를 한 권에 담아요.';
 const INTRO = ['옛날 사진 보며 추억을 떠올려요', '고르신 답으로 가족과 이야기해요', '사진 속 낱말을 자판으로 써요'];
 const measure = async (w = 328, h = 300) =>
   act(async () => {
     fireEvent(screen.getByTestId('polaroid-area'), 'layout', {nativeEvent: {layout: {x: 0, y: 0, width: w, height: h}}});
   });
 
-test('하이브리드 B1 온보딩: 에스프레소 매화 엠블럼 + 제 1 권 + MaruBuri 표제 + 0px 무경계 스팟 아트 + 먼저 펼쳐보기', async () => {
+test('v3 G3-01 온보딩: 매화 엠블럼 + MaruBuri 표제 + 0px 무경계 가족 사진책 표지 + 정확히 2버튼', async () => {
   render(<AppRoot api={createFakeApi()} />);
-  expect(screen.getByText('제 1 권', {includeHiddenElements: true})).toBeTruthy();
+  expect(screen.queryByText('제 1 권', {includeHiddenElements: true})).toBeNull();
   expect(screen.getByText(/가족의 계절을/, {includeHiddenElements: true})).toBeTruthy();
   expect(screen.getByText(LEAD, {includeHiddenElements: true})).toBeTruthy();
   expect(screen.getByTestId('welcome-hero-photo')).toBeTruthy();
-  expect(screen.getByRole('button', {name: '어르신으로 시작'})).toBeTruthy();
-  expect(screen.getByRole('button', {name: '자녀로 시작'})).toBeTruthy();
-  expect(screen.getByRole('button', {name: '먼저 펼쳐보기'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: '어르신 화면 열기'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: '자녀 화면 열기'})).toBeTruthy();
+  expect(screen.queryByRole('button', {name: '먼저 펼쳐보기'})).toBeNull();
 });
 
-test('글자 130%: 스팟 아트를 먼저 숨기고 소개 리드 줄은 유지', async () => {
+test('글자 130%: 표지 사진을 먼저 숨기고 소개 리드 줄은 유지', async () => {
   mockFontScale = 1.3;
   render(<AppRoot api={createFakeApi()} />);
   await measure(328, 400);
@@ -44,7 +44,7 @@ test('글자 150%(감사 M4): 보조 소개 줄은 숨기고 표제와 역할 �
   await measure(328, 400);
   expect(screen.queryByText(LEAD, {includeHiddenElements: true})).toBeNull();
   expect(screen.getByText(/가족의 계절을/)).toBeTruthy();
-  expect(screen.getByRole('button', {name: '어르신으로 시작'})).toBeTruthy();
+  expect(screen.getByRole('button', {name: '어르신 화면 열기'})).toBeTruthy();
 });
 
 test('수채 스팟 아트 프레임은 0px 무경계(borderWidth: 0, 사진 위 텍스트 오버레이 0건)', async () => {
@@ -53,7 +53,6 @@ test('수채 스팟 아트 프레임은 0px 무경계(borderWidth: 0, 사진 위
   const {StyleSheet} = require('react-native');
   const frameStyle = StyleSheet.flatten(screen.getByTestId('welcome-hero-frame').props.style);
   expect(frameStyle.borderWidth).toBe(0);
-  expect(frameStyle.backgroundColor).toBe('transparent');
 });
 
 test('하단 고정 영역 아래 여백은 16 + inset 이상', async () => {

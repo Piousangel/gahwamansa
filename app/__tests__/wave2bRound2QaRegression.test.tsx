@@ -63,7 +63,7 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
 
     // 1회차: 자녀 진입 → 2번 사진 선택 → 메모 1 전송
     await act(async () => {
-      fireEvent.press(screen.getByTestId('onboarding-explore-child-btn'));
+      fireEvent.press(screen.getByTestId('onboarding-start-child'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
     fireEvent.press(screen.getByTestId('child-home-thumb-1'));
@@ -78,20 +78,23 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     expect(afterFirst.voiceUri).toBe(STAGE_A_DEMO_VOICE_URI);
     expect(afterFirst.voiceDurationSec).toBeGreaterThan(0);
 
-    // 어르신 화면 전환 → 다시 자녀 화면 복귀 (ChildStack 재마운트)
+    // 어르신 화면 전환 → 더보기 시트 → 다시 자녀 화면 복귀 (ChildStack 재마운트)
     await act(async () => {
       fireEvent.press(screen.getByTestId('child-home-switch-parent-btn'));
     });
     await waitFor(() => screen.getByTestId('parent-living-frame'));
     await act(async () => {
+      fireEvent.press(screen.getByTestId('living-frame-more-btn'));
+    });
+    await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-switch-child-btn'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
-    // 2회차: 3번 사진 선택 + 음성 끄기(hasVoice=false) → 메모 2 전송 (멱등키 충돌 드롭 0건!)
+    // 2회차: 3번 사진 선택 + 10초 목소리 칩으로 음성 끄기(hasVoice=false) → 메모 2 전송 (멱등키 충돌 드롭 0건!)
     fireEvent.press(screen.getByTestId('child-home-thumb-2'));
     await act(async () => {
-      fireEvent.press(screen.getByTestId('child-home-voice-toggle'));
+      fireEvent.press(screen.getByTestId('child-home-mission-voice_10s'));
     });
     fireEvent.changeText(screen.getByTestId('child-home-memo-input'), '2회차 글 메모 전용 편지');
     await act(async () => {
@@ -225,9 +228,6 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     const elderCoreButtons = [
       'living-frame-heart-btn',
       'living-frame-reply-btn',
-      'living-frame-next',
-      'living-frame-switch-child-btn',
-      'living-frame-reset-role-btn',
     ];
     for (const id of elderCoreButtons) {
       const btn = view.getByTestId(id);
@@ -236,14 +236,19 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
       expect(st.minHeight).toBeGreaterThanOrEqual(56);
     }
 
-    // 상단 보조 폴리오 필은 48dp+ 터치 & 톤 리프트 어포던스 확보 (Wave 3B H6)
-    for (const id of ['living-frame-standby-btn', 'living-frame-settings-btn']) {
+    // 상단 보조 폴리오 필은 48dp+ 터치 & 톤 리프트 어포던스 확보
+    for (const id of ['living-frame-standby-btn', 'living-frame-more-btn']) {
       const btn = view.getByTestId(id);
       expect(flat(btn.props.style).minHeight).toBeGreaterThanOrEqual(48);
     }
 
-    // 핵심 조작 버튼 텍스트가 20pt 이상 & maxFontSizeMultiplier >= 2.0
-    for (const label of ['처음 화면으로', '마음 전하기', '다음 장']) {
+    // 더보기 시트 내부 핵심 경로 버튼도 56dp+ 및 20pt+/2.0x 충족
+    fireEvent.press(view.getByTestId('living-frame-more-btn'));
+    for (const id of ['living-frame-switch-child-btn', 'living-frame-reset-role-btn']) {
+      const btn = view.getByTestId(id);
+      expect(flat(btn.props.style).minHeight).toBeGreaterThanOrEqual(56);
+    }
+    for (const label of ['처음 화면으로', '마음 전하기', '목소리 답장']) {
       const txt = view.getByText(label);
       expect({label, fontSize: flat(txt.props.style).fontSize}).toEqual({
         label,
@@ -252,11 +257,6 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
       expect(flat(txt.props.style).fontSize).toBeGreaterThanOrEqual(20);
       expect(txt.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2.0);
     }
-
-    // 역할 바꾸기 아이브로우 라벨 18pt 이상
-    const eyebrow = view.getByText('다른 가족 화면으로 이동');
-    expect(flat(eyebrow.props.style).fontSize).toBeGreaterThanOrEqual(18);
-    expect(eyebrow.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2.0);
     view.unmount();
   });
 
@@ -305,7 +305,7 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     render(<AppRoot api={createFakeApi({demoSeed: true})} />);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('onboarding-explore-btn'));
+      fireEvent.press(screen.getByTestId('onboarding-start-parent'));
     });
     await waitFor(() => screen.getByTestId('parent-living-frame'));
     await act(async () => {
@@ -314,11 +314,14 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     expect(screen.getByTestId('living-frame-heart-echo')).toBeTruthy();
 
     await act(async () => {
+      fireEvent.press(screen.getByTestId('living-frame-more-btn'));
+    });
+    await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-switch-child-btn'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
     expect(screen.getByTestId('child-home-presence-fact').props.children).toContain(
-      '따뜻한 마음을 보내셨어요',
+      '마음을 보냈어요',
     );
   });
 
@@ -332,9 +335,8 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     const standBy = render(<StandByDeskFrameView initialIndex={0} />);
     const slowToggle = standBy.getByTestId('standby-slow-toggle');
     const st = flat(slowToggle.props.style);
-    expect(st.borderWidth).toBeGreaterThanOrEqual(1.5);
-    expect(st.borderColor).toBeTruthy();
-    expect(contrastRatio(st.borderColor, GHDS_COLORS.nightOled.bgPrimary)).toBeGreaterThanOrEqual(3.0);
+    expect(st.borderWidth).toBe(0);
+    expect(st.minHeight).toBeGreaterThanOrEqual(56);
     standBy.unmount();
 
     // MagazineSpreadModal 15쪽 일요 구술 펼침면 정상 렌더 확인

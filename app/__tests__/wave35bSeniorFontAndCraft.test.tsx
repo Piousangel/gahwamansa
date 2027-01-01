@@ -72,29 +72,26 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
   });
 
   test.each([1.5, 2.0])(
-    '[W35B-FONT-01] RoleSelect(%sx): 탐색 버튼 풀폭 세로 적층 + 어르신 주 CTA 20pt+/58dp+ 유지',
+    '[W35B-FONT-01] RoleSelect(%sx): 단정 2버튼(어르신 화면 열기 64dp/20pt+ · 자녀 화면 열기 60dp+) 유지 및 중복 탐색 링크 0건',
     fontScale => {
       mockDims(360, 780, fontScale);
-      const view = render(
-        <RoleSelect onChoose={jest.fn()} onExplore={jest.fn()} onExploreChild={jest.fn()} />,
-      );
+      const view = render(<RoleSelect onChoose={jest.fn()} />);
 
       const startParent = view.getByTestId('onboarding-start-parent');
-      expect(flat(startParent.props.style).minHeight).toBeGreaterThanOrEqual(58);
-      const startParentLabel = view.getByText('어르신으로 시작');
+      expect(flat(startParent.props.style).minHeight).toBeGreaterThanOrEqual(64);
+      const startParentLabel = view.getByText('어르신 화면 열기');
       expect(flat(startParentLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
 
-      const exploreBtn = view.getByTestId('onboarding-explore-btn');
-      const exploreChildBtn = view.getByTestId('onboarding-explore-child-btn');
-      expect(flat(exploreBtn.props.style).width).toBe('100%');
-      expect(flat(exploreBtn.props.style).minHeight).toBeGreaterThanOrEqual(52);
-      expect(flat(exploreChildBtn.props.style).width).toBe('100%');
+      const startChild = view.getByTestId('onboarding-start-child');
+      expect(flat(startChild.props.style).minHeight).toBeGreaterThanOrEqual(60);
+      expect(view.queryByTestId('onboarding-explore-btn')).toBeNull();
+      expect(view.queryByTestId('onboarding-explore-child-btn')).toBeNull();
       view.unmount();
     },
   );
 
   test.each([1.5, 2.0])(
-    '[W35B-FONT-02] ParentLivingFrameScreen(%sx): 반응형 히어로 + 하단 3버튼 풀폭 적층(20pt+/58dp+ · 겹침 0px)',
+    '[W35B-FONT-02] ParentLivingFrameScreen(%sx): 반응형 히어로 + 1.5x 2열 보조 유지 / 2.0x 풀폭 적층(20pt+/56dp+ · 겹침 0px)',
     fontScale => {
       mockDims(360, 780, fontScale);
       const view = render(
@@ -107,16 +104,18 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
       );
 
       const photoStyle = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoStyle.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 240 : 280);
+      expect(photoStyle.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 240 : 380);
       expect(photoStyle.height).toBeGreaterThanOrEqual(216);
 
       const gestureBarStyle = flat(view.getByTestId('living-frame-gesture-bar').props.style);
-      expect(gestureBarStyle.flexDirection).toBe('column');
+      expect(gestureBarStyle.flexDirection).toBe(fontScale >= 1.8 ? 'column' : 'row');
 
-      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
         const btnStyle = flat(view.getByTestId(id).props.style);
-        expect(btnStyle.width).toBe('100%');
-        expect(btnStyle.minHeight).toBeGreaterThanOrEqual(58);
+        expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+        if (fontScale >= 1.8) {
+          expect(btnStyle.width).toBe('100%');
+        }
       }
 
       // 마음 전하기 토글 시에도 배너와 히어로가 안전하게 축소·수용된다
@@ -125,7 +124,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
       const heartLabel = view.getByText('마음 전함');
       expect(flat(heartLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
       const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoAfter.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 216 : 248);
+      expect(photoAfter.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 216 : 340);
       view.unmount();
     },
   );
@@ -174,14 +173,12 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
         expect(chipStyle.minHeight).toBeGreaterThanOrEqual(58);
       }
 
-      const photoStyle = flat(view.getByTestId('sunday-editorial-photo').props.style);
-      expect(photoStyle.height).toBeLessThanOrEqual(120);
+      // [H-01] 상단 장식 사진 제거 → 녹음 CTA 1st-fold 안착
+      expect(view.queryByTestId('sunday-editorial-photo')).toBeNull();
 
-      for (const navId of ['sunday-prev-week', 'sunday-next-week']) {
-        const navStyle = flat(view.getByTestId(navId).props.style);
-        expect(navStyle.width).toBe('100%');
-        expect(navStyle.minHeight).toBeGreaterThanOrEqual(58);
-      }
+      const navStyle = flat(view.getByTestId('sunday-next-week').props.style);
+      expect(navStyle.width).toBe('100%');
+      expect(navStyle.minHeight).toBeGreaterThanOrEqual(58);
 
       const recordStyle = flat(view.getByTestId('sunday-start-record').props.style);
       expect(recordStyle.minHeight).toBeGreaterThanOrEqual(64);
@@ -249,9 +246,9 @@ describe('Wave 3.5B — 16쪽 한지 소책자(MagazineSpreadModal) p.1 표지 ~
 
       const stripWj = (v: unknown) => String(v).replace(new RegExp(WORD_JOINER, 'g'), '');
 
-      // Spread 1 (1–2쪽): 선택된 설날 한지 표지 + 차례 + 하단 쪽번호
+      // Page 1 (1 / 16쪽): 선택된 설날 한지 표지 + 하단 쪽번호 (모바일 1쪽 풀 뷰, 2쪽 클리핑 0px)
       expect(stripWj(modal.getByTestId('magazine-spread-indicator').props.children)).toContain(
-        '1–2쪽',
+        '1 / 16',
       );
       expect(modal.getByTestId('magazine-page-1')).toBeTruthy();
       expect(modal.getByTestId('magazine-cover-milestone-title')).toBeTruthy();
@@ -259,22 +256,22 @@ describe('Wave 3.5B — 16쪽 한지 소책자(MagazineSpreadModal) p.1 표지 ~
       expect(modal.getByTestId('magazine-cover-edition-mark')).toBeTruthy();
       expect(modal.getByTestId('magazine-cover-colophon')).toBeTruthy();
       expect(modal.getByTestId('magazine-folio-bottom-1')).toBeTruthy();
-      expect(modal.getByTestId('magazine-folio-bottom-2')).toBeTruthy();
       expect(String(modal.getByTestId('magazine-cover-milestone-title').props.children)).toContain(
         WORD_JOINER,
       );
 
-      // Spread 2 ~ 7 (3–14쪽): 4계절 11장 가족 사진 + 음성 QR 전수 확인
+      // Page 2 (2 / 16쪽): 차례 + 함께한 가족
+      fireEvent.press(modal.getByTestId('magazine-spread-next'));
+      expect(modal.getByTestId('magazine-page-2')).toBeTruthy();
+      expect(modal.getByTestId('magazine-folio-bottom-2')).toBeTruthy();
+
+      // Page 3 ~ 14: 4계절 11장 가족 사진 + 음성 QR 전수 확인
       let seenPhotoSlots = 0;
       let seenPhotoQrs = 0;
-      for (let step = 1; step <= 6; step += 1) {
+      for (let pageNum = 3; pageNum <= 14; pageNum += 1) {
         fireEvent.press(modal.getByTestId('magazine-spread-next'));
-        const leftPage = step * 2 + 1;
-        const rightPage = step * 2 + 2;
-        expect(modal.getByTestId(`magazine-page-${leftPage}`)).toBeTruthy();
-        expect(modal.getByTestId(`magazine-page-${rightPage}`)).toBeTruthy();
-        expect(modal.getByTestId(`magazine-folio-bottom-${leftPage}`)).toBeTruthy();
-        expect(modal.getByTestId(`magazine-folio-bottom-${rightPage}`)).toBeTruthy();
+        expect(modal.getByTestId(`magazine-page-${pageNum}`)).toBeTruthy();
+        expect(modal.getByTestId(`magazine-folio-bottom-${pageNum}`)).toBeTruthy();
 
         const slots = modal.queryAllByTestId(/^magazine-photo-slot-/);
         const qrs = modal.queryAllByTestId(/^magazine-qr-/);
@@ -284,17 +281,23 @@ describe('Wave 3.5B — 16쪽 한지 소책자(MagazineSpreadModal) p.1 표지 ~
       expect(seenPhotoSlots).toBe(11);
       expect(seenPhotoQrs).toBe(11);
 
-      // Spread 8 (15–16쪽): p.15 일요 구술 대표 이야기 + p.16 가족 판권 콜로폰
+      // Page 15: 일요 구술 대표 이야기
       fireEvent.press(modal.getByTestId('magazine-spread-next'));
       expect(stripWj(modal.getByTestId('magazine-spread-indicator').props.children)).toContain(
-        '15–16쪽',
+        '15 / 16',
       );
       expect(modal.getByTestId('magazine-p15-sunday-story')).toBeTruthy();
       expect(modal.getByTestId('magazine-qr-sunday-story')).toBeTruthy();
       expect(modal.getByTestId('magazine-sunday-season-tag')).toBeTruthy();
+      expect(modal.getByTestId('magazine-folio-bottom-15')).toBeTruthy();
+
+      // Page 16: 가족 판권 콜로폰
+      fireEvent.press(modal.getByTestId('magazine-spread-next'));
+      expect(stripWj(modal.getByTestId('magazine-spread-indicator').props.children)).toContain(
+        '16 / 16',
+      );
       expect(modal.getByTestId('magazine-p16-colophon')).toBeTruthy();
       expect(modal.getByTestId('magazine-p16-colophon-box')).toBeTruthy();
-      expect(modal.getByTestId('magazine-folio-bottom-15')).toBeTruthy();
       expect(modal.getByTestId('magazine-folio-bottom-16')).toBeTruthy();
       expect(modal.getByTestId('magazine-spread-next').props.accessibilityState?.disabled).toBe(
         true,
@@ -377,8 +380,8 @@ describe('Wave 3.5B — 자녀 홈 한지 인장 확인 & 계절 달력 4계절 
         expected.sunday,
       );
       // 선택된 대표 월도 0장 빈 달이 아닌 사진·이야기 수록 달로 즉시 정착
-      expect(String(view.getByTestId('seasonal-calendar-metric-photo').props.children)).not.toBe(
-        '사진 0장',
+      expect(String(view.getByTestId('seasonal-calendar-curated-count').props.children)).not.toBe(
+        '16쪽 중 0쪽 구성됨',
       );
     }
     view.unmount();
@@ -471,9 +474,8 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     expect(view.getByTestId('seasonal-calendar-season-sunday-count').props.children).toBe(
       '일요 구술 1편',
     );
-    expect(view.getByTestId('seasonal-calendar-metric-photo').props.children).toBe('사진 6장');
-    expect(view.getByTestId('seasonal-calendar-metric-sunday').props.children).toBe(
-      '일요 구술 1편',
+    expect(String(view.getByTestId('seasonal-calendar-curated-count').props.children)).not.toBe(
+      '16쪽 중 0쪽 구성됨',
     );
 
     // 2) 2027-01-01 기준 4계절 전부 전환 시 빈 계절 0개
@@ -492,8 +494,8 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
       expect(view.getByTestId('seasonal-calendar-season-sunday-count').props.children).toBe(
         expected.sunday,
       );
-      expect(String(view.getByTestId('seasonal-calendar-metric-photo').props.children)).not.toBe(
-        '사진 0장',
+      expect(String(view.getByTestId('seasonal-calendar-curated-count').props.children)).not.toBe(
+        '16쪽 중 0쪽 구성됨',
       );
     }
     view.unmount();
@@ -578,8 +580,8 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     });
     const album = render(<ChildAlbumScreen syncAdapter={adapter} />);
     fireEvent.press(album.getByTestId('child-album-open-p15-preview'));
-    // 8/8(15-16쪽)에서 7번 이전 -> 1/8(1-2쪽) p.2 차례 검증
-    for (let i = 0; i < 7; i += 1) {
+    // p.15(15/16쪽)에서 13번 이전 -> p.2(2/16쪽) 차례 검증
+    for (let i = 0; i < 13; i += 1) {
       fireEvent.press(album.getByTestId('magazine-spread-prev'));
     }
     expect(album.getByText('가족 사진과 목소리 편지 (11장)')).toBeTruthy();
@@ -590,14 +592,15 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
 
     const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     fireEvent.press(printStore.getByTestId('print-open-spread-preview'));
-    fireEvent.press(printStore.getByTestId('magazine-spread-prev'));
+    // [H-02] p.1(1/16쪽)에서 1번 다음 -> p.2(2/16쪽) 차례 검증
+    fireEvent.press(printStore.getByTestId('magazine-spread-next'));
     expect(printStore.getByText('가족 사진과 목소리 편지 (11장)')).toBeTruthy();
     expect(printStore.getByText('막내 지은')).toBeTruthy();
     expect(printStore.queryByText('손자 서준')).toBeNull();
     printStore.unmount();
   });
 
-  test('[W35B-QA-L01] StandByDeskFrameView(1.5x): 하단 3버튼 OLED inkTrack 테두리(>=3.0:1) & 20pt 어르신 텍스트 대칭 승격', () => {
+  test('[W35B-QA-L01] StandByDeskFrameView(1.5x): 하단 3버튼 OLED 무테 bgSecondary 톤 리프트 & 20pt 어르신 텍스트 대칭 승격', () => {
     mockDims(360, 780, 1.5);
     const view = render(
       <StandByDeskFrameView
@@ -610,9 +613,13 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
 
     for (const id of ['standby-prev', 'standby-hide-controls', 'standby-next']) {
       const btnStyle = flat(view.getByTestId(id).props.style);
-      expect(btnStyle.borderWidth).toBe(1.5);
-      expect(btnStyle.borderColor).toBe(GHDS_COLORS.nightOled.inkTrack);
+      expect(btnStyle.backgroundColor).toBe(GHDS_COLORS.nightOled.bgSecondary);
     }
+    const standBySrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'features/frame/StandByDeskFrameView.tsx'),
+      'utf8',
+    );
+    expect(standBySrc).not.toContain('borderColor:');
     const prevLabel = view.getByText('이전 사진');
     expect(flat(prevLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
     view.unmount();
@@ -659,8 +666,8 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     }
   });
 
-  test('[W35B-CAP-02] ParentLivingFrameScreen(1.5x): 2nd-fold 연결 브리지 카드가 제스처 바 뒤로 비치지 않도록 belowFold로 분리 & 1.0x 무회귀', () => {
-    // 1) 1.5x 대형 폰트(411x914): connect-bridge가 firstFold가 아닌 belowFold 최상단에 위치 -> 제스처 바 비침 0px
+  test('[W35B-CAP-02] ParentLivingFrameScreen(1.0x/1.5x): belowFold 잘림 0px · 연결 브리지는 더보기 시트 내부 수납 & 1.0x 54%+ 히어로', () => {
+    // 1) 1.5x 대형 폰트(411x914): 본 화면에 잘린 connect-bridge 0건, 더보기 시트에서 1탭 연결 도달
     const dimsSpy = mockDims(411, 914, 1.5);
     const onOpenConnect = jest.fn();
     const view15 = render(
@@ -674,16 +681,17 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     );
     try {
       const firstFold15 = view15.getByTestId('living-frame-first-fold');
-      const belowFold15 = view15.getByTestId('living-frame-below-fold');
       expect(within(firstFold15).queryByTestId('living-frame-connect-bridge')).toBeNull();
-      expect(within(belowFold15).getByTestId('living-frame-connect-bridge')).toBeTruthy();
+      expect(view15.queryByTestId('living-frame-below-fold')).toBeNull();
+      fireEvent.press(view15.getByTestId('living-frame-more-btn'));
+      expect(view15.getByTestId('living-frame-connect-bridge')).toBeTruthy();
       fireEvent.press(view15.getByTestId('living-frame-connect-btn'));
       expect(onOpenConnect).toHaveBeenCalledTimes(1);
     } finally {
       view15.unmount();
     }
 
-    // 2) 1.0x 일반 폰트(411x914): 1/11 + 3버튼 stacked + 히어로 360..404dp 100% 무회귀 유지
+    // 2) 1.0x 일반 폰트(411x914): 1/11 + 2보조 액션 56dp+ + 히어로 440..476dp + belowFold 0건
     dimsSpy.mockReturnValue({width: 411, height: 914, scale: 2.625, fontScale: 1.0});
     const view10 = render(
       <ParentLivingFrameScreen
@@ -696,16 +704,14 @@ describe('Wave 3.5B-QA Fail-Before-Fix Regression (H-01, M-01, M-02, L-01, L-02)
     );
     try {
       const photo10 = flat(view10.getByTestId('living-frame-photo').props.style);
-      expect(photo10.height).toBeGreaterThanOrEqual(360);
-      expect(photo10.height).toBeLessThanOrEqual(404);
+      expect(photo10.height).toBeGreaterThanOrEqual(440);
+      expect(photo10.height).toBeLessThanOrEqual(476);
       expect(String(view10.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
-      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
         const btnStyle = flat(view10.getByTestId(id).props.style);
-        expect(btnStyle.flexDirection).toBe('column');
         expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
       }
-      const firstFold10 = view10.getByTestId('living-frame-first-fold');
-      expect(within(firstFold10).getByTestId('living-frame-connect-bridge')).toBeTruthy();
+      expect(view10.queryByTestId('living-frame-below-fold')).toBeNull();
     } finally {
       view10.unmount();
     }
@@ -726,7 +732,9 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
     const printStore = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     try {
       // 앨범('11장 모임')과 인쇄 스토어('11 / 18장 모임' · '사진 7장만 더 모이면') 100% 정합
-      expect(album.getByText('11장 모임')).toBeTruthy();
+      expect(String(album.getByTestId('child-album-masthead-meta').props.children)).toContain(
+        '11장 모임',
+      );
       expect(printStore.getByTestId('print-photo-progress-count').props.children).toBe(
         '11 / 18장 모임',
       );
@@ -779,8 +787,8 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
       const subtitleText = String(modalFull.getByTestId('magazine-cover-subtitle').props.children);
       expect(subtitleText).toBe('큰 글씨로 천천히 읽고,\n목소리로 다시 듣는 우리 집 한\u00A0달');
       expect(subtitleText).not.toContain('우리 집 한 달');
-      expect(String(modalFull.getByTestId('magazine-spread-meta').props.children)).toContain(
-        '사진 11장 · 음성 QR 12개 수록',
+      expect(String(modalFull.getByTestId('magazine-spread-meta').props.children)).toBe(
+        '1쪽 · 사진 11장 · 음성 QR 12개',
       );
     } finally {
       modalFull.unmount();
@@ -808,8 +816,8 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
       />,
     );
     try {
-      expect(String(modalThree.getByTestId('magazine-spread-meta').props.children)).toContain(
-        '사진 3장 · 음성 QR 2개 수록',
+      expect(String(modalThree.getByTestId('magazine-spread-meta').props.children)).toBe(
+        '1쪽 · 사진 3장 · 음성 QR 2개',
       );
     } finally {
       modalThree.unmount();
@@ -846,12 +854,10 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
   test('[W37B-CP2-04] RoleSelect: 하단 문구를 순수 브랜드 문구로 정제 (개발자 방어 문구 0건)', () => {
     resetFirstScreenMotion();
     finishFlight();
-    const view = render(
-      <RoleSelect onChoose={jest.fn()} onExplore={jest.fn()} onExploreChild={jest.fn()} />,
-    );
+    const view = render(<RoleSelect onChoose={jest.fn()} />);
     try {
       expect(view.getByTestId('role-select-trust-line').props.children).toBe(
-        '가족의 사진과 목소리만 단정하게 담깁니다',
+        '가족의 사진과 목소리만 단정하게 담깁니다.',
       );
       expect(view.queryByText(/광고와 결제 안내 없이/)).toBeNull();
     } finally {

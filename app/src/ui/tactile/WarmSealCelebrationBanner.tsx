@@ -21,6 +21,8 @@ export interface WarmSealCelebrationBannerProps {
   readonly visible: boolean;
   readonly triggerKey?: string | number;
   readonly elder?: boolean;
+  readonly titleOverride?: string;
+  readonly subtitleOverride?: string;
   readonly reduceMotionOverride?: boolean;
   readonly onSettled?: () => void;
   readonly testID?: string;
@@ -37,6 +39,8 @@ export function WarmSealCelebrationBanner({
   visible,
   triggerKey = 0,
   elder = false,
+  titleOverride,
+  subtitleOverride,
   reduceMotionOverride,
   onSettled,
   testID = 'warm-seal-celebration',
@@ -181,13 +185,16 @@ export function WarmSealCelebrationBanner({
     transform: [{scale: sealScale}],
   };
 
+  const resolvedTitle = titleOverride ?? spec.title;
+  const resolvedSubtitle = subtitleOverride ?? spec.subtitle;
+
   return (
     <View
       testID={testID}
       accessible
       accessibilityRole="text"
       accessibilityLiveRegion="polite"
-      accessibilityLabel={spec.accessibilityLabel}
+      accessibilityLabel={titleOverride ? resolvedTitle : spec.accessibilityLabel}
       style={[styles.banner, containerBgStyle]}>
       <View style={styles.sealCluster} accessible={false}>
         {!settled
@@ -245,19 +252,21 @@ export function WarmSealCelebrationBanner({
               : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
           }
           style={[elder ? styles.elderTitle : styles.childTitle, titleColorStyle]}>
-          {keepAllChildren(spec.title)}
+          {keepAllChildren(resolvedTitle)}
         </Text>
-        <Text
-          {...koreanTextProps}
-          testID={`${testID}-subtitle`}
-          maxFontSizeMultiplier={
-            elder
-              ? GHDS_TYPOGRAPHY.invariants.elderMaxFontScale
-              : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
-          }
-          style={[elder ? styles.elderBody : styles.childBody, bodyColorStyle]}>
-          {keepAllChildren(spec.subtitle)}
-        </Text>
+        {resolvedSubtitle.length > 0 ? (
+          <Text
+            {...koreanTextProps}
+            testID={`${testID}-subtitle`}
+            maxFontSizeMultiplier={
+              elder
+                ? GHDS_TYPOGRAPHY.invariants.elderMaxFontScale
+                : GHDS_TYPOGRAPHY.invariants.childMaxFontScale
+            }
+            style={[elder ? styles.elderBody : styles.childBody, bodyColorStyle]}>
+            {keepAllChildren(resolvedSubtitle)}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

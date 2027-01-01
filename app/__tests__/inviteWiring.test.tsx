@@ -27,8 +27,8 @@ test('링크로 들어온 번호: 첫 화면 띠 → 부모님 → 바로 P1c(�
   const log = jest.spyOn(api, 'logEvent');
   render(<AppRoot api={api} />);
   await waitFor(() => screen.getByText('가족이 보낸 번호가 있어요'));
-  expect(screen.getByText('어르신으로 시작')).toBeTruthy(); // 역할 선택은 건너뛰지 않음
-  await press(/어르신으로 시작/);
+  expect(screen.getByText('어르신 화면 열기')).toBeTruthy(); // 역할 선택은 건너뛰지 않음
+  await press(/어르신 화면 열기/);
   await waitFor(() => screen.getByText('가족이 보낸 링크에 들어 있던 번호예요'));
   expect(screen.getByLabelText('연결 번호 1 2 3, 4 5 6')).toBeTruthy();
   expect(redeem).not.toHaveBeenCalled();
@@ -45,7 +45,7 @@ test('다른 번호 쓰기를 고르면 미리 채운 번호를 지우고 빈 �
   withLink('https://example.test/c#123456');
   render(<AppRoot api={createFakeApi()} />);
   await waitFor(() => screen.getByText('가족이 보낸 번호가 있어요'));
-  await press(/어르신으로 시작/);
+  await press(/어르신 화면 열기/);
   await waitFor(() => screen.getByRole('button', {name: '이 번호로 연결하기'}));
   await press('다른 번호 쓰기');
   expect(screen.getByLabelText('연결 번호 6자리 쓰는 칸')).toBeTruthy();
@@ -57,7 +57,7 @@ test('다른 번호 쓰기를 고르면 미리 채운 번호를 지우고 빈 �
 test('다른 도메인 링크는 무시(띠 없음)', async () => {
   withLink('https://evil.test/c#123456');
   render(<AppRoot api={createFakeApi()} />);
-  await waitFor(() => screen.getByText('어르신으로 시작'));
+  await waitFor(() => screen.getByText('어르신 화면 열기'));
   expect(screen.queryByText('가족이 보낸 번호가 있어요')).toBeNull();
 });
 
@@ -84,7 +84,7 @@ test('연결 화면이 떠 있는 동안 새 링크가 열리면 그 번호로 �
   const log = jest.spyOn(api, 'logEvent');
   render(<AppRoot api={api} />);
   await waitFor(() => screen.getByText('가족이 보낸 번호가 있어요'));
-  await press(/어르신으로 시작/);
+  await press(/어르신 화면 열기/);
   await waitFor(() => screen.getByLabelText('연결 번호 1 2 3, 4 5 6'));
   await open('https://example.test/c#654321');
   await waitFor(() => screen.getByLabelText('연결 번호 6 5 4, 3 2 1'));
@@ -97,8 +97,7 @@ test('번호를 손으로 쓰는 중에 링크가 열려도 그 번호를 받는
   const open = withLiveLink(null);
   const api = createFakeApi({parentTitle: '엄마', childFamily: true});
   jest.spyOn(api, 'peekInviteCode').mockResolvedValue({ok: true, parentTitle: '엄마'});
-  render(<AppRoot api={api} />);
-  await press(/어르신으로 시작/);
+  render(<AppRoot api={api} role="parent" />);
   await waitFor(() => screen.getByLabelText('연결 번호 6자리 쓰는 칸'));
   await open('https://example.test/c#654321');
   await waitFor(() => screen.getByLabelText('연결 번호 6 5 4, 3 2 1'));
@@ -114,7 +113,7 @@ test('연결 중에 온 링크는 보류했다가 연결이 실패하면 적용�
   const log = jest.spyOn(api, 'logEvent');
   render(<AppRoot api={api} />);
   await waitFor(() => screen.getByText('가족이 보낸 번호가 있어요'));
-  await press(/어르신으로 시작/);
+  await press(/어르신 화면 열기/);
   await waitFor(() => screen.getByRole('button', {name: '이 번호로 연결하기'}));
   await press('이 번호로 연결하기');
   await open('https://example.test/c#654321');

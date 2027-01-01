@@ -1254,6 +1254,7 @@ describe('GHDS v1.2 — Heirloom Senior Warmth Design & Motion System 드리프�
       {rel: 'features/link/RoleSelect.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'ui/tactile/WarmHeartEchoBanner.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/frame/ParentLivingFrameScreen.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
+      {rel: 'features/frame/ParentMoreSheet.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/frame/StandByDeskFrameView.tsx', opts: {seniorStrictFile: true, disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'features/home/ChildPrintStoreScreen.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},
       {rel: 'ui/stageA/MagazineSpreadModal.tsx', opts: {disallowLegacyTokens: true, requireGhdsSsot: true}},

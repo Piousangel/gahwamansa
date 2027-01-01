@@ -158,10 +158,10 @@ describe('Wave 3B-3 Real-Pixel QA Fail-Before-Fix Regression (10C/10H/8M/4L -> 0
     const interview = render(
       <SundayInterviewScreen initialWeek={1} initialRecordState="saved" initialDurationSec={121} />,
     );
-    // H1: saved 상태에서 AmberBreathRing이 "준비되었어요"가 아닌 보관 완료 문구 표시
-    const ringStatus = interview.getByTestId('sunday-amber-breath-ring-status').props.children;
-    expect(String(ringStatus)).toContain('보관');
-    expect(String(ringStatus)).not.toContain('준비');
+    // H1 + v3 G3-04: saved 상태에서 녹음 UI를 접고 단일 인장 배너 1문장만 표시
+    expect(interview.getByTestId('sunday-saved-seal-banner')).toBeTruthy();
+    expect(interview.getByText('일요일 이야기를 잘 담아 두었어요.')).toBeTruthy();
+    expect(interview.queryByTestId('sunday-amber-breath-ring')).toBeNull();
     // C3: saved 상태에서는 상단 찻잔 사진을 접어 1폴드 공간 확보
     expect(interview.queryByTestId('sunday-editorial-photo')).toBeNull();
     interview.unmount();
@@ -256,7 +256,7 @@ describe('Wave 3B-3 Real-Pixel QA Fail-Before-Fix Regression (10C/10H/8M/4L -> 0
     expect(modalSrc).toMatch(/statusBarTranslucent/);
     expect(modalSrc).toMatch(/navigationBarTranslucent/);
     expect(modalSrc).toMatch(/showsVerticalScrollIndicator=\{false\}/);
-    expect(modalSrc).toMatch(/showHeader=\{false\}/);
+    expect(modalSrc).toMatch(/<MagazinePageSheet\s+page=\{currentPage\}/);
 
     // H10: 오해 유발 '185g 이하 무광 코튼지' 문구 제거
     expect(MAGAZINE_PAPER_SPEC.paperStock).not.toContain('185g 이하');
@@ -334,10 +334,9 @@ describe('Wave 3B-6 Round 3 Micro-Fix Regression (1C/2H/2M/2L -> 0C/0H/0M/0L)', 
     const view = render(
       <ParentLivingFrameScreen onOpenStandBy={jest.fn()} onOpenSettings={jest.fn()} />,
     );
-    // R2-H1: 하단 3버튼이 stacked(flexDirection: 'column')로 20pt 1줄 유지
-    for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+    // R2-H1: 하단 2보조 액션이 20pt+/56dp+ 유지
+    for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
       const btnStyle = flat(view.getByTestId(id).props.style);
-      expect(btnStyle.flexDirection).toBe('column');
       expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
     }
     // R2-M1: heartSent=true에서 1폴드 수직 예산 내 컴팩트 배너 유지
@@ -395,21 +394,20 @@ describe('Wave 3B-8 R3.1 Surgical Pixel Fix Regression (02 hero vertical fit & 0
     );
 
     const photoBefore = flat(view.getByTestId('living-frame-photo').props.style);
-    // heartSent=false: 1폴드 내 하단 3버튼이 제스처 바 위에 온전히 수용되도록 <= 408dp, >= 360dp
-    expect(photoBefore.height).toBeGreaterThanOrEqual(360);
-    expect(photoBefore.height).toBeLessThanOrEqual(408);
+    // v3 G3-02: 1.0x 무테 대형 가족 사진 54%+ (440~476dp)
+    expect(photoBefore.height).toBeGreaterThanOrEqual(440);
+    expect(photoBefore.height).toBeLessThanOrEqual(476);
 
-    // heartSent=true 전환 시 WarmHeartEchoBanner 높이를 반영해 <= 350dp로 축소되어 제스처 바 위 완전 수용
+    // heartSent=true 전환 시 WarmHeartEchoBanner 높이를 반영해 축소되어 제스처 바 위 완전 수용
     fireEvent.press(view.getByTestId('living-frame-heart-btn'));
     expect(view.getByTestId('living-frame-heart-echo')).toBeTruthy();
     const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
-    expect(photoAfter.height).toBeGreaterThanOrEqual(300);
-    expect(photoAfter.height).toBeLessThanOrEqual(350);
+    expect(photoAfter.height).toBeGreaterThanOrEqual(360);
+    expect(photoAfter.height).toBeLessThanOrEqual(416);
 
-    // 하단 3버튼 시니어 20pt+/56dp+ 1줄 스택 불변식 유지
-    for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn', 'living-frame-next']) {
+    // 하단 2보조 액션 시니어 20pt+/56dp+ 불변식 유지
+    for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
       const btnStyle = flat(view.getByTestId(id).props.style);
-      expect(btnStyle.flexDirection).toBe('column');
       expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
     }
     const labelText = view.getByText('마음 전함');
@@ -450,12 +448,15 @@ describe('Wave 3B-9 Four-Season Boot Seed Regression (11 photos · 5 stories · 
 
     // 1) 별도 configureSharedFamilySyncAdapter 호출 없이 바로 어르신 액자 진입 → 1 / 11 노출
     await act(async () => {
-      fireEvent.press(view.getByTestId('onboarding-explore-btn'));
+      fireEvent.press(view.getByTestId('onboarding-start-parent'));
     });
     await waitFor(() => view.getByTestId('parent-living-frame'));
     expect(String(view.getByTestId('living-frame-counter').props.children)).toContain('1 / 11');
 
-    // 2) 자녀 화면 전환 → 가족 앨범 탭 진입 → 11장 모임 & 4계절 5편(봄2·여름1·가을1·겨울1, 빈 계절 0개)
+    // 2) 더보기 시트 → 자녀 화면 전환 → 가족 앨범 탭 진입 → 11장 모임 & 4계절 5편(봄2·여름1·가을1·겨울1, 빈 계절 0개)
+    await act(async () => {
+      fireEvent.press(view.getByTestId('living-frame-more-btn'));
+    });
     await act(async () => {
       fireEvent.press(view.getByTestId('living-frame-switch-child-btn'));
     });
@@ -465,7 +466,7 @@ describe('Wave 3B-9 Four-Season Boot Seed Regression (11 photos · 5 stories · 
     });
     await waitFor(() => view.getByTestId('child-album-screen'));
 
-    expect(view.getByText('11장 모임')).toBeTruthy();
+    expect(String(view.getByTestId('child-album-masthead-meta').props.children)).toContain('11장 모임');
     expect(
       String(view.getByTestId('child-album-sunday-progress-headline').props.children),
     ).toContain('4계절 중 5편');

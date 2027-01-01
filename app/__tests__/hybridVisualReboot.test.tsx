@@ -185,9 +185,15 @@ describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야�
     expect(iosIconBuf.length).toBeGreaterThan(20_000);
     // PNG IHDR: width=1024 (bytes 16..19), height=1024 (bytes 20..23), colorType=2 (RGB, byte 25)
     const ihdrW =
-      (iosIconBuf[16] << 24) | (iosIconBuf[17] << 16) | (iosIconBuf[18] << 8) | iosIconBuf[19];
+      iosIconBuf[16] * 16_777_216 +
+      iosIconBuf[17] * 65_536 +
+      iosIconBuf[18] * 256 +
+      iosIconBuf[19];
     const ihdrH =
-      (iosIconBuf[20] << 24) | (iosIconBuf[21] << 16) | (iosIconBuf[22] << 8) | iosIconBuf[23];
+      iosIconBuf[20] * 16_777_216 +
+      iosIconBuf[21] * 65_536 +
+      iosIconBuf[22] * 256 +
+      iosIconBuf[23];
     expect(ihdrW).toBe(1024);
     expect(ihdrH).toBe(1024);
     expect(iosIconBuf[25]).toBe(2); // RGB no-alpha
@@ -198,13 +204,13 @@ describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야�
     expect(iosContents).toContain('"filename" : "AppIcon-1024.png"');
   });
 
-  test('4. 온보딩 B1 먼저 펼쳐보기 1탭 시 LivingFrame 오프라인 체험 즉시 진입', async () => {
+  test('4. 온보딩 v3 어르신 화면 열기 1탭 시 LivingFrame 즉시 진입 (중복 링크 0건)', async () => {
     render(<AppRoot api={createFakeApi()} />);
-    expect(screen.getByText('어르신으로 시작')).toBeTruthy();
-    expect(screen.getByText('자녀로 시작')).toBeTruthy();
-    const exploreBtn = screen.getByTestId('onboarding-explore-btn');
+    expect(screen.getByText('어르신 화면 열기')).toBeTruthy();
+    expect(screen.getByText('자녀 화면 열기')).toBeTruthy();
+    const startParentBtn = screen.getByTestId('onboarding-start-parent');
     await act(async () => {
-      fireEvent.press(exploreBtn);
+      fireEvent.press(startParentBtn);
     });
     expect(screen.getByTestId('parent-living-frame')).toBeTruthy();
   });

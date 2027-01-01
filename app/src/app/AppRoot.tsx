@@ -48,7 +48,17 @@ const FRAME_SUB_ROUTES = new Set(['StandByFrame', 'VoiceReply', 'SundayInterview
 
 // 역할에 따라 어르신 스택 / 자녀 스택 분기. role 을 주지 않으면 첫 화면에서 역할을 고른다(P0·C0).
 // restore: 시작 시 서버에서 이 기기 상태(연결된 어르신 / 로그인한 자녀 / 없음)를 확인해 첫 화면을 정한다(real 모드).
-export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; restore?: boolean}) {
+export function AppRoot({
+  api,
+  role,
+  restore = false,
+  initialChildRoute,
+}: {
+  api: Api;
+  role?: Role;
+  restore?: boolean;
+  initialChildRoute?: ChildStart;
+}) {
   // 실앱 부팅(staging/mock)에서 ParentStack·ChildStack 마운트 전에 4계절 11장·5편 시드를 1회 보장한다.
   useState(() => {
     ensureAppFourSeasonSeedAdapter();
@@ -57,7 +67,9 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
   const [content, setContent] = useState<TodayContent | null | undefined>(undefined);
   const [who, setWho] = useState<Role | null | 'loading'>(role ?? (restore ? 'loading' : null));
   const [start, setStart] = useState<Start>(restore && role !== 'child' ? 'loading' : 'Connect');
-  const [childStart, setChildStart] = useState<ChildStart>(role === 'child' ? 'Tabs' : 'Gate');
+  const [childStart, setChildStart] = useState<ChildStart>(
+    initialChildRoute ?? (role === 'child' ? 'Tabs' : 'Gate'),
+  );
   const [stackNonce, setStackNonce] = useState(0);
   const [restoredLinked, setRestoredLinked] = useState(false);
   const [startError, setStartError] = useState<Message | null>(null);
@@ -359,26 +371,20 @@ export function AppRoot({api, role, restore = false}: {api: Api; role?: Role; re
     body = (
       <RoleSelect
         codeFound={invite.visible}
-        onExplore={() => {
-          setRestoredLinked(false);
-          setStart('LivingFrame');
-          setChildStart('Gate');
-          setWho('parent');
-        }}
-        onExploreChild={() => {
-          setRestoredLinked(false);
-          setChildStart('Tabs');
-          setWho('child');
-        }}
         onChoose={r => {
           // AC-05 퍼널 1칸: 이 기기에서 역할을 처음 고른 때 한 번. 세션 전이면 realApi 가 들고 있다가 세션이 생기면 보낸다.
           // install_source 는 서버 형식(영문 소문자·숫자, 밑줄 없음)에 맞춰 번호가 들어온 경로만(모르면 뺀다). 번호 값은 싣지 않는다
           const via = invite.visible ? (invite.source === 'referrer' ? 'referrer' : invite.source === 'app_link' ? 'applink' : null) : null;
           trackOnce(api, 'app_first_open', via ? {role_guess: r, install_source: via} : {role_guess: r}).catch(() => {});
           setRestoredLinked(false);
-          setStart('Connect');
-          setChildStart('Gate');
-          setWho(r);
+          if (r === 'parent') {
+            setStart(invite.visible ? 'Connect' : 'LivingFrame');
+            setChildStart('Gate');
+            setWho('parent');
+          } else {
+            setChildStart('Tabs');
+            setWho('child');
+          }
         }}
       />
     );

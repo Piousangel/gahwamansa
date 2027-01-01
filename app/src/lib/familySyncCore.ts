@@ -108,6 +108,7 @@ export interface FamilySyncSnapshot {
   readonly members: readonly FamilyMemberRecord[];
   readonly presenceEvents: readonly PresenceEventRecord[];
   readonly outbox: readonly SyncOutboxEntry[];
+  readonly elderAudioClarityPref: boolean;
 }
 
 export interface SyncOperationResult<T> {
@@ -231,6 +232,7 @@ export interface FamilySyncAdapter {
   hydrateOutbox(): Promise<readonly SyncOutboxEntry[]>;
   getOutboxEntries(): readonly SyncOutboxEntry[];
   setOffline(offline: boolean): void;
+  setElderAudioClarityPref(enabled: boolean): void;
   attachMediaOutbox?(mediaBox: MediaOutbox, outboxScopeKey: string, sendMediaItem?: MediaOutboxSender): void;
 }
 
@@ -293,6 +295,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   const storage = options.storage;
   const storageKey = options.storageKey ?? DEFAULT_OUTBOX_STORAGE_KEY;
   let offline = Boolean(options.offline);
+  let elderAudioClarityPref = false;
   let hydrated = !storage;
   let attachedMediaOutbox: {box: MediaOutbox; tag: string; sendMediaItem?: MediaOutboxSender} | null = null;
 
@@ -377,6 +380,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
     members: [...members],
     presenceEvents: [...presenceEvents],
     outbox: Array.from(outboxMap.values()),
+    elderAudioClarityPref,
   });
 
   const emit = () => {
@@ -800,6 +804,15 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
 
     setOffline(nextOffline: boolean) {
       offline = nextOffline;
+    },
+
+    setElderAudioClarityPref(enabled: boolean) {
+      const next = Boolean(enabled);
+      if (elderAudioClarityPref === next) {
+        return;
+      }
+      elderAudioClarityPref = next;
+      emit();
     },
 
     attachMediaOutbox(mediaBox: MediaOutbox, outboxScopeKey: string, sendMediaItem?: MediaOutboxSender) {

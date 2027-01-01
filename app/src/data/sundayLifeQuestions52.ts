@@ -17,10 +17,10 @@ export interface SundayLifeQuestion {
 }
 
 export const LIFE_STORY_CHAPTERS: readonly LifeStoryChapterMeta[] = [
-  {id: 1, seasonLabel: '1부 · 봄', title: '유년과 고향의 냄새', weekRange: [1, 13]},
-  {id: 2, seasonLabel: '2부 · 여름', title: '스무 살, 내 청춘과 첫 일터', weekRange: [14, 26]},
-  {id: 3, seasonLabel: '3부 · 가을', title: '가족을 일군 계절', weekRange: [27, 39]},
-  {id: 4, seasonLabel: '4부 · 겨울', title: '지금의 나, 자식과 손주에게 남기고 싶은 말', weekRange: [40, 52]},
+  {id: 1, seasonLabel: '1부 · 어린 날', title: '유년과 고향의 냄새', weekRange: [1, 13]},
+  {id: 2, seasonLabel: '2부 · 청춘', title: '스무 살, 내 청춘과 첫 일터', weekRange: [14, 26]},
+  {id: 3, seasonLabel: '3부 · 가족', title: '가족을 일군 계절', weekRange: [27, 39]},
+  {id: 4, seasonLabel: '4부 · 당부', title: '지금의 나, 자식과 손주에게 남기고 싶은 말', weekRange: [40, 52]},
 ] as const;
 
 export const SUNDAY_LIFE_QUESTIONS_52: readonly SundayLifeQuestion[] = [

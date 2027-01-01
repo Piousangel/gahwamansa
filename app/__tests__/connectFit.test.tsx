@@ -29,8 +29,7 @@ const dims = (width: number, height: number, fontScale = 1) =>
   jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({width, height, scale: 2, fontScale});
 
 async function openConnect() {
-  render(<AppRoot api={createFakeApi()} />);
-  await press(/어르신으로 시작/);
+  render(<AppRoot api={createFakeApi()} role="parent" />);
   await waitFor(() => screen.getByText('가족에게 받은 번호를 써 주세요'));
 }
 // 레이아웃 모의(D-42): 창은 늘 본문 영역(screen-body-area)에서 잰다. '더 있음' 띠는 스크롤 창 밖이라 나오고 사라질 때 스크롤 창만 줄고 늘어난다.
@@ -68,7 +67,7 @@ const stageOf = (w: number, h: number, f: number) =>
     windowW: w,
     fontScale: f,
     insets: {top: 0, bottom: 0},
-    text: {title: copy.connect.title, safe: copy.safe.money, below: copy.connect.auto_hint, legal: copy.legal.agree_parent, links: [copy.connect.no_code_link, copy.connect.view_course]},
+    text: {title: copy.connect.title, safe: '가족이 보내 준 숫자 6자리를 눌러 주세요', below: copy.connect.auto_hint, legal: copy.legal.agree_parent, links: [copy.connect.no_code_link, copy.connect.view_course]},
   });
 
 describe('P1 화면 = pickStage 결과(이벤트를 기다리지 않음)', () => {
@@ -489,7 +488,7 @@ describe('대기열 53: 2·3단계 묶음 아래 요소(약관 줄·링크)는 �
         windowW: 360,
         fontScale: 1,
         insets: {top: 0, bottom: 48},
-        text: {title: copy.connect.title, safe: copy.safe.money, below: copy.connect.auto_hint, legal: copy.legal.agree_parent, links: [copy.connect.no_code_link, copy.connect.view_course]},
+        text: {title: copy.connect.title, safe: '가족이 보내 준 숫자 6자리를 눌러 주세요', below: copy.connect.auto_hint, legal: copy.legal.agree_parent, links: [copy.connect.no_code_link, copy.connect.view_course]},
       });
       expect(st.level).toBe(3);
       dims(360, 740);
@@ -516,7 +515,7 @@ describe('대기열 53: 2·3단계 묶음 아래 요소(약관 줄·링크)는 �
         windowW: 411,
         fontScale: 1.3,
         insets: {top: 0, bottom: 48},
-        text: {title: copy.connect.title, safe: copy.safe.money, below: copy.connect.auto_hint, legal: copy.legal.agree_parent, links: [copy.connect.no_code_link, copy.connect.view_course]},
+        text: {title: copy.connect.title, safe: '가족이 보내 준 숫자 6자리를 눌러 주세요', below: copy.connect.auto_hint, legal: copy.legal.agree_parent, links: [copy.connect.no_code_link, copy.connect.view_course]},
       });
       expect(st.level).toBe(2);
       dims(411, 914, 1.3);

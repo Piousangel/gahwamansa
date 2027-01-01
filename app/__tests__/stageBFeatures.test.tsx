@@ -1,5 +1,5 @@
 import React from 'react';
-import {act, fireEvent, render} from '@testing-library/react-native';
+import {act, fireEvent, render, within} from '@testing-library/react-native';
 import {NativeModules, Platform} from 'react-native';
 import {
   buildMonthlyMagazine,
@@ -216,17 +216,21 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
     const albumView = render(<ChildAlbumScreen syncAdapter={adapter} />);
     expect(albumView.getByText(savedText)).toBeTruthy();
 
-    // 16쪽 소식지 펼침면 미리보기 열기 -> p.15까지 탐색 시 교정 원고 반영 확인
+    // 16쪽 소식지 1쪽 풀 뷰 미리보기 열기(p.1 시작) -> p.15까지 탐색 시 교정 원고 반영 확인
     const printView = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     fireEvent.press(printView.getByTestId('print-open-spread-preview'));
     expect(printView.getByTestId('magazine-spread-modal')).toBeTruthy();
-    expect(printView.getByTestId('magazine-spread-indicator').props.children).toBe('2 / 8 (3–4쪽)');
-    // p.15-16 (펼침면 8/8)까지 이동
-    for (let i = 0; i < 6; i += 1) {
+    expect(printView.getByTestId('magazine-spread-indicator').props.children).toBe('1 / 16쪽');
+    // p.15(15 / 16쪽)까지 이동
+    for (let i = 0; i < 14; i += 1) {
       fireEvent.press(printView.getByTestId('magazine-spread-next'));
     }
-    expect(printView.getByTestId('magazine-spread-indicator').props.children).toBe('8 / 8 (15–16쪽)');
-    expect(printView.getByText(savedText)).toBeTruthy();
+    expect(printView.getByTestId('magazine-spread-indicator').props.children).toBe('15 / 16쪽');
+    expect(
+      within(printView.getByTestId('magazine-p15-sunday-story')).getByText(
+        new RegExp(savedText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      ),
+    ).toBeTruthy();
   });
 
   test('5. 0.85x 자음 명료도 EQ 오디오 브리지(네이티브 + 웹/폴백) & Android DreamService/EQ/Widget 구조 검증', async () => {
@@ -401,10 +405,14 @@ describe('Stage B 4대 핵심 실구현 통합 검증', () => {
 
     const printView = render(<ChildPrintStoreScreen syncAdapter={adapter} />);
     fireEvent.press(printView.getByTestId('print-open-spread-preview'));
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       fireEvent.press(printView.getByTestId('magazine-spread-next'));
     }
-    expect(printView.getByText(expectedUpdated)).toBeTruthy();
+    expect(
+      within(printView.getByTestId('magazine-p15-sunday-story')).getByText(
+        new RegExp(expectedUpdated.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      ),
+    ).toBeTruthy();
 
     // [M-4] 다른 주차 story로 rerender 시 draft/appliedMap이 새 주차 원문으로 초기화
     const week2Story = STAGE_A_SUNDAY_ARCHIVE[1];

@@ -50,11 +50,11 @@ test('계산: 앞 사진 폭은 영역 폭의 44% 이하, 최소 72 미만이면
   expect(stackLayout(312, 80)).toBeNull();
 });
 
-test('하이브리드 B1 0px 무경계 수채 스팟 아트 1장, 사진 위 텍스트 오버레이 0건', async () => {
+test('v3 G3-01 0px 무경계 가족 사진책 표지 1장, 사진 위 텍스트 오버레이 0건', async () => {
   render(<AppRoot api={createFakeApi()} />);
   await measure(312, 170);
   expect(screen.getByTestId('welcome-hero-photo')).toBeTruthy();
-  expect(screen.getByLabelText('코튼 한지 위에 그려진 펼친 책과 찻잔과 매화 가지 수채 일러스트')).toBeTruthy();
+  expect(screen.getByLabelText('따뜻한 햇살 아래 펼친 가족 사진책과 찻잔 표지 사진')).toBeTruthy();
   expect(screen.queryByText(/AI/, {includeHiddenElements: true})).toBeNull(); // 눈에 보이는 표시는 없음
   expect(screen.queryByText('마을 입구 나무', {includeHiddenElements: true})).toBeNull();
 });
@@ -71,7 +71,7 @@ test('모션: 처음 한 번 재생(심볼 450ms, 히어로 420ms 포함), 버�
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   const timing = jest.spyOn(Animated, 'timing');
   render(<AppRoot api={createFakeApi()} />);
-  expect(screen.getByRole('button', {name: /어르신으로 시작/})).toBeEnabled();
+  expect(screen.getByRole('button', {name: /어르신 화면 열기/})).toBeEnabled();
   await measure(312, 170);
   await waitFor(() => expect(timing).toHaveBeenCalled());
   const durations = timing.mock.calls.map(c => (c[1] as {duration: number}).duration);

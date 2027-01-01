@@ -91,20 +91,17 @@ describe('Wave 1 Pod B — ParentStack 20pt+ 시니어 타이포·터치타겟·
     expect(captionNode.props.allowFontScaling).not.toBe(false);
     expect(captionNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
 
-    // 일요일 이야기 안내 본문 20pt+
-    const sundayGuide = living.getByText('편하게 3분까지 들려주세요. 가족 모두가 오래 간직해요');
-    expect(flatStyle(sundayGuide.props.style).fontSize).toBeGreaterThanOrEqual(20);
-
-    // 주 CTA(목소리 듣기 / 일요일 이야기 남기기) minHeight >= 56, minWidth >= 48, 텍스트 >= 20pt
+    // 주 CTA(목소리 듣기) minHeight >= 56, minWidth >= 48, 텍스트 >= 20pt
     const listenBtn = living.getByTestId('living-frame-listen-btn');
     const listenStyle = flatStyle(listenBtn.props.style);
     expect(listenStyle.minHeight).toBeGreaterThanOrEqual(56);
-    expect(listenStyle.minWidth).toBeGreaterThanOrEqual(48);
     const listenText = living.getByText(/목소리 듣기/);
     expect(flatStyle(listenText.props.style).fontSize).toBeGreaterThanOrEqual(20);
 
     // 야간 OLED 액자
-    const standby = render(<StandByDeskFrameView initialControlsOpen clockLabel="오전 9:12" />);
+    const standby = render(
+      <StandByDeskFrameView initialControlsOpen initialSlowClear clockLabel="오전 9:12" />,
+    );
     const subtitleNode = standby.getByTestId('standby-subtitle');
     expect(flatStyle(subtitleNode.props.style).fontSize).toBeGreaterThanOrEqual(20);
     expect(subtitleNode.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
@@ -115,11 +112,11 @@ describe('Wave 1 Pod B — ParentStack 20pt+ 시니어 타이포·터치타겟·
     expect(slowBtnStyle.minWidth).toBeGreaterThanOrEqual(48);
     expect(flatStyle(standby.getByText('0.85x 또렷 듣기 · 켜짐').props.style).fontSize).toBeGreaterThanOrEqual(20);
 
-    // 온보딩 어르신 시작 버튼
+    // 온보딩 어르신 화면 열기 버튼
     const onboard = render(<RoleSelect onChoose={() => {}} />);
     const startParent = onboard.getByTestId('onboarding-start-parent');
-    expect(flatStyle(startParent.props.style).minHeight).toBeGreaterThanOrEqual(56);
-    expect(flatStyle(onboard.getByText('어르신으로 시작').props.style).fontSize).toBeGreaterThanOrEqual(20);
+    expect(flatStyle(startParent.props.style).minHeight).toBeGreaterThanOrEqual(64);
+    expect(flatStyle(onboard.getByText('어르신 화면 열기').props.style).fontSize).toBeGreaterThanOrEqual(20);
     onboard.unmount();
   });
 

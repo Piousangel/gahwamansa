@@ -6,10 +6,10 @@ import type {FamilyCalendarSelection} from '../../shared/familySeasonalCalendar'
 import {
   buildSundayChapterBookPreview,
   getSundayStoryMeta,
-  SUNDAY_STORY_SEASONS,
   summarizeSundayShelfProgress,
 } from '../../shared/sundayStoryEngine';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
 import {
   HybridCapsule,
   HybridHairline,
@@ -26,9 +26,12 @@ import {ChildDigitalPassSheet} from './ChildDigitalPassSheet';
 import {CHILD_STAGE_A_TABS, type ChildTabKey} from './ChildHome';
 import {FamilySeasonalCalendarSection} from './FamilySeasonalCalendarSection';
 
+export type ChildAlbumSegment = 'photos' | 'calendar';
+
 export interface ChildAlbumScreenProps {
   readonly showStandaloneTabs?: boolean;
   readonly initialPassOpen?: boolean;
+  readonly initialSegment?: ChildAlbumSegment;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onOpenPrintWithSelection?: (selection: FamilyCalendarSelection) => void;
@@ -38,13 +41,15 @@ export interface ChildAlbumScreenProps {
 }
 
 /**
- * 가족 앨범 탭 — Gate 0 Option B 킨포크 코튼 한지 에디토리얼 톤 통일.
- * - 첫인상: 이번 달 가족 사진 + 52주 일요일 구술 무죄책감 책장 현황 + 1탭 16쪽 한지 책자 15쪽 미리보기.
- * - 하단: 52주 구술 아카이브 + 순수 디지털 가족 패스(Apple 3.1.1 물리 분리 유지).
+ * 가족 앨범 탭 — GHDS v2.0 (G3-06).
+ * - 상단 반복 홍보 문구("최대 8명 가족 함께 무료") 및 이중 서브헤더 제거.
+ * - 사진첩 | 계절 달력 2분절 무테 세그먼트로 직관적 분리, 탭바 위 잘린 카드 0px.
+ * - Apple 3.1.1 순수 디지털 가족 패스 물리 분리 100% 보존.
  */
 export function ChildAlbumScreen({
   showStandaloneTabs = false,
   initialPassOpen = false,
+  initialSegment = 'photos',
   syncAdapter,
   onSelectTab,
   onOpenPrintWithSelection,
@@ -54,6 +59,7 @@ export function ChildAlbumScreen({
 }: ChildAlbumScreenProps) {
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
+  const [segment, setSegment] = useState<ChildAlbumSegment>(initialSegment);
   const [passOpen, setPassOpen] = useState(initialPassOpen);
   const [bookPreviewOpen, setBookPreviewOpen] = useState(false);
   const [previewWeek, setPreviewWeek] = useState<number | undefined>(undefined);
@@ -84,22 +90,74 @@ export function ChildAlbumScreen({
   };
 
   const header = (
-    <View style={styles.headerRow}>
-      <View style={styles.headerTitleCol}>
-        <HybridText variant="eyebrow">최대 8명 가족 함께 무료</HybridText>
-        <HybridText variant="sectionHeading" accessibilityRole="header">
-          우리 가족 앨범
-        </HybridText>
+    <View style={styles.headerBlock}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerTitleCol}>
+          <HybridText variant="sectionHeading" accessibilityRole="header">
+            우리 집 앨범
+          </HybridText>
+          <HybridText testID="child-album-masthead-meta" variant="cardMeta">
+            {`${snapshot.letters.length}장 모임 · 일요 구술 ${shelfProgress.recordedCount}편`}
+          </HybridText>
+        </View>
+        {onOpenSettings ? (
+          <HybridCapsule
+            testID="child-album-settings-btn"
+            variant="ghost"
+            icon="settings"
+            label="설정"
+            onPress={onOpenSettings}
+          />
+        ) : null}
       </View>
-      {onOpenSettings ? (
-        <HybridCapsule
-          testID="child-album-settings-btn"
-          variant="ghost"
-          icon="settings"
-          label="설정"
-          onPress={onOpenSettings}
-        />
-      ) : null}
+
+      <View style={styles.segmentRow} testID="child-album-segments">
+        <GhdsPressable
+          testID="child-album-seg-photos"
+          accessibilityRole="tab"
+          accessibilityState={{selected: segment === 'photos'}}
+          onPress={() => setSegment('photos')}
+          style={styles.segmentBtn}>
+          <HybridText
+            variant={segment === 'photos' ? 'tabOn' : 'tabOff'}
+            colorOverride={
+              segment === 'photos'
+                ? GHDS_COLORS.hanji.textPrimary
+                : GHDS_COLORS.hanji.textSecondary
+            }>
+            사진첩
+          </HybridText>
+          <View
+            style={[
+              styles.segmentIndicator,
+              segment === 'photos' ? styles.segmentIndicatorActive : null,
+            ]}
+          />
+        </GhdsPressable>
+
+        <GhdsPressable
+          testID="child-album-seg-calendar"
+          accessibilityRole="tab"
+          accessibilityState={{selected: segment === 'calendar'}}
+          onPress={() => setSegment('calendar')}
+          style={styles.segmentBtn}>
+          <HybridText
+            variant={segment === 'calendar' ? 'tabOn' : 'tabOff'}
+            colorOverride={
+              segment === 'calendar'
+                ? GHDS_COLORS.hanji.textPrimary
+                : GHDS_COLORS.hanji.textSecondary
+            }>
+            계절 달력
+          </HybridText>
+          <View
+            style={[
+              styles.segmentIndicator,
+              segment === 'calendar' ? styles.segmentIndicatorActive : null,
+            ]}
+          />
+        </GhdsPressable>
+      </View>
     </View>
   );
 
@@ -119,144 +177,140 @@ export function ChildAlbumScreen({
         header={header}
         footer={footer}
         hideBottomSafeGuard={!showStandaloneTabs}
-        contentPadding={20}
-        gap={12}>
-        <View style={styles.sectionHeadRow}>
-          <HybridText variant="sectionHeading">이번 달 가족 사진</HybridText>
-          <HybridText variant="cardMeta">{`${snapshot.letters.length}장 모임`}</HybridText>
-        </View>
-
-        {featuredLetter ? (
-          <View style={styles.photoEntry}>
-            <HybridPhotoMat
-              source={featuredLetter.photo}
-              height={164}
-              radius={GHDS_RADIUS.photo}
-              objectPosition="center 46%"
-              accessibilityLabel={featuredLetter.photoAlt}
-            />
-            <View style={styles.entryCaptionWrap}>
-              <HybridText variant="cardTitle">{featuredLetter.caption.replace(/\n/g, ' ')}</HybridText>
-              <HybridText variant="cardMeta">
-                {`${featuredLetter.senderRoleLabel} ${featuredLetter.senderName} · ${featuredLetter.dateLabel}`}
-              </HybridText>
-            </View>
-          </View>
-        ) : null}
-
-        {secondaryLetters.length > 0 ? (
-          <View style={styles.twoUpGrid}>
-            {secondaryLetters.map(item => (
-              <View key={item.id} style={styles.twoUpItem}>
-                <HybridPhotoMat
-                  source={item.photo}
-                  height={96}
-                  radius={GHDS_RADIUS.sheet}
-                  objectPosition="center 45%"
-                  accessibilityLabel={item.photoAlt}
-                />
-                <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
-                  {`${item.senderRoleLabel} ${item.senderName} · ${item.thumbLabel}`}
-                </HybridText>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {/* 첫인상 핵심: 52주 일요일 구술 진행 현황(무죄책감 서사) + 1탭 16쪽 한지 책자 15쪽 미리보기 */}
-        <HybridToneSurface testID="child-album-sunday-progress-card" padding={16} gap={10}>
-          <HybridText variant="eyebrow">52주 일요일 구술 책장</HybridText>
-          <HybridText variant="sectionHeading" testID="child-album-sunday-progress-headline">
-            {shelfProgress.headline}
-          </HybridText>
-          <HybridText variant="cardBody">{shelfProgress.subline}</HybridText>
-
-          <View style={styles.seasonGrid} testID="child-album-season-counts">
-            {SUNDAY_STORY_SEASONS.map(season => (
-              <View key={season.id} style={styles.seasonStatCol}>
-                <HybridText variant="eyebrow">{season.shortLabel}</HybridText>
-                <HybridText variant="cardTitle">
-                  {`${shelfProgress.bySeason[season.id]}편`}
-                </HybridText>
-              </View>
-            ))}
-          </View>
-
-          <HybridHairline />
-
-          <View style={styles.chapterPreviewMeta}>
-            <HybridText variant="eyebrow">
-              {`수록 챕터 · ${activeBookPreview.bookletChapterTitle} · ${activeBookPreview.holidayTag}`}
-            </HybridText>
-            <HybridText variant="cardTitle">{activeBookPreview.question}</HybridText>
-            <HybridText variant="cardMeta">{activeBookPreview.voiceQrLabel}</HybridText>
-          </View>
-
-          <HybridCapsule
-            testID="child-album-open-p15-preview"
-            variant="espresso"
-            icon="book"
-            label="16쪽 한지 책자 15쪽 미리보기"
-            onPress={() => openBookletPreview(undefined)}
+        contentPadding={GHDS_SPACING.screenPadX}
+        gap={GHDS_SPACING.s45}>
+        {segment === 'calendar' ? (
+          <FamilySeasonalCalendarSection
+            mode="album"
+            syncAdapter={adapter}
+            onOpenPrintStore={selection => {
+              if (onOpenPrintWithSelection) {
+                onOpenPrintWithSelection(selection);
+              } else {
+                onSelectTab?.('print');
+              }
+            }}
           />
-        </HybridToneSurface>
+        ) : (
+          <>
+            {featuredLetter ? (
+              <View style={styles.photoEntry}>
+                <HybridPhotoMat
+                  source={featuredLetter.photo}
+                  height={188}
+                  radius={GHDS_RADIUS.photo}
+                  objectPosition="center 46%"
+                  accessibilityLabel={featuredLetter.photoAlt}
+                />
+                <View style={styles.entryCaptionWrap}>
+                  <HybridText variant="cardTitle">
+                    {featuredLetter.caption.replace(/\n/g, ' ')}
+                  </HybridText>
+                  <HybridText variant="cardMeta">
+                    {`${featuredLetter.senderRoleLabel} ${featuredLetter.senderName} · ${featuredLetter.dateLabel}`}
+                  </HybridText>
+                </View>
+              </View>
+            ) : null}
 
-        {/* 우리 집 계절 달력 & 월간 15쪽 A5 면지 소책자 자동 큐레이션 */}
-        <FamilySeasonalCalendarSection
-          mode="album"
-          syncAdapter={adapter}
-          onOpenPrintStore={selection => {
-            if (onOpenPrintWithSelection) {
-              onOpenPrintWithSelection(selection);
-            } else {
-              onSelectTab?.('print');
-            }
-          }}
-        />
+            {secondaryLetters.length > 0 ? (
+              <View style={styles.twoUpGrid}>
+                {secondaryLetters.map(item => (
+                  <View key={item.id} style={styles.twoUpItem}>
+                    <HybridPhotoMat
+                      source={item.photo}
+                      height={104}
+                      radius={GHDS_RADIUS.sheet}
+                      objectPosition="center 45%"
+                      accessibilityLabel={item.photoAlt}
+                    />
+                    <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textPrimary}>
+                      {`${item.senderRoleLabel} ${item.senderName} · ${item.thumbLabel}`}
+                    </HybridText>
+                  </View>
+                ))}
+              </View>
+            ) : null}
 
-        <View style={styles.oralHeaderBlock}>
-          <HybridText variant="eyebrow">52주 구술 아카이브</HybridText>
-          <HybridText variant="sectionHeading">엄마 일요일 인생 이야기 기록</HybridText>
-        </View>
-
-        {snapshot.sundayArchive.map(story => {
-          const meta = getSundayStoryMeta(story.week);
-          return (
-            <HybridToneSurface key={story.week} padding={16} gap={8}>
-              <HybridText variant="eyebrow">
-                {`${meta.seasonLabel} · ${meta.holidayTag} · ${story.recordedDate} · ${story.durationLabel}`}
+            {/* 52주 일요일 구술 책장 (중복 4계절 숫자 그리드 제거) */}
+            <HybridToneSurface
+              testID="child-album-sunday-progress-card"
+              padding={GHDS_SPACING.s45}
+              gap={GHDS_SPACING.s3}>
+              <HybridText variant="eyebrow">52주 일요일 구술 책장</HybridText>
+              <HybridText variant="sectionHeading" testID="child-album-sunday-progress-headline">
+                {shelfProgress.headline}
               </HybridText>
-              <HybridText variant="cardTitle">{story.question}</HybridText>
-              <HybridText variant="cardBody">{story.editedTranscript}</HybridText>
+              <HybridText variant="cardBody">{shelfProgress.subline}</HybridText>
+
+              <HybridHairline />
+
+              <View style={styles.chapterPreviewMeta}>
+                <HybridText variant="eyebrow">
+                  {`수록 챕터 · ${activeBookPreview.bookletChapterTitle} · ${activeBookPreview.holidayTag}`}
+                </HybridText>
+                <HybridText variant="cardTitle">{activeBookPreview.question}</HybridText>
+                <HybridText variant="cardMeta">{activeBookPreview.voiceQrLabel}</HybridText>
+              </View>
+
               <HybridCapsule
-                testID={`child-album-story-preview-${story.week}`}
-                variant="ghostWax"
+                testID="child-album-open-p15-preview"
+                variant="espresso"
                 icon="book"
-                iconSize={19}
-                label="15쪽 책자 펼침면 보기"
-                onPress={() => openBookletPreview(story.week)}
-                style={styles.alignStart}
+                label="16쪽 한지 책자 15쪽 미리보기"
+                onPress={() => openBookletPreview(undefined)}
               />
             </HybridToneSurface>
-          );
-        })}
 
-        <HybridToneSurface testID="child-album-digital-pass-card" padding={20} gap={10}>
-          <HybridText variant="eyebrow">디지털 전용 멤버십</HybridText>
-          <HybridText variant="sectionHeading">가화 가족 패스 (디지털 전용)</HybridText>
-          <HybridText variant="cardBody">
-            월 ₩3,900 · 연 ₩29,000 · 8명 초과 대가족 초대, 원본 고화질 백업, 60초 음성 편지 확장
-          </HybridText>
-          <HybridText variant="cardMeta">{PERMANENT_FAMILY_PROMISES[0].shortBadge}</HybridText>
-          <HybridCapsule
-            testID="child-album-open-pass"
-            variant="espresso"
-            icon="family"
-            label="디지털 가족 패스 보기"
-            onPress={() => setPassOpen(true)}
-            style={styles.passBtnGap}
-          />
-        </HybridToneSurface>
+            <View style={styles.oralHeaderBlock}>
+              <HybridText variant="eyebrow">52주 구술 아카이브</HybridText>
+              <HybridText variant="sectionHeading">엄마 일요일 인생 이야기 기록</HybridText>
+            </View>
+
+            {snapshot.sundayArchive.map((story, idx) => {
+              const meta = getSundayStoryMeta(story.week);
+              return (
+                <View key={story.week} style={styles.archiveLedgerItem}>
+                  {idx > 0 ? <HybridHairline /> : null}
+                  <HybridText variant="eyebrow">
+                    {`${meta.seasonLabel} · ${meta.holidayTag} · ${story.recordedDate} · ${story.durationLabel}`}
+                  </HybridText>
+                  <HybridText variant="cardTitle">{story.question}</HybridText>
+                  <HybridText variant="cardBody">{story.editedTranscript}</HybridText>
+                  <HybridCapsule
+                    testID={`child-album-story-preview-${story.week}`}
+                    variant="ghostWax"
+                    icon="book"
+                    iconSize={19}
+                    label="15쪽 책자 펼침면 보기"
+                    onPress={() => openBookletPreview(story.week)}
+                    style={styles.alignStart}
+                  />
+                </View>
+              );
+            })}
+
+            <HybridToneSurface
+              testID="child-album-digital-pass-card"
+              padding={GHDS_SPACING.s5}
+              gap={GHDS_SPACING.s3}>
+              <HybridText variant="eyebrow">디지털 전용 멤버십</HybridText>
+              <HybridText variant="sectionHeading">가화 가족 패스 (디지털 전용)</HybridText>
+              <HybridText variant="cardBody">
+                월 ₩3,900 · 연 ₩29,000 · 8명 초과 대가족 초대, 원본 고화질 백업, 60초 음성 편지 확장
+              </HybridText>
+              <HybridText variant="cardMeta">{PERMANENT_FAMILY_PROMISES[0].shortBadge}</HybridText>
+              <HybridCapsule
+                testID="child-album-open-pass"
+                variant="espresso"
+                icon="family"
+                label="디지털 가족 패스 보기"
+                onPress={() => setPassOpen(true)}
+                style={styles.passBtnGap}
+              />
+            </HybridToneSurface>
+          </>
+        )}
       </StageAScreen>
 
       <ChildDigitalPassSheet
@@ -278,6 +332,9 @@ export function ChildAlbumScreen({
 
 const styles = StyleSheet.create({
   flexOne: {flex: 1, backgroundColor: GHDS_COLORS.hanji.bgPrimary},
+  headerBlock: {
+    gap: GHDS_SPACING.s2,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -286,13 +343,27 @@ const styles = StyleSheet.create({
     minHeight: GHDS_SPACING.touchChildMin,
   },
   headerTitleCol: {gap: 2},
-  sectionHeadRow: {
+  segmentRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 8,
+    alignItems: 'center',
+    gap: GHDS_SPACING.s5,
   },
-  photoEntry: {gap: 8},
+  segmentBtn: {
+    minHeight: GHDS_SPACING.touchChildMin,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: GHDS_SPACING.s1,
+  },
+  segmentIndicator: {
+    minWidth: 28,
+    minHeight: 2,
+    borderRadius: GHDS_RADIUS.edgeCue,
+  },
+  segmentIndicatorActive: {
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  photoEntry: {gap: GHDS_SPACING.s2},
   entryCaptionWrap: {gap: 2, paddingHorizontal: 2},
   twoUpGrid: {
     flexDirection: 'row',
@@ -302,18 +373,11 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 6,
   },
-  seasonGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: GHDS_SPACING.s1,
-  },
-  seasonStatCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
   chapterPreviewMeta: {gap: 4},
+  archiveLedgerItem: {
+    gap: GHDS_SPACING.s2,
+    paddingVertical: GHDS_SPACING.s2,
+  },
   alignStart: {alignSelf: 'flex-start'},
   oralHeaderBlock: {marginTop: 4, gap: 2},
   passBtnGap: {marginTop: 4},

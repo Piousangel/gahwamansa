@@ -51,25 +51,24 @@ afterEach(() => {
 });
 
 describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4계절 시드 · 인앱 PG 정책 뷰어 · 방화벽', () => {
-  test('[W1B-01] RoleSelect 1탭 즉시 진입: 먼저 펼쳐보기(어르신 액자) & 자녀 화면 둘러보기(자녀 3탭) & ChildLogin 로그인 없이 둘러보기', async () => {
+  test('[W1B-01] RoleSelect 1탭 즉시 진입: 어르신 화면 열기(어르신 액자) & 자녀 화면 열기(자녀 3탭) & ChildLogin 로그인 없이 둘러보기', async () => {
     configureSharedFamilySyncAdapter({modeOverride: 'mock', includeFourSeasonSeed: true});
     const api = createFakeApi({demoSeed: true});
     const {unmount} = render(<AppRoot api={api} />);
 
-    // 1) RoleSelect에서 자녀 화면 둘러보기 1탭 → 로그인 없이 바로 ChildHome(3탭) 진입
-    const exploreChildBtn = screen.getByTestId('onboarding-explore-child-btn');
+    // 1) RoleSelect에서 자녀 화면 열기 1탭 → 로그인 없이 바로 ChildHome(3탭) 진입
+    const childBtn = screen.getByTestId('onboarding-start-child');
     await act(async () => {
-      fireEvent.press(exploreChildBtn);
+      fireEvent.press(childBtn);
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
     expect(screen.queryByText(/\b(?:Demo|Mock|Dev|Test)\b/i)).toBeNull();
     unmount();
 
-    // 2) RoleSelect에서 자녀로 시작 → ChildLogin → 로그인 없이 자녀 화면 둘러보기 1탭 → ChildHome 진입
-    const second = render(<AppRoot api={createFakeApi({demoSeed: true})} />);
-    await act(async () => {
-      fireEvent.press(second.getByTestId('onboarding-start-child'));
-    });
+    // 2) ChildLogin(Gate 경로) → 로그인 없이 자녀 화면 둘러보기 1탭 → ChildHome 진입
+    const second = render(
+      <AppRoot api={createFakeApi({demoSeed: true})} role="child" initialChildRoute="Gate" />,
+    );
     await waitFor(() => second.getByTestId('child-login-browse-btn'));
     await act(async () => {
       fireEvent.press(second.getByTestId('child-login-browse-btn'));
@@ -82,26 +81,35 @@ describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4
     configureSharedFamilySyncAdapter({modeOverride: 'mock', includeFourSeasonSeed: true});
     render(<AppRoot api={createFakeApi({demoSeed: true})} />);
 
-    // 1) 먼저 펼쳐보기 → 어르신 액자 진입
+    // 1) 어르신 화면 열기 → 어르신 액자 진입
     await act(async () => {
-      fireEvent.press(screen.getByTestId('onboarding-explore-btn'));
+      fireEvent.press(screen.getByTestId('onboarding-start-parent'));
     });
     await waitFor(() => screen.getByTestId('parent-living-frame'));
-    expect(screen.getByTestId('living-frame-role-switch-card')).toBeTruthy();
 
-    // 2) 어르신 액자 → 자녀 화면으로 바꾸기 → 자녀 홈 즉시 진입
+    // 2) 어르신 액자 더보기 시트 → 자녀 화면으로 바꾸기 → 자녀 홈 즉시 진입
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('living-frame-more-btn'));
+    });
     await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-switch-child-btn'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
-    // 3) 자녀 홈 → 부모님 액자 화면으로 바꾸기 → 어르신 액자 즉시 복귀
+    // 3) 자녀 홈 → 사진 올리기 → 확인 카드의 '어르신 액자에서 확인하기' → 어르신 액자 즉시 복귀 (v3 A-H03: 발송 전 중복 전환 버튼 제거)
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('child-home-submit-btn'));
+    });
+    await waitFor(() => screen.getByTestId('child-home-switch-parent-btn'));
     await act(async () => {
       fireEvent.press(screen.getByTestId('child-home-switch-parent-btn'));
     });
     await waitFor(() => screen.getByTestId('parent-living-frame'));
 
-    // 4) 어르신 액자 → 처음 화면으로 → RoleSelect 복귀
+    // 4) 어르신 액자 더보기 시트 → 처음 화면으로 → RoleSelect 복귀
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('living-frame-more-btn'));
+    });
     await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-reset-role-btn'));
     });
@@ -115,7 +123,7 @@ describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4
 
     // 1) 자녀 화면 바로 진입 → 사진첩 폴백 동작 확인 & 메모 입력 후 엄마 액자에 올리기
     await act(async () => {
-      fireEvent.press(screen.getByTestId('onboarding-explore-child-btn'));
+      fireEvent.press(screen.getByTestId('onboarding-start-child'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
@@ -154,7 +162,10 @@ describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4
     });
     await waitFor(() => screen.getByTestId('parent-living-frame'));
 
-    // 4) 일요일 52주 구술 녹음(마이크 미지원 폴백) → 영구 보관 → WarmSealCelebrationBanner 확인
+    // 4) 더보기 시트 → 일요일 52주 구술 녹음(마이크 미지원 폴백) → 영구 보관 → WarmSealCelebrationBanner 확인
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('living-frame-more-btn'));
+    });
     await act(async () => {
       fireEvent.press(screen.getByTestId('living-frame-sunday-btn'));
     });
@@ -210,7 +221,7 @@ describe('Wave 1B — 로그인 없는 어르신↔자녀 풀 체험 모드 · 4
     render(<AppRoot api={createFakeApi({demoSeed: true})} />);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('onboarding-explore-child-btn'));
+      fireEvent.press(screen.getByTestId('onboarding-start-child'));
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
