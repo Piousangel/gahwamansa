@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {
   Image,
   Platform,
@@ -13,11 +13,24 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import {HybridIcon, type HybridIconName} from '../../components/icons/HybridEditorialIcons';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import {
+  HybridIcon,
+  type HybridIconName,
+  type HybridIconWeight,
+} from '../../components/icons/HybridEditorialIcons';
 import {GHDS_COLORS} from '../../design-system';
-import {hybridColors, hybridRadii, hybridShadows} from '../../theme/hybridTokens';
+import {hybridColors, hybridRadii} from '../../theme/hybridTokens';
 import {hybridFontStyle} from '../../theme/typography';
+import {hapticKeyTap} from '../haptic';
+import {V4SlidingTabBar} from '../hybrid/V4SlidingTabBar';
+import {VoiceWaveformBars} from '../hybrid/VoiceWaveformBars';
 import {keepAllChildren, koreanTextProps} from '../koreanText';
+import {useReduceMotion} from '../motion';
 import {useSafeInsetsOptional} from '../safeInsets';
 import {stageAColors, stageARadii, stageASpace} from './stageATokens';
 
@@ -52,23 +65,24 @@ export type StageATextTone =
   | 'oledPill'
   | 'record';
 
+// v4.1 에디토리얼 타이포 위계: Display -0.03em · 행간 1.22~1.28 · 숫자/시간/쪽수/가격 tabular-nums 강제
 const ROLE_STYLES: Record<StageATextRole, TextStyle> = {
-  elderBrand: {fontSize: 20, lineHeight: 28, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.3},
-  elderQuestion: {fontSize: 25, lineHeight: 36, ...hybridFontStyle('serifBold'), letterSpacing: -0.5},
-  elderCaption: {fontSize: 21.5, lineHeight: 28, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.44},
+  elderBrand: {fontSize: 21, lineHeight: 27, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.63},
+  elderQuestion: {fontSize: 26, lineHeight: 33, ...hybridFontStyle('serifBold'), letterSpacing: -0.78},
+  elderCaption: {fontSize: 22, lineHeight: 28, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.66},
   elderSubtitle: {fontSize: 20, lineHeight: 29, ...hybridFontStyle('serifBold'), letterSpacing: -0.4},
   elderBody: {fontSize: 20, lineHeight: 30, ...hybridFontStyle('sansRegular'), letterSpacing: -0.2},
-  elderLabel: {fontSize: 20, lineHeight: 28, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.2},
-  elderButton: {fontSize: 20, lineHeight: 27, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.3, fontVariant: ['tabular-nums']},
+  elderLabel: {fontSize: 20, lineHeight: 28, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.24, fontVariant: ['tabular-nums']},
+  elderButton: {fontSize: 20, lineHeight: 27, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.32, fontVariant: ['tabular-nums']},
   elderCounter: {fontSize: 20, lineHeight: 26, ...hybridFontStyle('sansMedium'), fontVariant: ['tabular-nums']},
-  childBrand: {fontSize: 22, lineHeight: 30, ...hybridFontStyle('serifBold'), letterSpacing: -0.44},
-  childHeading: {fontSize: 22, lineHeight: 30, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.44},
-  childTitle: {fontSize: 16.5, lineHeight: 24, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.3},
+  childBrand: {fontSize: 22, lineHeight: 28, ...hybridFontStyle('serifBold'), letterSpacing: -0.66},
+  childHeading: {fontSize: 22, lineHeight: 28, ...hybridFontStyle('serifSemiBold'), letterSpacing: -0.66},
+  childTitle: {fontSize: 16.5, lineHeight: 23, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.33},
   childBody: {fontSize: 14.5, lineHeight: 22, ...hybridFontStyle('sansRegular'), letterSpacing: -0.15},
-  childMeta: {fontSize: 13.5, lineHeight: 20, ...hybridFontStyle('sansMedium'), letterSpacing: -0.14},
-  childButton: {fontSize: 16.5, lineHeight: 22, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.24},
-  childTab: {fontSize: 13, lineHeight: 18, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.14},
-  childPrice: {fontSize: 20, lineHeight: 27, ...hybridFontStyle('sansBold'), fontVariant: ['tabular-nums'], letterSpacing: -0.4},
+  childMeta: {fontSize: 13.5, lineHeight: 19, ...hybridFontStyle('sansMedium'), letterSpacing: -0.14, fontVariant: ['tabular-nums']},
+  childButton: {fontSize: 16, lineHeight: 21, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.26, fontVariant: ['tabular-nums']},
+  childTab: {fontSize: 12, lineHeight: 16, ...hybridFontStyle('sansSemiBold'), letterSpacing: -0.16},
+  childPrice: {fontSize: 20, lineHeight: 26, ...hybridFontStyle('sansBold'), fontVariant: ['tabular-nums'], letterSpacing: -0.5},
 };
 
 const TONE_COLOR: Record<StageATextTone, string> = {
@@ -146,6 +160,7 @@ export function StageAText({
 
 export type StageAIconName =
   | 'volume'
+  | 'play'
   | 'pause'
   | 'mic'
   | 'check'
@@ -163,15 +178,19 @@ export type StageAIconName =
   | 'edit'
   | 'send'
   | 'users'
+  | 'album'
   | 'heart'
   | 'ear'
   | 'moon'
-  | 'settings';
+  | 'settings'
+  | 'close';
 
 function mapToHybridIcon(name: StageAIconName): HybridIconName {
   switch (name) {
     case 'volume':
       return 'wave';
+    case 'play':
+      return 'play';
     case 'pause':
       return 'pause';
     case 'mic':
@@ -188,6 +207,7 @@ function mapToHybridIcon(name: StageAIconName): HybridIconName {
     case 'home':
       return 'book';
     case 'frame':
+      return 'frame';
     case 'clock':
     case 'moon':
       return 'moon';
@@ -202,12 +222,16 @@ function mapToHybridIcon(name: StageAIconName): HybridIconName {
       return 'send';
     case 'users':
       return 'family';
+    case 'album':
+      return 'album';
     case 'heart':
       return 'heart';
     case 'ear':
       return 'ear';
     case 'settings':
       return 'settings';
+    case 'close':
+      return 'close';
   }
 }
 
@@ -216,11 +240,13 @@ export function StageAIcon({
   size = 22,
   color = hybridColors.espresso,
   accentColor,
+  weight,
 }: {
   name: StageAIconName;
   size?: number;
   color?: string;
   accentColor?: string;
+  weight?: HybridIconWeight;
 }) {
   const resolvedAccent =
     accentColor ??
@@ -229,7 +255,15 @@ export function StageAIcon({
       : color === hybridColors.oledAmberPillText || color === hybridColors.oledAmber
         ? hybridColors.oledAmber
         : hybridColors.waxAccent);
-  return <HybridIcon name={mapToHybridIcon(name)} size={size} color={color} accentColor={resolvedAccent} />;
+  return (
+    <HybridIcon
+      name={mapToHybridIcon(name)}
+      size={size}
+      color={color}
+      accentColor={resolvedAccent}
+      weight={weight}
+    />
+  );
 }
 
 export type StageAButtonVariant =
@@ -247,11 +281,15 @@ export type StageAButtonVariant =
   | 'oledCapsule'
   | 'oledGhost';
 
+const DARK_RIM = 'rgba(255, 250, 244, 0.16)';
+const LIGHT_RIM = 'rgba(29, 24, 20, 0.08)';
+const SPRING_PRESS = {damping: 20, stiffness: 340} as const;
+
 export function StageAButton({
   label,
   onPress,
   variant = 'espresso',
-  minHeight = 58,
+  minHeight = 56,
   elder = true,
   icon,
   trailingIcon,
@@ -274,6 +312,19 @@ export function StageAButton({
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const reduceMotion = useReduceMotion();
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (disabled || reduceMotion) {
+      scale.value = 1;
+    }
+  }, [disabled, reduceMotion, scale]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{scale: scale.value}],
+  }));
+
   const isWaxFill = variant === 'wax' || variant === 'record';
   const isEspressoFill = variant === 'espresso' || variant === 'walnut' || variant === 'pine';
   const isOledCapsule = variant === 'oledCapsule' || variant === 'darkPine';
@@ -300,87 +351,124 @@ export function StageAButton({
           ? hybridColors.oledAmber
           : hybridColors.waxAccent;
 
+  // v4.1 P0-6: Android Material-2 회색 elevation 전면 제거(elevation: 0) → 플랫 + 1px 미세 림
   const bgStyle: ViewStyle = isWaxFill
     ? {
         backgroundColor: hybridColors.waxCta,
-        borderWidth: 0,
-        borderRadius: hybridRadii.capsule,
-        ...(Platform.OS === 'web'
-          ? ({boxShadow: hybridShadows.waxCapsule} as ViewStyle)
-          : {elevation: 4}),
+        borderWidth: 1,
+        borderColor: DARK_RIM,
+        borderRadius: 14,
+        borderCurve: 'continuous' as const,
+        elevation: 0,
       }
     : isEspressoFill
       ? {
           backgroundColor: hybridColors.espresso,
-          borderWidth: 0,
-          borderRadius: hybridRadii.capsule,
-          ...(Platform.OS === 'web'
-            ? ({boxShadow: hybridShadows.espressoCapsule} as ViewStyle)
-            : {elevation: 4}),
+          borderWidth: 1,
+          borderColor: DARK_RIM,
+          borderRadius: 14,
+          borderCurve: 'continuous' as const,
+          elevation: 0,
         }
       : isOledCapsule
         ? {
             backgroundColor: hybridColors.oledAmberPill,
-            borderWidth: 0,
-            borderRadius: hybridRadii.capsule,
-            ...(Platform.OS === 'web'
-              ? ({boxShadow: hybridShadows.oledCapsule} as ViewStyle)
-              : {elevation: 2}),
+            borderWidth: 1,
+            borderColor: 'rgba(232, 152, 114, 0.24)',
+            borderRadius: 14,
+            borderCurve: 'continuous' as const,
+            elevation: 0,
           }
         : isOledGhost
           ? {
               backgroundColor: selected ? hybridColors.oledAmberPill : 'transparent',
               borderWidth: 0,
-              borderRadius: hybridRadii.capsule,
+              borderRadius: 12,
+              borderCurve: 'continuous' as const,
+              elevation: 0,
             }
           : isGhost
             ? {
                 backgroundColor: 'transparent',
                 borderWidth: 0,
-                borderRadius: hybridRadii.tile,
+                borderRadius: 12,
+                borderCurve: 'continuous' as const,
+                elevation: 0,
               }
             : {
-                // 눌린 종이 톤 리프트 (1px 폼 보더 0건!)
                 backgroundColor: selected
                   ? GHDS_COLORS.hanji.surfacePressed
                   : hybridColors.pressedPaper,
-                borderWidth: 0,
-                borderRadius: hybridRadii.capsule,
+                borderWidth: 1,
+                borderColor: LIGHT_RIM,
+                borderRadius: 14,
+                borderCurve: 'continuous' as const,
+                elevation: 0,
               };
 
+  const flatExternal = StyleSheet.flatten(style) as ViewStyle | undefined;
+  const wrapperLayoutStyle: ViewStyle = flatExternal
+    ? {
+        ...(flatExternal.flex !== undefined ? {flex: flatExternal.flex} : {}),
+        ...(flatExternal.flexGrow !== undefined ? {flexGrow: flatExternal.flexGrow} : {}),
+        ...(flatExternal.flexShrink !== undefined ? {flexShrink: flatExternal.flexShrink} : {}),
+        ...(flatExternal.width !== undefined ? {width: flatExternal.width} : {}),
+        ...(flatExternal.minWidth !== undefined ? {minWidth: flatExternal.minWidth} : {}),
+        ...(flatExternal.alignSelf !== undefined ? {alignSelf: flatExternal.alignSelf} : {}),
+      }
+    : {};
+
   return (
-    <Pressable
-      testID={testID}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{disabled, selected}}
-      hitSlop={minHeight < 52 ? {top: 4, bottom: 4, left: 4, right: 4} : undefined}
-      onPress={onPress}
-      style={({pressed}) => [
-        styles.buttonBase,
-        bgStyle,
-        {minHeight: elder ? Math.max(48, minHeight) : minHeight, minWidth: 48},
-        pressed ? styles.buttonPressed : null,
-        disabled ? styles.buttonDisabled : null,
-        style,
-      ]}>
-      {icon ? <StageAIcon name={icon} size={elder ? 23 : 20} color={iconColor} accentColor={iconAccent} /> : null}
-      <StageAText
-        role={elder ? 'elderButton' : 'childButton'}
-        tone={textTone}
-        align="center"
-        style={styles.buttonLabel}>
-        {label}
-      </StageAText>
-      {trailingIcon ? (
-        <StageAIcon name={trailingIcon} size={elder ? 22 : 19} color={iconColor} accentColor={iconAccent} />
-      ) : null}
-    </Pressable>
+    <Animated.View style={[wrapperLayoutStyle, animStyle]}>
+      <Pressable
+        testID={testID}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{disabled, selected}}
+        hitSlop={minHeight < 52 ? {top: 4, bottom: 4, left: 4, right: 4} : undefined}
+        onPressIn={() => {
+          if (disabled) {
+            return;
+          }
+          hapticKeyTap();
+          if (!reduceMotion) {
+            scale.value = withSpring(0.98, SPRING_PRESS);
+          }
+        }}
+        onPressOut={() => {
+          if (!reduceMotion) {
+            scale.value = withSpring(1, SPRING_PRESS);
+          } else {
+            scale.value = 1;
+          }
+        }}
+        onPress={onPress}
+        style={({pressed}) => [
+          styles.buttonBase,
+          bgStyle,
+          {minHeight: elder ? Math.max(48, minHeight) : minHeight, minWidth: 48},
+          pressed ? styles.buttonPressed : null,
+          disabled ? styles.buttonDisabled : null,
+          style,
+        ]}>
+        {icon ? <StageAIcon name={icon} size={elder ? 22 : 18} color={iconColor} accentColor={iconAccent} /> : null}
+        <StageAText
+          role={elder ? 'elderButton' : 'childButton'}
+          tone={textTone}
+          align="center"
+          style={styles.buttonLabel}>
+          {label}
+        </StageAText>
+        {trailingIcon ? (
+          <StageAIcon name={trailingIcon} size={elder ? 21 : 18} color={iconColor} accentColor={iconAccent} />
+        ) : null}
+      </Pressable>
+    </Animated.View>
   );
 }
 
-/** 무테두리 톤 리프트 서피스 (1px solid 폼 박스 0건) */
+/** 톤 리프트 서피스 (스쿼클 + 무그림자 플랫 1px 미세 림) */
 export function StageACard({
   tone = 'paper',
   padding = 16,
@@ -402,7 +490,7 @@ export function StageACard({
       : tone === 'dark'
         ? {backgroundColor: hybridColors.oledSurface}
         : tone === 'white'
-          ? {backgroundColor: hybridColors.pressedPaper}
+          ? {backgroundColor: '#FCF9F3', borderWidth: 1, borderColor: LIGHT_RIM}
           : {backgroundColor: hybridColors.pressedPaper};
 
   return (
@@ -412,7 +500,7 @@ export function StageACard({
   );
 }
 
-/** 사진 위 텍스트·배지 오버레이 0건 · 0px 보더 갤러리 매트 프레임 */
+/** 사진 위 텍스트·배지 오버레이 0건 · Apple Photos 0.5px 미세 이너 림 */
 export function StageAPhoto({
   source,
   aspectRatio,
@@ -449,6 +537,7 @@ export function StageAPhoto({
         {
           ...(height !== undefined ? {height} : {aspectRatio: aspectRatio ?? 4 / 3}),
           borderRadius: radius,
+          borderCurve: 'continuous' as const,
           backgroundColor: dark ? hybridColors.oledSurface : hybridColors.pressedPaper,
         },
         style,
@@ -458,50 +547,38 @@ export function StageAPhoto({
         resizeMode="cover"
         style={[styles.photoImage, imageExtraStyle as never]}
       />
+      {!dark ? (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          style={[styles.photoInnerRim, {borderRadius: radius}]}
+        />
+      ) : null}
     </View>
   );
 }
 
-const DEFAULT_WAVE_BARS = [14, 24, 34, 20, 42, 30, 18, 46, 36, 22, 40, 28, 16, 34, 26, 38, 22, 14];
-
 export function StageAWaveform({
   active = false,
-  bars = DEFAULT_WAVE_BARS,
   tone = 'pine',
+  slowClarity = false,
   testID,
 }: {
   active?: boolean;
   bars?: readonly number[];
   tone?: 'pine' | 'record' | 'dark';
+  slowClarity?: boolean;
   testID?: string;
 }) {
-  const fillColor =
-    tone === 'record'
-      ? hybridColors.waxCta
-      : tone === 'dark'
-        ? hybridColors.oledAmber
-        : hybridColors.waxInk;
-  const mutedColor =
-    tone === 'record'
-      ? '#D9B6A9'
-      : tone === 'dark'
-        ? '#5C3B28'
-        : hybridColors.inkTrack;
-
   return (
     <View testID={testID} style={styles.waveRow} accessible={false}>
-      {bars.map((h, idx) => (
-        <View
-          key={idx}
-          style={[
-            styles.waveBar,
-            {
-              height: h,
-              backgroundColor: active || idx < Math.floor(bars.length * 0.58) ? fillColor : mutedColor,
-            },
-          ]}
-        />
-      ))}
+      <VoiceWaveformBars
+        active={active}
+        slowClarity={slowClarity}
+        barCount={24}
+        maxHeight={24}
+        tone={tone === 'dark' ? 'dark' : tone === 'record' ? 'record' : 'terracotta'}
+      />
     </View>
   );
 }
@@ -572,7 +649,7 @@ export function StageAScreen({
   const insets = useSafeInsetsOptional();
   const topPad = Math.max(14, insets.top + 8);
   const bottomGuardHeight = Math.max(12, insets.bottom);
-  const bottomScrollPad = hideBottomSafeGuard ? 28 : 24;
+  const bottomScrollPad = hideBottomSafeGuard ? 32 : 28;
   const footerBottomPad = insets.bottom > 0 ? insets.bottom : 0;
   const scrollTopPad = header ? 10 : topPad;
   const staticTopPad = header ? 0 : topPad;
@@ -686,8 +763,8 @@ export function StageATouchChip({
       ? hybridColors.oledAmberPill
       : hybridColors.oledSurface
     : selected
-      ? hybridColors.espresso
-      : hybridColors.pressedPaper;
+      ? hybridColors.waxCta
+      : '#EFE7DC';
   const tone: StageATextTone = dark ? (selected ? 'oledPill' : 'oledAmber') : selected ? 'onDark' : 'primary';
 
   return (
@@ -699,7 +776,13 @@ export function StageATouchChip({
       onPress={onPress}
       style={({pressed}) => [
         styles.chipBase,
-        {minHeight, backgroundColor: bg, borderWidth: 0},
+        {
+          minHeight,
+          backgroundColor: bg,
+          borderWidth: dark || selected ? 0 : 1,
+          borderColor: LIGHT_RIM,
+          elevation: 0,
+        },
         pressed ? styles.buttonPressed : null,
         style,
       ]}>
@@ -725,35 +808,32 @@ export function StageATabBar({
   onSelect: (key: string) => void;
   testID?: string;
 }) {
+  const mappedTabs = tabs.map(t => ({
+    key: t.key,
+    label: t.label,
+    icon: t.key === 'album' ? ('album' as const) : mapToHybridIcon(t.icon),
+    testID: `child-tab-${t.key}`,
+  }));
+  const activeIdx = Math.max(
+    0,
+    tabs.findIndex(t => t.key === activeKey),
+  );
   return (
-    <View testID={testID} accessibilityRole="tablist" style={styles.tabBar}>
-      {tabs.map(t => {
-        const active = t.key === activeKey;
-        return (
-          <Pressable
-            key={t.key}
-            testID={`child-tab-${t.key}`}
-            accessibilityRole="tab"
-            accessibilityState={{selected: active}}
-            accessibilityLabel={t.label}
-            onPress={() => onSelect(t.key)}
-            style={({pressed}) => [styles.tabItem, pressed ? styles.buttonPressed : null]}>
-            <StageAIcon
-              name={t.icon}
-              size={22}
-              color={active ? hybridColors.espresso : hybridColors.espressoMetaSoft}
-              accentColor={active ? hybridColors.waxAccent : hybridColors.oliveSage}
-            />
-            <StageAText role="childTab" tone={active ? 'primary' : 'muted'}>
-              {t.label}
-            </StageAText>
-          </Pressable>
-        );
-      })}
-    </View>
+    <V4SlidingTabBar
+      testID={testID}
+      tabs={mappedTabs}
+      activeIndex={activeIdx}
+      onSelectIndex={idx => {
+        const picked = tabs[idx];
+        if (picked) {
+          onSelect(picked.key);
+        }
+      }}
+    />
   );
 }
 
+// P1 축 4: 동심원 코너 반경 공식 (내부 photo radius 10 + 간격 2.5 = 외부 12.5)
 export function StageAPhotoTile({
   source,
   accessibilityLabel,
@@ -787,7 +867,7 @@ export function StageAPhotoTile({
   );
 }
 
-/** 2px 만년필 잉크 진행선 + 밀랍 방점 (Gate 0 B3 1:1) */
+/** v4.1 매끈한 6dp 둥근 프로그레스 바 (구형 range 슬라이더 노브 점 완전 제거) */
 export function StageAProgressBar({
   current,
   total,
@@ -800,9 +880,7 @@ export function StageAProgressBar({
   const ratio = Math.max(0, Math.min(1, total > 0 ? current / total : 0));
   return (
     <View testID={testID} style={styles.progressTrack}>
-      <View style={[styles.progressFill, {width: `${Math.round(ratio * 1000) / 10}%`}]}>
-        <View style={styles.progressWaxDot} />
-      </View>
+      <View style={[styles.progressFill, {width: `${Math.round(ratio * 1000) / 10}%`}]} />
     </View>
   );
 }
@@ -811,62 +889,69 @@ const styles = StyleSheet.create({
   screenRoot: {flex: 1},
   screenHeader: {paddingTop: 14, paddingBottom: 10, zIndex: 2},
   screenHeaderDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     width: '100%',
-    backgroundColor: hybridColors.inkTrack,
-    opacity: 0.45,
+    backgroundColor: '#DED4C5',
   },
   screenScroll: {flex: 1, minHeight: 0},
   screenStaticBody: {flex: 1, justifyContent: 'space-between'},
-  screenContent: {paddingTop: 6, paddingBottom: 28},
-  screenFooter: {backgroundColor: hybridColors.cottonHanji},
+  screenContent: {paddingTop: 6, paddingBottom: 32},
+  screenFooter: {backgroundColor: '#FCF9F3'},
   buttonBase: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    borderRadius: hybridRadii.capsule,
+    gap: 9,
+    borderRadius: 14,
+    borderCurve: 'continuous' as const,
     borderWidth: 0,
     paddingHorizontal: 18,
     paddingVertical: 10,
     maxWidth: '100%',
+    elevation: 0,
   },
   buttonLabel: {flexShrink: 1},
-  buttonPressed: {opacity: 0.88},
+  buttonPressed: {opacity: 0.9},
   buttonDisabled: {opacity: 0.45},
   cardBase: {
     borderRadius: stageARadii.card,
+    borderCurve: 'continuous' as const,
     borderWidth: 0,
+    elevation: 0,
   },
   photoFrame: {
     width: '100%',
     overflow: 'hidden',
     borderWidth: 0,
+    position: 'relative',
   },
   photoImage: {
     width: '100%',
     height: '100%',
   },
+  photoInnerRim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(29, 24, 20, 0.08)',
+  },
   waveRow: {
     width: '100%',
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-    paddingHorizontal: 6,
-    gap: 4,
-  },
-  waveBar: {
-    flex: 1,
-    minWidth: 4,
-    maxWidth: 6,
-    borderRadius: 3,
+    justifyContent: 'center',
+    minHeight: 32,
+    paddingHorizontal: 4,
   },
   inputBase: {
     minHeight: 48,
-    borderWidth: 0,
-    borderRadius: hybridRadii.surface,
-    backgroundColor: hybridColors.cottonHanji,
+    borderWidth: 1,
+    borderColor: LIGHT_RIM,
+    borderRadius: 14,
+    borderCurve: 'continuous' as const,
+    backgroundColor: '#FCF9F3',
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
@@ -891,7 +976,7 @@ const styles = StyleSheet.create({
     ...hybridFontStyle('sansRegular'),
   },
   inputInkLine: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     width: '100%',
     backgroundColor: hybridColors.inkTrack,
   },
@@ -904,50 +989,26 @@ const styles = StyleSheet.create({
   chipBase: {
     minWidth: 48,
     maxWidth: '100%',
-    borderRadius: hybridRadii.capsule,
-    borderWidth: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: 12,
+    borderCurve: 'continuous' as const,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 0,
   },
   chipLabel: {flexShrink: 1},
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: hybridColors.pressedPaper,
-    paddingHorizontal: 8,
-    paddingTop: 6,
-    paddingBottom: 10,
-  },
-  tabItem: {
-    flex: 1,
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 4,
-  },
   progressTrack: {
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: hybridColors.inkTrack,
+    height: 6,
+    borderRadius: 99,
+    backgroundColor: '#E5DCD0',
     width: '100%',
-    position: 'relative',
+    overflow: 'hidden',
   },
   progressFill: {
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: hybridColors.espresso,
-    position: 'relative',
-  },
-  progressWaxDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 999,
-    backgroundColor: hybridColors.waxAccent,
-    position: 'absolute',
-    right: -3,
-    top: -2.5,
+    height: 6,
+    borderRadius: 99,
+    backgroundColor: hybridColors.waxCta,
   },
   photoTile: {
     flex: 1,
@@ -956,8 +1017,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   photoTileRing: {
-    padding: 2,
-    borderRadius: 12,
+    padding: 2.5,
+    borderRadius: 12.5,
+    borderCurve: 'continuous' as const,
     borderWidth: 2,
     borderColor: 'transparent',
   },

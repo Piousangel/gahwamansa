@@ -337,7 +337,7 @@ describe('Wave 10B-2 — 한국 가족 4대 기념일 특별 16쪽 한지 표지
     view.unmount();
   });
 
-  test('[W10-05] MilestoneCoverShowcase: OS reduceMotion 비동기 판정 전 Frame-0 Animated.timing 호출 0회 & 언마운트 리스너 정리', async () => {
+  test('[W10-05] MilestoneCoverShowcase: OS reduceMotion 비동기 판정 전 Frame-0 Animated.timing 호출 0회 & reduceMotion=true 시 크로스페이드 폴백 + 언마운트 리스너 정리', async () => {
     let resolveReduce!: (val: boolean) => void;
     const pending = new Promise<boolean>(r => {
       resolveReduce = r;
@@ -358,12 +358,12 @@ describe('Wave 10B-2 — 한국 가족 4대 기념일 특별 16쪽 한지 표지
     // Frame-0 (reduceMotion 판정 전): Animated.timing 호출 0회 (플래시 0건)
     expect(timingSpy).not.toHaveBeenCalled();
 
-    // reduceMotion=true 응답 시 크로스페이드(수평 이동 0)로 안전 안착
+    // reduceMotion=true 응답 시 Reanimated 크로스페이드(수평·3D 회전 0)로 안전 안착
     await act(async () => {
       resolveReduce(true);
       await pending;
     });
-    expect(timingSpy).toHaveBeenCalled();
+    expect(view.getByTestId('milestone-cover-hanji-transition-reduced')).toBeTruthy();
 
     view.unmount();
     expect(removeSpy).toHaveBeenCalled();

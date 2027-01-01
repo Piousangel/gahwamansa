@@ -92,15 +92,14 @@ describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야�
     });
   });
 
-  test('2. 만년필 가변 획 + 밀랍 방점 커스텀 SVG 아이콘 10종+ 렌더링 및 범용 1.5px 와이어프레임 0%', () => {
-    expect(HYBRID_EDITORIAL_ICON_NAMES.length).toBeGreaterThanOrEqual(10);
+  test('2. phosphor-react-native OSS 아이콘 22종 렌더링 및 구형 수작업 raw SVG 0%', () => {
+    expect(HYBRID_EDITORIAL_ICON_NAMES.length).toBeGreaterThanOrEqual(20);
     const iconsSrc = fs.readFileSync(
       path.join(SRC_ROOT, 'components/icons/HybridEditorialIcons.tsx'),
       'utf8',
     );
-    expect(iconsSrc).toContain('viewBox="0 0 28 28"');
-    expect(iconsSrc).not.toMatch(/strokeWidth=\{?1\.5\}?/);
-    expect(iconsSrc).not.toMatch(/lucide-react/i);
+    expect(iconsSrc).toContain("from 'phosphor-react-native'");
+    expect(iconsSrc).not.toContain('viewBox="0 0 28 28"');
 
     for (const name of HYBRID_EDITORIAL_ICON_NAMES) {
       const view = render(<HybridIcon name={name} testID={`hybrid-ico-${name}`} />);
@@ -109,9 +108,10 @@ describe('하이브리드 Gate 0 비주얼 리부트 (안 B 본체 + 안 A 야�
     }
   });
 
-  test('3. 에스프레소 린넨 매화 적응형 앱 아이콘 · 인앱 엠블럼 · 0px 무경계 스팟 아트 · 35mm 필름 에셋 완결', () => {
+  test('3. 에스프레소 린넨 매화 적응형 앱 아이콘 · v4 정밀 벡터 엠블럼 · 0px 무경계 스팟 아트 · 35mm 필름 에셋 완결', () => {
     const brandSrc = fs.readFileSync(path.join(SRC_ROOT, 'ui/assets/brandSymbol.tsx'), 'utf8');
-    expect(brandSrc).toContain('emblem-kinfolk-plum.png');
+    expect(brandSrc).toContain("from 'react-native-svg'");
+    expect(brandSrc).toContain('viewBox="0 0 64 64"');
     expect(brandSrc).not.toContain('symbol-3d-40');
     expect(brandSrc).not.toContain('symbol-3d-164');
 

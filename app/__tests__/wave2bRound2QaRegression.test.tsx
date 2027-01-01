@@ -91,10 +91,10 @@ describe('Wave 2B Round 2 QA Fail-Before-Fix Regression (0C/3H/5M/3L -> 0C/0H/0M
     });
     await waitFor(() => screen.getByTestId('child-home-screen'));
 
-    // 2회차: 3번 사진 선택 + 10초 목소리 칩으로 음성 끄기(hasVoice=false) → 메모 2 전송 (멱등키 충돌 드롭 0건!)
+    // 2회차: 3번 사진 선택 + v4 컴포저 인라인 툴바 '10초 목소리' 토글로 음성 끄기(hasVoice=false) → 메모 2 전송 (멱등키 충돌 드롭 0건!)
     fireEvent.press(screen.getByTestId('child-home-thumb-2'));
     await act(async () => {
-      fireEvent.press(screen.getByTestId('child-home-mission-voice_10s'));
+      fireEvent.press(screen.getByTestId('child-home-voice-toolbar-btn'));
     });
     fireEvent.changeText(screen.getByTestId('child-home-memo-input'), '2회차 글 메모 전용 편지');
     await act(async () => {

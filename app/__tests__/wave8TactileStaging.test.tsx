@@ -221,19 +221,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     expect(fallback.kind).toBe('family_connected');
   });
 
-  test('[W8-04] AmberBreathRing UI(unmount stop 누수 0 · reduceMotion 폴백 · 20pt+/2.0x) & SundayInterviewScreen·ParentLivingFrameScreen 실배선', async () => {
+  test('[W8-04] AmberBreathRing UI(Reanimated 60fps 3중 동심원 · reduceMotion 정적 1.5px 폴백 · 20pt+/2.0x) & SundayInterviewScreen·ParentLivingFrameScreen 실배선', async () => {
     expect(isFeatureOn('voicePhotoLetters')).toBe(false);
-
-    const stopSpy = jest.fn();
-    const startSpy = jest.fn();
-    jest.spyOn(Animated, 'loop').mockImplementation(
-      () =>
-        ({
-          start: startSpy,
-          stop: stopSpy,
-          reset: jest.fn(),
-        }) as unknown as Animated.CompositeAnimation,
-    );
 
     const ringView = render(
       <AmberBreathRing
@@ -245,17 +234,18 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       />,
     );
     expect(ringView.getByTestId('test-amber-ring')).toBeTruthy();
-    expect(startSpy).toHaveBeenCalled();
+    expect(ringView.getByTestId('test-amber-ring-animated')).toBeTruthy();
+    expect(ringView.getByTestId('test-amber-ring-layer-0')).toBeTruthy();
+    expect(ringView.getByTestId('test-amber-ring-layer-1')).toBeTruthy();
+    expect(ringView.getByTestId('test-amber-ring-layer-2')).toBeTruthy();
 
     const statusText = ringView.getByTestId('test-amber-ring-status');
     expect(flatStyle(statusText.props.style).fontSize).toBeGreaterThanOrEqual(20);
     expect(statusText.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
 
     ringView.unmount();
-    expect(stopSpy).toHaveBeenCalled();
 
-    // reduceMotion=true 시 루프 애니메이션 시작 0회 + 정적 온기 상태 표시
-    startSpy.mockClear();
+    // reduceMotion=true 시 정적 1.5px 링 폴백 표시
     const reducedRing = render(
       <AmberBreathRing
         testID="test-amber-ring-reduced"
@@ -265,8 +255,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
         elder
       />,
     );
-    expect(startSpy).not.toHaveBeenCalled();
     expect(reducedRing.getByTestId('test-amber-ring-reduced-static')).toBeTruthy();
+    expect(flatStyle(reducedRing.getByTestId('test-amber-ring-reduced-layer-0').props.style).borderWidth).toBe(1.5);
     reducedRing.unmount();
 
     // 실배선 ① SundayInterviewScreen: 녹음 중 호박빛 호흡 링 + 허위 녹음 전송 문구 0건
@@ -279,14 +269,17 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     expect(interview.queryByText(/서버로 전송|클라우드 업로드 완료/)).toBeNull();
     interview.unmount();
 
-    // 실배선 ② ParentLivingFrameScreen: 0.85x 또렷 듣기 재생 중 호박빛 호흡 링
+    // 실배선 ② ParentLivingFrameScreen: v4.1 P0-1 인라인 오디오 플레이어 바(Pause 보존 + 0.85x 또렷 재생 + 하단 액션 보존)
     const living = render(<ParentLivingFrameScreen />);
     fireEvent.press(living.getByTestId('living-frame-clarity-toggle'));
     await act(async () => {
       fireEvent.press(living.getByTestId('living-frame-listen-btn'));
     });
-    expect(living.getByTestId('living-frame-amber-breath-ring')).toBeTruthy();
-    expect(living.getByTestId('living-frame-amber-breath-ring-status').props.children).toContain('0.85x');
+    expect(living.getByTestId('audio-player-bar')).toBeTruthy();
+    expect(living.getByTestId('living-frame-playing')).toBeTruthy();
+    expect(living.getByTestId('living-frame-heart-btn')).toBeTruthy();
+    expect(living.getByTestId('living-frame-reply-btn')).toBeTruthy();
+    expect(living.getByText(/0\.85x 또렷 재생 중/)).toBeTruthy();
     living.unmount();
   });
 
@@ -574,14 +567,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       }
     }
 
-    // 2) Animated.delay 가 Animated.loop 내부에 들어가면 안 되며, 언마운트 시 스태거 타이머와 루프 모두 정리
+    // 2) Reanimated 60fps UI 스레드 리플(Animated.delay 루프 중첩 0) & 언마운트 안전 정리
     const delaySpy = jest.spyOn(Animated, 'delay');
-    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
-    const stopSpy = jest.fn();
-    jest.spyOn(Animated, 'loop').mockImplementation(
-      () => ({start: jest.fn(), stop: stopSpy, reset: jest.fn()}) as unknown as Animated.CompositeAnimation,
-    );
-
     const view = render(
       <AmberBreathRing
         testID="sync-ring"
@@ -592,9 +579,8 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
       />,
     );
     expect(delaySpy).not.toHaveBeenCalled();
+    expect(view.getByTestId('sync-ring-animated')).toBeTruthy();
     view.unmount();
-    expect(clearTimeoutSpy).toHaveBeenCalled();
-    expect(stopSpy).toHaveBeenCalled();
   });
 
   test('[W8-10][M-1] ChildPrintStoreScreen 15쪽 구술 미리보기: 이전/다음 기록 전환 시 동적 한지 펼침 재트리거', () => {
@@ -742,10 +728,10 @@ describe('Wave 8B-2 — 시니어 안전 감성 연출(호박빛 호흡 링 · �
     const negZero = computeAmberBreathRings('recording', -0, false);
     expect(Object.is(negZero.clampedIntensity, -0)).toBe(false);
 
-    // L-3: ParentLivingFrameScreen gap >= 12 및 embedded 무중첩 적용 확인
+    // L-3: ParentLivingFrameScreen 동색 HybridToneSurface 중첩 완전 제거(인라인 V4AudioPlayerBar) & SundayInterview embedded 적용 확인
     const livingSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/frame/ParentLivingFrameScreen.tsx'), 'utf8');
     expect(livingSrc).not.toContain('testID="living-frame-playing" padding={12} gap={10}');
-    expect(livingSrc).toContain('embedded');
+    expect(livingSrc).toContain('V4AudioPlayerBar');
     const interviewSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayInterviewScreen.tsx'), 'utf8');
     expect(interviewSrc).toContain('embedded');
   });

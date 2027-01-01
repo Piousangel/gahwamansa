@@ -102,30 +102,35 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
           onSwitchToChild={jest.fn()}
         />,
       );
+      try {
+        // v4.1 P0-2: 2.0x에서도 인물 사진 압착 방지(>= 300dp) + 안전 스크롤 보존
+        const photoStyle = flat(view.getByTestId('living-frame-photo').props.style);
+        expect(photoStyle.height).toBeGreaterThanOrEqual(300);
+        expect(photoStyle.height).toBeLessThanOrEqual(380);
 
-      const photoStyle = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoStyle.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 240 : 380);
-      expect(photoStyle.height).toBeGreaterThanOrEqual(216);
+        // v4.1 P0-3: 1.45x 이상 풀폭 적층으로 1.5x/2.0x 모두 넉넉한 터치 여백 보장
+        const gestureBarStyle = flat(view.getByTestId('living-frame-gesture-bar').props.style);
+        expect(gestureBarStyle.flexDirection).toBe(fontScale >= 1.45 ? 'column' : 'row');
 
-      const gestureBarStyle = flat(view.getByTestId('living-frame-gesture-bar').props.style);
-      expect(gestureBarStyle.flexDirection).toBe(fontScale >= 1.8 ? 'column' : 'row');
-
-      for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
-        const btnStyle = flat(view.getByTestId(id).props.style);
-        expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
-        if (fontScale >= 1.8) {
-          expect(btnStyle.width).toBe('100%');
+        for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
+          const btnStyle = flat(view.getByTestId(id).props.style);
+          expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+          if (fontScale >= 1.45) {
+            expect(btnStyle.width).toBe('100%');
+          }
         }
-      }
 
-      // 마음 전하기 토글 시에도 배너와 히어로가 안전하게 축소·수용된다
-      fireEvent.press(view.getByTestId('living-frame-heart-btn'));
-      expect(view.getByTestId('living-frame-heart-echo')).toBeTruthy();
-      const heartLabel = view.getByText('마음 전함');
-      expect(flat(heartLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
-      const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
-      expect(photoAfter.height).toBeLessThanOrEqual(fontScale >= 1.8 ? 216 : 340);
-      view.unmount();
+        // 마음 전하기 토글 시에도 배너와 히어로가 안전하게 수용된다
+        fireEvent.press(view.getByTestId('living-frame-heart-btn'));
+        expect(view.getByTestId('living-frame-heart-echo')).toBeTruthy();
+        const heartLabel = view.getByText('마음 전함');
+        expect(flat(heartLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
+        const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
+        expect(photoAfter.height).toBeGreaterThanOrEqual(fontScale >= 1.8 ? 300 : 264);
+        expect(photoAfter.height).toBeLessThanOrEqual(340);
+      } finally {
+        view.unmount();
+      }
     },
   );
 
@@ -788,7 +793,7 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
       expect(subtitleText).toBe('큰 글씨로 천천히 읽고,\n목소리로 다시 듣는 우리 집 한\u00A0달');
       expect(subtitleText).not.toContain('우리 집 한 달');
       expect(String(modalFull.getByTestId('magazine-spread-meta').props.children)).toBe(
-        '1쪽 · 사진 11장 · 음성 QR 12개',
+        '사진 11장 · 음성 QR 12개',
       );
     } finally {
       modalFull.unmount();
@@ -817,7 +822,7 @@ describe('Wave 3.7B — CP-2 14장 육안 감사 4건 외과 교정 회귀 테�
     );
     try {
       expect(String(modalThree.getByTestId('magazine-spread-meta').props.children)).toBe(
-        '1쪽 · 사진 3장 · 음성 QR 2개',
+        '사진 3장 · 음성 QR 2개',
       );
     } finally {
       modalThree.unmount();

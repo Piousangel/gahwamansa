@@ -177,7 +177,7 @@ export function RoleSelect({onChoose, codeFound}: RoleSelectProps) {
           onLayout={onSeatLayout}
           style={fromSplash && !landed ? styles.seatHidden : null}>
           <HybridEmblemBox>
-            <BrandSymbol size={42} />
+            <BrandSymbol size={46} />
           </HybridEmblemBox>
         </View>
         <View style={styles.brandTextCol}>
@@ -349,11 +349,11 @@ const styles = StyleSheet.create({
   capsuleStack: {gap: 14},
   parentEntryBtn: {
     minHeight: GHDS_SPACING.touchElderRecord,
-    borderRadius: GHDS_RADIUS.row,
+    borderRadius: GHDS_RADIUS.tile,
   },
   childEntryBtn: {
     minHeight: 60,
-    borderRadius: GHDS_RADIUS.row,
+    borderRadius: GHDS_RADIUS.tile,
   },
   bottomArea: {marginTop: GHDS_SPACING.s2},
 });
