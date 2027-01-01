@@ -6,6 +6,7 @@ import {focusLater} from '../../ui/screenTitle';
 import {CommonActions} from '@react-navigation/native';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {useSession} from '../../state/session';
+import {prefs} from '../../lib/prefs';
 import {MORE_SLACK, Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
 import {Button, Card, Text} from '../../ui/ds';
 import {BigButton} from '../../ui/BigButton';
@@ -373,6 +374,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
   useEffect(() => (isInvalid ? focusLater(() => groupRef.current) : undefined), [isInvalid]);
   useEffect(() => {
     if (ok) {
+      prefs().setParentPairedFamilyId(state.code || 'paired-parent').catch(() => {});
       toConsent(true);
     }
     // 연결되면 한 번만 넘어간다

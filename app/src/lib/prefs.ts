@@ -14,6 +14,7 @@ const ZOOM_OPENED ='pref_p4_zoom_opened'; // B1 크게 보기를 한 번이라�
 const PHOTO_VISITS = 'pref_p4_visits'; // P4 방문 수(첫 안내는 세 번째 방문까지)
 const COVER_DAY = 'pref_cover_day'; // 덮개(사용자가 열지 않은 대화상자·시트)를 마지막으로 보인 날(KST YYYY-MM-DD). 하루 하나(A8)
 const PHOTO_VISIT_DAY = 'pref_p4_visit_day'; // 마지막으로 센 날(KST YYYY-MM-DD). 같은 날 다시 들어오면 세지 않는다(리뷰 L3)
+const PARENT_PAIRED_FAMILY_ID = 'pref_parent_paired_family_id'; // Day 0 어르신 6자리/QR 페어링 영구 고정(재실행 시 역할 선택 생략)
 
 const ONCE_PREFIX = 'pref_evt_once_'; // + 이벤트 이름
 export type OnceEvent = 'app_first_open' | 'child_first_answer_viewed';
@@ -144,6 +145,25 @@ export function createPrefs(store: KeyValueStore) {
         // 무시
       }
       return n;
+    },
+    parentPairedFamilyId: async (): Promise<string | null> => {
+      try {
+        const v = await store.getItem(PARENT_PAIRED_FAMILY_ID);
+        return v && v.trim().length > 0 ? v.trim() : null;
+      } catch {
+        return null;
+      }
+    },
+    setParentPairedFamilyId: async (familyId: string | null) => {
+      try {
+        if (!familyId || !familyId.trim()) {
+          await store.removeItem(PARENT_PAIRED_FAMILY_ID);
+        } else {
+          await store.setItem(PARENT_PAIRED_FAMILY_ID, familyId.trim());
+        }
+      } catch {
+        // 무시
+      }
     },
   };
 }

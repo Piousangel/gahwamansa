@@ -28,6 +28,7 @@ export interface CreateFamilySyncAdapterOptions {
   readonly storageKey?: string;
   readonly enforceStagingGuard?: boolean;
   readonly includeFourSeasonSeed?: boolean;
+  readonly emptyDay0?: boolean;
 }
 
 /**
@@ -66,6 +67,7 @@ export function createFamilySyncAdapter(
     storage: options.storage,
     storageKey: options.storageKey,
     includeFourSeasonSeed: options.includeFourSeasonSeed,
+    emptyDay0: options.emptyDay0,
   });
 }
 

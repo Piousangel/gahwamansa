@@ -346,7 +346,7 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
     const idleView = render(<SundayInterviewScreen initialWeek={1} initialRecordState="idle" />);
     try {
       expect(idleView.queryByTestId('sunday-editorial-photo')).toBeNull();
-      expect(idleView.getByText('1부 · 어린 날')).toBeTruthy();
+      expect(idleView.getByText('이번 주 일요일 이야기')).toBeTruthy();
       expect(idleView.queryByText('1부 · 봄')).toBeNull();
       expect(idleView.getByTestId('sunday-amber-breath-ring')).toBeTruthy();
       expect(idleView.getByTestId('sunday-start-record')).toBeTruthy();

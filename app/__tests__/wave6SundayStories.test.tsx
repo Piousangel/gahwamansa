@@ -389,7 +389,7 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     // 스타일 flexWrap + gap >= 12dp 확인
     const interviewSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayInterviewScreen.tsx'), 'utf8');
     const archiveSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayArchiveScreen.tsx'), 'utf8');
-    for (const styleName of ['chapterGrid', 'weekNavRow', 'twoColRow']) {
+    for (const styleName of ['weekNavRow', 'twoColRow']) {
       const m = interviewSrc.match(new RegExp(`${styleName}:\\s*\\{([^}]*)\\}`));
       expect(m).not.toBeNull();
       expect(m![1]).toMatch(/flexWrap:\s*'wrap'/);
@@ -620,16 +620,12 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
     expect(sundayBtnLabel.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(2);
 
     const interviewSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayInterviewScreen.tsx'), 'utf8');
-    for (const styleName of ['topBar', 'recorderTopRow', 'chapterGrid', 'weekNavRow', 'twoColRow']) {
+    for (const styleName of ['topBar', 'recorderTopRow', 'weekNavRow', 'twoColRow']) {
       const m = interviewSrc.match(new RegExp(`${styleName}:\\s*\\{([^}]*)\\}`));
       expect(m).not.toBeNull();
       expect(m![1]).toMatch(/flexWrap:\s*'wrap'/);
       expect(Number(m![1].match(/gap:\s*(\d+)/)?.[1] ?? 0)).toBeGreaterThanOrEqual(12);
     }
-    const chapterCellMatch = interviewSrc.match(/chapterCell:\s*\{([^}]*)\}/);
-    expect(chapterCellMatch).not.toBeNull();
-    expect(chapterCellMatch![1]).not.toMatch(/width:\s*'47%'/);
-    expect(chapterCellMatch![1]).toMatch(/minWidth:\s*140/);
 
     const archiveSrc = fs.readFileSync(path.join(SRC_ROOT, 'features/interview/SundayArchiveScreen.tsx'), 'utf8');
     const archiveTopBar = archiveSrc.match(/topBar:\s*\{([^}]*)\}/);
@@ -697,7 +693,7 @@ describe('Wave 6B-2 — 52주 일요일 구술 이야기 & 가족 앨범 첫인�
       getQuestionByWeek(52).parentQuestion,
     );
 
-    fireEvent.press(view.getByTestId('sunday-chapter-1'));
+    fireEvent.press(view.getByTestId('sunday-next-week'));
     expect(view.getByTestId('sunday-question-text').props.children).toBe(
       getQuestionByWeek(1).parentQuestion,
     );

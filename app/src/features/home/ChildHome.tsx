@@ -8,6 +8,7 @@ import {
   type SundayInterviewArchiveItem,
 } from '../../data/stageADemoData';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
+import {selectFamilyTruthSummary} from '../../shared/familyTruthSelectors';
 import {
   cancelStageARecording,
   createSafeStageAPlayer,
@@ -64,6 +65,8 @@ export interface ChildHomeProps {
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onInviteFamily?: () => void;
+  readonly onOpenRoomSetup?: () => void;
+  readonly onOpenSundayInbox?: (week?: number) => void;
   readonly onOpenSettings?: () => void;
   readonly onSwitchToParent?: () => void;
 }
@@ -85,11 +88,14 @@ export function ChildHome({
   syncAdapter,
   onSelectTab,
   onInviteFamily,
+  onOpenRoomSetup,
+  onOpenSundayInbox,
   onOpenSettings,
   onSwitchToParent,
 }: ChildHomeProps) {
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const resolvedReduceMotion = useResolvedReduceMotion();
+  const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
   const [playingReply, setPlayingReply] = useState(false);
   const [replyElapsedSec, setReplyElapsedSec] = useState(0);
   const [polishSheetOpen, setPolishSheetOpen] = useState(initialEditorOpen);
@@ -103,6 +109,7 @@ export function ChildHome({
   const [outboxQueuedCount, setOutboxQueuedCount] = useState(
     () => adapter.getOutboxEntries().filter(e => e.state === 'queued').length,
   );
+  const [retryingOutbox, setRetryingOutbox] = useState(false);
   const [parentSentHeart, setParentSentHeart] = useState(
     () => adapter.getSnapshot().presenceEvents[0]?.eventType === 'sent_heart',
   );
@@ -128,12 +135,14 @@ export function ChildHome({
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
     const initialSnap = adapter.getSnapshot();
+    setSnapshot(initialSnap);
     setOutboxQueuedCount(initialSnap.outbox.filter(e => e.state === 'queued').length);
     setParentSentHeart(initialSnap.presenceEvents[0]?.eventType === 'sent_heart');
     setLatestParentReply(initialSnap.latestParentReply);
     setSundayArchive(initialSnap.sundayArchive);
     setMembers(initialSnap.members);
     const unsub = adapter.subscribe(snap => {
+      setSnapshot(snap);
       setOutboxQueuedCount(snap.outbox.filter(e => e.state === 'queued').length);
       setParentSentHeart(snap.presenceEvents[0]?.eventType === 'sent_heart');
       setLatestParentReply(snap.latestParentReply);
@@ -251,6 +260,21 @@ export function ChildHome({
     }
   };
 
+  const handleRetryOutbox = async () => {
+    if (retryingOutbox) {
+      return;
+    }
+    setRetryingOutbox(true);
+    try {
+      const result = await adapter.flushOutbox(Date.now() + 600_000);
+      if (result.synced > 0) {
+        setSentNotice(`대기 중이던 소식 ${result.synced}건을 엄마 액자에 모두 보냈어요`);
+      }
+    } finally {
+      setRetryingOutbox(false);
+    }
+  };
+
   const handleUploadToFrame = async () => {
     if (uploadingRef.current) {
       return;
@@ -269,7 +293,7 @@ export function ChildHome({
           : undefined;
       const res = await adapter.sendFamilyLetter({
         idempotencyKey: key,
-        familyId: 'family-gahwa-1',
+        familyId: snapshot.familyProfile?.familyId ?? 'family-gahwa-1',
         senderName: '수진',
         senderRoleLabel: '큰딸',
         caption: memo.trim() || chosenEntry.caption.replace(/\n/g, ' '),
@@ -281,7 +305,7 @@ export function ChildHome({
       });
       if (res.status === 'queued') {
         triggerTactileHaptic('recordSave', {reduceMotion: Boolean(resolvedReduceMotion)});
-        setSentNotice('오프라인 대기열에 안전하게 담겼어요. 연결되면 엄마 액자에 바로 올라가요');
+        setSentNotice('연결되면 자동으로 보낼게요 · 로컬 대기열에 안전하게 보관됐어요');
         setUploadSealSeq(seq => seq + 1);
         setUploadSealVisible(true);
         return;
@@ -356,12 +380,19 @@ export function ChildHome({
     />
   ) : undefined;
 
+  const isDay0Empty = snapshot.letters.length === 0 && snapshot.familyMode !== 'demo_tour';
+  const truthSummary = selectFamilyTruthSummary(snapshot);
+  const participantNames =
+    members.length > 0 ? members.map(m => m.name).slice(0, 4).join(' · ') : '가족 합류 대기 중';
+
   const presenceLine =
     presenceState === 'quiet_48h'
       ? '최근 액자 확인 2일 전 · 외출 중이시거나 충전 전에는 소식이 잠시 쉬어요'
       : parentSentHeart
         ? '엄마가 방금 마음을 보냈어요'
-        : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요';
+        : isDay0Empty
+          ? '우리 가족 방이 열렸어요 · 첫 사진 한 장과 15초 목소리를 보내 보세요'
+          : '오늘 오전 9:12 · 엄마가 서촌 돌담길 사진을 2번 보셨어요';
 
   return (
     <View style={styles.flexOne}>
@@ -396,49 +427,100 @@ export function ChildHome({
               {presenceLine}
             </HybridText>
             {outboxQueuedCount > 0 ? (
-              <HybridText testID="child-home-outbox-status" variant="cardMeta">
-                {`전송 대기 ${outboxQueuedCount}건`}
-              </HybridText>
+              <View style={styles.outboxRow}>
+                <HybridText testID="child-home-outbox-status" variant="cardMeta">
+                  {`전송 대기 ${outboxQueuedCount}건 · 연결되면 자동으로 보낼게요`}
+                </HybridText>
+                <HybridCapsule
+                  testID="child-home-outbox-retry-btn"
+                  variant="hanjiPill"
+                  label={retryingOutbox ? '보내는 중' : '다시 보내기'}
+                  disabled={retryingOutbox}
+                  onPress={() => {
+                    handleRetryOutbox().catch(() => {});
+                  }}
+                />
+              </View>
             ) : null}
           </View>
 
           <HybridHairline />
 
-          <View testID="child-home-reply-meta-wave" style={styles.replyMetaWaveRow}>
-            <View testID="child-home-reply-top-row" style={styles.voiceReplyRow}>
-              <View style={styles.voiceReplyText}>
-                <HybridText
-                  testID="child-home-reply-quote"
-                  variant="cardTitle"
-                  colorOverride={GHDS_COLORS.hanji.textPrimary}>
-                  {replyQuoteText}
-                </HybridText>
-                <HybridText variant="cardMeta">{`엄마 목소리 답장 · ${replyDurationLabel}`}</HybridText>
+          {isDay0Empty ? (
+            <View testID="child-home-day0-empty" style={styles.day0EmptyBox}>
+              <HybridText variant="cardTitle">
+                첫 사진 1장과 15초 목소리로 어르신 액자를 시작해 보세요
+              </HybridText>
+              <View style={styles.day0EmptyActions}>
+                {onOpenRoomSetup ? (
+                  <HybridCapsule
+                    testID="child-home-open-room-setup"
+                    variant="espresso"
+                    icon="family"
+                    label="가족 방 설정 · 초대 코드"
+                    onPress={onOpenRoomSetup}
+                  />
+                ) : null}
+                <HybridCapsule
+                  testID="child-home-enter-demo-tour"
+                  variant="hanjiPill"
+                  icon="book"
+                  label="둘러보기 체험"
+                  onPress={() => adapter.enterDemoTourMode?.()}
+                />
               </View>
-              <HybridCapsule
-                testID="child-home-play-reply"
-                variant="waxMini"
-                icon={playingReply ? 'pause' : 'play'}
-                iconWeight="fill"
-                iconSize={16}
-                label={playingReply ? '멈춤' : '듣기'}
-                onPress={() => {
-                  handleTogglePlayReply().catch(() => {});
-                }}
+            </View>
+          ) : (
+            <View testID="child-home-reply-meta-wave" style={styles.replyMetaWaveRow}>
+              <View testID="child-home-reply-top-row" style={styles.voiceReplyRow}>
+                <View style={styles.voiceReplyText}>
+                  <HybridText
+                    testID="child-home-reply-quote"
+                    variant="cardTitle"
+                    colorOverride={GHDS_COLORS.hanji.textPrimary}>
+                    {replyQuoteText}
+                  </HybridText>
+                  <HybridText variant="cardMeta">{`엄마 목소리 답장 · ${replyDurationLabel}`}</HybridText>
+                </View>
+                <HybridCapsule
+                  testID="child-home-play-reply"
+                  variant="waxMini"
+                  icon={playingReply ? 'pause' : 'play'}
+                  iconWeight="fill"
+                  iconSize={16}
+                  label={playingReply ? '멈춤' : '듣기'}
+                  onPress={() => {
+                    handleTogglePlayReply().catch(() => {});
+                  }}
+                />
+              </View>
+              <VoiceWaveformBars
+                testID="child-home-reply-waveform"
+                active={playingReply}
+                barCount={24}
+                progressRatio={
+                  playingReply ? Math.max(0.16, replyElapsedSec / replyDurationSec) : 0
+                }
+                maxHeight={14}
+                tone="linen"
+                reduceMotionOverride={resolvedReduceMotion ?? undefined}
               />
             </View>
-            <VoiceWaveformBars
-              testID="child-home-reply-waveform"
-              active={playingReply}
-              barCount={24}
-              progressRatio={
-                playingReply ? Math.max(0.16, replyElapsedSec / replyDurationSec) : 0
-              }
-              maxHeight={14}
-              tone="linen"
-              reduceMotionOverride={resolvedReduceMotion ?? undefined}
-            />
+          )}
+        </HybridToneSurface>
+
+        {/* 주간 가족 요약 카드 (이번 주 사진/목소리/구술 수 + 참여 가족 + 다자녀 합류 초대 배지) */}
+        <HybridToneSurface
+          testID="child-home-weekly-summary-card"
+          padding={GHDS_SPACING.s3}
+          gap={GHDS_SPACING.s2}>
+          <View style={styles.rowBetween}>
+            <HybridText variant="eyebrow">이번 주 우리 가족 요약</HybridText>
+            <HybridText variant="cardMeta">{`참여 가족 ${members.length}명`}</HybridText>
           </View>
+          <HybridText variant="cardMeta">
+            {`사진 ${truthSummary.photoCount}장 · 목소리 ${truthSummary.voiceLetterCount}편 · 일요 구술 ${truthSummary.sundayStoryCount}편 · ${participantNames}`}
+          </HybridText>
         </HybridToneSurface>
 
         {/* ② 미검수 일요 구술 1줄 리본 */}
@@ -456,6 +538,10 @@ export function ChildHome({
               iconSize={16}
               label={`엄마 일요일 이야기 ${unreviewedStories.length}편 · 오타 다듬기`}
               onPress={() => {
+                if (onOpenSundayInbox) {
+                  onOpenSundayInbox(activeUnreviewedStory.week);
+                  return;
+                }
                 setPolishingStory(activeUnreviewedStory);
                 setPolishSheetOpen(true);
               }}
@@ -657,4 +743,19 @@ const styles = StyleSheet.create({
   ctaWrap: {gap: GHDS_SPACING.s2, paddingTop: GHDS_SPACING.s1, paddingBottom: 22},
   uploadConfirmFlat: {gap: GHDS_SPACING.s3},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
+  outboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s2,
+  },
+  day0EmptyBox: {
+    gap: GHDS_SPACING.s3,
+  },
+  day0EmptyActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s2,
+  },
 });

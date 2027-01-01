@@ -81,13 +81,19 @@ export function ChildAlbumScreen({
     [snapshot.sundayArchive],
   );
   const truthSummary = useMemo(() => selectFamilyTruthSummary(snapshot), [snapshot]);
+  const isDay0Empty =
+    snapshot.letters.length === 0 &&
+    snapshot.sundayArchive.length === 0 &&
+    snapshot.familyMode !== 'demo_tour';
+  const activeFamilyName = snapshot.familyProfile?.familyName ?? '우리 집 가족';
   const activeBookPreview = useMemo(
     () =>
       buildSundayChapterBookPreview(snapshot.sundayArchive, {
         selectedWeek: previewWeek,
+        familyName: activeFamilyName,
         ...(snapshot.letters.length > 0 ? {photos: snapshot.letters} : {}),
       }),
-    [snapshot.sundayArchive, previewWeek, snapshot.letters],
+    [snapshot.sundayArchive, previewWeek, snapshot.letters, activeFamilyName],
   );
 
   const openBookletPreview = (week?: number) => {
@@ -104,6 +110,9 @@ export function ChildAlbumScreen({
           </HybridText>
           <HybridText testID="child-album-masthead-meta" variant="cardMeta">
             {truthSummary.albumMastheadLabel}
+          </HybridText>
+          <HybridText testID="child-album-booklet-pages-truth" variant="eyebrow">
+            {truthSummary.bookletPagesLabel}
           </HybridText>
         </View>
         {onOpenSettings ? (
@@ -202,6 +211,28 @@ export function ChildAlbumScreen({
           />
         ) : (
           <>
+            {isDay0Empty ? (
+              <HybridToneSurface
+                testID="child-album-day0-empty"
+                tone="pressed"
+                padding={GHDS_SPACING.s5}
+                gap={GHDS_SPACING.s3}>
+                <HybridText variant="sectionHeading" accessibilityRole="header">
+                  우리 집 앨범이 비어 있어요
+                </HybridText>
+                <HybridText variant="cardBody">
+                  보내기 탭에서 첫 사진과 목소리를 올리면 계절별 앨범과 16쪽 한지 소식지가 자동으로 채워져요
+                </HybridText>
+                <HybridCapsule
+                  testID="child-album-empty-send-btn"
+                  variant="espresso"
+                  icon="camera"
+                  label="첫 사진 올리러 가기"
+                  onPress={() => onSelectTab?.('send')}
+                />
+              </HybridToneSurface>
+            ) : null}
+
             {featuredLetter ? (
               <View style={styles.photoEntry}>
                 <HybridPhotoMat

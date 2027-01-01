@@ -267,7 +267,9 @@ const styles = StyleSheet.create({
   },
   barExtraLarge: {
     borderRadius: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 6,
   },
   mainRow: {
     flexDirection: 'row',
@@ -275,12 +277,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   xlStack: {
-    gap: 10,
+    gap: 6,
   },
   xlSecondRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   xlWaveFlex: {
     flex: 1,

@@ -63,13 +63,14 @@ export function FamilySeasonalCalendarSection({
   mode = 'album',
   syncAdapter,
   referenceNowMs,
-  familyName = '박영자 어머니 가족',
+  familyName,
   initialSelection,
   onOpenPrintStore,
   onOpenCuratedSpread,
 }: FamilySeasonalCalendarSectionProps) {
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
+  const resolvedFamilyName = familyName ?? snapshot.familyProfile?.familyName ?? '우리 집 가족';
 
   useEffect(() => {
     setSnapshot(adapter.getSnapshot());
@@ -83,9 +84,15 @@ export function FamilySeasonalCalendarSection({
         sundayStories: snapshot.sundayArchive,
         referenceNowMs,
         targetYear: initialSelection?.year,
-        familyName,
+        familyName: resolvedFamilyName,
       }),
-    [snapshot.letters, snapshot.sundayArchive, referenceNowMs, initialSelection?.year, familyName],
+    [
+      snapshot.letters,
+      snapshot.sundayArchive,
+      referenceNowMs,
+      initialSelection?.year,
+      resolvedFamilyName,
+    ],
   );
 
   const [selectedSeasonId, setSelectedSeasonId] = useState<CalendarSeasonId>(
@@ -215,7 +222,8 @@ export function FamilySeasonalCalendarSection({
     const used = new Set<ImageSourcePropType>();
     let curatedCursor = 0;
     return curation.slots.map(slot => {
-      if (slot.status !== 'curated') {
+      // 2쪽 여는 차례(opening_letter)는 사진(귤 등)을 억지로 매핑하지 않고 단정한 차례 카드 표기로 유지한다
+      if (slot.status !== 'curated' || slot.role === 'opening_letter') {
         return undefined;
       }
       let chosen: ImageSourcePropType | undefined;

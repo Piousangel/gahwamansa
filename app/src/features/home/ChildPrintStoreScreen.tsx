@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   ScrollView,
+  Share,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -22,13 +23,17 @@ import {
   type MilestoneBookletCoverSpec,
 } from '../../shared/milestoneBookletCovers';
 import type {PgPolicyTabId} from '../../shared/pgPolicyContent';
+import {buildMonthlyMagazine16p} from '../../shared/podPdfCore';
 import type {HanjiTransitionDirection} from '../../shared/tactileStaging';
 import {buildSundayChapterBookPreview} from '../../shared/sundayStoryEngine';
+import {validatePrintOrderReadiness} from '../../shared/v43EdgeCaseGuards';
 import {GHDS_COLORS, GHDS_SPACING} from '../../design-system';
+import {copyText} from '../../ui/clipboard';
 import {
   HybridCapsule,
   HybridHairline,
   HybridText,
+  HybridTextInput,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
 import {V4FamilyBookMockup} from '../../ui/hybrid/V4FamilyBookMockup';
@@ -104,6 +109,12 @@ export function ChildPrintStoreScreen({
   const [bookCopies, setBookCopies] = useState(2);
   const [monthlyRequestNotice, setMonthlyRequestNotice] = useState<string | null>(null);
   const [requestNotice, setRequestNotice] = useState<string | null>(null);
+  const [shippingAddress, setShippingAddress] = useState(
+    () => adapter.getSnapshot().familyProfile?.shippingAddress ?? '',
+  );
+  const [orderValidationError, setOrderValidationError] = useState<string | null>(null);
+  const [preorderConfirmed, setPreorderConfirmed] = useState(false);
+  const [pdfShareNotice, setPdfShareNotice] = useState<string | null>(null);
   const [spreadPreviewOpen, setSpreadPreviewOpen] = useState(false);
   const [spreadStartIndex, setSpreadStartIndex] = useState(0);
   const [customMagazineDoc, setCustomMagazineDoc] = useState<MonthlyMagazineDocument | null>(null);
@@ -113,20 +124,27 @@ export function ChildPrintStoreScreen({
 
   useEffect(() => {
     setSnapshot(adapter.getSnapshot());
-    return adapter.subscribe(setSnapshot);
-  }, [adapter]);
+    return adapter.subscribe(nextSnap => {
+      setSnapshot(nextSnap);
+      if (nextSnap.familyProfile?.shippingAddress && !shippingAddress) {
+        setShippingAddress(nextSnap.familyProfile.shippingAddress);
+      }
+    });
+  }, [adapter, shippingAddress]);
 
   const sundayArchive = snapshot.sundayArchive;
   const safeChapterIdx =
     sundayArchive.length > 0 ? Math.min(sundayPreviewIdx, sundayArchive.length - 1) : 0;
   const selectedChapterWeek = sundayArchive[safeChapterIdx]?.week;
+  const activeFamilyName = snapshot.familyProfile?.familyName ?? '우리 집 가족';
   const sundayBookPreview = useMemo(
     () =>
       buildSundayChapterBookPreview(sundayArchive, {
+        familyName: activeFamilyName,
         ...(selectedChapterWeek !== undefined ? {selectedWeek: selectedChapterWeek} : {}),
         ...(snapshot.letters.length > 0 ? {photos: snapshot.letters} : {}),
       }),
-    [sundayArchive, selectedChapterWeek, snapshot.letters],
+    [sundayArchive, activeFamilyName, selectedChapterWeek, snapshot.letters],
   );
   const magazineDoc = sundayBookPreview.magazineDocument;
 
@@ -198,6 +216,59 @@ export function ChildPrintStoreScreen({
       CALENDAR_SEASONS.find(s => s.id === initialCalendarSelection.seasonId)?.label ?? '계절';
     return `우리 집 ${seasonLabel} 사진책`;
   }, [initialCalendarSelection]);
+
+  const handleRequestMonthlyPrint = () => {
+    const check = validatePrintOrderReadiness({
+      photoCount: truthSummary.photoCount,
+      shippingAddress,
+    });
+    if (!check.ok) {
+      setOrderValidationError(check.message);
+      setPreorderConfirmed(false);
+      setMonthlyRequestNotice(check.message);
+      setRequestNotice(check.message);
+      return;
+    }
+    adapter.updateShippingAddress?.(shippingAddress.trim());
+    setOrderValidationError(null);
+    setPreorderConfirmed(true);
+    const msg = '사전예약 신청이 접수되었어요 · 결제는 정식 오픈 시 별도 안내해 드려요';
+    setMonthlyRequestNotice(msg);
+    setRequestNotice(msg);
+  };
+
+  const handleShareFamilyPdf = async () => {
+    const pdfBundle = buildMonthlyMagazine16p({
+      familyName: magazineDoc.familyName,
+      issueLabel: magazineDoc.issueLabel,
+      photos: snapshot.letters.map((entry, idx) => ({
+        id: entry.id || `pdf-p-${idx + 1}`,
+        senderName: entry.senderName,
+        senderRoleLabel: entry.senderRoleLabel,
+        dateLabel: entry.dateLabel,
+        caption: entry.caption.replace(/\n/g, ' '),
+        photo: entry.photo,
+        photoAlt: entry.photoAlt,
+        voiceToken: entry.voiceDurationSec > 0 ? `pdf-v-${idx + 1}` : undefined,
+        voiceDurationSec: entry.voiceDurationSec > 0 ? entry.voiceDurationSec : undefined,
+      })),
+    });
+    const summaryText = [
+      `${magazineDoc.familyName} · ${magazineDoc.issueLabel} 16쪽 가족 PDF`,
+      `수록 사진 ${truthSummary.photoCount}장 · ${truthSummary.bookletPagesLabel}`,
+      `규격 A5 코튼 한지 (${pdfBundle.spec.pageCount}쪽 · 음성 QR ${magazineDoc.qrUrls.length}개 수록)`,
+    ].join('\n');
+    copyText(summaryText);
+    try {
+      await Share.share({
+        title: `${magazineDoc.familyName} 가족 PDF`,
+        message: summaryText,
+      });
+      setPdfShareNotice('가족에게 16쪽 한지 소식지 PDF 안내를 공유했어요');
+    } catch {
+      setPdfShareNotice('16쪽 한지 소식지 PDF 요약을 클립보드에 복사했어요');
+    }
+  };
 
   // v4.2 단일 진실 셀렉터 + Info-2 단건 폴백 엣지(photoTangerineFilm 중복 방지) 해소
   const bookMockupPair = useMemo(
@@ -277,6 +348,9 @@ export function ChildPrintStoreScreen({
                   {truthSummary.printProgressLabel}
                 </HybridText>
               </View>
+              <HybridText testID="print-booklet-pages-truth" variant="eyebrow">
+                {truthSummary.bookletPagesLabel}
+              </HybridText>
               <View style={styles.progressTrackWrap}>
                 <StageAProgressBar current={clampedPhotos} total={targetIssuePhotos} />
               </View>
@@ -424,17 +498,62 @@ export function ChildPrintStoreScreen({
               onPress={() => setExtraRecipient(v => !v)}
               style={styles.alignStart}
             />
+            <View style={styles.shippingField}>
+              <HybridText variant="cardMeta">우편 배송지 주소</HybridText>
+              <HybridTextInput
+                testID="print-shipping-address-input"
+                value={shippingAddress}
+                onChangeText={text => {
+                  setShippingAddress(text);
+                  setOrderValidationError(null);
+                  setPreorderConfirmed(false);
+                }}
+                hintText="예: 서울시 종로구 효자로 12길 34"
+                accessibilityLabel="종이 소식지 배송지 주소 입력"
+              />
+              {orderValidationError ? (
+                <HybridText
+                  testID="print-order-validation-error"
+                  variant="cardMeta"
+                  colorOverride={GHDS_COLORS.hanji.statusError}
+                  accessibilityLiveRegion="polite">
+                  {orderValidationError}
+                </HybridText>
+              ) : null}
+            </View>
             <HybridCapsule
               testID="print-magazine-cta"
               variant="wax"
               icon="magazine"
-              label={`코튼 한지 책자 ${formatWon(singleOrderTotal)} 단권 신청하기`}
+              label={`코튼 한지 책자 ${formatWon(singleOrderTotal)} 인쇄 주문하기`}
+              onPress={handleRequestMonthlyPrint}
+            />
+            <HybridCapsule
+              testID="print-share-family-pdf-btn"
+              variant="hanjiPill"
+              icon="send"
+              label="가족 PDF 공유하기"
               onPress={() => {
-                const msg = '곧 우편 신청을 열어 드려요. 알림 신청을 남겨 주세요';
-                setMonthlyRequestNotice(msg);
-                setRequestNotice(msg);
+                handleShareFamilyPdf().catch(() => {});
               }}
             />
+            {preorderConfirmed ? (
+              <HybridToneSurface
+                testID="print-preorder-confirm-box"
+                tone="pressed"
+                padding={GHDS_SPACING.s3}
+                gap={4}>
+                <HybridText variant="eyebrow">사전예약 확인 · 지금 결제되지 않아요</HybridText>
+                <HybridText variant="cardMeta">
+                  {`배송지(${shippingAddress.trim()})로 16쪽 코튼 한지 책자 사전예약이 접수되었어요. 결제 수단 연동 전에는 비용이 청구되지 않으며 제작 준비가 열리면 먼저 알려 드려요`}
+                </HybridText>
+              </HybridToneSurface>
+            ) : null}
+            {pdfShareNotice ? (
+              <HybridText testID="print-pdf-share-notice" variant="eyebrow" align="center">
+                {pdfShareNotice}
+              </HybridText>
+            ) : null}
             {monthlyRequestNotice ? (
               <HybridText testID="print-monthly-request-notice" variant="eyebrow" align="center">
                 {monthlyRequestNotice}
@@ -684,5 +803,8 @@ const styles = StyleSheet.create({
   policyBtn: {
     flexGrow: 1,
     minWidth: 132,
+  },
+  shippingField: {
+    gap: GHDS_SPACING.s2,
   },
 });

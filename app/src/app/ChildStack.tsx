@@ -19,6 +19,8 @@ import {ChildWaitScreen} from '../features/child/ChildWaitScreen';
 import {ChildSettings} from '../features/child/ChildSettings';
 import {ChildAppInfo} from '../features/child/ChildAppInfo';
 import {ChildPgPolicyScreen} from '../features/child/ChildPgPolicyScreen';
+import {ChildDay0RoomSetupScreen} from '../features/child/ChildDay0RoomSetupScreen';
+import {ChildSundayInboxScreen} from '../features/home/ChildSundayInboxScreen';
 import {ChildTabBar} from './ChildChrome';
 import {ToastProvider} from '../ui/Toast';
 import {AudienceProvider} from '../ui/ds';
@@ -113,8 +115,34 @@ function SendTab() {
       inviteCode={inviteInfo.code}
       parentTitle={inviteInfo.title}
       onInviteFamily={handleInviteFamily}
+      onOpenRoomSetup={() => navigation.navigate('FamilyRoomSetup')}
+      onOpenSundayInbox={week => navigation.navigate('SundayInbox', {initialWeek: week})}
       onOpenSettings={() => navigation.navigate('Settings')}
       onSwitchToParent={switchRole ? () => switchRole('parent', {directHome: true}) : undefined}
+    />
+  );
+}
+
+function FamilyRoomSetupRoute({
+  navigation,
+}: NativeStackScreenProps<ChildParams, 'FamilyRoomSetup'>) {
+  return (
+    <ChildDay0RoomSetupScreen
+      onCompleteFirstPhoto={() => navigation.navigate('Tabs', {screen: 'Send'} as never)}
+      onEnterDemoTour={() => navigation.navigate('Tabs', {screen: 'Send'} as never)}
+      onBack={() => navigation.goBack()}
+    />
+  );
+}
+
+function SundayInboxRoute({
+  navigation,
+  route,
+}: NativeStackScreenProps<ChildParams, 'SundayInbox'>) {
+  return (
+    <ChildSundayInboxScreen
+      initialWeek={route.params?.initialWeek}
+      onBack={() => navigation.goBack()}
     />
   );
 }
@@ -184,6 +212,8 @@ export function ChildStack({initialRouteName = 'Gate'}: {initialRouteName?: keyo
           <Stack.Screen name="LoginEmail" component={ChildLoginEmail} />
           <Stack.Screen name="LoginCode" component={ChildLoginCode} />
           <Stack.Screen name="Relation" component={RelationScreen} />
+          <Stack.Screen name="FamilyRoomSetup" component={FamilyRoomSetupRoute} />
+          <Stack.Screen name="SundayInbox" component={SundayInboxRoute} />
           <Stack.Screen name="Code" component={ChildCodeScreen} />
           <Stack.Screen name="Wait" component={ChildWaitScreen} />
           <Stack.Screen name="Tabs" component={Tabs} />

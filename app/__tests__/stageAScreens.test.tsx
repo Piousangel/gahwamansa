@@ -135,9 +135,10 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(recordedView.getByText('자녀가 오타를 다듬어 드려요 · 영구 보관')).toBeTruthy();
     expect(recordedView.getByTestId('sunday-timer').props.children).toBe('0:48 / 3:00');
 
-    fireEvent.press(recordedView.getByTestId('sunday-chapter-2'));
+    // v4.3 단순화: 4부 가로 탭 대신 '다른 질문 듣기'로 바로 다음 질문 전환
+    fireEvent.press(recordedView.getByTestId('sunday-next-week'));
     expect(recordedView.getByTestId('sunday-question-text').props.children).toBe(
-      '스무 살 무렵 라디오에서 좋아하던 노래는요?',
+      '어머니 부엌에서 늘 나던 냄새는 무엇인가요?',
     );
 
     fireEvent.press(recordedView.getByTestId('sunday-save-btn'));

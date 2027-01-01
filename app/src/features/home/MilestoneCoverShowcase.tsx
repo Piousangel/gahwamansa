@@ -38,7 +38,7 @@ const MILESTONE_ORDER: readonly MilestoneBookletId[] = [
  * - 2.0x 시니어 가독성을 위해 제호·제목·헌사는 가로 큰글씨로 배치하고 2글자 세로 낙관 인장을 결합한다.
  */
 export function MilestoneCoverShowcase({
-  familyName = '박영자 어머니 가족',
+  familyName = '우리 집 가족',
   referenceDate,
   initialMilestoneId,
   reduceMotionOverride,

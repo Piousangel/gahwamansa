@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {AppState, StyleSheet, View} from 'react-native';
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {
   STAGE_A_DEMO_VOICE_URI,
@@ -18,7 +18,9 @@ import {
   stopStageARecording,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {validateRecordingQuality} from '../../shared/v43EdgeCaseGuards';
 import {useResolvedReduceMotion} from '../../ui/motion';
+import {ElderPermissionGuideCard} from '../../ui/stageA/ElderPermissionGuideCard';
 import {
   StageAButton,
   StageACard,
@@ -36,6 +38,8 @@ export interface SafeVoiceReplyProps {
   readonly entry?: LivingFrameEntry;
   readonly initialStep?: VoiceReplyStep;
   readonly initialRecordedSec?: number;
+  readonly initialSilentDetected?: boolean;
+  readonly initialPermissionDenied?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onBack?: () => void;
   readonly onSent?: (payload: {kind: 'voice' | 'quick'; text?: string; durationSec?: number; uri?: string}) => void;
@@ -58,6 +62,8 @@ export function SafeVoiceReplyScreen({
   entry = STAGE_A_LIVING_FRAME_ENTRIES[0],
   initialStep = 'ready',
   initialRecordedSec = 0,
+  initialSilentDetected = false,
+  initialPermissionDenied = false,
   syncAdapter,
   onBack,
   onSent,
@@ -67,8 +73,18 @@ export function SafeVoiceReplyScreen({
   const [step, setStep] = useState<VoiceReplyStep>(initialStep);
   const [recordedSec, setRecordedSec] = useState(initialRecordedSec);
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
+  const [silentDetected, setSilentDetected] = useState(initialSilentDetected);
+  const [guardNotice, setGuardNotice] = useState<string | null>(null);
+  const [interruptedPending, setInterruptedPending] = useState(false);
+  const [interruptedBanner, setInterruptedBanner] = useState(false);
+  const [micPermissionDenied, setMicPermissionDenied] = useState(initialPermissionDenied);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [sentNote, setSentNote] = useState<string | null>(null);
+  const sendingRef = useRef(false);
+  const stepRef = useRef<VoiceReplyStep>(step);
+  stepRef.current = step;
+  const interruptedPendingRef = useRef(interruptedPending);
+  interruptedPendingRef.current = interruptedPending;
   const playerRef = useRef<VoicePlayer | null>(null);
 
   useEffect(() => {
@@ -78,6 +94,33 @@ export function SafeVoiceReplyScreen({
       releaseStageAVoice(playerRef.current).catch(() => {});
       playerRef.current = null;
     };
+  }, []);
+
+  // G-E03: 녹음 중 전화 수신 / 화면 꺼짐 / 앱 백그라운드 전환 시 녹음본 임시 보존 + 복귀 안내
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', nextState => {
+      if (
+        (nextState === 'background' || nextState === 'inactive') &&
+        stepRef.current === 'recording'
+      ) {
+        stopStageARecording()
+          .then(res => {
+            if (res.mode === 'native') {
+              setRecordedUri(res.uri);
+              if (res.durationSec) {
+                setRecordedSec(res.durationSec);
+              }
+            }
+          })
+          .catch(() => {});
+        setInterruptedPending(true);
+        setStep('preview');
+      } else if (nextState === 'active' && interruptedPendingRef.current) {
+        setInterruptedPending(false);
+        setInterruptedBanner(true);
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
@@ -105,10 +148,21 @@ export function SafeVoiceReplyScreen({
     await stopStageAVoice(playerRef.current);
     setPreviewPlaying(false);
     setSentNote(null);
+    setGuardNotice(null);
+    setInterruptedBanner(false);
+    setInterruptedPending(false);
+    setSilentDetected(false);
+    setMicPermissionDenied(false);
+    sendingRef.current = false;
     setRecordedUri(undefined);
     setRecordedSec(0);
     setStep('recording');
-    await startStageARecording(MAX_REPLY_SEC * 1000);
+    try {
+      await startStageARecording(MAX_REPLY_SEC * 1000);
+    } catch {
+      setStep('ready');
+      setMicPermissionDenied(true);
+    }
   };
 
   const handleStopRecord = async () => {
@@ -119,7 +173,7 @@ export function SafeVoiceReplyScreen({
         setRecordedSec(result.durationSec);
       }
     } else {
-      setRecordedSec(prev => (prev > 0 ? prev : 1));
+      setRecordedSec(prev => (prev > 0 ? prev : 3));
     }
     setStep('preview');
   };
@@ -140,6 +194,22 @@ export function SafeVoiceReplyScreen({
   };
 
   const handleSendVoice = () => {
+    // G-E04: 0~1초 실수 녹음 및 완전 무음 녹음 전송 전 차단 + 재녹음 안내
+    const quality = validateRecordingQuality({
+      durationSec: recordedSec,
+      isSilent: silentDetected,
+    });
+    if (!quality.ok) {
+      setGuardNotice(quality.message);
+      return;
+    }
+    // G-E05: 연타 멱등 가드
+    if (sendingRef.current) {
+      return;
+    }
+    sendingRef.current = true;
+    setGuardNotice(null);
+    setInterruptedBanner(false);
     stopStageAVoice(playerRef.current).catch(() => {});
     setPreviewPlaying(false);
     triggerTactileHaptic('recordSave', {reduceMotion: Boolean(resolvedReduceMotion)});
@@ -147,7 +217,7 @@ export function SafeVoiceReplyScreen({
     setStep('sent');
     adapter
       .recordParentReply?.({
-        familyId: 'family-gahwa-1',
+        familyId: adapter.getSnapshot().familyProfile?.familyId ?? 'family-gahwa-1',
         kind: 'voice',
         text: `${fullRecipient} 보낸 따뜻한 목소리 답장`,
         durationSec: Math.max(1, recordedSec),
@@ -220,6 +290,28 @@ export function SafeVoiceReplyScreen({
         padding={18}
         gap={14}
         testID="voice-reply-recorder-card">
+        {micPermissionDenied ? (
+          <ElderPermissionGuideCard
+            permission="microphone"
+            onRetry={() => {
+              setMicPermissionDenied(false);
+              handleStartRecord().catch(() => {});
+            }}
+            onDismiss={() => setMicPermissionDenied(false)}
+          />
+        ) : null}
+
+        {interruptedBanner ? (
+          <StageACard tone="sage" padding={14} gap={8} testID="voice-reply-interrupted-banner">
+            <StageAText role="elderLabel" tone="pine">
+              잠깐 멈췄어요. 이어서 들으시겠어요?
+            </StageAText>
+            <StageAText role="elderBody" tone="muted">
+              지금까지 말씀하신 목소리가 안전하게 보관돼 있어요
+            </StageAText>
+          </StageACard>
+        ) : null}
+
         <View style={styles.counterRow}>
           <StageAText role="elderLabel" tone={step === 'recording' ? 'record' : 'pine'}>
             {step === 'recording'
@@ -274,6 +366,16 @@ export function SafeVoiceReplyScreen({
             <StageAText role="elderBody" tone="muted">
               목소리가 잘 담겼어요. 들어 보고 보내세요
             </StageAText>
+            {guardNotice ? (
+              <View accessibilityLiveRegion="polite">
+                <StageAText
+                  role="elderLabel"
+                  tone="record"
+                  testID="voice-reply-guard-notice">
+                  {`${guardNotice} 다시 말하기를 눌러 편하게 말씀해 주세요`}
+                </StageAText>
+              </View>
+            ) : null}
             <View style={styles.twoColRow}>
               <StageAButton
                 testID="voice-reply-listen-btn"

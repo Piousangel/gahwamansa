@@ -149,9 +149,24 @@ export function AppRoot({
     let alive = true;
     api
       .whoAmI()
-      .then(w => {
+      .then(async w => {
         if (!alive) {
           return;
+        }
+        // Day 0 어르신 6자리/QR 페어링 영구 고정: 서버 세션이 없어도 로컬 페어링이 완료된 어르신 기기는
+        // 재실행 시 역할 선택 화면을 영구 생략하고 거실 액자(LivingFrame)로 직행한다.
+        if (w === 'none' && !role) {
+          const pairedId = await prefs().parentPairedFamilyId();
+          if (!alive) {
+            return;
+          }
+          if (pairedId) {
+            setStartError(null);
+            setRestoredLinked(true);
+            setWho('parent');
+            setStart('LivingFrame');
+            return;
+          }
         }
         // 역할이 지정돼 있으면(어르신 전용 실행) 그 역할을 유지하고 첫 화면만 정한다
         setStartError(null);
@@ -259,6 +274,7 @@ export function AppRoot({
         startingRef.current = null;
         contentRef.current = undefined;
         clearDevSessions();
+        prefs().setParentPairedFamilyId(null).catch(() => {});
         setContent(undefined);
         setRestoredLinked(false);
         setStart('Connect');
@@ -406,7 +422,13 @@ export function AppRoot({
           {/* 첫 화면 등장 모션은 이 화면 틀이 네이티브 스플래시를 넘겨받은 뒤에(마운트마다 따로) */}
           <SplashHandOffContext.Provider value={splashHidden}>
             <SessionContext.Provider value={value}>
-              <NavigationContainer ref={navRef} onReady={emitRouteChange} onStateChange={emitRouteChange}>{body}</NavigationContainer>
+              <NavigationContainer
+                key={`nav-${who ?? 'role'}-${stackNonce}`}
+                ref={navRef}
+                onReady={emitRouteChange}
+                onStateChange={emitRouteChange}>
+                {body}
+              </NavigationContainer>
               <PushHost role={who} contentLoadSeq={contentLoadSeq} />
             </SessionContext.Provider>
           </SplashHandOffContext.Provider>

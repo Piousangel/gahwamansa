@@ -38,8 +38,28 @@ export function fnv1a32Hex(input: string): string {
 }
 
 export type GahwaDataMode = 'mock' | 'supabase';
+export type GahwaFamilyMode = 'day0_empty' | 'family_live' | 'demo_tour';
 export type OutboxSyncState = 'queued' | 'uploading' | 'synced' | 'failed';
 export type SyncOutboxKind = 'family_letter' | 'sunday_interview' | 'transcript_polish';
+
+export interface FamilyRoomProfile {
+  readonly familyId: string;
+  readonly elderName: string;
+  readonly elderTitle: string;
+  readonly familyName: string;
+  readonly shippingAddress: string;
+  readonly inviteCode: string;
+  readonly inviteExpiresAtMs: number;
+  readonly createdAtIso: string;
+}
+
+export interface CreateFamilyRoomInput {
+  readonly elderName: string;
+  readonly elderTitle: string;
+  readonly shippingAddress?: string;
+  readonly creatorName?: string;
+  readonly creatorRoleLabel?: string;
+}
 
 export interface FamilyLetterRecord {
   readonly id: string;
@@ -114,6 +134,8 @@ export interface SyncOutboxEntry {
 
 export interface FamilySyncSnapshot {
   readonly mode: GahwaDataMode;
+  readonly familyMode: GahwaFamilyMode;
+  readonly familyProfile: FamilyRoomProfile | null;
   readonly letters: readonly LivingFrameEntry[];
   readonly sundayArchive: readonly SundayInterviewArchiveItem[];
   readonly members: readonly FamilyMemberRecord[];
@@ -204,6 +226,7 @@ export interface SendFamilyLetterSyncInput {
   readonly voiceUri?: string;
   readonly bundledPhotoIndex?: number;
   readonly localPhotoUri?: string;
+  readonly createdAtMs?: number;
 }
 
 export interface SaveSundayInterviewSyncInput {
@@ -255,6 +278,11 @@ export interface FamilySyncAdapter {
   getOutboxEntries(): readonly SyncOutboxEntry[];
   setOffline(offline: boolean): void;
   setElderAudioClarityPref(enabled: boolean): void;
+  createFamilyRoom?(input: CreateFamilyRoomInput): Promise<FamilyRoomProfile>;
+  updateShippingAddress?(shippingAddress: string): void;
+  reissueInviteCode?(): string;
+  enterDemoTourMode?(): void;
+  exitDemoTourMode?(): void;
   attachMediaOutbox?(mediaBox: MediaOutbox, outboxScopeKey: string, sendMediaItem?: MediaOutboxSender): void;
 }
 
@@ -300,6 +328,7 @@ export interface FamilySyncAdapterOptions {
   readonly storage?: KeyValueStore;
   readonly storageKey?: string;
   readonly includeFourSeasonSeed?: boolean;
+  readonly emptyDay0?: boolean;
 }
 
 const DEFAULT_OUTBOX_STORAGE_KEY = 'gahwa_family_sync_outbox_v1';
@@ -321,27 +350,42 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
   let latestParentReply: ParentReplyRecord | null = null;
   let hydrated = !storage;
   let attachedMediaOutbox: {box: MediaOutbox; tag: string; sendMediaItem?: MediaOutboxSender} | null = null;
+  let familyMode: GahwaFamilyMode = options.emptyDay0 ? 'day0_empty' : 'demo_tour';
+  let familyProfile: FamilyRoomProfile | null = null;
+  let inviteSeq = 0;
 
-  const letters: LivingFrameEntry[] = options.includeFourSeasonSeed
-    ? [...FOUR_SEASON_FAMILY_LETTERS]
-    : [...STAGE_A_LIVING_FRAME_ENTRIES];
-  const sundayArchive: SundayInterviewArchiveItem[] = options.includeFourSeasonSeed
-    ? [...FOUR_SEASON_SUNDAY_ARCHIVE]
-    : [...STAGE_A_SUNDAY_ARCHIVE];
-  const members: FamilyMemberRecord[] = STAGE_A_FAMILY_RELAY.map(m => ({
-    ...m,
-    familyId: auth.familyId ?? 'family-gahwa-1',
-  }));
-  const presenceEvents: PresenceEventRecord[] = [
-    {
-      id: 'pres-seed-1',
-      familyId: auth.familyId ?? 'family-gahwa-1',
-      actorRole: 'parent',
-      eventType: 'viewed_photo',
-      targetId: STAGE_A_LIVING_FRAME_ENTRIES[0].id,
-      createdAt: '2026-12-29T00:12:00Z',
-    },
-  ];
+  const letters: LivingFrameEntry[] = options.emptyDay0
+    ? []
+    : options.includeFourSeasonSeed
+      ? [...FOUR_SEASON_FAMILY_LETTERS]
+      : [...STAGE_A_LIVING_FRAME_ENTRIES];
+  const letterTimestampById = new Map<string, number>();
+  letters.forEach((item, idx) => {
+    letterTimestampById.set(item.id, 1_700_000_000_000 - idx * 60_000);
+  });
+  const sundayArchive: SundayInterviewArchiveItem[] = options.emptyDay0
+    ? []
+    : options.includeFourSeasonSeed
+      ? [...FOUR_SEASON_SUNDAY_ARCHIVE]
+      : [...STAGE_A_SUNDAY_ARCHIVE];
+  const members: FamilyMemberRecord[] = options.emptyDay0
+    ? []
+    : STAGE_A_FAMILY_RELAY.map(m => ({
+        ...m,
+        familyId: auth.familyId ?? 'family-gahwa-1',
+      }));
+  const presenceEvents: PresenceEventRecord[] = options.emptyDay0
+    ? []
+    : [
+        {
+          id: 'pres-seed-1',
+          familyId: auth.familyId ?? 'family-gahwa-1',
+          actorRole: 'parent',
+          eventType: 'viewed_photo',
+          targetId: STAGE_A_LIVING_FRAME_ENTRIES[0].id,
+          createdAt: '2026-12-29T00:12:00Z',
+        },
+      ];
 
   const outboxMap = new Map<string, SyncOutboxEntry>();
   const committedKeys = new Map<string, unknown>();
@@ -398,6 +442,8 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
 
   const getSnapshot = (): FamilySyncSnapshot => ({
     mode,
+    familyMode,
+    familyProfile,
     letters: [...letters],
     sundayArchive: [...sundayArchive],
     members: [...members],
@@ -414,11 +460,22 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
     }
   };
 
+  const generateSixDigitCode = (seedLabel: string): string => {
+    inviteSeq += 1;
+    const hex = fnv1a32Hex(`${seedLabel}-${now()}-${inviteSeq}`);
+    const num = parseInt(hex, 16) % 900000;
+    return String(100000 + num);
+  };
+
   const applyLocalLetter = (input: SendFamilyLetterSyncInput): FamilyLetterRecord => {
     const resolvedVoiceDurationSec = input.hasVoice ? Math.max(1, input.voiceDurationSec ?? 15) : 0;
     const resolvedVoiceUri = input.hasVoice
       ? input.voiceUri ?? STAGE_A_DEMO_VOICE_URI
       : undefined;
+    const eventTs =
+      typeof input.createdAtMs === 'number' && Number.isFinite(input.createdAtMs)
+        ? input.createdAtMs
+        : now();
     const rec: FamilyLetterRecord = {
       id: `letter-${input.idempotencyKey}`,
       idempotencyKey: input.idempotencyKey,
@@ -430,7 +487,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
       voiceDurationSec: input.hasVoice ? resolvedVoiceDurationSec : 0,
       voiceUri: resolvedVoiceUri,
       localPhotoUri: input.localPhotoUri,
-      createdAt: new Date(now()).toISOString(),
+      createdAt: new Date(eventTs).toISOString(),
     };
     const alreadyInLetters = letters.some(l => l.id === rec.id);
     if (!alreadyInLetters) {
@@ -446,7 +503,7 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
           ? {uri: input.localPhotoUri.trim()}
           : STAGE_A_LIVING_FRAME_ENTRIES[safeBundledIdx]?.photo ??
             STAGE_A_LIVING_FRAME_ENTRIES[0].photo;
-      letters.unshift({
+      const nextEntry: LivingFrameEntry = {
         id: rec.id,
         senderName: input.senderName,
         senderRoleLabel: input.senderRoleLabel,
@@ -459,7 +516,21 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         thumbLabel: '방금 · 사진',
         photo: resolvedPhoto,
         photoAlt: `${input.senderName}님이 보낸 가족 사진`,
+      };
+      letterTimestampById.set(rec.id, eventTs);
+      letters.unshift(nextEntry);
+      // G-E09: 다자녀 동시 업로드 시 타임스탬프 내림차순 + 결정적 ID 정렬 일관성 보장
+      letters.sort((a, b) => {
+        const ta = letterTimestampById.get(a.id) ?? 0;
+        const tb = letterTimestampById.get(b.id) ?? 0;
+        if (tb !== ta) {
+          return tb - ta;
+        }
+        return a.id.localeCompare(b.id);
       });
+      if (familyMode === 'day0_empty') {
+        familyMode = 'family_live';
+      }
       const memberIdx = members.findIndex(m => m.name === input.senderName);
       if (memberIdx >= 0) {
         const cur = members[memberIdx];
@@ -469,6 +540,16 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
           statusText: '방금 새 사진 올림',
           isNextTurn: false,
         };
+      } else {
+        members.push({
+          id: `m-${members.length + 1}`,
+          familyId: input.familyId,
+          name: input.senderName,
+          roleLabel: input.senderRoleLabel,
+          statusText: '방금 새 사진 올림',
+          sentCountThisWeek: 1,
+          isNextTurn: false,
+        });
       }
     }
     return rec;
@@ -871,6 +952,112 @@ export function createFamilySyncCore(options: FamilySyncAdapterOptions): FamilyS
         return;
       }
       elderAudioClarityPref = next;
+      emit();
+    },
+
+    async createFamilyRoom(input: CreateFamilyRoomInput): Promise<FamilyRoomProfile> {
+      const elderName = input.elderName.trim() || '어머니';
+      const elderTitle = input.elderTitle.trim() || '어머니';
+      const shippingAddress = (input.shippingAddress ?? '').trim();
+      const familyName =
+        elderName === elderTitle ? `${elderTitle} 가족` : `${elderName} ${elderTitle} 가족`;
+      const ts = now();
+      const familyId = `family-${fnv1a32Hex(`${familyName}-${ts}`)}`;
+      const inviteCode = generateSixDigitCode(familyId);
+      const profile: FamilyRoomProfile = {
+        familyId,
+        elderName,
+        elderTitle,
+        familyName,
+        shippingAddress,
+        inviteCode,
+        inviteExpiresAtMs: ts + 72 * 60 * 60 * 1000,
+        createdAtIso: new Date(ts).toISOString(),
+      };
+      familyProfile = profile;
+      familyMode = 'family_live';
+      letters.splice(0, letters.length);
+      sundayArchive.splice(0, sundayArchive.length);
+      presenceEvents.splice(0, presenceEvents.length);
+      latestParentReply = null;
+      members.splice(0, members.length, {
+        id: 'm-creator-1',
+        familyId,
+        name: input.creatorName?.trim() || '자녀',
+        roleLabel: input.creatorRoleLabel?.trim() || '가족 대표',
+        statusText: '방금 가족 방을 열었어요',
+        sentCountThisWeek: 0,
+        isNextTurn: true,
+      });
+      emit();
+      return profile;
+    },
+
+    updateShippingAddress(shippingAddress: string) {
+      const clean = shippingAddress.trim();
+      if (!familyProfile) {
+        const ts = now();
+        familyProfile = {
+          familyId: auth.familyId ?? 'family-gahwa-1',
+          elderName: '어머니',
+          elderTitle: '어머니',
+          familyName: '우리 집 가족',
+          shippingAddress: clean,
+          inviteCode: generateSixDigitCode('addr'),
+          inviteExpiresAtMs: ts + 72 * 60 * 60 * 1000,
+          createdAtIso: new Date(ts).toISOString(),
+        };
+      } else {
+        familyProfile = {
+          ...familyProfile,
+          shippingAddress: clean,
+        };
+      }
+      emit();
+    },
+
+    reissueInviteCode(): string {
+      const ts = now();
+      const nextCode = generateSixDigitCode('reissue');
+      if (familyProfile) {
+        familyProfile = {
+          ...familyProfile,
+          inviteCode: nextCode,
+          inviteExpiresAtMs: ts + 72 * 60 * 60 * 1000,
+        };
+      }
+      emit();
+      return nextCode;
+    },
+
+    enterDemoTourMode() {
+      familyMode = 'demo_tour';
+      if (letters.length === 0) {
+        letters.push(...FOUR_SEASON_FAMILY_LETTERS);
+        letters.forEach((item, idx) => {
+          letterTimestampById.set(item.id, 1_700_000_000_000 - idx * 60_000);
+        });
+      }
+      if (sundayArchive.length === 0) {
+        sundayArchive.push(...FOUR_SEASON_SUNDAY_ARCHIVE);
+      }
+      if (members.length === 0) {
+        members.push(
+          ...STAGE_A_FAMILY_RELAY.map(m => ({
+            ...m,
+            familyId: auth.familyId ?? 'family-gahwa-1',
+          })),
+        );
+      }
+      emit();
+    },
+
+    exitDemoTourMode() {
+      familyMode = familyProfile ? 'family_live' : 'day0_empty';
+      letters.splice(0, letters.length);
+      sundayArchive.splice(0, sundayArchive.length);
+      presenceEvents.splice(0, presenceEvents.length);
+      latestParentReply = null;
       emit();
     },
 

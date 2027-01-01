@@ -565,8 +565,8 @@ export function buildSundayChapterBookPreview(
         const list: MagazineParticipantInput[] = [
           {
             id: 'p-elder-mother',
-            name: '박영자',
-            roleLabel: '어머니',
+            name: '어머니',
+            roleLabel: '부모님',
             contributionNote: `일요일 구술 ${Math.max(1, validItems.length)}편`,
           },
         ];

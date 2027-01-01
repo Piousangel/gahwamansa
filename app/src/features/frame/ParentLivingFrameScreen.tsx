@@ -1,5 +1,6 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  BackHandler,
   Image,
   ScrollView,
   StyleSheet,
@@ -9,12 +10,15 @@ import {
 import type {VoicePlayer} from '../../audio/voicePlayer';
 import {STAGE_A_LIVING_FRAME_ENTRIES, type LivingFrameEntry} from '../../data/stageADemoData';
 import {withSubjectParticle} from '../../lib/josa';
+import {keepTail} from '../../lib/keepTail';
+import {prefs} from '../../lib/prefs';
 import {getSharedFamilySyncAdapter, type FamilySyncAdapter} from '../../lib/syncConfig';
 import {
   createAudioClarityController,
   type AudioClarityController,
 } from '../../native/audioClarityBridge';
 import {syncFamilyWidgetSnapshot} from '../../native/familyWidget';
+import {computeLivingFrameLayoutBudget} from '../../shared/familyTruthSelectors';
 import {getRelationQuickReplies} from '../../shared/relationQuickReplies';
 import {
   createSafeStageAPlayer,
@@ -40,20 +44,7 @@ import {cancelPendingTactileHaptics, triggerTactileHaptic} from '../../ui/tactil
 import {WarmHeartEchoBanner} from '../../ui/tactile/WarmHeartEchoBanner';
 import {ParentMoreSheet} from './ParentMoreSheet';
 
-const HERO_RESERVED_VERTICAL_DP_BASE = 328;
-const HERO_RESERVED_VERTICAL_DP_HEART = 396;
-const COMPACT_LARGE_FONT_MAX_W = 520;
-const HERO_PLAYING_SHRINK_DP = 76;
-const HERO_PLAYING_MIN_DP = 240;
-const HERO_LARGE_FONT_SHRINK_DP = 36;
-const HERO_LARGE_FONT_BASE = 320;
-const HERO_LARGE_FONT_MAX = 380;
-const HERO_LARGE_FONT_HEART = 300;
-const HERO_LARGE_FONT_HEART_MAX = 340;
-const HERO_XL_FONT_BASE = 312;
-const HERO_XL_FONT_HEART = 300;
 const SCROLL_SAFE_BOTTOM_EXTRA = 28;
-const BOTTOM_SAFE_GUARD_MIN_H = 16;
 
 export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
@@ -113,20 +104,19 @@ export function ParentLivingFrameScreen({
 }: ParentLivingFrameProps) {
   const {width: winW, height: winH, fontScale: rawFontScale} = useWindowDimensions();
   const fontScale = roundScale(rawFontScale);
-  const isCompactPhone = winW > 0 && winW < COMPACT_LARGE_FONT_MAX_W;
-  const isLargeFont = fontScale >= 1.35 && isCompactPhone;
-  const isStackedActions = fontScale >= 1.45 && isCompactPhone;
-  const isExtraLargeFont = fontScale >= 1.8 && isCompactPhone;
   const insets = useSafeInsetsOptional();
   const resolvedReduceMotion = useResolvedReduceMotion();
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [sharedLetters, setSharedLetters] = useState<readonly LivingFrameEntry[]>(
     () => adapter.getSnapshot().letters,
   );
+  const [familyMode, setFamilyMode] = useState(() => adapter.getSnapshot().familyMode);
+  const [familyProfile, setFamilyProfile] = useState(() => adapter.getSnapshot().familyProfile);
   const [slowClarity, setSlowClarity] = useState<boolean>(
     () => adapter.getSnapshot().elderAudioClarityPref,
   );
   const prevHeadIdRef = useRef<string | undefined>(adapter.getSnapshot().letters[0]?.id);
+  const heartSentIdsRef = useRef<Set<string>>(new Set());
   const playerRef = useRef<VoicePlayer | null>(null);
   const clarityRef = useRef<AudioClarityController | null>(null);
 
@@ -136,6 +126,8 @@ export function ParentLivingFrameScreen({
       setSharedLetters(initSnap.letters);
       prevHeadIdRef.current = initSnap.letters[0]?.id;
     }
+    setFamilyMode(initSnap.familyMode);
+    setFamilyProfile(initSnap.familyProfile);
     setSlowClarity(initSnap.elderAudioClarityPref);
     return adapter.subscribe(snap => {
       if (entries === undefined) {
@@ -151,11 +143,15 @@ export function ParentLivingFrameScreen({
           setIndex(0);
         }
       }
+      setFamilyMode(snap.familyMode);
+      setFamilyProfile(snap.familyProfile);
       setSlowClarity(snap.elderAudioClarityPref);
     });
   }, [adapter, entries]);
 
   const resolvedEntries = entries ?? sharedLetters;
+  const isDay0Empty =
+    entries === undefined && resolvedEntries.length === 0 && familyMode !== 'demo_tour';
   const safeList = resolvedEntries.length > 0 ? resolvedEntries : STAGE_A_LIVING_FRAME_ENTRIES;
   const [index, setIndex] = useState(Math.max(0, Math.min(safeList.length - 1, initialIndex)));
   const [playing, setPlaying] = useState(false);
@@ -163,6 +159,39 @@ export function ParentLivingFrameScreen({
   const [heartSent, setHeartSent] = useState(false);
   const [heartSeq, setHeartSeq] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [pairedLockActive, setPairedLockActive] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    prefs()
+      .parentPairedFamilyId()
+      .then(id => {
+        if (alive) {
+          setPairedLockActive(Boolean(id));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const requireRoleLongPressGuard = pairedLockActive || familyMode === 'family_live';
+
+  // G-E05: 연결된 어르신 거실 액자에서 실수 뒤로가기 버튼으로 액자 이탈 방지
+  useEffect(() => {
+    if (!isLinked) {
+      return undefined;
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (moreOpen) {
+        setMoreOpen(false);
+        return true;
+      }
+      return true;
+    });
+    return () => sub.remove();
+  }, [isLinked, moreOpen]);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
@@ -270,59 +299,143 @@ export function ParentLivingFrameScreen({
   };
 
   const handleToggleHeart = () => {
-    const next = !heartSent;
-    setHeartSent(next);
-    if (next) {
-      triggerTactileHaptic('heart', {reduceMotion: Boolean(resolvedReduceMotion)});
-      setHeartSeq(seq => seq + 1);
-      adapter
-        .recordPresenceEvent({
-          familyId: 'family-gahwa-1',
-          actorRole: 'parent',
-          eventType: 'sent_heart',
-          targetId: entry.id,
-        })
-        .catch(() => {});
+    // G-E05: 마음 전하기 연타 멱등 가드 — 이미 전송된 사진에서는 중복 presenceEvent 기록 0건
+    if (heartSent || heartSentIdsRef.current.has(entry.id)) {
+      setHeartSent(true);
+      return;
     }
+    heartSentIdsRef.current.add(entry.id);
+    setHeartSent(true);
+    triggerTactileHaptic('heart', {reduceMotion: Boolean(resolvedReduceMotion)});
+    setHeartSeq(seq => seq + 1);
+    adapter
+      .recordPresenceEvent({
+        familyId: familyProfile?.familyId ?? 'family-gahwa-1',
+        actorRole: 'parent',
+        eventType: 'sent_heart',
+        targetId: entry.id,
+      })
+      .catch(() => {});
   };
 
-  const viewportH = winH > 0 ? winH : 844;
-  const bottomSafeGuardH = Math.max(insets.bottom, BOTTOM_SAFE_GUARD_MIN_H);
-  const scrollViewportH = Math.max(320, viewportH - bottomSafeGuardH);
-  const safeTopPad = Math.max(GHDS_SPACING.s3, insets.top + GHDS_SPACING.s1);
-  const firstFoldBottomPad = isLargeFont ? SCROLL_SAFE_BOTTOM_EXTRA : GHDS_SPACING.s6;
-  const reservedVerticalDp = heartSent
-    ? HERO_RESERVED_VERTICAL_DP_HEART
-    : HERO_RESERVED_VERTICAL_DP_BASE;
-  const availableHeroH = scrollViewportH - safeTopPad - firstFoldBottomPad - reservedVerticalDp;
-  const largeFontHeroHeight = isExtraLargeFont
-    ? heartSent
-      ? HERO_XL_FONT_HEART
-      : HERO_XL_FONT_BASE
-    : heartSent
-      ? Math.max(
-          HERO_LARGE_FONT_HEART - HERO_LARGE_FONT_SHRINK_DP,
-          Math.min(
-            HERO_LARGE_FONT_HEART_MAX - HERO_LARGE_FONT_SHRINK_DP,
-            Math.round(availableHeroH) - HERO_LARGE_FONT_SHRINK_DP,
-          ),
-        )
-      : Math.max(
-          HERO_LARGE_FONT_BASE - HERO_LARGE_FONT_SHRINK_DP,
-          Math.min(
-            HERO_LARGE_FONT_MAX - HERO_LARGE_FONT_SHRINK_DP,
-            Math.round(availableHeroH) - HERO_LARGE_FONT_SHRINK_DP,
-          ),
-        );
-  const baseHeroHeight = isLargeFont
-    ? largeFontHeroHeight
-    : heartSent
-      ? Math.max(360, Math.min(416, Math.round(availableHeroH)))
-      : Math.max(440, Math.min(476, Math.round(availableHeroH)));
+  const budget = useMemo(
+    () =>
+      computeLivingFrameLayoutBudget({
+        viewportWidth: winW > 0 ? winW : 390,
+        viewportHeight: winH > 0 ? winH : 844,
+        fontScale,
+        insetTop: insets.top,
+        insetBottom: insets.bottom,
+        heartSent,
+        playing,
+      }),
+    [winW, winH, fontScale, insets.top, insets.bottom, heartSent, playing],
+  );
+  const {
+    isLargeFont,
+    isStackedActions,
+    isExtraLargeFont,
+    safeTopPad,
+    bottomSafeGuardH,
+    usableViewportHeight: scrollViewportH,
+    firstFoldBottomPad,
+  } = budget;
   const heroHeight =
-    !isLargeFont && playing
-      ? Math.max(HERO_PLAYING_MIN_DP, baseHeroHeight - HERO_PLAYING_SHRINK_DP)
-      : baseHeroHeight;
+    !isLargeFont && heartSent ? Math.max(360, budget.heroHeight) : budget.heroHeight;
+
+  // G-E01: 대형 폰트(1.5x/2.0x)에서 줄별 끝 두 어절 비분리 공백(\u00A0) 적용으로 "오후" 외톨이 줄바꿈 0건 보장
+  const formattedCaption = useMemo(
+    () =>
+      isLargeFont
+        ? entry.caption
+            .split('\n')
+            .map(line => keepTail(line))
+            .join('\n')
+        : entry.caption,
+    [entry.caption, isLargeFont],
+  );
+
+  if (isDay0Empty) {
+    const emptyHeaderTitle = familyProfile ? `${familyProfile.elderTitle} 액자` : '가화만사성';
+    return (
+      <View style={styles.root}>
+        <ScrollView
+          testID="parent-living-frame"
+          style={styles.root}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {paddingTop: safeTopPad, paddingBottom: SCROLL_SAFE_BOTTOM_EXTRA},
+          ]}
+          showsVerticalScrollIndicator={false}>
+          <View
+            testID="living-frame-folio-bar"
+            style={[styles.folioBar, isExtraLargeFont ? styles.folioBarCompact : null]}>
+            <HybridText variant="b2Folio" accessibilityRole="header">
+              {emptyHeaderTitle}
+            </HybridText>
+            <View style={styles.folioRight}>
+              <HybridCapsule
+                testID="living-frame-more-btn"
+                variant="elderTopPill"
+                icon="more"
+                iconWeight="bold"
+                iconSize={18}
+                label="더보기"
+                onPress={() => setMoreOpen(true)}
+              />
+            </View>
+          </View>
+
+          <View testID="living-frame-day0-empty" style={styles.emptyCardWrap}>
+            <HybridToneSurface tone="pressed" padding={GHDS_SPACING.s5} gap={GHDS_SPACING.s35}>
+              <HybridText variant="b2Caption" accessibilityRole="header">
+                {'가족의 첫 사진과 목소리를\n기다리고 있어요'}
+              </HybridText>
+              <HybridText variant="b2Body" align="center">
+                자녀가 보낸 6자리 초대 번호를 연결하면 우리 집 사진이 이 액자에 바로 올라와요
+              </HybridText>
+              <View style={styles.emptyActions}>
+                {onOpenConnect ? (
+                  <HybridCapsule
+                    testID="living-frame-empty-connect-btn"
+                    variant="espresso"
+                    icon="family"
+                    label="6자리 번호로 연결하기"
+                    onPress={onOpenConnect}
+                  />
+                ) : null}
+                <HybridCapsule
+                  testID="living-frame-enter-demo-tour"
+                  variant="elderLinen"
+                  icon="book"
+                  label="둘러보기 체험 열기"
+                  onPress={() => adapter.enterDemoTourMode?.()}
+                />
+              </View>
+            </HybridToneSurface>
+          </View>
+        </ScrollView>
+
+        <View
+          testID="living-frame-bottom-safe-guard"
+          accessible={false}
+          style={[styles.bottomSafeGuard, {minHeight: bottomSafeGuardH}]}
+        />
+
+        <ParentMoreSheet
+          visible={moreOpen}
+          isLinked={isLinked}
+          requireLongPressGuard={requireRoleLongPressGuard}
+          onClose={() => setMoreOpen(false)}
+          onOpenSundayInterview={onOpenSundayInterview}
+          onOpenConnect={onOpenConnect}
+          onSwitchToChild={onSwitchToChild}
+          onOpenSettings={onOpenSettings}
+          onResetRole={onResetRole}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -331,39 +444,55 @@ export function ParentLivingFrameScreen({
         style={styles.root}
         contentContainerStyle={[
           styles.scrollContent,
-          isLargeFont ? {paddingBottom: SCROLL_SAFE_BOTTOM_EXTRA} : null,
+          isLargeFont ? {paddingBottom: isExtraLargeFont ? GHDS_SPACING.s3 : SCROLL_SAFE_BOTTOM_EXTRA} : null,
         ]}
         showsVerticalScrollIndicator={false}>
         <View
           testID="living-frame-first-fold"
           style={[
             styles.firstFold,
-            isLargeFont ? styles.firstFoldScrollMode : {minHeight: scrollViewportH},
+            isExtraLargeFont
+              ? styles.firstFoldExtraLarge
+              : isLargeFont
+                ? styles.firstFoldScrollMode
+                : {minHeight: scrollViewportH},
             {paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
           ]}>
-          {/* 상단 폴리오: 좌 가화만사성 · 우 무테 경량 틴트 탁상 액자(FrameCorners) + 더보기(DotsThree) */}
+          {/* 상단 폴리오: 2.0x 컴팩트 1줄 정리(flexWrap: nowrap) + 무테 경량 틴트 탁상 액자 + 더보기 */}
           <View
             testID="living-frame-folio-bar"
-            style={[styles.folioBar, isLargeFont ? styles.folioBarLargeFont : null]}>
+            style={[
+              styles.folioBar,
+              isExtraLargeFont
+                ? styles.folioBarCompact
+                : isLargeFont
+                  ? styles.folioBarLargeFont
+                  : null,
+            ]}>
             <HybridText variant="b2Folio" accessibilityRole="header">
               가화만사성
             </HybridText>
-            <View style={styles.folioRight}>
+            <View
+              style={[
+                styles.folioRight,
+                isExtraLargeFont ? styles.folioRightCompact : null,
+              ]}>
               <HybridCapsule
                 testID="living-frame-standby-btn"
-                variant="elderTopPill"
+                variant={isExtraLargeFont ? 'elderTopPillCompact' : 'elderTopPill'}
                 icon="frame"
                 iconWeight="regular"
-                iconSize={18}
-                label="탁상 액자"
+                iconSize={isExtraLargeFont ? 16 : 18}
+                label={isExtraLargeFont ? '탁상' : '탁상 액자'}
+                accessibilityLabel="탁상 액자"
                 onPress={() => onOpenStandBy?.(entry, safeIndex)}
               />
               <HybridCapsule
                 testID="living-frame-more-btn"
-                variant="elderTopPill"
+                variant={isExtraLargeFont ? 'elderTopPillCompact' : 'elderTopPill'}
                 icon="more"
                 iconWeight="bold"
-                iconSize={18}
+                iconSize={isExtraLargeFont ? 16 : 18}
                 label="더보기"
                 onPress={() => setMoreOpen(true)}
               />
@@ -393,10 +522,16 @@ export function ParentLivingFrameScreen({
           </ElderCalmArrivalFrame>
 
           {/* 북플레이트 도크 + 분리 메타 탐색 + 제자리 인라인 오디오 플레이어 바 + 2보조 스쿼클 액션 */}
-          <View style={styles.editorialDock}>
+          <View
+            style={[
+              styles.editorialDock,
+              isExtraLargeFont ? styles.editorialDockCompact : null,
+            ]}>
             <View style={styles.bookplateHead}>
-              <HybridText testID="living-frame-caption" variant="b2Caption">
-                {entry.caption}
+              <HybridText
+                testID="living-frame-caption"
+                variant={isExtraLargeFont ? 'b2CaptionCompact' : 'b2Caption'}>
+                {formattedCaption}
               </HybridText>
               <V4PhotoMetaNavRow
                 senderDateText={`${entry.senderRoleLabel} ${entry.senderName} · ${entry.dateLabel}`}
@@ -418,7 +553,11 @@ export function ParentLivingFrameScreen({
               />
             ) : null}
 
-            <View style={styles.actionsBlock}>
+            <View
+              style={[
+                styles.actionsBlock,
+                isExtraLargeFont ? styles.actionsBlockCompact : null,
+              ]}>
               {entry.voiceDurationSec > 0 ? (
                 <V4AudioPlayerBar
                   testID="audio-player-bar"
@@ -454,6 +593,7 @@ export function ParentLivingFrameScreen({
                 style={[
                   styles.gestureBar,
                   isStackedActions ? styles.gestureBarStacked : null,
+                  isExtraLargeFont ? styles.gestureBarExtraLarge : null,
                 ]}>
                 <HybridCapsule
                   testID="living-frame-heart-btn"
@@ -465,7 +605,13 @@ export function ParentLivingFrameScreen({
                   hapticKind="none"
                   label={heartSent ? '마음 전함' : '마음 전하기'}
                   onPress={handleToggleHeart}
-                  style={isStackedActions ? styles.gestureStackedBtn : styles.gestureFlex}
+                  style={
+                    isExtraLargeFont
+                      ? styles.gestureStackedBtnCompact
+                      : isStackedActions
+                        ? styles.gestureStackedBtn
+                        : styles.gestureFlex
+                  }
                 />
                 <HybridCapsule
                   testID="living-frame-reply-btn"
@@ -475,7 +621,13 @@ export function ParentLivingFrameScreen({
                   iconSize={22}
                   label="목소리 답장"
                   onPress={() => onOpenVoiceReply?.(entry)}
-                  style={isStackedActions ? styles.gestureStackedBtn : styles.gestureFlex}
+                  style={
+                    isExtraLargeFont
+                      ? styles.gestureStackedBtnCompact
+                      : isStackedActions
+                        ? styles.gestureStackedBtn
+                        : styles.gestureFlex
+                  }
                 />
               </View>
             </View>
@@ -492,6 +644,7 @@ export function ParentLivingFrameScreen({
       <ParentMoreSheet
         visible={moreOpen}
         isLinked={isLinked}
+        requireLongPressGuard={requireRoleLongPressGuard}
         onClose={() => setMoreOpen(false)}
         onOpenSundayInterview={onOpenSundayInterview}
         onOpenConnect={onOpenConnect}
@@ -522,6 +675,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     gap: GHDS_SPACING.s4,
   },
+  firstFoldExtraLarge: {
+    justifyContent: 'flex-start',
+    gap: GHDS_SPACING.s2,
+  },
   folioBar: {
     minHeight: GHDS_SPACING.touchMin,
     paddingHorizontal: GHDS_SPACING.screenPadX,
@@ -534,12 +691,23 @@ const styles = StyleSheet.create({
   folioBarLargeFont: {
     marginBottom: GHDS_SPACING.s1,
   },
+  folioBarCompact: {
+    flexWrap: 'nowrap',
+    minHeight: 46,
+    paddingHorizontal: GHDS_SPACING.s4,
+    gap: 8,
+  },
   folioRight: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 12,
     flexShrink: 1,
+  },
+  folioRightCompact: {
+    flexWrap: 'nowrap',
+    gap: 8,
+    flexShrink: 0,
   },
   photoMat: {
     paddingHorizontal: GHDS_SPACING.s4,
@@ -548,8 +716,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: GHDS_SPACING.screenPadX,
     gap: GHDS_SPACING.s3,
   },
+  editorialDockCompact: {
+    paddingHorizontal: GHDS_SPACING.s4,
+    gap: 6,
+  },
   bookplateHead: {alignItems: 'center'},
   actionsBlock: {gap: 12},
+  actionsBlockCompact: {gap: 8},
   gestureBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -563,6 +736,9 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     gap: GHDS_SPACING.touchGapMin,
   },
+  gestureBarExtraLarge: {
+    gap: 8,
+  },
   gestureFlex: {
     flex: 1,
     minWidth: 120,
@@ -571,6 +747,18 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: GHDS_SPACING.touchElderPrimary,
     paddingHorizontal: GHDS_SPACING.s4,
+  },
+  gestureStackedBtnCompact: {
+    width: '100%',
+    minHeight: 56,
+    paddingHorizontal: GHDS_SPACING.s4,
+  },
+  emptyCardWrap: {
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s6,
+  },
+  emptyActions: {
+    gap: GHDS_SPACING.s3,
   },
   bottomSafeGuard: {
     width: '100%',

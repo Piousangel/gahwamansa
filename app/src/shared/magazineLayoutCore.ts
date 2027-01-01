@@ -634,7 +634,7 @@ export function createDefaultMonthlyMagazine(overrides?: {
   const resolvedPhotos =
     overrides?.photos && overrides.photos.length > 0 ? overrides.photos : extendedCaptions;
   return buildMonthlyMagazine({
-    familyName: overrides?.familyName ?? '박영자 어머니 가족',
+    familyName: overrides?.familyName ?? '우리 집 가족',
     issueLabel: overrides?.issueLabel ?? '2026년 12월호',
     photos: resolvedPhotos,
     sundayHighlight: {
@@ -651,8 +651,8 @@ export function createDefaultMonthlyMagazine(overrides?: {
     },
     participants:
       overrides?.participants ?? [
-        {id: 'p-1', name: '박영자', roleLabel: '어머니', contributionNote: '일요일 구술 1편'},
-        {id: 'p-2', name: '김철수', roleLabel: '아버지', contributionNote: '함께 감상'},
+        {id: 'p-1', name: '어머니', roleLabel: '부모님', contributionNote: '일요일 구술 1편'},
+        {id: 'p-2', name: '아버지', roleLabel: '부모님', contributionNote: '함께 감상'},
         {id: 'p-3', name: '수진', roleLabel: '큰딸', contributionNote: '사진 3장 · 목소리'},
         {id: 'p-4', name: '민수', roleLabel: '아들', contributionNote: '사진 2장 · 목소리'},
         {id: 'p-5', name: '현우', roleLabel: '사위', contributionNote: '사진 3장 · 목소리'},

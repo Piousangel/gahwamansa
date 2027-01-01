@@ -135,7 +135,7 @@ describe('Wave 1 Pod B — ParentStack 20pt+ 시니어 타이포·터치타겟·
     checkMinGap('features/frame/ParentLivingFrameScreen.tsx', ['folioRight', 'actionsBlock', 'gestureBar']);
     checkMinGap('features/frame/StandByDeskFrameView.tsx', ['belowRow']);
     checkMinGap('features/frame/SafeVoiceReplyScreen.tsx', ['twoColRow', 'quickButtons']);
-    checkMinGap('features/interview/SundayInterviewScreen.tsx', ['topBar', 'chapterGrid', 'weekNavRow', 'actionStack', 'twoColRow']);
+    checkMinGap('features/interview/SundayInterviewScreen.tsx', ['topBar', 'questionControls', 'weekNavRow', 'actionStack', 'twoColRow']);
     checkMinGap('features/interview/SundayArchiveScreen.tsx', ['actionRow']);
     checkMinGap('features/link/RoleSelect.tsx', ['capsuleStack', 'actionsWrap']);
 

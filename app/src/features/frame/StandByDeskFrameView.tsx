@@ -20,8 +20,14 @@ import {
   releaseStageAVoice,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {
+  isStandByNightDimHour,
+  STANDBY_SLIDE_INTERVALS_SEC,
+  type StandBySlideIntervalSec,
+} from '../../shared/v43EdgeCaseGuards';
 import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {roundScale} from '../../ui/bigText';
+import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
 import {
   HybridCapsule,
   HybridPhotoMat,
@@ -50,9 +56,23 @@ export interface StandByDeskFrameProps {
   readonly initialIndex?: number;
   readonly initialControlsOpen?: boolean;
   readonly initialSlowClear?: boolean;
+  readonly initialSlideIntervalSec?: StandBySlideIntervalSec;
+  readonly currentHour24?: number;
   readonly clockLabel?: string;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onExitStandBy?: () => void;
+}
+
+function formatSlideIntervalLabel(sec: StandBySlideIntervalSec): string {
+  if (sec < 60) {
+    return `${sec}초`;
+  }
+  return `${Math.round(sec / 60)}분`;
+}
+
+function resolveCurrentKstHour24(): number {
+  const kstMs = Date.now() + 9 * 60 * 60 * 1000;
+  return new Date(kstMs).getUTCHours();
 }
 
 function splitMeridiem(clockText: string): {meridiem: string; digits: string} {
@@ -74,6 +94,8 @@ export function StandByDeskFrameView({
   initialIndex = 0,
   initialControlsOpen = true,
   initialSlowClear,
+  initialSlideIntervalSec = 60,
+  currentHour24,
   clockLabel,
   syncAdapter,
   onExitStandBy,
@@ -135,8 +157,23 @@ export function StandByDeskFrameView({
   const [index, setIndex] = useState(clampedInit);
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
   const [playing, setPlaying] = useState(false);
+  const [slideIntervalSec, setSlideIntervalSec] = useState<StandBySlideIntervalSec>(
+    initialSlideIntervalSec,
+  );
   const [liveClock, setLiveClock] = useState(() => clockLabel ?? kstClockLabel());
+  const resolvedHour24 = currentHour24 ?? resolveCurrentKstHour24();
+  const isNightDimActive = isStandByNightDimHour(resolvedHour24);
   const resolvedInitClarity = initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref;
+
+  useEffect(() => {
+    if (safeList.length <= 1 || playing) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setIndex(i => (i + 1 >= safeList.length ? 0 : i + 1));
+    }, slideIntervalSec * 1000);
+    return () => clearInterval(timer);
+  }, [safeList.length, slideIntervalSec, playing]);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
@@ -279,17 +316,33 @@ export function StandByDeskFrameView({
             testID="standby-photo-arrival"
             transitionKey={entry.id}
             reduceMotionOverride={resolvedReduceMotion ?? undefined}>
-            <HybridPhotoMat
-              testID="standby-photo"
-              source={entry.photo}
-              height={photoHeight}
-              radius={GHDS_RADIUS.oledPhoto}
-              objectPosition="center 54%"
-              nightDim
-              accessibilityLabel={entry.photoAlt}
-              style={styles.photoGap}
-            />
+            <GhdsPressable
+              testID="standby-photo-tap"
+              accessibilityRole="button"
+              accessibilityLabel={`${entry.photoAlt} 눌러서 목소리 바로 듣기`}
+              onPress={() => {
+                handleTogglePlay().catch(() => {});
+              }}>
+              <HybridPhotoMat
+                testID="standby-photo"
+                source={entry.photo}
+                height={photoHeight}
+                radius={GHDS_RADIUS.oledPhoto}
+                objectPosition="center 54%"
+                nightDim
+                accessibilityLabel={entry.photoAlt}
+                style={styles.photoGap}
+              />
+            </GhdsPressable>
           </PhotoCrossfadeView>
+
+          {isNightDimActive ? (
+            <View testID="standby-night-dim-wrap" style={styles.nightDimWrap}>
+              <HybridText testID="standby-night-dim-badge" variant="a3Bedside">
+                야간 자동 밝기 낮춤 켜짐 (22:00~07:00)
+              </HybridText>
+            </View>
+          ) : null}
 
           {controlsOpen ? (
             <View testID="standby-hearing-panel" style={styles.subtitleWrap}>
@@ -338,6 +391,27 @@ export function StandByDeskFrameView({
           }}
           style={styles.borderlessOledPill}
         />
+        <View style={styles.intervalSection} testID="standby-interval-selector">
+          <HybridText variant="a3Bedside">
+            {`사진 넘김 주기 · ${formatSlideIntervalLabel(slideIntervalSec)}마다`}
+          </HybridText>
+          <View style={styles.intervalRow}>
+            {STANDBY_SLIDE_INTERVALS_SEC.map(sec => {
+              const selected = slideIntervalSec === sec;
+              return (
+                <HybridCapsule
+                  key={sec}
+                  testID={`standby-interval-${sec}`}
+                  variant={selected ? 'oled' : 'oledMuted'}
+                  selected={selected}
+                  label={formatSlideIntervalLabel(sec)}
+                  onPress={() => setSlideIntervalSec(sec)}
+                  style={[styles.intervalBtn, styles.borderlessOledPill]}
+                />
+              );
+            })}
+          </View>
+        </View>
         <View
           testID="standby-below-row"
           style={[styles.belowRow, isLargeFont ? styles.belowRowLargeFont : null]}>
@@ -408,6 +482,21 @@ const styles = StyleSheet.create({
   },
   dateGap: {marginTop: 6},
   photoGap: {marginTop: GHDS_SPACING.s35},
+  nightDimWrap: {
+    marginTop: GHDS_SPACING.s2,
+    alignItems: 'center',
+  },
+  intervalSection: {
+    gap: 8,
+  },
+  intervalRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  intervalBtn: {
+    flex: 1,
+    minHeight: 48,
+  },
   subtitleWrap: {
     marginTop: GHDS_SPACING.s45,
     paddingHorizontal: 6,
