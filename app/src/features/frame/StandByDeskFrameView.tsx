@@ -57,6 +57,7 @@ export interface StandByDeskFrameProps {
   readonly initialControlsOpen?: boolean;
   readonly initialSlowClear?: boolean;
   readonly initialSlideIntervalSec?: StandBySlideIntervalSec;
+  readonly autoSlideEnabled?: boolean;
   readonly currentHour24?: number;
   readonly clockLabel?: string;
   readonly syncAdapter?: FamilySyncAdapter;
@@ -95,6 +96,7 @@ export function StandByDeskFrameView({
   initialControlsOpen = true,
   initialSlowClear,
   initialSlideIntervalSec = 60,
+  autoSlideEnabled = true,
   currentHour24,
   clockLabel,
   syncAdapter,
@@ -169,15 +171,20 @@ export function StandByDeskFrameView({
   const isNightDimActive = isStandByNightDimHour(resolvedHour24);
   const resolvedInitClarity = initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref;
 
+  const [autoSlideOn, setAutoSlideOn] = useState(autoSlideEnabled);
+  const autoSlideLabel = autoSlideOn
+    ? `자동 넘김 ${formatSlideIntervalLabel(slideIntervalSec)}`
+    : '자동 넘김 꺼짐';
+
   useEffect(() => {
-    if (safeList.length <= 1 || playing) {
+    if (!autoSlideOn || safeList.length <= 1 || playing) {
       return undefined;
     }
     const timer = setInterval(() => {
       setIndex(i => (i + 1 >= safeList.length ? 0 : i + 1));
     }, slideIntervalSec * 1000);
     return () => clearInterval(timer);
-  }, [safeList.length, slideIntervalSec, playing]);
+  }, [autoSlideOn, safeList.length, slideIntervalSec, playing]);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
@@ -447,7 +454,7 @@ export function StandByDeskFrameView({
               variant={slowClear ? 'oled' : 'oledMuted'}
               icon="ear"
               selected={slowClear}
-              label={slowClear ? '0.85x 또렷 듣기 · 켜짐' : '1.0x 보통 속도 · 꺼짐'}
+              label={slowClear ? `0.85x 또렷 · ${autoSlideLabel}` : `1.0x 보통 · ${autoSlideLabel}`}
               onPress={handleToggleSlow}
               style={styles.borderlessOledPill}
             />
@@ -470,7 +477,10 @@ export function StandByDeskFrameView({
                   variant={selected ? 'oled' : 'oledMuted'}
                   selected={selected}
                   label={formatSlideIntervalLabel(sec)}
-                  onPress={() => setSlideIntervalSec(sec)}
+                  onPress={() => {
+                    setSlideIntervalSec(sec);
+                    setAutoSlideOn(true);
+                  }}
                   style={[styles.intervalBtn, styles.borderlessOledPill]}
                 />
               );

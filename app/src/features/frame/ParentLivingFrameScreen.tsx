@@ -763,12 +763,14 @@ const styles = StyleSheet.create({
   },
   gestureStackedBtnCompact: {
     width: '100%',
-    minHeight: 52,
+    minHeight: 56,
     paddingHorizontal: GHDS_SPACING.s35,
   },
   emptyCardWrap: {
+    flex: 1,
+    justifyContent: 'center',
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    paddingTop: GHDS_SPACING.s6,
+    paddingVertical: GHDS_SPACING.s6,
   },
   emptyActions: {
     gap: GHDS_SPACING.s3,

@@ -89,19 +89,19 @@ export function computeLivingFrameLayoutBudget(
   const usableViewportHeight = Math.max(320, winH - bottomSafeGuardH);
 
   if (isExtraLargeFont) {
-    // 실제 스타일 토큰과 1:1 공식 동기화 (C-1):
+    // 실제 스타일 토큰과 1:1 공식 동기화 (C-1 + Round 3 P2-1):
     // - safeTopPad = max(8, insetTop + 4)
     // - headerHeight = 46 (b2FolioCompact 24*1.2=28.8 + elderTopPillCompact 44, 1줄 고정)
     // - captionBlockHeight = ceil(24*1.3*2) + 48(V4PhotoMetaNavRow 단줄 44+4) = 111dp (<= 112dp)
     // - audioBarHeight = paddingV(12) + border(2) + playRow(44) + gap(6) + secondRow(44) = 108dp (재생 시 +54dp 자막)
-    // - actionsHeight = 52*2 + gap(8) = 112dp (elderLinenCompact minH 52, padV 6, maxScale 1.35)
+    // - actionsHeight = 56*2 + gap(8) = 120dp (elderLinenCompact minH 56, padV 6, maxScale 1.4)
     // - gaps = firstFold(8*2) + editorialDock(6) + actionsBlock(8) = 30dp
     const safeTopPad = Math.max(8, input.insetTop + 4);
     const headerHeight = 46;
     const captionBlockHeight = Math.ceil(24 * 1.3 * 2) + 48; // 111dp
     const audioBarHeight = input.playing ? 108 + 54 : 108;
     const heartBannerH = input.heartSent ? 46 : 0;
-    const actionsHeight = 52 * 2 + 8; // 112dp
+    const actionsHeight = 56 * 2 + 8; // 120dp
     const firstFoldBottomPad = 10;
     const gaps = 8 * 2 + 6 + 8; // 30dp
     const fixedChrome =
@@ -114,8 +114,8 @@ export function computeLivingFrameLayoutBudget(
       firstFoldBottomPad +
       gaps;
     const availableForHero = usableViewportHeight - fixedChrome;
-    // 360x740(insets 24/24, usable 716): fixedChrome=445 -> heroHeight=min(300, 271)=271 (충돌 0px)
-    // 360x780(insets 0/0, usable 764): fixedChrome=425 -> heroHeight=min(300, 339)=300 (충돌 0px, >=300)
+    // 360x740(insets 24/24, usable 716): fixedChrome=453 -> heroHeight=min(300, 263)=263 (충돌 0px)
+    // 360x780(insets 0/0, usable 764): fixedChrome=433 -> heroHeight=min(300, 331)=300 (충돌 0px, >=300)
     const resolvedHero = Math.max(200, Math.min(300, availableForHero));
     const estimatedFirstFoldHeight = fixedChrome + resolvedHero;
     return {

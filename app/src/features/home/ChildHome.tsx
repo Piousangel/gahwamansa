@@ -395,14 +395,78 @@ export function ChildHome({
     </View>
   );
 
-  const footer = showStandaloneTabs ? (
-    <StageATabBar
-      testID="child-home-tab-bar"
-      tabs={CHILD_STAGE_A_TABS}
-      activeKey="send"
-      onSelect={key => onSelectTab?.(key as ChildTabKey)}
-    />
-  ) : undefined;
+  const stickyFooterCta = (
+    <View testID="child-home-sticky-footer" style={styles.stickyFooterShell}>
+      <HybridHairline tone="chrome" />
+      <View testID="child-home-cta-wrap" style={styles.ctaWrap}>
+          <HybridCapsule
+            testID="child-home-submit-btn"
+            variant="espresso"
+            icon="send"
+            iconWeight="fill"
+            label="엄마 액자에 올리기"
+            onPress={() => {
+              handleUploadToFrame().catch(() => {});
+            }}
+          />
+          {uploadSealVisible ? (
+            <View testID="child-home-upload-confirmation" style={styles.uploadConfirmFlat}>
+              <WarmSealCelebrationBanner
+                testID="child-home-upload-seal-banner"
+                kind="letter_sent"
+                visible
+                triggerKey={uploadSealSeq}
+                reduceMotionOverride={resolvedReduceMotion ?? undefined}
+              />
+              {sentNotice ? (
+                <StageAText
+                  role="childMeta"
+                  tone="pine"
+                  align="center"
+                  testID="child-home-sent-notice">
+                  {sentNotice}
+                </StageAText>
+              ) : null}
+              {onSwitchToParent ? (
+                <View style={styles.switchParentHighlight}>
+                  <HybridText
+                    testID="child-home-switch-parent-guide"
+                    variant="cardMeta"
+                    align="center">
+                    방금 올린 사진이 부모님 액자에 어떻게 보이는지 한 번에 확인해 보세요
+                  </HybridText>
+                  <HybridCapsule
+                    testID="child-home-switch-parent-btn"
+                    variant="wax"
+                    icon="book"
+                    label="어르신 액자에서 확인하기"
+                    onPress={onSwitchToParent}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : sentNotice ? (
+            <StageAText
+              role="childMeta"
+              tone="pine"
+              align="center"
+              testID="child-home-sent-notice">
+              {sentNotice}
+            </StageAText>
+          ) : null}
+        </View>
+      {showStandaloneTabs ? (
+        <StageATabBar
+          testID="child-home-tab-bar"
+          tabs={CHILD_STAGE_A_TABS}
+          activeKey="send"
+          onSelect={key => onSelectTab?.(key as ChildTabKey)}
+        />
+      ) : null}
+    </View>
+  );
+
+  const footer = stickyFooterCta;
 
   const isDay0Empty = snapshot.letters.length === 0 && snapshot.familyMode !== 'demo_tour';
   const truthSummary = selectFamilyTruthSummary(snapshot);
@@ -426,7 +490,7 @@ export function ChildHome({
         footer={footer}
         hideBottomSafeGuard={!showStandaloneTabs}
         contentPadding={GHDS_SPACING.screenPadX}
-        gap={10}>
+        gap={GHDS_SPACING.s2}>
         {inviteBannerVisible ? (
           <WarmSealCelebrationBanner
             testID="child-home-invite-seal-banner"
@@ -443,8 +507,8 @@ export function ChildHome({
           <HybridToneSurface
             testID="child-home-demo-banner"
             tone="pressed"
-            padding={GHDS_SPACING.s3}
-            gap={GHDS_SPACING.s2}>
+            padding={GHDS_SPACING.s2}
+            gap={GHDS_SPACING.s1}>
             <View style={styles.rowBetween}>
               <HybridText variant="cardMeta">둘러보기 체험 중</HybridText>
               <HybridCapsule
@@ -687,65 +751,6 @@ export function ChildHome({
             onSelect={handleSelectMission}
           />
         </View>
-
-        {/* ⑤ 단일 스쿼클 메인 CTA + 한지 인장 확인 */}
-        <View testID="child-home-cta-wrap" style={styles.ctaWrap}>
-          <HybridCapsule
-            testID="child-home-submit-btn"
-            variant="espresso"
-            icon="send"
-            iconWeight="fill"
-            label="엄마 액자에 올리기"
-            onPress={() => {
-              handleUploadToFrame().catch(() => {});
-            }}
-          />
-          {uploadSealVisible ? (
-            <View testID="child-home-upload-confirmation" style={styles.uploadConfirmFlat}>
-              <WarmSealCelebrationBanner
-                testID="child-home-upload-seal-banner"
-                kind="letter_sent"
-                visible
-                triggerKey={uploadSealSeq}
-                reduceMotionOverride={resolvedReduceMotion ?? undefined}
-              />
-              {sentNotice ? (
-                <StageAText
-                  role="childMeta"
-                  tone="pine"
-                  align="center"
-                  testID="child-home-sent-notice">
-                  {sentNotice}
-                </StageAText>
-              ) : null}
-              {onSwitchToParent ? (
-                <View style={styles.switchParentHighlight}>
-                  <HybridText
-                    testID="child-home-switch-parent-guide"
-                    variant="cardMeta"
-                    align="center">
-                    방금 올린 사진이 부모님 액자에 어떻게 보이는지 한 번에 확인해 보세요
-                  </HybridText>
-                  <HybridCapsule
-                    testID="child-home-switch-parent-btn"
-                    variant="wax"
-                    icon="book"
-                    label="어르신 액자에서 확인하기"
-                    onPress={onSwitchToParent}
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : sentNotice ? (
-            <StageAText
-              role="childMeta"
-              tone="pine"
-              align="center"
-              testID="child-home-sent-notice">
-              {sentNotice}
-            </StageAText>
-          ) : null}
-        </View>
       </StageAScreen>
 
       <ChildFamilyInviteSheet
@@ -818,7 +823,16 @@ const styles = StyleSheet.create({
   alignStart: {alignSelf: 'flex-start'},
   thumbGrid: {flexDirection: 'row', gap: GHDS_SPACING.s2},
   composeSection: {gap: GHDS_SPACING.s2},
-  ctaWrap: {gap: GHDS_SPACING.s2, paddingTop: GHDS_SPACING.s1, paddingBottom: 22},
+  stickyFooterShell: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+  },
+  ctaWrap: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s3,
+    paddingBottom: 22,
+    gap: GHDS_SPACING.s2,
+  },
   uploadConfirmFlat: {gap: GHDS_SPACING.s3},
   switchParentHighlight: {gap: GHDS_SPACING.s2},
   outboxRow: {

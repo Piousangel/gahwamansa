@@ -650,8 +650,8 @@ export function StageAScreen({
   const topPad = Math.max(14, insets.top + 8);
   const bottomGuardHeight = Math.max(12, insets.bottom);
   const bottomScrollPad = hideBottomSafeGuard ? 32 : 28;
-  const footerBottomPad = insets.bottom > 0 ? insets.bottom : 0;
-  const scrollTopPad = header ? 10 : topPad;
+  const footerBottomPad = hideBottomSafeGuard ? 0 : insets.bottom > 0 ? insets.bottom : 0;
+  const scrollTopPad = header ? 14 : topPad;
   const staticTopPad = header ? 0 : topPad;
   const staticBottomPad = footer || hideBottomSafeGuard ? 0 : insets.bottom;
   const rootBg = dark ? hybridColors.oledBlack : hybridColors.cottonHanji;

@@ -110,7 +110,7 @@ describe('Wave 1 Pod B — ParentStack 20pt+ 시니어 타이포·터치타겟·
     const slowBtnStyle = flatStyle(slowBtn.props.style);
     expect(slowBtnStyle.minHeight).toBeGreaterThanOrEqual(56);
     expect(slowBtnStyle.minWidth).toBeGreaterThanOrEqual(48);
-    expect(flatStyle(standby.getByText('0.85x 또렷 듣기 · 켜짐').props.style).fontSize).toBeGreaterThanOrEqual(20);
+    expect(flatStyle(standby.getByText('0.85x 또렷 · 자동 넘김 1분').props.style).fontSize).toBeGreaterThanOrEqual(20);
 
     // 온보딩 어르신 화면 열기 버튼
     const onboard = render(<RoleSelect onChoose={() => {}} />);

@@ -219,15 +219,28 @@ export function ChildSundayInboxScreen({
                     <HybridText variant="cardMeta">
                       {`${story.recordedDate} · ${story.durationLabel}`}
                     </HybridText>
-                    <HybridText
-                      variant="eyebrow"
-                      colorOverride={
-                        story.reviewedByChild
-                          ? GHDS_COLORS.hanji.textSecondary
-                          : GHDS_COLORS.hanji.textAccent
-                      }>
-                      {story.reviewedByChild ? '책자 수록됨' : '오타 확인 대기'}
-                    </HybridText>
+                    <View style={styles.badgeRow}>
+                      {isSelected ? (
+                        <View
+                          testID={`sunday-inbox-selected-badge-${story.week}`}
+                          style={styles.selectedBadge}>
+                          <HybridText
+                            variant="eyebrow"
+                            colorOverride={GHDS_COLORS.hanji.textOnAccent}>
+                            편집 중
+                          </HybridText>
+                        </View>
+                      ) : null}
+                      <HybridText
+                        variant="eyebrow"
+                        colorOverride={
+                          story.reviewedByChild
+                            ? GHDS_COLORS.hanji.textSecondary
+                            : GHDS_COLORS.hanji.textAccent
+                        }>
+                        {story.reviewedByChild ? '책자 수록됨' : '오타 확인 대기'}
+                      </HybridText>
+                    </View>
                   </View>
                   <HybridText variant="cardTitle">{story.question}</HybridText>
                   <View style={styles.itemActions}>
@@ -271,6 +284,13 @@ export function ChildSundayInboxScreen({
                     audioRef.current?.setSlowClearMode(next).catch(() => {});
                   }}
                 />
+              </View>
+
+              <View testID="sunday-inbox-editor-target" style={styles.editorTargetBox}>
+                <HybridText variant="cardTitle">{activeStory.question}</HybridText>
+                <HybridText variant="cardMeta">
+                  {`${activeStory.recordedDate} · ${activeStory.durationLabel}`}
+                </HybridText>
               </View>
 
               <StageAWaveform active={playingWeek === activeStory.week} tone="pine" />
@@ -355,8 +375,23 @@ const styles = StyleSheet.create({
   },
   selectedCard: {
     borderRadius: GHDS_RADIUS.tile,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+  },
+  selectedBadge: {
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s2,
+    paddingVertical: 2,
+  },
+  editorTargetBox: {
+    gap: 2,
+    paddingBottom: GHDS_SPACING.s1,
   },
   rowBetween: {
     flexDirection: 'row',

@@ -488,6 +488,9 @@ export function SundayInterviewScreen({
             testID="sunday-amber-breath-ring"
             mode={recordState === 'recording' ? 'recording' : playing ? 'playing' : 'idle'}
             intensity={recordState === 'recording' ? 0.9 : playing ? 0.72 : 0.25}
+            statusLabelOverride={
+              recordState === 'idle' && !playing ? '버튼을 누르고 천천히 들려주세요' : undefined
+            }
             elder
             embedded
           />

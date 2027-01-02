@@ -121,8 +121,8 @@ describe('가화만사성 v4.3 Round 2 — 독립 1P 리뷰 5C / 3H / 3M 실컴�
     expect(budget740.headerHeight).toBeLessThanOrEqual(46);
     expect(budget740.captionBlockHeight).toBeLessThanOrEqual(112);
     expect(budget740.audioBarHeight).toBeLessThanOrEqual(108);
-    expect(budget740.actionsHeight).toBeLessThanOrEqual(112);
-    expect(budget740.heroHeight).toBeLessThanOrEqual(271);
+    expect(budget740.actionsHeight).toBeLessThanOrEqual(120);
+    expect(budget740.heroHeight).toBeLessThanOrEqual(263);
     expect(budget740.estimatedFirstFoldHeight).toBeLessThanOrEqual(716);
     expect(budget740.gestureCollisionPx).toBe(0);
 
@@ -153,11 +153,11 @@ describe('가화만사성 v4.3 Round 2 — 독립 1P 리뷰 5C / 3H / 3M 실컴�
       expect(audioStatus.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.35);
       expect(audioStatus.props.numberOfLines).toBe(1);
 
-      // 4) 하단 2버튼: maxFontSizeMultiplier <= 1.35, minHeight <= 56 (52dp 컴팩트)
+      // 4) 하단 2버튼(P2-1): maxFontSizeMultiplier <= 1.4, minHeight === 56 (1.5x 대비 시인성 유지 + 360x740 0px 충돌)
       const heartBtn = view.getByTestId('living-frame-heart-btn');
       const heartLabel = within(heartBtn).getByText('마음 전하기');
-      expect(heartLabel.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.35);
-      expect(flat(heartBtn.props.style).minHeight).toBeLessThanOrEqual(52);
+      expect(heartLabel.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.4);
+      expect(flat(heartBtn.props.style).minHeight).toBe(56);
     } finally {
       view.unmount();
     }

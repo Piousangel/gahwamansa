@@ -63,10 +63,10 @@ describe('Stage A 실구동 화면 인터랙션 검증', () => {
     expect(getByTestId('standby-clock').props.children).toBe('9:12');
     expect(getByTestId('standby-subtitle')).toBeTruthy();
     expect(queryByText(/39\.0°C|스피커폰|야간 액자/)).toBeNull();
-    expect(getByText('0.85x 또렷 듣기 · 켜짐')).toBeTruthy();
+    expect(getByText('0.85x 또렷 · 자동 넘김 1분')).toBeTruthy();
 
     fireEvent.press(getByTestId('standby-slow-toggle'));
-    expect(getByText('1.0x 보통 속도 · 꺼짐')).toBeTruthy();
+    expect(getByText('1.0x 보통 · 자동 넘김 1분')).toBeTruthy();
 
     fireEvent.press(getByTestId('standby-hide-controls'));
     expect(queryByTestId('standby-hearing-panel')).toBeNull();

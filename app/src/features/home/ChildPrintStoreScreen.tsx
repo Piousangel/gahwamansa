@@ -554,6 +554,8 @@ export function ChildPrintStoreScreen({
                   setOrderValidationError(null);
                   setPreorderConfirmed(false);
                 }}
+                autoCorrect={false}
+                spellCheck={false}
                 hintText="예: 서울시 종로구 효자로 12길 34"
                 accessibilityLabel="종이 소식지 배송지 주소 입력"
               />
@@ -571,7 +573,12 @@ export function ChildPrintStoreScreen({
               testID="print-magazine-cta"
               variant="wax"
               icon="magazine"
-              label={`코튼 한지 책자 ${formatWon(singleOrderTotal)} 인쇄 주문하기`}
+              singleLine
+              label={
+                extraRecipient
+                  ? `한지 책자 2권 인쇄 주문 · ${formatWon(singleOrderTotal)}`
+                  : `한지 책자 인쇄 주문 · ${formatWon(singleOrderTotal)}`
+              }
               onPress={handleRequestMonthlyPrint}
             />
             <HybridCapsule
@@ -591,7 +598,7 @@ export function ChildPrintStoreScreen({
                 gap={4}>
                 <HybridText variant="eyebrow">사전예약 확인 · 지금 결제되지 않아요</HybridText>
                 <HybridText variant="cardMeta">
-                  {`배송지(${shippingAddress.trim()})로 16쪽 코튼 한지 책자 사전예약이 접수되었어요. 결제 수단 연동 전에는 비용이 청구되지 않으며 제작 준비가 열리면 먼저 알려 드려요`}
+                  {`배송지(${shippingAddress.trim()})로 16쪽 한지 책자 사전예약이 접수되었어요.\n결제 연동 전에는 비용이 청구되지 않으며, 제작 준비가 열리면 먼저 알려\u00A0드려요`}
                 </HybridText>
               </HybridToneSurface>
             ) : null}
@@ -600,7 +607,7 @@ export function ChildPrintStoreScreen({
                 {pdfShareNotice}
               </HybridText>
             ) : null}
-            {monthlyRequestNotice ? (
+            {!preorderConfirmed && monthlyRequestNotice ? (
               <HybridText testID="print-monthly-request-notice" variant="eyebrow" align="center">
                 {monthlyRequestNotice}
               </HybridText>

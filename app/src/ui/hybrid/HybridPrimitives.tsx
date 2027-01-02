@@ -354,12 +354,12 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     bg: hybridColors.pressedPaper,
     fg: hybridColors.espresso,
     accent: hybridColors.waxAccent,
-    minH: 52,
+    minH: 56,
     fontSize: 20,
     radius: 14,
     padH: 14,
     padV: 6,
-    maxFontScale: 1.35,
+    maxFontScale: 1.4,
     borderWidth: 1,
     borderColor: LIGHT_RIM,
     defaultWeight: 'duotone',
@@ -368,12 +368,12 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     bg: hybridColors.recordSoft,
     fg: hybridColors.waxInk,
     accent: hybridColors.waxCta,
-    minH: 52,
+    minH: 56,
     fontSize: 20,
     radius: 14,
     padH: 14,
     padV: 6,
-    maxFontScale: 1.35,
+    maxFontScale: 1.4,
     borderWidth: 1,
     borderColor: WARM_RIM,
     defaultWeight: 'fill',
@@ -506,6 +506,7 @@ export function HybridCapsule({
   iconSize,
   labelFontSize,
   stacked = false,
+  singleLine = false,
   maxFontSizeMultiplier,
   hapticKind = 'tap',
   onPress,
@@ -525,6 +526,7 @@ export function HybridCapsule({
   readonly iconSize?: number;
   readonly labelFontSize?: number;
   readonly stacked?: boolean;
+  readonly singleLine?: boolean;
   readonly maxFontSizeMultiplier?: number;
   readonly hapticKind?: TactileHapticKind | 'none';
   readonly onPress?: () => void;
@@ -640,6 +642,9 @@ export function HybridCapsule({
           <Text
             {...koreanTextProps}
             maxFontSizeMultiplier={resolvedFontScaleMax}
+            numberOfLines={singleLine ? 1 : undefined}
+            adjustsFontSizeToFit={singleLine || undefined}
+            minimumFontScale={singleLine ? 0.85 : undefined}
             style={[
               styles.capsuleText,
               {
@@ -729,6 +734,8 @@ export function HybridTextInput({
   onChangeText,
   accessibilityLabel,
   hintText,
+  autoCorrect,
+  spellCheck,
   testID,
   style,
 }: {
@@ -736,6 +743,8 @@ export function HybridTextInput({
   readonly onChangeText: (next: string) => void;
   readonly accessibilityLabel: string;
   readonly hintText?: string;
+  readonly autoCorrect?: boolean;
+  readonly spellCheck?: boolean;
   readonly testID?: string;
   readonly style?: StyleProp<TextStyle>;
 }) {
@@ -746,6 +755,8 @@ export function HybridTextInput({
       onChangeText={onChangeText}
       placeholder={hintText}
       placeholderTextColor={hybridColors.espressoMeta}
+      autoCorrect={autoCorrect}
+      spellCheck={spellCheck}
       maxFontSizeMultiplier={HYBRID_FONT_SCALE_MAX_BODY}
       accessibilityLabel={accessibilityLabel}
       style={[styles.seniorInput, style]}
