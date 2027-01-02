@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Platform} from 'react-native';
 import {useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
@@ -22,13 +22,14 @@ import {ChildPgPolicyScreen} from '../features/child/ChildPgPolicyScreen';
 import {ChildDay0RoomSetupScreen} from '../features/child/ChildDay0RoomSetupScreen';
 import {ChildSundayInboxScreen} from '../features/home/ChildSundayInboxScreen';
 import {FamilyMemoryBookScreen} from '../v5/child/FamilyMemoryBookScreen';
+import {createV5FamilySyncBridge} from '../v5/sync/familySyncBridge';
 import {getSharedFamilySyncAdapter} from '../lib/syncConfig';
 import {selectFamilyTruthSummary} from '../shared/familyTruthSelectors';
 import {ChildTabBar} from './ChildChrome';
 import {ToastProvider} from '../ui/Toast';
 import {AudienceProvider} from '../ui/ds';
 import {NewConnectionBanner} from '../features/home/NewConnectionBanner';
-import {useSession} from '../state/session';
+import {SessionContext, useSession} from '../state/session';
 import {stackScreenOptions} from '../navigation/stackOptions';
 import {WebScreen} from './WebScreen';
 import {OssScreen} from './OssScreen';
@@ -154,11 +155,22 @@ function SundayInboxRoute({
 function FamilyMemoryBookRoute({
   navigation,
 }: NativeStackScreenProps<ChildParams, 'FamilyMemoryBook'>) {
+  const session = useContext(SessionContext);
   const adapter = getSharedFamilySyncAdapter();
   const [postcardCount, setPostcardCount] = useState(() => {
     const summary = selectFamilyTruthSummary(adapter.getSnapshot());
     return summary.voiceLetterCount + summary.sundayStoryCount;
   });
+
+  const syncBridge = useMemo(
+    () =>
+      createV5FamilySyncBridge({
+        api: session?.api ?? null,
+        syncAdapter: adapter,
+        connectedFamilyId: adapter.getSnapshot().familyProfile?.familyId ?? null,
+      }),
+    [adapter, session?.api],
+  );
 
   useEffect(() => {
     return adapter.subscribe(snap => {
@@ -170,6 +182,7 @@ function FamilyMemoryBookRoute({
   return (
     <FamilyMemoryBookScreen
       postcardCount={postcardCount}
+      syncBridge={syncBridge}
       onBack={() => navigation.goBack()}
     />
   );

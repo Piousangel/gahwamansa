@@ -6,7 +6,7 @@
  * - RevenueCat 통합 결제 인터페이스(Google Play Billing + Apple StoreKit 2),
  *   크로스플랫폼 정적 CDN(AAC-LC .m4a), APNs 푸시 슬롯, 자녀 전용 Sign in with Apple(4.8) 엔트리 포함.
  */
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Platform,
   Pressable,
@@ -20,7 +20,15 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {defaultStore} from '../../lib/kvStore';
 import {KoText as Text} from '../components/KoText';
-import {AUDIO_CODEC_SPEC} from '../voice/aiDisclosure';
+import {VoiceSourceBadge} from '../components/VoiceSourceBadge';
+import {VoiceWaveform12Bar} from '../components/VoiceWaveform12Bar';
+import {
+  getSharedV5FamilySyncBridge,
+  type V5FamilySyncBridge,
+  type V5MemoryBookPostcardItem,
+} from '../sync/familySyncBridge';
+import {AUDIO_CODEC_SPEC, getVoiceBadgeMeta} from '../voice/aiDisclosure';
+import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
 import {createAppleSignInAdapter, type ChildAppleSignInAdapter} from './appleSignInContract';
 
 export type BillingStoreKind = 'play_billing' | 'storekit2';
@@ -141,6 +149,7 @@ export interface FamilyMemoryBookScreenProps {
   readonly billingAdapter?: V5RevenueCatBillingAdapter;
   readonly appleSignInAdapter?: ChildAppleSignInAdapter;
   readonly wordStorage?: CustomWordStorage;
+  readonly syncBridge?: V5FamilySyncBridge;
   readonly onAddCustomWordCard?: (card: CustomWordCardInput) => void;
   readonly onBack?: () => void;
 }
@@ -150,6 +159,7 @@ export function FamilyMemoryBookScreen({
   billingAdapter,
   appleSignInAdapter,
   wordStorage = defaultCustomWordStorage,
+  syncBridge,
   onAddCustomWordCard,
   onBack,
 }: FamilyMemoryBookScreenProps) {
@@ -157,6 +167,7 @@ export function FamilyMemoryBookScreen({
   const stackPlans = fontScale >= 1.5;
   const billing = useMemo(() => billingAdapter ?? createRevenueCatBillingStub(), [billingAdapter]);
   const appleAuth = useMemo(() => appleSignInAdapter ?? createAppleSignInAdapter(), [appleSignInAdapter]);
+  const activeBridge = useMemo(() => syncBridge ?? getSharedV5FamilySyncBridge(), [syncBridge]);
 
   const [selectedPlan, setSelectedPlan] = useState<MemoryBookPlanId>('monthly');
   const [statusNote, setStatusNote] = useState<string | null>(null);
@@ -164,7 +175,26 @@ export function FamilyMemoryBookScreen({
   const [customWord, setCustomWord] = useState('');
   const [customMeaning, setCustomMeaning] = useState('');
   const [savedWords, setSavedWords] = useState<readonly CustomWordCardInput[]>([]);
+  const [timeline, setTimeline] = useState<readonly V5MemoryBookPostcardItem[]>([]);
+  const [playingPostcardId, setPlayingPostcardId] = useState<string | null>(null);
+  const [playingProgress, setPlayingProgress] = useState(0);
   const mountedRef = useRef(true);
+  const playTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearPlayTimer = useCallback(() => {
+    if (playTimerRef.current) {
+      clearInterval(playTimerRef.current);
+      playTimerRef.current = null;
+    }
+  }, []);
+
+  const refreshTimeline = useCallback(async () => {
+    const items = await activeBridge.listMemoryBookTimeline();
+    if (!mountedRef.current) {
+      return;
+    }
+    setTimeline(prev => (prev.length === 0 && items.length === 0 ? prev : items));
+  }, [activeBridge]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -180,10 +210,44 @@ export function FamilyMemoryBookScreen({
         }
       })
       .catch(() => {});
+    refreshTimeline().catch(() => {});
+    const unsub = activeBridge.subscribe(() => {
+      refreshTimeline().catch(() => {});
+    });
     return () => {
       mountedRef.current = false;
+      clearPlayTimer();
+      unsub();
     };
-  }, [wordStorage]);
+  }, [activeBridge, clearPlayTimer, refreshTimeline, wordStorage]);
+
+  const handlePlayTimelinePostcard = async (item: V5MemoryBookPostcardItem) => {
+    clearPlayTimer();
+    setPlayingPostcardId(item.id);
+    setPlayingProgress(0.1);
+    let step = 0;
+    playTimerRef.current = setInterval(() => {
+      step += 1;
+      if (mountedRef.current) {
+        setPlayingProgress(Math.min(0.95, 0.1 + step * 0.1));
+      }
+      if (step >= 9) {
+        clearPlayTimer();
+      }
+    }, 300);
+
+    const payload = resolveVoicePlayback({
+      realVoiceUri: item.audioUri,
+      familySpeakerName: item.speakerLabel,
+      text: '',
+    });
+    await playResolvedVoice(payload);
+    clearPlayTimer();
+    if (mountedRef.current) {
+      setPlayingProgress(1);
+      setPlayingPostcardId(null);
+    }
+  };
 
   const handlePurchase = async () => {
     const res = await billing.purchasePlan(selectedPlan);
@@ -212,6 +276,9 @@ export function FamilyMemoryBookScreen({
     const nextList = [nextCard, ...savedWords];
     setSavedWords(nextList);
     wordStorage.setItem(CUSTOM_WORDS_KEY, JSON.stringify(nextList)).catch(() => {});
+    if (syncBridge) {
+      syncBridge.publishCustomWordCard({word: w, easyMeaning: m}).catch(() => {});
+    }
     onAddCustomWordCard?.(nextCard);
     setCustomWord('');
     setCustomMeaning('');
@@ -247,6 +314,59 @@ export function FamilyMemoryBookScreen({
       <Text style={styles.subtitle}>
         부모님이 남기신 소중한 목소리 엽서를 가족 모두가 영구 보관하고 나눠 듣는 공간이에요
       </Text>
+
+      {/* 부모님이 방금 남기신 60초 목소리 엽서 타임라인 */}
+      {timeline.length > 0 ? (
+        <View testID="memory-book-timeline-section" style={styles.infoCard}>
+          <Text style={styles.cardHeading}>부모님 목소리 엽서 타임라인</Text>
+          <Text style={styles.cardMeta}>
+            어르신이 남기신 60초 추억 목소리 엽서가 도착하면 이곳에 차곡차곡 모여요
+          </Text>
+          {timeline.map(item => {
+            const isPlayingItem = playingPostcardId === item.id;
+            const syncLabel =
+              item.syncStatus === 'synced'
+                ? '가족 앨범 보관 완료'
+                : item.syncStatus === 'queued_offline'
+                  ? '연결 시 자동 보관 예정'
+                  : '이 기기에 안전 보관';
+            return (
+              <View
+                key={item.id}
+                testID={`memory-book-postcard-${item.id}`}
+                style={styles.timelineItem}>
+                <View style={styles.timelineHeader}>
+                  <Text style={styles.timelineTitle}>{item.promptTitle}</Text>
+                  <Text style={styles.timelineMeta}>{`${item.durationSec}초 · ${syncLabel}`}</Text>
+                </View>
+                <VoiceSourceBadge
+                  badge={getVoiceBadgeMeta('real-child', item.speakerLabel)}
+                  testID={`memory-book-badge-${item.id}`}
+                />
+                <VoiceWaveform12Bar
+                  isPlaying={isPlayingItem}
+                  progress={isPlayingItem ? playingProgress : 0}
+                  height={36}
+                  width={208}
+                  testID={`memory-book-waveform-${item.id}`}
+                />
+                <Pressable
+                  testID={`memory-book-play-${item.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.promptTitle} 목소리 재생`}
+                  onPress={() => {
+                    handlePlayTimelinePostcard(item).catch(() => {});
+                  }}
+                  style={styles.secondaryBtn}>
+                  <Text style={styles.secondaryBtnText}>
+                    {isPlayingItem ? '부모님 목소리 듣는 중' : '목소리 엽서 들어보기'}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
 
       {/* 보관 정책 및 90일 소프트 잠금 안내 */}
       <View testID="memory-book-soft-lock-notice" style={styles.infoCard}>
@@ -597,5 +717,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  timelineItem: {
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.s2,
+  },
+  timelineHeader: {
+    gap: 2,
+  },
+  timelineTitle: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  timelineMeta: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 14,
   },
 });
