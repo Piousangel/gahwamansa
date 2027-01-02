@@ -11,6 +11,7 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   Vibration,
   View,
   type GestureResponderEvent,
@@ -49,6 +50,87 @@ import {VoiceWaveform12Bar} from './VoiceWaveform12Bar';
 
 export const TEAR_THRESHOLD_Y = 72;
 export const TEAR_MAX_PULL_Y = 180;
+
+export interface TearOffCalendarViewportInput {
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+  readonly fontScale: number;
+  readonly insetTop?: number;
+  readonly insetBottom?: number;
+}
+
+export interface TearOffCalendarViewportLayout {
+  readonly isCompactViewport: boolean;
+  readonly isLargeFont: boolean;
+  readonly isExtraLargeFont: boolean;
+  readonly dayFontSize: number;
+  readonly dayMaxScale: number;
+  readonly motifHeight: number;
+  readonly sheetPaddingV: number;
+  readonly sheetPaddingH: number;
+  readonly sheetGap: number;
+  readonly actionAreaPaddingBottom: number;
+  readonly ctaMinHeight: number;
+  readonly usableViewportHeight: number;
+  readonly estimatedCardHeight: number;
+  readonly gestureCollisionPx: number;
+  readonly fitsSingleViewport: boolean;
+}
+
+/**
+ * 360dp 소형 기기 및 fontScale 2.0 환경에서 물리 한지 일력 찢기 영역과 하단 CTA 버튼이
+ * 스크롤·잘림·제스처바 충돌 없이 한눈에 0px 잘림으로 노출되도록 여백·크기를 정밀 계산한다.
+ */
+export function computeTearOffCalendarViewportLayout(
+  input: TearOffCalendarViewportInput,
+): TearOffCalendarViewportLayout {
+  const safeW = Number.isFinite(input.viewportWidth) && input.viewportWidth > 0 ? input.viewportWidth : 390;
+  const safeH = Number.isFinite(input.viewportHeight) && input.viewportHeight > 0 ? input.viewportHeight : 844;
+  const safeScale = Number.isFinite(input.fontScale) && input.fontScale > 0 ? input.fontScale : 1.0;
+  const safeTop = Math.max(0, input.insetTop ?? 0);
+  const safeBottom = Math.max(0, input.insetBottom ?? 0);
+
+  const isCompactViewport = safeW <= 360 || safeH <= 720;
+  const isLargeFont = safeScale >= 1.35;
+  const isExtraLargeFont = safeScale >= 1.75;
+
+  const dayFontSize = isExtraLargeFont ? 42 : isCompactViewport ? 50 : 60;
+  const dayMaxScale = isExtraLargeFont ? 1.3 : 1.45;
+  const motifHeight = isExtraLargeFont ? 24 : isCompactViewport ? 30 : 38;
+  const sheetPaddingV = isExtraLargeFont ? GHDS_SPACING.s35 : isCompactViewport ? GHDS_SPACING.s4 : GHDS_SPACING.s5;
+  const sheetPaddingH = isCompactViewport ? GHDS_SPACING.s4 : GHDS_SPACING.s5;
+  const sheetGap = isExtraLargeFont ? GHDS_SPACING.s2 : GHDS_SPACING.s3;
+  const actionAreaPaddingBottom = Math.max(GHDS_SPACING.s2, safeBottom > 0 ? GHDS_SPACING.s3 : GHDS_SPACING.s2);
+  const ctaMinHeight = 58;
+
+  const usableViewportHeight = Math.max(360, safeH - safeTop - safeBottom - 16);
+  const bindingH = isExtraLargeFont ? 54 : 46;
+  const perforationH = 14;
+  const dayBlockH = Math.round(dayFontSize * Math.min(safeScale, dayMaxScale)) + (isExtraLargeFont ? 36 : 30);
+  const greetingH = isExtraLargeFont ? 68 : isLargeFont ? 58 : 48;
+  const ctaBlockH = ctaMinHeight + (isExtraLargeFont ? 52 : 42) + actionAreaPaddingBottom;
+  const estimatedCardHeight =
+    bindingH + perforationH + sheetPaddingV * 2 + motifHeight + dayBlockH + greetingH + ctaBlockH + sheetGap * 3;
+  const gestureCollisionPx = Math.max(0, estimatedCardHeight - usableViewportHeight);
+
+  return {
+    isCompactViewport,
+    isLargeFont,
+    isExtraLargeFont,
+    dayFontSize,
+    dayMaxScale,
+    motifHeight,
+    sheetPaddingV,
+    sheetPaddingH,
+    sheetGap,
+    actionAreaPaddingBottom,
+    ctaMinHeight,
+    usableViewportHeight,
+    estimatedCardHeight,
+    gestureCollisionPx,
+    fitsSingleViewport: gestureCollisionPx === 0,
+  };
+}
 
 export interface TearPhysicsState {
   readonly clampedY: number;
@@ -96,7 +178,13 @@ function fireSoftHaptic(kind: 'threshold' | 'tear'): void {
 }
 
 /** P2-2: 전통 한지 일력 계절 모티프(겨울 동백꽃·눈꽃 / 봄 매화 / 여름 연잎 / 가을 단풍) */
-function SeasonalCalendarMotifSvg({month}: {readonly month: number}) {
+function SeasonalCalendarMotifSvg({
+  month,
+  height = 38,
+}: {
+  readonly month: number;
+  readonly height?: number;
+}) {
   const petalFill =
     month >= 3 && month <= 5
       ? '#C96B6B'
@@ -109,8 +197,8 @@ function SeasonalCalendarMotifSvg({month}: {readonly month: number}) {
   return (
     <Svg
       testID="calendar-seasonal-motif-svg"
-      width={180}
-      height={38}
+      width={Math.round((height / 38) * 180)}
+      height={height}
       viewBox="0 0 180 38"
       accessibilityElementsHidden
       importantForAccessibility="no">
@@ -154,6 +242,18 @@ export function TearOffCalendar({
   onTearSoundFeedback,
 }: TearOffCalendarProps) {
   const insets = useSafeInsetsOptional();
+  const {width: winW, height: winH, fontScale} = useWindowDimensions();
+  const layout = useMemo(
+    () =>
+      computeTearOffCalendarViewportLayout({
+        viewportWidth: winW,
+        viewportHeight: winH,
+        fontScale,
+        insetTop: insets.top,
+        insetBottom: insets.bottom,
+      }),
+    [fontScale, insets.bottom, insets.top, winH, winW],
+  );
   const targetDate = useMemo(() => date ?? new Date(), [date]);
   const greeting = useMemo(() => getDailyGreetingForTime(targetDate), [targetDate]);
   const [record, setRecord] = useState<DailyCheckinRecord | null>(null);
@@ -518,7 +618,15 @@ export function TearOffCalendar({
       <GestureDetector gesture={panGesture}>
         <Animated.View
           testID="tear-off-paper-sheet"
-          style={[styles.paperSheet, animatedSheetStyle]}>
+          style={[
+            styles.paperSheet,
+            {
+              paddingHorizontal: layout.sheetPaddingH,
+              paddingVertical: layout.sheetPaddingV,
+              gap: layout.sheetGap,
+            },
+            animatedSheetStyle,
+          ]}>
           {/* PanResponder 드래그 핸들 영역 (어르신 드래그 & 접근성 손잡이) */}
           <View
             testID="tear-off-drag-handle"
@@ -529,10 +637,28 @@ export function TearOffCalendar({
                 <View style={styles.pullGripBar} />
               </View>
             ) : null}
-            <SeasonalCalendarMotifSvg month={targetDate.getMonth() + 1} />
-            <Text style={styles.dayNumber}>{dayNumber}</Text>
+            <SeasonalCalendarMotifSvg
+              month={targetDate.getMonth() + 1}
+              height={layout.motifHeight}
+            />
+            <Text
+              testID="tear-off-day-number"
+              maxFontSizeMultiplier={layout.dayMaxScale}
+              style={[
+                styles.dayNumber,
+                {fontSize: layout.dayFontSize},
+                layout.isLargeFont ? styles.unclippedLine : null,
+              ]}>
+              {dayNumber}
+            </Text>
             <Text style={styles.weekdayText}>{weekdayLabel}</Text>
-            <Text style={styles.greetingText}>{greeting.greetingText}</Text>
+            <Text
+              style={[
+                styles.greetingText,
+                layout.isLargeFont ? styles.unclippedLine : null,
+              ]}>
+              {greeting.greetingText}
+            </Text>
           </View>
 
           {record ? (
@@ -584,8 +710,18 @@ export function TearOffCalendar({
               </Pressable>
             </Animated.View>
           ) : (
-            <View style={styles.actionArea}>
-              <Text testID="tear-off-gesture-hint" style={styles.gestureHint}>
+            <View
+              testID="tear-off-cta-viewport-area"
+              style={[
+                styles.actionArea,
+                {paddingBottom: layout.actionAreaPaddingBottom},
+              ]}>
+              <Text
+                testID="tear-off-gesture-hint"
+                style={[
+                  styles.gestureHint,
+                  layout.isLargeFont ? styles.unclippedLine : null,
+                ]}>
                 {pullHintCopy}
               </Text>
               <Pressable
@@ -595,8 +731,14 @@ export function TearOffCalendar({
                 onPress={() => {
                   completeTear().catch(() => {});
                 }}
-                style={styles.tearButton}>
-                <Text style={styles.tearButtonText}>오늘 날짜 찢어 넘기기</Text>
+                style={[styles.tearButton, {minHeight: layout.ctaMinHeight}]}>
+                <Text
+                  style={[
+                    styles.tearButtonText,
+                    layout.isLargeFont ? styles.unclippedLine : null,
+                  ]}>
+                  오늘 날짜 찢어 넘기기
+                </Text>
               </Pressable>
             </View>
           )}
@@ -679,9 +821,11 @@ const styles = StyleSheet.create({
   },
   dayNumber: {
     color: GHDS_COLORS.hanji.textPrimary,
-    fontSize: 64,
+    fontSize: 60,
     fontWeight: '800',
-    lineHeight: 74,
+  },
+  unclippedLine: {
+    lineHeight: undefined,
   },
   weekdayText: {
     color: GHDS_COLORS.hanji.textAccent,
@@ -696,8 +840,9 @@ const styles = StyleSheet.create({
   },
   actionArea: {
     width: '100%',
-    gap: GHDS_SPACING.s3,
-    paddingTop: GHDS_SPACING.s2,
+    gap: GHDS_SPACING.s2,
+    paddingTop: GHDS_SPACING.s1,
+    overflow: 'visible',
   },
   gestureHint: {
     color: GHDS_COLORS.hanji.textSecondary,
@@ -708,12 +853,14 @@ const styles = StyleSheet.create({
   tearButton: {
     minHeight: 58,
     width: '100%',
+    alignSelf: 'stretch',
     backgroundColor: GHDS_COLORS.hanji.accentPrimary,
     borderRadius: GHDS_RADIUS.capsule,
     paddingHorizontal: GHDS_SPACING.s4,
-    paddingVertical: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s35,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'visible',
   },
   tearButtonText: {
     color: GHDS_COLORS.hanji.textOnAccent,

@@ -8,7 +8,7 @@
  * - 일일 3게임 소프트 상한 날짜 키 영속화.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -33,9 +33,11 @@ import {
 } from '../games/gameData';
 import {
   playResolvedVoice,
+  resolveDynamicSeniorVoice,
   resolveVoicePlayback,
   type VoiceBadgeMeta,
 } from '../voice/voiceAdapter';
+import {getVoicePackClipByEntryId} from '../voice/voicePackRegistry';
 import {KoText as Text} from './KoText';
 import {VoiceSourceBadge} from './VoiceSourceBadge';
 import {VoiceWaveform12Bar} from './VoiceWaveform12Bar';
@@ -252,6 +254,8 @@ export function BrainJoyGames({
   onSessionComplete,
 }: BrainJoyGamesProps) {
   const insets = useSafeInsetsOptional();
+  const {fontScale} = useWindowDimensions();
+  const isLargeFont = fontScale >= 1.4;
   const targetDate = useMemo(() => date ?? new Date(), [date]);
   const storageKey = `${DAILY_CAP_STORAGE_PREFIX}${formatDateKey(targetDate)}`;
 
@@ -309,24 +313,13 @@ export function BrainJoyGames({
 
   const current = sessionList[index];
 
-  const handleSelectChoice = (choiceId: string) => {
-    if (!current || solved) {
-      return;
-    }
-    if (choiceId === current.correctChoiceId) {
-      setShowWarmHint(false);
-      setSolved(true);
-      const nextCompleted = completedCount + 1;
-      setCompletedCount(nextCompleted);
-      storage.setItem(storageKey, String(nextCompleted)).catch(() => {});
-
-      triggerTactileHaptic('heart');
-      bloomScale.value = 0.6;
-      bloomScale.value = withSpring(1, {damping: 14, stiffness: 160});
-
+  const playPraiseForGame = useCallback(
+    (game: BrainJoyGameItem) => {
+      const packClip = getVoicePackClipByEntryId('praise', game.id);
+      const praiseAudioUri = packClip?.appAudioUri ?? game.praiseAudioUri;
       const payload = resolveVoicePlayback({
-        bundledAssetUri: current.praiseAudioUri,
-        text: current.praiseText,
+        bundledAssetUri: praiseAudioUri,
+        text: game.praiseText,
       });
       setPraiseBadge(payload.voiceBadge);
       setIsPraisePlaying(true);
@@ -360,6 +353,35 @@ export function BrainJoyGames({
             setIsPraisePlaying(false);
           }
         });
+    },
+    [clearPraiseTimer],
+  );
+
+  const handleListenWarmHint = useCallback(() => {
+    if (!current) {
+      return;
+    }
+    const payload = resolveDynamicSeniorVoice({
+      text: `조금만 더 생각해 볼까요? ${current.warmHint}`,
+    });
+    playResolvedVoice(payload).catch(() => {});
+  }, [current]);
+
+  const handleSelectChoice = (choiceId: string) => {
+    if (!current || solved) {
+      return;
+    }
+    if (choiceId === current.correctChoiceId) {
+      setShowWarmHint(false);
+      setSolved(true);
+      const nextCompleted = completedCount + 1;
+      setCompletedCount(nextCompleted);
+      storage.setItem(storageKey, String(nextCompleted)).catch(() => {});
+
+      triggerTactileHaptic('heart');
+      bloomScale.value = 0.6;
+      bloomScale.value = withSpring(1, {damping: 14, stiffness: 160});
+      playPraiseForGame(current);
     } else {
       // 오답 시 빨간 X / 감점 / 부정음 0% — 가벼운 촉각 + 다정한 힌트만 표시
       triggerTactileHaptic('tap');
@@ -477,8 +499,22 @@ export function BrainJoyGames({
 
       {showWarmHint && !solved ? (
         <View testID="brain-game-warm-hint" style={styles.hintBox}>
-          <Text style={styles.hintTitle}>살짝 힌트를 드릴게요</Text>
-          <Text style={styles.hintText}>{current.warmHint}</Text>
+          <Text
+            testID="brain-game-warm-hint-title"
+            style={[styles.hintTitle, isLargeFont ? styles.unclippedLine : null]}>
+            조금만 더 생각해 볼까요?
+          </Text>
+          <Text style={[styles.hintText, isLargeFont ? styles.unclippedLine : null]}>
+            {current.warmHint}
+          </Text>
+          <Pressable
+            testID="brain-game-hint-voice-btn"
+            accessibilityRole="button"
+            accessibilityLabel="따뜻한 힌트 목소리로 듣기"
+            onPress={handleListenWarmHint}
+            style={styles.hintVoiceBtn}>
+            <Text style={styles.hintVoiceBtnText}>힌트 목소리로 듣기</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -488,7 +524,9 @@ export function BrainJoyGames({
           <Animated.View style={[styles.bloomWrap, animatedBloomStyle]}>
             <BloomingFlowerSvg />
           </Animated.View>
-          <Text style={styles.praiseText}>{current.praiseText}</Text>
+          <Text style={[styles.praiseText, isLargeFont ? styles.unclippedLine : null]}>
+            {current.praiseText}
+          </Text>
           {praiseBadge ? <VoiceSourceBadge badge={praiseBadge} /> : null}
           {isPraisePlaying ? (
             <VoiceWaveform12Bar
@@ -498,6 +536,16 @@ export function BrainJoyGames({
               width={200}
             />
           ) : null}
+          <Pressable
+            testID="brain-game-replay-praise-btn"
+            accessibilityRole="button"
+            accessibilityLabel="칭찬 목소리 다시 듣기"
+            onPress={() => playPraiseForGame(current)}
+            style={styles.replayPraiseBtn}>
+            <Text style={styles.replayPraiseBtnText}>
+              {isPraisePlaying ? '따뜻하게 칭찬해 드리는 중' : '칭찬 목소리 다시 듣기'}
+            </Text>
+          </Pressable>
           <Pressable
             testID="brain-game-next-btn"
             accessibilityRole="button"
@@ -630,6 +678,40 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 18,
     lineHeight: 26,
+  },
+  hintVoiceBtn: {
+    minHeight: 56,
+    width: '100%',
+    marginTop: GHDS_SPACING.s2,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  hintVoiceBtnText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  replayPraiseBtn: {
+    minHeight: 56,
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  replayPraiseBtnText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  unclippedLine: {
+    lineHeight: undefined,
   },
   successBox: {
     position: 'relative',

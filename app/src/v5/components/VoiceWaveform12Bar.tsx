@@ -127,6 +127,7 @@ function AnimatedWaveformBar({
 export interface VoiceWaveform12BarProps {
   readonly isPlaying: boolean;
   readonly progress?: number;
+  readonly mode?: 'idle' | 'recording' | 'playing';
   readonly width?: number;
   readonly height?: number;
   readonly maxBarHeight?: number;
@@ -136,11 +137,13 @@ export interface VoiceWaveform12BarProps {
 export function VoiceWaveform12Bar({
   isPlaying,
   progress = 0,
+  mode,
   width = 236,
   height = 44,
   maxBarHeight = VOICE_WAVEFORM_MAX_BAR_HEIGHT,
   testID = 'voice-waveform-12bar',
 }: VoiceWaveform12BarProps) {
+  const effectiveMode = mode ?? (isPlaying ? 'playing' : 'idle');
   const clampedProgress = clampUnit(progress);
   const effectiveMaxH = Math.min(height - 4, maxBarHeight);
   const heights = useMemo(
@@ -156,6 +159,12 @@ export function VoiceWaveform12Bar({
   const activeCursor = isPlaying
     ? Math.max(1, Math.ceil(clampedProgress * VOICE_WAVEFORM_BAR_COUNT))
     : 0;
+  const accessibilityLabel =
+    effectiveMode === 'recording'
+      ? '목소리를 녹음하는 12바 파형'
+      : isPlaying
+        ? '목소리가 재생되는 12바 파형'
+        : '음성 대기 12바 파형';
 
   return (
     <View
@@ -168,21 +177,27 @@ export function VoiceWaveform12Bar({
         max: 100,
         now: Math.round(clampedProgress * 100),
       }}
-      accessibilityLabel={isPlaying ? '목소리가 재생되는 12바 파형' : '음성 대기 12바 파형'}
+      accessibilityLabel={accessibilityLabel}
       style={[styles.container, {height}]}>
       <View style={[styles.barRow, {gap}]}>
         {heights.map((h, idx) => {
           const isPassed = isPlaying && idx < activeCursor;
           const color = isPlaying
-            ? isPassed
-              ? idx % 3 === 0
-                ? GHDS_COLORS.hanji.textPrimary
-                : idx % 2 === 0
+            ? effectiveMode === 'recording'
+              ? isPassed
+                ? idx % 2 === 0
                   ? GHDS_COLORS.hanji.accentPrimary
                   : GHDS_COLORS.hanji.voiceAmberCore
-              : idx % 2 === 0
-                ? GHDS_COLORS.hanji.voiceAmberEmphasis
-                : GHDS_COLORS.hanji.inkTrack
+                : GHDS_COLORS.hanji.voiceAmberEmphasis
+              : isPassed
+                ? idx % 3 === 0
+                  ? GHDS_COLORS.hanji.textPrimary
+                  : idx % 2 === 0
+                    ? GHDS_COLORS.hanji.accentPrimary
+                    : GHDS_COLORS.hanji.voiceAmberCore
+                : idx % 2 === 0
+                  ? GHDS_COLORS.hanji.voiceAmberEmphasis
+                  : GHDS_COLORS.hanji.inkTrack
             : idx % 2 === 0
               ? GHDS_COLORS.hanji.hanjiPetal
               : GHDS_COLORS.hanji.inkTrack;
