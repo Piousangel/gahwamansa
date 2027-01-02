@@ -6,7 +6,7 @@
  * - applySafeArea(기본 false)로 부모 ScrollView와의 하단 SafeArea 중복 패딩 차단.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -15,6 +15,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, {Circle, Line, Path} from 'react-native-svg';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {
@@ -27,6 +28,46 @@ import {
   type DailyCheckinRecord,
 } from '../checkin/dailyCheckin';
 import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
+import {KoText as Text} from './KoText';
+
+/** P2-2: 전통 한지 일력 계절 모티프(겨울 동백꽃·눈꽃 / 봄 매화 / 여름 연잎 / 가을 단풍) */
+function SeasonalCalendarMotifSvg({month}: {readonly month: number}) {
+  const petalFill =
+    month >= 3 && month <= 5
+      ? '#C96B6B'
+      : month >= 6 && month <= 8
+        ? '#3B4A34'
+        : month >= 9 && month <= 11
+          ? '#A8462E'
+          : '#9A2E22';
+
+  return (
+    <Svg
+      testID="calendar-seasonal-motif-svg"
+      width={180}
+      height={38}
+      viewBox="0 0 180 38"
+      accessibilityElementsHidden
+      importantForAccessibility="no">
+      {/* 좌측 은은한 눈꽃·잎선 */}
+      <Line x1={22} y1={19} x2={58} y2={19} stroke={GHDS_COLORS.hanji.inkTrack} strokeWidth={1.2} />
+      <Circle cx={34} cy={19} r={2.5} fill={GHDS_COLORS.hanji.hanjiPetal} />
+      {/* 중앙 동백·계절 꽃 문양 */}
+      <Circle cx={90} cy={11} r={6} fill={petalFill} opacity={0.85} />
+      <Circle cx={98} cy={18} r={6} fill={petalFill} opacity={0.9} />
+      <Circle cx={94} cy={26} r={6} fill={petalFill} opacity={0.85} />
+      <Circle cx={86} cy={26} r={6} fill={petalFill} opacity={0.85} />
+      <Circle cx={82} cy={18} r={6} fill={petalFill} opacity={0.9} />
+      <Circle cx={90} cy={19} r={4.5} fill="#E2A43B" />
+      {/* 잎사귀 */}
+      <Path d="M74 22 Q67 16 64 23 Q70 27 74 22 Z" fill="#3B4A34" />
+      <Path d="M106 22 Q113 16 116 23 Q110 27 106 22 Z" fill="#3B4A34" />
+      {/* 우측 대칭선 */}
+      <Line x1={122} y1={19} x2={158} y2={19} stroke={GHDS_COLORS.hanji.inkTrack} strokeWidth={1.2} />
+      <Circle cx={146} cy={19} r={2.5} fill={GHDS_COLORS.hanji.hanjiPetal} />
+    </Svg>
+  );
+}
 
 export interface TearOffCalendarProps {
   readonly date?: Date;
@@ -194,6 +235,7 @@ export function TearOffCalendar({
 
       <GestureDetector gesture={panGesture}>
         <Animated.View testID="tear-off-paper-sheet" style={[styles.paperSheet, animatedSheetStyle]}>
+          <SeasonalCalendarMotifSvg month={targetDate.getMonth() + 1} />
           <Text style={styles.dayNumber}>{dayNumber}</Text>
           <Text style={styles.weekdayText}>{weekdayLabel}</Text>
           <Text style={styles.greetingText}>{greeting.greetingText}</Text>

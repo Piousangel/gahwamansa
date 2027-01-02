@@ -132,6 +132,9 @@ describe('v5 Task 4: 60~90년대 추억 회상 12종 + 실녹음 60초 목소리
     const flatMicStyle = StyleSheet.flatten(micBtn.props.style);
     expect(flatMicStyle.minHeight).toBeGreaterThanOrEqual(72);
     expect(flatMicStyle.minWidth).toBeGreaterThanOrEqual(72);
+    // P1-4: 한지풍 추억 일러스트 SVG 및 마이크 아이콘 확인
+    expect(getByTestId('postcard-memory-illustration-svg')).toBeTruthy();
+    expect(getByTestId('postcard-mic-icon', {includeHiddenElements: true})).toBeTruthy();
 
     // 1) 녹음 시작 → 실제 recorder.startRecording(60000, {preserveDraftOnInterruption: true}) 호출
     await act(async () => {

@@ -2,6 +2,7 @@ import React from 'react';
 import {StyleSheet, useWindowDimensions} from 'react-native';
 import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import {SEED_WORDS, findSeedWord} from '../v5/dictionary/seedWords';
+import {GOLD_WAVEFORM_MAX_BAR_HEIGHT} from '../v5/components/GoldWaveformSvg';
 import {TapWordCardModal} from '../v5/components/TapWordCardModal';
 import {ParentDailyJoyScreen} from '../v5/parent/ParentDailyJoyScreen';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
@@ -62,6 +63,8 @@ describe('v5 Task 2: 30단어 시드 사전 + 스프링 후광/SVG 파형 3단�
 
     expect(getByTestId('tap-word-card-modal')).toBeTruthy();
     expect(getByTestId('gold-waveform-svg')).toBeTruthy();
+    expect(GOLD_WAVEFORM_MAX_BAR_HEIGHT).toBeGreaterThanOrEqual(34);
+    expect(getByTestId('tap-word-sticky-footer')).toBeTruthy();
     expect(getByTestId('tap-word-title').props.children).toBe('갓생');
     expect(getByTestId('tap-word-step-pronunciation')).toBeTruthy();
     expect(getByTestId('tap-word-step-meaning')).toBeTruthy();
@@ -185,6 +188,7 @@ describe('v5 Task 2: 30단어 시드 사전 + 스프링 후광/SVG 파형 3단�
     await waitFor(() => {
       expect(getByTestId('tap-word-fallback-notice')).toBeTruthy();
     });
+    expect(getByTestId('tap-word-fallback-notice').props.children).toContain('또박또박 들려 드려요');
     expect(queryByTestId('tap-word-ai-disclosure')).toBeNull();
   });
 

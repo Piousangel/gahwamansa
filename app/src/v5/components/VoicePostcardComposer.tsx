@@ -7,13 +7,14 @@
  * - applySafeArea(기본 false)로 부모 ScrollView와의 하단 SafeArea 중복 패딩 차단.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, View} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, {Circle, Ellipse, Line, Path, Rect} from 'react-native-svg';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {
   MAX_POSTCARD_DURATION_MS,
@@ -31,9 +32,87 @@ import {
   type PostcardUploader,
   type VoicePostcardDraft,
 } from '../reminiscence/postcardQueue';
-import type {ReminiscencePrompt} from '../reminiscence/prompts';
+import type {ReminiscencePrompt, SeasonTag} from '../reminiscence/prompts';
 import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
 import {GoldWaveformSvg} from './GoldWaveformSvg';
+import {KoText as Text} from './KoText';
+
+/** P1-4: 60~90년대 계절 한지풍 추억 일러스트 (봄 소풍 김밥·사이다 / 겨울 화로 / 가을 보름달 / 여름 평상) */
+function ReminiscenceSceneSvg({seasonTag}: {readonly seasonTag: SeasonTag}) {
+  const skyFill =
+    seasonTag === 'spring'
+      ? '#F4E5DF'
+      : seasonTag === 'winter'
+        ? '#EDE6DD'
+        : seasonTag === 'autumn'
+          ? '#F3E3CE'
+          : '#E8EFE4';
+  const hillFill =
+    seasonTag === 'spring'
+      ? '#B9C4A5'
+      : seasonTag === 'winter'
+        ? '#D9CFC1'
+        : seasonTag === 'autumn'
+          ? '#C89265'
+          : '#8FA37F';
+
+  return (
+    <Svg
+      testID="postcard-memory-illustration-svg"
+      width="100%"
+      height={128}
+      viewBox="0 0 320 128"
+      accessible
+      accessibilityLabel="따뜻한 한지풍 옛 추억 삽화">
+      <Rect x={0} y={0} width={320} height={128} rx={14} fill={skyFill} />
+      {/* 해 또는 보름달 */}
+      <Circle cx={264} cy={34} r={18} fill="#E89872" opacity={0.82} />
+      {/* 완만한 산등성이 */}
+      <Path d="M0 96 Q82 54 168 86 Q246 62 320 92 L320 128 L0 128 Z" fill={hillFill} />
+      {/* 돗자리 & 김밥 바구니·사이다 병 / 추억 소품 */}
+      <Rect x={82} y={92} width={156} height={24} rx={8} fill="#FAF6F0" stroke="#78634B" strokeWidth={1.5} />
+      {/* 김밥 세 조각 */}
+      <Circle cx={126} cy={104} r={7} fill="#231D19" />
+      <Circle cx={126} cy={104} r={4.5} fill="#FAF6F0" />
+      <Circle cx={126} cy={104} r={2} fill="#C9522B" />
+      <Circle cx={144} cy={104} r={7} fill="#231D19" />
+      <Circle cx={144} cy={104} r={4.5} fill="#FAF6F0" />
+      <Circle cx={144} cy={104} r={2} fill="#56614E" />
+      {/* 옛 초록 유리 사이다 병 */}
+      <Rect x={182} y={84} width={12} height={24} rx={4} fill="#3B4A34" />
+      <Rect x={185} y={76} width={6} height={10} rx={2} fill="#3B4A34" />
+      <Rect x={184} y={91} width={8} height={8} rx={1} fill="#FAF6F0" />
+      {/* 봄 꽃잎/가을 잎 장식 */}
+      <Ellipse cx={54} cy={38} rx={7} ry={4} fill="#D57B66" opacity={0.75} />
+      <Ellipse cx={74} cy={52} rx={6} ry={3.5} fill="#C9522B" opacity={0.65} />
+      <Ellipse cx={224} cy={42} rx={6} ry={3.5} fill="#D57B66" opacity={0.7} />
+    </Svg>
+  );
+}
+
+/** P1-4: 76dp 테라코타 마이크 버튼용 선명한 마이크 심볼 */
+function MicrophoneIconSvg() {
+  return (
+    <Svg
+      testID="postcard-mic-icon"
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      accessibilityElementsHidden
+      importantForAccessibility="no">
+      <Rect x={9} y={3} width={6} height={11} rx={3} fill={GHDS_COLORS.hanji.textOnAccent} />
+      <Path
+        d="M6 11a6 6 0 0 0 12 0"
+        stroke={GHDS_COLORS.hanji.textOnAccent}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Line x1={12} y1={17} x2={12} y2={21} stroke={GHDS_COLORS.hanji.textOnAccent} strokeWidth={2.2} strokeLinecap="round" />
+      <Line x1={8.5} y1={21} x2={15.5} y2={21} stroke={GHDS_COLORS.hanji.textOnAccent} strokeWidth={2.2} strokeLinecap="round" />
+    </Svg>
+  );
+}
 
 export interface VoicePostcardComposerProps {
   readonly prompt: ReminiscencePrompt;
@@ -371,6 +450,10 @@ export function VoicePostcardComposer({
         </Pressable>
       </View>
 
+      <View style={styles.illustrationWrap}>
+        <ReminiscenceSceneSvg seasonTag={prompt.seasonTag} />
+      </View>
+
       <Text style={styles.promptTitle}>{prompt.title}</Text>
       <Text style={styles.promptQuestion}>{prompt.question}</Text>
 
@@ -419,6 +502,7 @@ export function VoicePostcardComposer({
               handleToggleRecord().catch(() => {});
             }}
             style={[styles.micButton, phase === 'recording' ? styles.micButtonRecording : null]}>
+            <MicrophoneIconSvg />
             <Text style={styles.micButtonText}>
               {phase === 'recording' ? '녹음 멈추기' : '말씀 남기기'}
             </Text>
@@ -572,9 +656,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: GHDS_SPACING.s2,
   },
+  illustrationWrap: {
+    width: '100%',
+    borderRadius: GHDS_RADIUS.tile,
+    overflow: 'hidden',
+  },
   micButton: {
-    minWidth: 160,
+    minWidth: 184,
     minHeight: 76,
+    flexDirection: 'row',
+    gap: GHDS_SPACING.s2,
     paddingHorizontal: GHDS_SPACING.s6,
     paddingVertical: GHDS_SPACING.s4,
     borderRadius: GHDS_RADIUS.capsule,

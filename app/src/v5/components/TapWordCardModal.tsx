@@ -1,13 +1,14 @@
 /**
  * 가화만사성 v5.0 단어 터치 즉석 낭독·뜻 풀이 모달 카드.
- * - Reanimated 4.8 스프링 확대 + 따뜻한 테라코타 후광 + GoldWaveformSvg 파형.
- * - 3단계 낭독(발음 → 쉬운 1줄 뜻 → 생활 예문) + 어절 하이라이트 페이싱.
- * - H-4: playResolvedVoice 실제 반환 결과(fallbackUsed, aiDisclosure, disclosureLabel)를 UI에 반영.
- * - M-2: 로컬 기기 임시 녹음/재생 어댑터 연결(모달 닫힘 시 즉시 파일 삭제, 서버 업로드·STT 0회).
- * - Dynamic Island / Home Indicator SafeArea 대응 및 큰 글씨 200% · 360dp 협폭 무잘림 보장.
+ * - P1-2: 1.0x에서 하단 3대 버튼(천천히 다시 듣기 / 나도 따라 말해보기 / 재밌었어요)을
+ *   모달 하단 고정 도크(Sticky Footer)에 배치해 1px 절단 없이 한눈에 노출(2.0x에서는 전체 안전 스크롤).
+ * - P1-3: Tier 2 Supertonic 3 시 공식 AI 고지 배지 노출, 로컬/기본 음성 시 1줄 보조 캡션으로 정돈.
+ * - M-2: 로컬 기기 임시 녹음/재생 어댑터 연결(모달 닫힘 시 즉시 삭제, 서버 업로드·STT 0회).
+ * - P2-1: KoText 한글 어절 줄바꿈 적용.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Modal, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -19,7 +20,6 @@ import {
   voiceRecorder,
   type VoiceRecorderAdapter,
 } from '../../native/voiceRecorder';
-import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import type {SeedWordEntry} from '../dictionary/seedWords';
 import {
   playResolvedVoice,
@@ -29,6 +29,7 @@ import {
   type VoicePlaybackResult,
 } from '../voice/voiceAdapter';
 import {GoldWaveformSvg} from './GoldWaveformSvg';
+import {KoText as Text} from './KoText';
 
 export type LocalPracticeState = 'idle' | 'recording_local' | 'ready_local_preview';
 
@@ -55,7 +56,8 @@ export function TapWordCardModal({
   onLike,
   onLocalPracticeStateChange,
 }: TapWordCardModalProps) {
-  const insets = useSafeInsetsOptional();
+  const {fontScale} = useWindowDimensions();
+  const isExtraLargeFont = fontScale >= 1.5;
   const activePracticeRecorder = practiceRecorder ?? voiceRecorder();
 
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -251,13 +253,61 @@ export function TapWordCardModal({
   const meaningTokens = wordEntry.easyMeaning.split(/\s+/).filter(Boolean);
   const exampleTokens = wordEntry.example.split(/\s+/).filter(Boolean);
 
-  // H-4: 실제 재생 결과(playbackResult)가 확정되면 그 계층의 AI 고지/폴백 상태를 정확히 표시한다
+  // H-4 & P1-3: Tier 2 시에만 공식 AI 고지 배지, 폴백/로컬 재생 시에는 정갈한 1줄 보조 캡션
   const showAiDisclosure = playbackResult
     ? playbackResult.aiDisclosure && Boolean(playbackResult.disclosureLabel)
     : Boolean(lastPayload?.aiDisclosure && lastPayload.disclosureLabel);
   const aiDisclosureText =
     playbackResult?.disclosureLabel ?? lastPayload?.disclosureLabel ?? '';
-  const showFallbackNotice = Boolean(playbackResult?.fallbackUsed);
+  const showFallbackCaption = Boolean(playbackResult?.fallbackUsed);
+  const speedCaption = isSlow ? '0.85x' : '0.90x';
+
+  const actionButtons = (
+    <View testID="tap-word-sticky-footer" style={styles.stickyFooter}>
+      <Pressable
+        testID="tap-word-slow-replay-btn"
+        accessibilityRole="button"
+        accessibilityLabel="천천히 다시 듣기 0.85배속"
+        onPress={() => {
+          triggerReadout(true).catch(() => {});
+        }}
+        style={styles.primaryActionBtn}>
+        <Text style={styles.primaryActionText}>
+          {isSpeaking && isSlow
+            ? '천천히 읽어 드리는 중 (0.85x)'
+            : '천천히 다시 듣기 (0.85x)'}
+        </Text>
+      </Pressable>
+
+      <Pressable
+        testID="tap-word-practice-btn"
+        accessibilityRole="button"
+        accessibilityLabel={practiceLabel}
+        onPress={() => {
+          handleTogglePractice().catch(() => {});
+        }}
+        style={styles.secondaryActionBtn}>
+        <Text style={styles.secondaryActionText}>{practiceLabel}</Text>
+      </Pressable>
+
+      {practiceState !== 'idle' ? (
+        <Text testID="tap-word-local-only-notice" style={styles.localNoticeText}>
+          이 연습 목소리는 이 휴대폰에만 잠시 남고 어디에도 전송되지 않아요
+        </Text>
+      ) : null}
+
+      <Pressable
+        testID="tap-word-like-btn"
+        accessibilityRole="button"
+        accessibilityLabel="재밌었어요 마음 표시"
+        onPress={handleLike}
+        style={[styles.likeActionBtn, liked ? styles.likeActionBtnActive : null]}>
+        <Text style={[styles.likeActionText, liked ? styles.likeActionTextActive : null]}>
+          {liked ? '재밌었어요 ♥' : '재밌었어요 ♡'}
+        </Text>
+      </Pressable>
+    </View>
+  );
 
   return (
     <Modal
@@ -266,17 +316,11 @@ export function TapWordCardModal({
       animationType="fade"
       statusBarTranslucent
       onRequestClose={onClose}>
-      <View
-        style={[
-          styles.backdrop,
-          {
-            paddingTop: Math.max(GHDS_SPACING.s5, insets.top + GHDS_SPACING.s3),
-            paddingBottom: Math.max(GHDS_SPACING.s5, insets.bottom + GHDS_SPACING.s3),
-          },
-        ]}>
+      <SafeAreaView edges={['top', 'bottom']} style={styles.backdrop}>
         <Animated.View testID="tap-word-card-modal" style={[styles.cardShell, animatedCardStyle]}>
           <Animated.View style={[styles.haloRing, animatedGlowStyle]} pointerEvents="none" />
           <ScrollView
+            style={styles.bodyScroll}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}>
             <View style={styles.headerRow}>
@@ -303,12 +347,10 @@ export function TapWordCardModal({
                   <Text style={styles.disclosureText}>{aiDisclosureText}</Text>
                 </View>
               ) : null}
-              {showFallbackNotice ? (
-                <View testID="tap-word-fallback-notice" style={styles.disclosurePill}>
-                  <Text style={styles.disclosureText}>
-                    기기 기본 한국어 음성으로 또박또박 읽어 드렸어요
-                  </Text>
-                </View>
+              {showFallbackCaption ? (
+                <Text testID="tap-word-fallback-notice" style={styles.voiceCaption}>
+                  {`또박또박 들려 드려요 · ${speedCaption}`}
+                </Text>
               ) : null}
             </View>
 
@@ -360,53 +402,12 @@ export function TapWordCardModal({
               </View>
             </View>
 
-            <View style={styles.actionsStack}>
-              <Pressable
-                testID="tap-word-slow-replay-btn"
-                accessibilityRole="button"
-                accessibilityLabel="천천히 다시 듣기 0.85배속"
-                onPress={() => {
-                  triggerReadout(true).catch(() => {});
-                }}
-                style={styles.primaryActionBtn}>
-                <Text style={styles.primaryActionText}>
-                  {isSpeaking && isSlow
-                    ? '천천히 읽어 드리는 중 (0.85x)'
-                    : '천천히 다시 듣기 (0.85x)'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                testID="tap-word-practice-btn"
-                accessibilityRole="button"
-                accessibilityLabel={practiceLabel}
-                onPress={() => {
-                  handleTogglePractice().catch(() => {});
-                }}
-                style={styles.secondaryActionBtn}>
-                <Text style={styles.secondaryActionText}>{practiceLabel}</Text>
-              </Pressable>
-
-              {practiceState !== 'idle' ? (
-                <Text testID="tap-word-local-only-notice" style={styles.localNoticeText}>
-                  이 연습 목소리는 이 휴대폰에만 잠시 남고 어디에도 전송되지 않아요
-                </Text>
-              ) : null}
-
-              <Pressable
-                testID="tap-word-like-btn"
-                accessibilityRole="button"
-                accessibilityLabel="재밌었어요 마음 표시"
-                onPress={handleLike}
-                style={[styles.likeActionBtn, liked ? styles.likeActionBtnActive : null]}>
-                <Text style={[styles.likeActionText, liked ? styles.likeActionTextActive : null]}>
-                  {liked ? '재밌었어요 ♥' : '재밌었어요 ♡'}
-                </Text>
-              </Pressable>
-            </View>
+            {isExtraLargeFont ? actionButtons : null}
           </ScrollView>
+
+          {!isExtraLargeFont ? actionButtons : null}
         </Animated.View>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -417,9 +418,10 @@ const styles = StyleSheet.create({
     backgroundColor: GHDS_COLORS.hanji.scrim,
     justifyContent: 'center',
     paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
   },
   cardShell: {
-    maxHeight: '92%',
+    maxHeight: '96%',
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
     borderRadius: GHDS_RADIUS.sheet,
     overflow: 'hidden',
@@ -431,10 +433,16 @@ const styles = StyleSheet.create({
     right: 0,
     height: 6,
     backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    zIndex: 2,
+  },
+  bodyScroll: {
+    flexShrink: 1,
   },
   scrollContent: {
-    padding: GHDS_SPACING.s5,
-    gap: GHDS_SPACING.s35,
+    paddingHorizontal: GHDS_SPACING.s5,
+    paddingTop: GHDS_SPACING.s4,
+    paddingBottom: GHDS_SPACING.s3,
+    gap: GHDS_SPACING.s3,
   },
   headerRow: {
     flexDirection: 'row',
@@ -470,12 +478,12 @@ const styles = StyleSheet.create({
   },
   wordHero: {
     alignItems: 'center',
-    gap: GHDS_SPACING.s2,
-    paddingVertical: GHDS_SPACING.s2,
+    gap: GHDS_SPACING.s1,
+    paddingVertical: GHDS_SPACING.s1,
   },
   wordTitle: {
     color: GHDS_COLORS.hanji.textPrimary,
-    fontSize: 32,
+    fontSize: 30,
     fontWeight: '800',
     textAlign: 'center',
   },
@@ -491,23 +499,30 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
+  voiceCaption: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   stepBox: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     borderRadius: GHDS_RADIUS.tile,
-    padding: GHDS_SPACING.s4,
-    gap: GHDS_SPACING.s1,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    gap: 4,
   },
   stepBoxActive: {
     backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
   },
   stepLabel: {
     color: GHDS_COLORS.hanji.textAccent,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   pronunciationText: {
     color: GHDS_COLORS.hanji.textPrimary,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '700',
   },
   tokenWrap: {
@@ -516,31 +531,34 @@ const styles = StyleSheet.create({
   },
   bodyText: {
     color: GHDS_COLORS.hanji.textPrimary,
-    fontSize: 20,
-    lineHeight: 30,
+    fontSize: 19,
+    lineHeight: 28,
   },
   tokenHighlight: {
     color: GHDS_COLORS.hanji.textAccent,
     fontWeight: '800',
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
   },
-  actionsStack: {
-    gap: GHDS_SPACING.s3,
+  stickyFooter: {
+    paddingHorizontal: GHDS_SPACING.s5,
     paddingTop: GHDS_SPACING.s2,
+    paddingBottom: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s2,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
   },
   primaryActionBtn: {
-    minHeight: 58,
+    minHeight: 56,
     width: '100%',
     backgroundColor: GHDS_COLORS.hanji.accentPrimary,
     borderRadius: GHDS_RADIUS.capsule,
     paddingHorizontal: GHDS_SPACING.s4,
-    paddingVertical: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryActionText: {
     color: GHDS_COLORS.hanji.textOnAccent,
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '700',
     textAlign: 'center',
   },
@@ -550,7 +568,7 @@ const styles = StyleSheet.create({
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     borderRadius: GHDS_RADIUS.capsule,
     paddingHorizontal: GHDS_SPACING.s4,
-    paddingVertical: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -562,8 +580,8 @@ const styles = StyleSheet.create({
   },
   localNoticeText: {
     color: GHDS_COLORS.hanji.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 20,
     textAlign: 'center',
   },
   likeActionBtn: {
@@ -572,7 +590,7 @@ const styles = StyleSheet.create({
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     borderRadius: GHDS_RADIUS.capsule,
     paddingHorizontal: GHDS_SPACING.s4,
-    paddingVertical: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s2,
     alignItems: 'center',
     justifyContent: 'center',
   },

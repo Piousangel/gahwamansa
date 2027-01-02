@@ -66,6 +66,10 @@ describe('v5 Task 3: 물리 종이 일력 찢기 (TearOffCalendar) & 조용한 �
 
     // H-2: TearOffCalendar 내부에 중첩 GestureHandlerRootView가 없어야 한다
     expect(firstRender.queryByTestId('tear-off-nested-ghrv')).toBeNull();
+    // P2-2: 계절 한지 SVG 모티프 장식 확인
+    expect(
+      firstRender.getByTestId('calendar-seasonal-motif-svg', {includeHiddenElements: true}),
+    ).toBeTruthy();
 
     const tearBtn = firstRender.getByTestId('tear-off-tap-fallback-btn');
     const flatStyle = StyleSheet.flatten(tearBtn.props.style);
