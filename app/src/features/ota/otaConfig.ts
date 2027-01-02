@@ -2,7 +2,8 @@ import {Platform} from 'react-native';
 import {getAppEnv, type AppEnv} from '../../lib/env';
 import type {OtaPlatform} from './otaTypes';
 
-export const DEFAULT_OTA_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6시간 쿨다운
+export const DEFAULT_OTA_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6시간 쿨다운 (production 기본)
+export const STAGING_OTA_COOLDOWN_MS = 60 * 1000; // 60초 쿨다운 (staging 전용)
 export const OTA_LAST_CHECK_STORAGE_KEY = 'gahwa:ota:lastCheckedAtMs';
 
 // [C-2 / P1.5b] 실제 신뢰 경계(공개키·허용 호스트·빌드 채널)는 네이티브 바이너리(BuildConfig / Info.plist / OtaBundleManager)에 핀닝된다.
@@ -27,10 +28,12 @@ export function resolveOtaConfig(
 ): ResolvedOtaConfig {
   const platform: OtaPlatform = Platform.OS === 'ios' ? 'ios' : 'android';
   const enabled = !isDev && (env.APP_ENV === 'staging' || env.APP_ENV === 'production');
+  const cooldownMs =
+    env.APP_ENV === 'staging' ? STAGING_OTA_COOLDOWN_MS : DEFAULT_OTA_COOLDOWN_MS;
 
   return {
     enabled,
     platform,
-    cooldownMs: DEFAULT_OTA_COOLDOWN_MS,
+    cooldownMs,
   };
 }

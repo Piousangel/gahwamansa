@@ -43,8 +43,11 @@ import {
   validateManifestFailClosed,
 } from '../features/ota/otaStateMachine';
 import {
+  DEFAULT_OTA_COOLDOWN_MS,
   OTA_STAGING_PINNED_HOST,
   OTA_STAGING_PINNED_PUBLIC_KEY_PEM,
+  STAGING_OTA_COOLDOWN_MS,
+  resolveOtaConfig,
 } from '../features/ota/otaConfig';
 import {
   checkAndStageSilentOtaUpdate,
@@ -881,5 +884,100 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     expect(iosOtaMgr).toContain('.workers.dev');
     expect(OTA_STAGING_PINNED_PUBLIC_KEY_PEM).toContain('BEGIN PUBLIC KEY');
     expect(OTA_STAGING_PINNED_PUBLIC_KEY_PEM).not.toContain('PRIVATE KEY');
+  });
+
+  test('채널별 OTA 폴링 쿨다운: staging 60초(60_000ms) · production 6시간(21_600_000ms) 유지', async () => {
+    expect(STAGING_OTA_COOLDOWN_MS).toBe(60_000);
+    expect(DEFAULT_OTA_COOLDOWN_MS).toBe(21_600_000);
+
+    const stagingCfg = resolveOtaConfig({APP_ENV: 'staging'}, false);
+    expect(stagingCfg.enabled).toBe(true);
+    expect(stagingCfg.cooldownMs).toBe(60_000);
+
+    const prodCfg = resolveOtaConfig({APP_ENV: 'production'}, false);
+    expect(prodCfg.enabled).toBe(true);
+    expect(prodCfg.cooldownMs).toBe(21_600_000);
+
+    const devStagingCfg = resolveOtaConfig({APP_ENV: 'staging'}, true);
+    expect(devStagingCfg.enabled).toBe(false);
+    expect(devStagingCfg.cooldownMs).toBe(60_000);
+
+    const fetchMock = jest.fn(async () => ({status: 204, ok: true, json: async () => null}));
+    const makeBridge = (channel: 'staging' | 'production'): OtaNativeBridge => ({
+      getBootStatus: jest.fn(async () => ({
+        activeReleaseId: null,
+        activeState: 'embedded' as const,
+        runtimeVersion: '1.0.0',
+        channel,
+        allowedHost: channel === 'staging' ? OTA_STAGING_PINNED_HOST : 'ota.gahwamansasung.kr',
+        otaConfigured: true,
+        highestManifestSeq: 0,
+        quarantinedReleaseIds: [],
+        rolledBack: false,
+      })),
+      confirmOtaBoot: jest.fn(),
+      stageSignedBundle: jest.fn(),
+      applySignedRollback: jest.fn(),
+    });
+
+    const baseTime = 1_000_000_000;
+    const stagingBridge = makeBridge('staging');
+    const prodBridge = makeBridge('production');
+
+    // staging: 59.999초 경과 -> skipped_cooldown, 60초 경과 -> 무음 폴링 실행
+    const stgSkip = await checkAndStageSilentOtaUpdate({
+      bridge: stagingBridge,
+      platform: 'android',
+      nowMs: baseTime + 59_999,
+      lastCheckedAtMs: baseTime,
+      cooldownMs: stagingCfg.cooldownMs,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(stgSkip).toEqual({status: 'skipped_cooldown'});
+    expect(fetchMock).toHaveBeenCalledTimes(0);
+
+    const stgPass = await checkAndStageSilentOtaUpdate({
+      bridge: stagingBridge,
+      platform: 'android',
+      nowMs: baseTime + 60_000,
+      lastCheckedAtMs: baseTime,
+      cooldownMs: stagingCfg.cooldownMs,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(stgPass).toEqual({status: 'up_to_date'});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // production: 60초 및 5시간 59분 59.999초 경과 -> skipped_cooldown, 6시간 경과 -> 무음 폴링 실행
+    const prodSkipAt60s = await checkAndStageSilentOtaUpdate({
+      bridge: prodBridge,
+      platform: 'android',
+      nowMs: baseTime + 60_000,
+      lastCheckedAtMs: baseTime,
+      cooldownMs: prodCfg.cooldownMs,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(prodSkipAt60s).toEqual({status: 'skipped_cooldown'});
+
+    const prodSkipBefore6h = await checkAndStageSilentOtaUpdate({
+      bridge: prodBridge,
+      platform: 'android',
+      nowMs: baseTime + 21_599_999,
+      lastCheckedAtMs: baseTime,
+      cooldownMs: prodCfg.cooldownMs,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(prodSkipBefore6h).toEqual({status: 'skipped_cooldown'});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const prodPassAt6h = await checkAndStageSilentOtaUpdate({
+      bridge: prodBridge,
+      platform: 'android',
+      nowMs: baseTime + 21_600_000,
+      lastCheckedAtMs: baseTime,
+      cooldownMs: prodCfg.cooldownMs,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(prodPassAt6h).toEqual({status: 'up_to_date'});
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
