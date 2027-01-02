@@ -1,6 +1,7 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {createMemoryCheckinStorage} from '../v5/checkin/dailyCheckin';
 import {
   BRAIN_JOY_GAMES,
   DAILY_GAME_SOFT_CAP,
@@ -41,8 +42,12 @@ describe('v5 Task 5: 스트레스 0% 두뇌 놀이 3종 (퍼블릭 도메인 민
       audioSessionCategory: 'Playback',
     });
 
+    const storage = createMemoryCheckinStorage();
+    const fixedDate = new Date(2027, 0, 2, 10, 0, 0);
     const sampleGames: readonly BrainJoyGameItem[] = BRAIN_JOY_GAMES.slice(0, 3);
-    const {getByTestId, queryByText} = render(<BrainJoyGames games={sampleGames} />);
+    const {getByTestId, queryByText, unmount} = render(
+      <BrainJoyGames games={sampleGames} storage={storage} date={fixedDate} />,
+    );
 
     // 1) 첫 게임에서 일부러 오답 선택 → 빨간 X / 틀렸습니다 / 감점 0% + 따뜻한 힌트
     const first = sampleGames[0];
@@ -63,9 +68,12 @@ describe('v5 Task 5: 스트레스 0% 두뇌 놀이 3종 (퍼블릭 도메인 민
       expect(playSpy).toHaveBeenCalled();
     });
 
-    // 3) 2번째, 3번째 게임 완료 → 하루 소프트 상한 3게임 달성 시 부드럽게 마무리
+    // 3) 2번째 게임(추억 숨은 물건 찾기): SVG 장면 + 핫스팟 좌표 실사용 확인
     fireEvent.press(getByTestId('brain-game-next-btn'));
-    fireEvent.press(getByTestId(`brain-game-choice-${sampleGames[1].correctChoiceId}`));
+    expect(getByTestId('brain-game-hidden-scene-svg')).toBeTruthy();
+    expect(getByTestId(`brain-game-hotspot-${sampleGames[1].correctChoiceId}`)).toBeTruthy();
+
+    fireEvent.press(getByTestId(`brain-game-hotspot-${sampleGames[1].correctChoiceId}`));
     await waitFor(() => {
       expect(getByTestId('brain-game-next-btn')).toBeTruthy();
     });
@@ -78,5 +86,14 @@ describe('v5 Task 5: 스트레스 0% 두뇌 놀이 3종 (퍼블릭 도메인 민
 
     fireEvent.press(getByTestId('brain-game-next-btn'));
     expect(getByTestId('brain-game-daily-cap-banner')).toBeTruthy();
+
+    // M-3: 같은 날짜로 재마운트 시 일일 3게임 상한 상태가 영속 복원된다
+    unmount();
+    const reopened = render(
+      <BrainJoyGames games={sampleGames} storage={storage} date={fixedDate} />,
+    );
+    await waitFor(() => {
+      expect(reopened.getByTestId('brain-game-daily-cap-banner')).toBeTruthy();
+    });
   });
 });

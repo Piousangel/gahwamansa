@@ -1,16 +1,13 @@
 /**
  * 가화만사성 v5.0 물리 종이 일력 찢기 (TearOffCalendar).
  * - Reanimated 4.8 + Gesture 3.5 종이 말림/찢어 내리기 물리 제스처 + >= 56dp 탭 폴백 버튼.
- * - 찢기 완료 시 조용한 안부 타임스탬프({ dateKey, tornAtIso }) 기록 + 아침 음성 인사(.m4a) 재생.
- * - Dynamic Island / Home Indicator SafeArea 대응 및 큰 글씨 200% · 360dp 무잘림 보장.
+ * - 중첩 GestureHandlerRootView 제거 + activeOffsetY(12)/failOffsetX([-24, 24]) 및
+ *   부모 ScrollView 스크롤 잠금 콜백(onScrollLockChange)으로 스크롤 충돌을 0건으로 차단한다.
+ * - applySafeArea(기본 false)로 부모 ScrollView와의 하단 SafeArea 중복 패딩 차단.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {
-  Gesture,
-  GestureDetector,
-  GestureHandlerRootView,
-} from 'react-native-gesture-handler';
+import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -35,6 +32,8 @@ export interface TearOffCalendarProps {
   readonly date?: Date;
   readonly storage?: CheckinStorage;
   readonly realMorningVoiceUri?: string | null;
+  readonly applySafeArea?: boolean;
+  readonly onScrollLockChange?: (locked: boolean) => void;
   readonly onCheckinComplete?: (record: DailyCheckinRecord) => void;
 }
 
@@ -44,6 +43,8 @@ export function TearOffCalendar({
   date,
   storage = defaultCheckinStorage,
   realMorningVoiceUri,
+  applySafeArea = false,
+  onScrollLockChange,
   onCheckinComplete,
 }: TearOffCalendarProps) {
   const insets = useSafeInsetsOptional();
@@ -76,6 +77,13 @@ export function TearOffCalendar({
       mountedRef.current = false;
     };
   }, [sheetOpacity, storage, targetDate, translateY]);
+
+  const notifyScrollLock = useCallback(
+    (locked: boolean) => {
+      onScrollLockChange?.(locked);
+    },
+    [onScrollLockChange],
+  );
 
   const completeTear = useCallback(async () => {
     if (tearingLockRef.current || record) {
@@ -128,6 +136,11 @@ export function TearOffCalendar({
     () =>
       Gesture.Pan()
         .enabled(!record && !isTearing)
+        .activeOffsetY(12)
+        .failOffsetX([-24, 24])
+        .onBegin(() => {
+          runOnJS(notifyScrollLock)(true);
+        })
         .onUpdate(event => {
           const dy = Math.max(0, Math.min(180, event.translationY));
           translateY.value = dy;
@@ -140,8 +153,11 @@ export function TearOffCalendar({
             translateY.value = withSpring(0, {damping: 16, stiffness: 180});
             rotateDeg.value = withSpring(0, {damping: 16, stiffness: 180});
           }
+        })
+        .onFinalize(() => {
+          runOnJS(notifyScrollLock)(false);
         }),
-    [completeTear, isTearing, record, rotateDeg, translateY],
+    [completeTear, isTearing, notifyScrollLock, record, rotateDeg, translateY],
   );
 
   const animatedSheetStyle = useAnimatedStyle(() => ({
@@ -158,10 +174,12 @@ export function TearOffCalendar({
       testID="tear-off-calendar-root"
       style={[
         styles.wrapper,
-        {
-          paddingTop: Math.max(GHDS_SPACING.s3, insets.top > 0 ? GHDS_SPACING.s2 : 0),
-          paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom > 0 ? GHDS_SPACING.s2 : 0),
-        },
+        applySafeArea
+          ? {
+              paddingTop: Math.max(GHDS_SPACING.s3, insets.top > 0 ? GHDS_SPACING.s2 : 0),
+              paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom > 0 ? GHDS_SPACING.s2 : 0),
+            }
+          : null,
       ]}>
       <View style={styles.bindingBar}>
         <Text style={styles.bindingTitle}>{greeting.seasonLabel}</Text>
@@ -174,38 +192,36 @@ export function TearOffCalendar({
         ))}
       </View>
 
-      <GestureHandlerRootView>
-        <GestureDetector gesture={panGesture}>
-          <Animated.View testID="tear-off-paper-sheet" style={[styles.paperSheet, animatedSheetStyle]}>
-            <Text style={styles.dayNumber}>{dayNumber}</Text>
-            <Text style={styles.weekdayText}>{weekdayLabel}</Text>
-            <Text style={styles.greetingText}>{greeting.greetingText}</Text>
+      <GestureDetector gesture={panGesture}>
+        <Animated.View testID="tear-off-paper-sheet" style={[styles.paperSheet, animatedSheetStyle]}>
+          <Text style={styles.dayNumber}>{dayNumber}</Text>
+          <Text style={styles.weekdayText}>{weekdayLabel}</Text>
+          <Text style={styles.greetingText}>{greeting.greetingText}</Text>
 
-            {record ? (
-              <View testID="tear-off-done-badge" style={styles.doneBanner}>
-                <Text style={styles.doneTitle}>오늘 일력을 기분 좋게 넘기셨어요</Text>
-                <Text style={styles.doneSub}>
-                  가족에게 조용한 아침 안부가 자연스럽게 전해졌어요
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.actionArea}>
-                <Text style={styles.gestureHint}>종이를 아래로 슥 내리거나 버튼을 눌러 보세요</Text>
-                <Pressable
-                  testID="tear-off-tap-fallback-btn"
-                  accessibilityRole="button"
-                  accessibilityLabel="오늘 일력 찢어 넘기기"
-                  onPress={() => {
-                    completeTear().catch(() => {});
-                  }}
-                  style={styles.tearButton}>
-                  <Text style={styles.tearButtonText}>오늘 날짜 찢어 넘기기</Text>
-                </Pressable>
-              </View>
-            )}
-          </Animated.View>
-        </GestureDetector>
-      </GestureHandlerRootView>
+          {record ? (
+            <View testID="tear-off-done-badge" style={styles.doneBanner}>
+              <Text style={styles.doneTitle}>오늘 일력을 기분 좋게 넘기셨어요</Text>
+              <Text style={styles.doneSub}>
+                가족에게 조용한 아침 안부가 자연스럽게 전해졌어요
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.actionArea}>
+              <Text style={styles.gestureHint}>종이를 아래로 슥 내리거나 버튼을 눌러 보세요</Text>
+              <Pressable
+                testID="tear-off-tap-fallback-btn"
+                accessibilityRole="button"
+                accessibilityLabel="오늘 일력 찢어 넘기기"
+                onPress={() => {
+                  completeTear().catch(() => {});
+                }}
+                style={styles.tearButton}>
+                <Text style={styles.tearButtonText}>오늘 날짜 찢어 넘기기</Text>
+              </Pressable>
+            </View>
+          )}
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 }

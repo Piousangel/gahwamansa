@@ -1,5 +1,6 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {fireEvent, render, waitFor} from '@testing-library/react-native';
 import {
   createMemoryCheckinStorage,
@@ -54,12 +55,17 @@ describe('v5 Task 3: 물리 종이 일력 찢기 (TearOffCalendar) & 조용한 �
     const onCheckinComplete = jest.fn();
 
     const firstRender = render(
-      <TearOffCalendar
-        date={fixedDate}
-        storage={storage}
-        onCheckinComplete={onCheckinComplete}
-      />,
+      <GestureHandlerRootView>
+        <TearOffCalendar
+          date={fixedDate}
+          storage={storage}
+          onCheckinComplete={onCheckinComplete}
+        />
+      </GestureHandlerRootView>,
     );
+
+    // H-2: TearOffCalendar 내부에 중첩 GestureHandlerRootView가 없어야 한다
+    expect(firstRender.queryByTestId('tear-off-nested-ghrv')).toBeNull();
 
     const tearBtn = firstRender.getByTestId('tear-off-tap-fallback-btn');
     const flatStyle = StyleSheet.flatten(tearBtn.props.style);
@@ -90,16 +96,30 @@ describe('v5 Task 3: 물리 종이 일력 찢기 (TearOffCalendar) & 조용한 �
 
     // 재로딩 시 이미 찢김 상태가 멱등 복원되어야 한다
     const secondRender = render(
-      <TearOffCalendar
-        date={fixedDate}
-        storage={storage}
-        onCheckinComplete={onCheckinComplete}
-      />,
+      <GestureHandlerRootView>
+        <TearOffCalendar
+          date={fixedDate}
+          storage={storage}
+          onCheckinComplete={onCheckinComplete}
+        />
+      </GestureHandlerRootView>,
     );
 
     await waitFor(() => {
       expect(secondRender.getByTestId('tear-off-done-badge')).toBeTruthy();
     });
     expect(onCheckinComplete).toHaveBeenCalledTimes(1);
+  });
+
+  test('H-2: TearOffCalendar는 중첩 GestureHandlerRootView 없이 부모 ScrollView 잠금 콜백을 지원한다', () => {
+    const fs: {readFileSync(p: string, e: 'utf8'): string} = require('fs');
+    const path: {resolve(...p: string[]): string} = require('path');
+    const src = fs.readFileSync(
+      path.resolve(__dirname, '../v5/components/TearOffCalendar.tsx'),
+      'utf8',
+    );
+    expect(src).not.toContain('<GestureHandlerRootView');
+    expect(src).toContain('activeOffsetY');
+    expect(src).toContain('onScrollLockChange');
   });
 });

@@ -2,7 +2,8 @@
  * 가화만사성 v5.0 단어 터치 즉석 낭독·뜻 풀이 모달 카드.
  * - Reanimated 4.8 스프링 확대 + 따뜻한 테라코타 후광 + GoldWaveformSvg 파형.
  * - 3단계 낭독(발음 → 쉬운 1줄 뜻 → 생활 예문) + 어절 하이라이트 페이싱.
- * - >= 56dp 천천히 다시 듣기 (0.85x), 로컬 기기 임시 전용 나도 따라 말해보기(서버 업로드·STT 0회).
+ * - H-4: playResolvedVoice 실제 반환 결과(fallbackUsed, aiDisclosure, disclosureLabel)를 UI에 반영.
+ * - M-2: 로컬 기기 임시 녹음/재생 어댑터 연결(모달 닫힘 시 즉시 파일 삭제, 서버 업로드·STT 0회).
  * - Dynamic Island / Home Indicator SafeArea 대응 및 큰 글씨 200% · 360dp 협폭 무잘림 보장.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -13,6 +14,11 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {
+  MAX_VOICE_DURATION_MS,
+  voiceRecorder,
+  type VoiceRecorderAdapter,
+} from '../../native/voiceRecorder';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import type {SeedWordEntry} from '../dictionary/seedWords';
 import {
@@ -20,6 +26,7 @@ import {
   resolveVoicePlayback,
   stopV5VoicePlayback,
   type VoicePayload,
+  type VoicePlaybackResult,
 } from '../voice/voiceAdapter';
 import {GoldWaveformSvg} from './GoldWaveformSvg';
 
@@ -30,6 +37,7 @@ export interface TapWordCardModalProps {
   readonly wordEntry: SeedWordEntry | null;
   readonly realVoiceUri?: string | null;
   readonly dynamicAudioUri?: string | null;
+  readonly practiceRecorder?: VoiceRecorderAdapter;
   readonly onClose: () => void;
   readonly onLike?: (entry: SeedWordEntry) => void;
   readonly onLocalPracticeStateChange?: (state: LocalPracticeState) => void;
@@ -42,11 +50,14 @@ export function TapWordCardModal({
   wordEntry,
   realVoiceUri,
   dynamicAudioUri,
+  practiceRecorder,
   onClose,
   onLike,
   onLocalPracticeStateChange,
 }: TapWordCardModalProps) {
   const insets = useSafeInsetsOptional();
+  const activePracticeRecorder = practiceRecorder ?? voiceRecorder();
+
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isSlow, setIsSlow] = useState(false);
   const [activeStep, setActiveStep] = useState<ReadoutStep>('pronunciation');
@@ -54,15 +65,27 @@ export function TapWordCardModal({
   const [liked, setLiked] = useState(false);
   const [practiceState, setPracticeState] = useState<LocalPracticeState>('idle');
   const [lastPayload, setLastPayload] = useState<VoicePayload | null>(null);
+  const [playbackResult, setPlaybackResult] = useState<VoicePlaybackResult | null>(null);
+
   const pacingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const practiceUriRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
+
+  const cleanupPracticeFile = useCallback(() => {
+    const uri = practiceUriRef.current;
+    practiceUriRef.current = null;
+    if (uri) {
+      activePracticeRecorder.deleteLocalFile(uri).catch(() => {});
+    }
+  }, [activePracticeRecorder]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      cleanupPracticeFile();
     };
-  }, []);
+  }, [cleanupPracticeFile]);
 
   const cardScale = useSharedValue(0.92);
   const glowOpacity = useSharedValue(0.2);
@@ -93,6 +116,7 @@ export function TapWordCardModal({
       clearPacing();
       setIsSlow(slowMode);
       setIsSpeaking(true);
+      setPlaybackResult(null);
       setActiveStep('pronunciation');
       setActiveTokenIndex(0);
 
@@ -124,9 +148,10 @@ export function TapWordCardModal({
         }
       }, stepMs);
 
-      await playResolvedVoice(payload);
+      const result = await playResolvedVoice(payload);
       clearPacing();
       if (mountedRef.current) {
+        setPlaybackResult(result);
         setIsSpeaking(false);
       }
     },
@@ -144,12 +169,13 @@ export function TapWordCardModal({
       cardScale.value = 0.92;
       glowOpacity.value = 0.2;
       clearPacing();
+      cleanupPracticeFile();
       stopV5VoicePlayback().catch(() => {});
     }
     return () => {
       clearPacing();
     };
-  }, [cardScale, clearPacing, glowOpacity, triggerReadout, visible, wordEntry]);
+  }, [cardScale, cleanupPracticeFile, clearPacing, glowOpacity, triggerReadout, visible, wordEntry]);
 
   const animatedCardStyle = useAnimatedStyle(() => ({
     transform: [{scale: cardScale.value}],
@@ -163,16 +189,51 @@ export function TapWordCardModal({
     return null;
   }
 
-  const handleTogglePractice = () => {
-    // 로컬 기기 임시 따라 말하기 전용 — 서버 전송 및 외부 STT 호출 0회
-    const next: LocalPracticeState =
-      practiceState === 'idle'
-        ? 'recording_local'
-        : practiceState === 'recording_local'
-          ? 'ready_local_preview'
-          : 'idle';
-    setPracticeState(next);
-    onLocalPracticeStateChange?.(next);
+  const handleTogglePractice = async () => {
+    // M-2: 로컬 기기 임시 녹음/재생 전용 — 서버 업로드 및 외부 STT 호출 0회
+    if (practiceState === 'idle') {
+      cleanupPracticeFile();
+      try {
+        const started = await activePracticeRecorder.startRecording(MAX_VOICE_DURATION_MS);
+        practiceUriRef.current = started.uri;
+      } catch {
+        // 네이티브 녹음 미지원 환경에서도 로컬 연습 흐름 유지
+      }
+      if (mountedRef.current) {
+        setPracticeState('recording_local');
+        onLocalPracticeStateChange?.('recording_local');
+      }
+      return;
+    }
+
+    if (practiceState === 'recording_local') {
+      let recordedUri = practiceUriRef.current;
+      try {
+        const stopped = await activePracticeRecorder.stopRecording();
+        recordedUri = stopped.uri;
+        practiceUriRef.current = stopped.uri;
+      } catch {
+        // 중지 실패 시 기존 로컬 경로 유지
+      }
+      if (mountedRef.current) {
+        setPracticeState('ready_local_preview');
+        onLocalPracticeStateChange?.('ready_local_preview');
+      }
+      if (recordedUri) {
+        const localPreview = resolveVoicePlayback({
+          realVoiceUri: recordedUri,
+          text: '',
+        });
+        await playResolvedVoice(localPreview);
+      }
+      return;
+    }
+
+    cleanupPracticeFile();
+    if (mountedRef.current) {
+      setPracticeState('idle');
+      onLocalPracticeStateChange?.('idle');
+    }
   };
 
   const handleLike = () => {
@@ -189,6 +250,14 @@ export function TapWordCardModal({
 
   const meaningTokens = wordEntry.easyMeaning.split(/\s+/).filter(Boolean);
   const exampleTokens = wordEntry.example.split(/\s+/).filter(Boolean);
+
+  // H-4: 실제 재생 결과(playbackResult)가 확정되면 그 계층의 AI 고지/폴백 상태를 정확히 표시한다
+  const showAiDisclosure = playbackResult
+    ? playbackResult.aiDisclosure && Boolean(playbackResult.disclosureLabel)
+    : Boolean(lastPayload?.aiDisclosure && lastPayload.disclosureLabel);
+  const aiDisclosureText =
+    playbackResult?.disclosureLabel ?? lastPayload?.disclosureLabel ?? '';
+  const showFallbackNotice = Boolean(playbackResult?.fallbackUsed);
 
   return (
     <Modal
@@ -229,9 +298,16 @@ export function TapWordCardModal({
                 {wordEntry.word}
               </Text>
               <GoldWaveformSvg active={isSpeaking} />
-              {lastPayload?.aiDisclosure && lastPayload.disclosureLabel ? (
+              {showAiDisclosure ? (
                 <View testID="tap-word-ai-disclosure" style={styles.disclosurePill}>
-                  <Text style={styles.disclosureText}>{lastPayload.disclosureLabel}</Text>
+                  <Text style={styles.disclosureText}>{aiDisclosureText}</Text>
+                </View>
+              ) : null}
+              {showFallbackNotice ? (
+                <View testID="tap-word-fallback-notice" style={styles.disclosurePill}>
+                  <Text style={styles.disclosureText}>
+                    기기 기본 한국어 음성으로 또박또박 읽어 드렸어요
+                  </Text>
                 </View>
               ) : null}
             </View>
@@ -304,7 +380,9 @@ export function TapWordCardModal({
                 testID="tap-word-practice-btn"
                 accessibilityRole="button"
                 accessibilityLabel={practiceLabel}
-                onPress={handleTogglePractice}
+                onPress={() => {
+                  handleTogglePractice().catch(() => {});
+                }}
                 style={styles.secondaryActionBtn}>
                 <Text style={styles.secondaryActionText}>{practiceLabel}</Text>
               </Pressable>
@@ -411,6 +489,7 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textAccent,
     fontSize: 15,
     fontWeight: '600',
+    textAlign: 'center',
   },
   stepBox: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
