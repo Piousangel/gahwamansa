@@ -1,19 +1,20 @@
-import React, {useEffect, useRef} from 'react';
-import {Animated, Easing, StyleSheet, View} from 'react-native';
-import {BrandSymbol} from '../ui/assets/brandSymbol';
+import React, {useCallback, useEffect, useRef} from 'react';
+import {Animated, Easing, Image, StyleSheet, View} from 'react-native';
 import type {MotionMode} from '../features/link/useReduceMotion';
+import {GHDS_COLORS} from '../design-system';
 import type {SplashTarget} from './splash';
-import {color} from '../ui/tokens';
 
-// 네이티브 스플래시(splash_icon: 288dp 캔버스에 심볼 64상자를 164dp, 상자 중심이 캔버스 중심보다 2dp 위)와 같은 크기·자리
+// 네이티브 스플래시(Android 12+ 288dp drawable-nodpi/splash_mark.png · iOS LaunchScreen 288pt SplashMark)와 같은 크기·자리·배경(#F5EFE6)
+export const SPLASH_MARK_BOX = 288;
 export const SPLASH_SYMBOL = 164;
-export const SPLASH_LIFT = 2;
+export const SPLASH_LIFT = 0;
+const SPLASH_MARK_IMAGE = require('../assets/brand/v5-splash-mark.png');
 const STD = Easing.bezier(0.4, 0, 0.2, 1);
 const SAFETY_MS = 1000; // 목표 위치를 못 받으면 1초 뒤 그냥 걷는다
 const SAFETY_PAD_MS = 500; // 애니메이션 끝 알림이 안 오면 길이 + 0.5초 뒤 걷는다
 
 // 스플래시 심볼을 이어받아(같은 자리·같은 크기) 들고 있다가 첫 화면으로 넘긴다. 한 컴포넌트가 두 단계를 맡는다:
-// - hold(시작 대기, 복원 중): 종이색 덮개 위 심볼만. 2초가 넘으면 아래 24에 "잠시만요"(slowText).
+// - hold(시작 대기, 복원 중): 따뜻한 한지(#F5EFE6) 덮개 위 v5 동백꽃 마크만. 2초가 넘으면 아래 24에 "잠시만요"(slowText).
 // - 날아가기(hold 가 끝난 뒤): 덮개 없이 full = 워드마크 옆 자리로 translate+scale 450ms(자리가 첫 화면 밖 = 질문 먼저 배치면 reduce 처럼, D-55)
 //   / reduce = 300ms 페이드아웃 / none = 바로 걷음.
 // 심볼 그림(Image)은 두 단계 내내 같은 것을 붙여 둔다. 대기 → 날아가기에서 새 Image 로 바꾸면 그 그림이 디코딩되는 동안
@@ -40,6 +41,13 @@ export function SplashOverlay({
 }) {
   const move = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
+  const notifiedLoadRef = useRef(false);
+  const handleSymbolLoaded = useCallback(() => {
+    if (!notifiedLoadRef.current) {
+      notifiedLoadRef.current = true;
+      onSymbolLoad?.();
+    }
+  }, [onSymbolLoad]);
   // 시작한 일: 날아가기(move) → 내려앉음(landed) / 흐려짐(fade). 날아가기는 시작한 목표로 끝까지 간다
   // (리뷰 3차: 날아가는 중 목표가 다시 오면 끝점이 바뀌어 튀었다)
   const started = useRef<null | 'move' | 'landed' | 'fade'>(null);
@@ -142,15 +150,15 @@ export function SplashOverlay({
     [],
   );
 
-  const left = (win.width - SPLASH_SYMBOL) / 2;
-  const top = (win.height - SPLASH_SYMBOL) / 2 - SPLASH_LIFT;
+  const left = (win.width - SPLASH_MARK_BOX) / 2;
+  const top = (win.height - SPLASH_MARK_BOX) / 2 - SPLASH_LIFT;
   // 날아가기를 시작했으면 그 목표(멈추고 흐려지는 중에도 — 다시 그려도 멈춘 자리에 있게, 리뷰 4차),
   // 시작 전이면 지금 목표(이번 그리기가 시작을 부르면 같은 목표다). 처음부터 흐려짐이면 자리 이동 없음
   const aim = started.current ? flightTarget.current : target?.offscreen ? null : target;
   const k = aim ? aim.size / SPLASH_SYMBOL : 1;
   // scale 은 가운데 기준이라 목표 중심으로 옮긴다
-  const dx = aim ? aim.x + aim.size / 2 - (left + SPLASH_SYMBOL / 2) : 0;
-  const dy = aim ? aim.y + aim.size / 2 - (top + SPLASH_SYMBOL / 2) : 0;
+  const dx = aim ? aim.x + aim.size / 2 - (left + SPLASH_MARK_BOX / 2) : 0;
+  const dy = aim ? aim.y + aim.size / 2 - (top + SPLASH_MARK_BOX / 2) : 0;
   const lerp = (to: number) => move.interpolate({inputRange: [0, 1], outputRange: [0, to]});
   // 대기 중에는 덮개가 화면을 막고 "잠시만요"를 읽힌다. 날아가는 동안은 터치·화면 읽기에서 빠진다.
   // 단, 넘겨받기 전(active 전)에는 네이티브 스플래시가 아직 덮고 있으므로 터치를 막는다 — 보이지 않는 첫 화면 버튼이 눌리지 않게(리뷰)
@@ -161,7 +169,7 @@ export function SplashOverlay({
       pointerEvents={hold || !active ? 'auto' : 'none'}
       style={StyleSheet.absoluteFill}
       {...a11y}>
-      {/* 넘겨받기 전(!active)에도 종이로 덮는다 — 시스템이 스플래시 복사본을 붙이기 전 앱 프레임이 스플래시와 같게(D-56) */}
+      {/* 넘겨받기 전(!active)에도 따뜻한 한지(#F5EFE6)로 덮는다 — 네이티브 스플래시와 0-델타 인계(D-56) */}
       {hold || !active ? <View style={[StyleSheet.absoluteFill, styles.paper]} /> : null}
       <Animated.View
         accessibilityElementsHidden
@@ -173,7 +181,15 @@ export function SplashOverlay({
           opacity: fade,
           transform: [{translateX: lerp(dx)}, {translateY: lerp(dy)}, {scale: move.interpolate({inputRange: [0, 1], outputRange: [1, k]})}],
         }}>
-        <BrandSymbol size={SPLASH_SYMBOL} onLoad={onSymbolLoad} />
+        <Image
+          testID="brand-symbol"
+          source={SPLASH_MARK_IMAGE}
+          onLoad={handleSymbolLoaded}
+          resizeMode="contain"
+          style={styles.mark}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
       </Animated.View>
       {hold && slowText ? (
         <View style={[styles.slow, {top: (win.height + SPLASH_SYMBOL) / 2 - SPLASH_LIFT + 24}]}>{slowText}</View>
@@ -184,6 +200,7 @@ export function SplashOverlay({
 
 const styles = StyleSheet.create({
   abs: {position: 'absolute'},
-  paper: {backgroundColor: color.paper},
+  paper: {backgroundColor: GHDS_COLORS.hanji.bgPrimary},
+  mark: {width: SPLASH_MARK_BOX, height: SPLASH_MARK_BOX},
   slow: {position: 'absolute', left: 16, right: 16, alignItems: 'center'},
 });

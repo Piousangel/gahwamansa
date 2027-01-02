@@ -6,7 +6,7 @@ import {SplashOverlay} from '../src/app/SplashOverlay';
 import {resetSplash, SPLASH_REMOVE_WAIT_MS, SYMBOL_LOAD_CAP_MS, useNativeSplashHandOff} from '../src/app/splash';
 import {createFakeApi} from '../src/features/fakeApi';
 import {resetFirstScreenMotion} from '../src/features/link/RoleSelect';
-import {color} from '../src/ui/tokens';
+import {GHDS_COLORS} from '../src/design-system';
 
 // D-56(12-17 release 녹화): 네이티브 스플래시를 바로 떼면 시스템이 스플래시 복사본을 앱 창에 붙이기 전에 앱 첫 프레임이 한 번 보였다
 // (첫 화면 → 스플래시 → 첫 화면). 스플래시가 시작 대기보다 오래 남으면 날아가기·흐려짐이 그 밑에서 돌아 안 보이기도 했다.
@@ -39,12 +39,12 @@ const handOff = async () => {
   });
 };
 const hide = () => (NativeModules as {SplashModule: {hide: jest.Mock}}).SplashModule.hide;
-// 덮개가 종이색으로 화면을 덮고 있는지
+// 덮개가 따뜻한 한지색(#F5EFE6)으로 화면을 덮고 있는지
 const papered = () =>
   screen
     .queryAllByTestId('splash-flight', {includeHiddenElements: true})
     .concat(screen.queryAllByTestId('splash-hold', {includeHiddenElements: true}))
-    .some(n => n.findAll(c => StyleSheet.flatten(c.props.style)?.backgroundColor === color.paper, {deep: true}).length > 0);
+    .some(n => n.findAll(c => StyleSheet.flatten(c.props.style)?.backgroundColor === GHDS_COLORS.hanji.bgPrimary, {deep: true}).length > 0);
 const flightTimers = () => jest.getTimerCount();
 
 test('걷기를 부른 뒤에도 네이티브가 복사본을 뗐다고 알릴 때까지 종이 덮개를 유지한다', async () => {
@@ -274,4 +274,15 @@ test('안드로이드: 살아 있는 프로세스에서 저장된 상태로 다�
   expect(main).toMatch(/val prevWaitId = SplashState\.startedAt\.get\(\)\s*val noSplash = savedInstanceState != null && prevWaitId != 0L && SplashState\.removedAt\.get\(\) == prevWaitId\s*splashWaitId = SystemClock\.uptimeMillis\(\)/);
   expect(main).toMatch(/if \(noSplash && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S\) \{?\s*SplashState\.removed\(splashWaitId\)/);
   expect(main).not.toMatch(/recreating/);
+});
+
+test('Wave B: JS 스플래시 인계는 #F5EFE6 + v5 동백꽃 마크를 사용하고, stagingRelease는 구 Gate 0 아이콘을 덮어쓰지 않는다', () => {
+  expect(GHDS_COLORS.hanji.bgPrimary).toBe('#F5EFE6');
+  const overlaySrc = fs.readFileSync(`${__dirname}/../src/app/SplashOverlay.tsx`, 'utf8');
+  expect(overlaySrc).toContain('v5-splash-mark.png');
+  expect(overlaySrc).toContain('GHDS_COLORS.hanji.bgPrimary');
+  expect(overlaySrc).not.toContain('BrandSymbol');
+
+  const buildGradle = fs.readFileSync(android('build.gradle'), 'utf8');
+  expect(buildGradle).not.toContain('design-system/assets/brand/android/staging/res');
 });
