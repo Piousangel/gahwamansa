@@ -14,6 +14,7 @@ export const CHILD_BACK_TO: Record<ChildRouteName, string> = {
   Relation: to.Relation,
   FamilyRoomSetup: '가족 방 만들기로',
   SundayInbox: '일요 구술 도착함으로',
+  FamilyMemoryBook: '가족 추억록으로',
   Code: to.Code,
   Wait: to.Wait,
   Settings: to.Settings,

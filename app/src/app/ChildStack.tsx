@@ -21,6 +21,7 @@ import {ChildAppInfo} from '../features/child/ChildAppInfo';
 import {ChildPgPolicyScreen} from '../features/child/ChildPgPolicyScreen';
 import {ChildDay0RoomSetupScreen} from '../features/child/ChildDay0RoomSetupScreen';
 import {ChildSundayInboxScreen} from '../features/home/ChildSundayInboxScreen';
+import {FamilyMemoryBookScreen} from '../v5/child/FamilyMemoryBookScreen';
 import {ChildTabBar} from './ChildChrome';
 import {ToastProvider} from '../ui/Toast';
 import {AudienceProvider} from '../ui/ds';
@@ -117,6 +118,7 @@ function SendTab() {
       onInviteFamily={handleInviteFamily}
       onOpenRoomSetup={() => navigation.navigate('FamilyRoomSetup')}
       onOpenSundayInbox={week => navigation.navigate('SundayInbox', {initialWeek: week})}
+      onOpenFamilyMemoryBook={() => navigation.navigate('FamilyMemoryBook')}
       onOpenSettings={() => navigation.navigate('Settings')}
       onSwitchToParent={switchRole ? () => switchRole('parent', {directHome: true}) : undefined}
     />
@@ -145,6 +147,12 @@ function SundayInboxRoute({
       onBack={() => navigation.goBack()}
     />
   );
+}
+
+function FamilyMemoryBookRoute({
+  navigation,
+}: NativeStackScreenProps<ChildParams, 'FamilyMemoryBook'>) {
+  return <FamilyMemoryBookScreen onBack={() => navigation.goBack()} />;
 }
 
 function AlbumTab() {
@@ -215,6 +223,7 @@ export function ChildStack({initialRouteName = 'Gate'}: {initialRouteName?: keyo
           <Stack.Screen name="Relation" component={RelationScreen} />
           <Stack.Screen name="FamilyRoomSetup" component={FamilyRoomSetupRoute} />
           <Stack.Screen name="SundayInbox" component={SundayInboxRoute} />
+          <Stack.Screen name="FamilyMemoryBook" component={FamilyMemoryBookRoute} />
           <Stack.Screen name="Code" component={ChildCodeScreen} />
           <Stack.Screen name="Wait" component={ChildWaitScreen} />
           <Stack.Screen name="Tabs" component={Tabs} />

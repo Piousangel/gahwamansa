@@ -11,6 +11,7 @@ export type ChildParams = {
   Relation: undefined;
   FamilyRoomSetup: undefined;
   SundayInbox: {initialWeek?: number} | undefined;
+  FamilyMemoryBook: undefined;
   Code: {code: string; title: string; renewed?: boolean; expiresAt?: string};
   Wait: undefined;
   Tabs: undefined;

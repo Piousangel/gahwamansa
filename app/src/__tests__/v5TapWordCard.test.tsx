@@ -95,9 +95,9 @@ describe('v5 Task 2: 30단어 시드 사전 + 스프링 후광/SVG 파형 3단�
       aiDisclosure: false,
       audioSessionCategory: 'Playback',
     });
-    const originalFetch = global.fetch;
+    const originalFetch = globalThis.fetch;
     const fetchMock = jest.fn();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
     const onLocalPractice = jest.fn();
 
     try {
@@ -125,7 +125,7 @@ describe('v5 Task 2: 30단어 시드 사전 + 스프링 후광/SVG 파형 3단�
       expect(getByTestId('tap-word-local-only-notice')).toBeTruthy();
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
-      global.fetch = originalFetch;
+      globalThis.fetch = originalFetch;
     }
   });
 

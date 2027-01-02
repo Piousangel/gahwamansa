@@ -55,6 +55,7 @@ export interface ParentLivingFrameProps {
   readonly onOpenStandBy?: (entry: LivingFrameEntry, index: number) => void;
   readonly onOpenVoiceReply?: (entry: LivingFrameEntry) => void;
   readonly onOpenSundayInterview?: (week?: number) => void;
+  readonly onOpenDailyJoy?: () => void;
   readonly onOpenSettings?: () => void;
   readonly onSwitchToChild?: () => void;
   readonly onResetRole?: () => void;
@@ -98,6 +99,7 @@ export function ParentLivingFrameScreen({
   onOpenStandBy,
   onOpenVoiceReply,
   onOpenSundayInterview,
+  onOpenDailyJoy,
   onOpenSettings,
   onSwitchToChild,
   onResetRole,
@@ -660,6 +662,7 @@ export function ParentLivingFrameScreen({
         requireLongPressGuard={requireRoleLongPressGuard}
         onClose={() => setMoreOpen(false)}
         onOpenSundayInterview={onOpenSundayInterview}
+        onOpenDailyJoy={onOpenDailyJoy}
         onOpenConnect={onOpenConnect}
         onSwitchToChild={onSwitchToChild}
         onOpenSettings={onOpenSettings}

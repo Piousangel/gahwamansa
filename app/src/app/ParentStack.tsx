@@ -21,6 +21,7 @@ import type {Prefill} from '../features/link/useConnectFlow';
 import {WebScreen, type WebParams} from './WebScreen';
 import {OssScreen} from './OssScreen';
 import {stackScreenOptions} from '../navigation/stackOptions';
+import {ParentDailyJoyScreen} from '../v5/parent/ParentDailyJoyScreen';
 
 export type ParentParams = {
   Connect: {from?: 'course'; prefill?: Prefill} | undefined;
@@ -31,6 +32,7 @@ export type ParentParams = {
   VoiceReply: {entry?: LivingFrameEntry} | undefined;
   SundayInterview: {week?: number; focusNonce?: number} | undefined;
   SundayArchive: undefined;
+  DailyJoy: undefined;
   Settings: {expand?: 'resume'} | undefined;
   Family: undefined;
   DeleteAccount: undefined;
@@ -75,6 +77,7 @@ function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'Li
           week !== undefined ? {week, focusNonce: nextSundayFocusNonce()} : undefined,
         )
       }
+      onOpenDailyJoy={() => navigation.navigate('DailyJoy')}
       onOpenSettings={() => navigation.navigate('Settings')}
       onSwitchToChild={switchRole ? () => switchRole('child', {directHome: true}) : undefined}
       onResetRole={resetRole}
@@ -121,6 +124,10 @@ function SundayArchiveRoute({navigation}: NativeStackScreenProps<ParentParams, '
       onOpenWeek={week => navigation.navigate('SundayInterview', {week, focusNonce: nextSundayFocusNonce()})}
     />
   );
+}
+
+function DailyJoyRoute({navigation}: NativeStackScreenProps<ParentParams, 'DailyJoy'>) {
+  return <ParentDailyJoyScreen onGoHome={() => navigation.goBack()} />;
 }
 
 export function ParentStack({
@@ -176,6 +183,7 @@ export function ParentStack({
         <Stack.Screen name="VoiceReply" component={VoiceReplyRoute} />
         <Stack.Screen name="SundayInterview" component={SundayInterviewRoute} />
         <Stack.Screen name="SundayArchive" component={SundayArchiveRoute} />
+        <Stack.Screen name="DailyJoy" component={DailyJoyRoute} />
         <Stack.Screen name="Settings" component={ParentSettings} />
         <Stack.Screen name="Family" component={ParentFamilyScreen} />
         <Stack.Screen name="DeleteAccount">{() => <DeleteAccountScreen role="parent" />}</Stack.Screen>

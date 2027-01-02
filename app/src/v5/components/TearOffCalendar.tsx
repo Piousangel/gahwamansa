@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   actionArea: {
     width: '100%',
-    gap: GHDS_SPACING.s25,
+    gap: GHDS_SPACING.s3,
     paddingTop: GHDS_SPACING.s2,
   },
   gestureHint: {
