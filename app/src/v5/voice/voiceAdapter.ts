@@ -2,10 +2,15 @@
  * 가화만사성 v5.0 2단 한국어 보이스 어댑터 (Android + iOS 동시 지원).
  * - 절대 우선순위: real-child > tier1-studio (.m4a) > tier2-supertonic (AI 고지) > system-fallback.
  * - iOS 물리 무음 스위치 상태에서도 어르신 음성이 정상 출력되도록 AVAudioSession Playback 카테고리를 설정한다.
- * - 오프라인·누락 자산·네트워크 오류 시 @mhpdev/react-native-speech(한국어 0.85~0.90x)로 무크래시 폴백한다.
+ * - iOS AVSpeechUtterance 속도 스케일(기본 0.5)에 맞춰 0.90->0.45 / 0.85->0.425 보정 + silentMode: 'ignore'를 적용한다.
+ * - 동시 재생 진입 시 선행 음성을 즉시 정지하고, 원격 https:// .m4a는 로컬 캐시 선다운로드 후 file:// 로 재생한다.
+ * - 오프라인·누락 자산·네트워크 오류 시 @mhpdev/react-native-speech(한국어)로 무크래시 폴백한다.
  */
+import {Platform} from 'react-native';
 import Speech from '@mhpdev/react-native-speech';
 import Sound from 'react-native-sound';
+import {deleteLocalMediaFile} from '../../native/mediaCache';
+import {voiceRecorder} from '../../native/voiceRecorder';
 import {
   AUDIO_CODEC_SPEC,
   getAiDisclosureForKind,
@@ -38,6 +43,8 @@ export interface VoicePlaybackDeps {
   readonly playAudioUri?: (uri: string, rate: number) => Promise<boolean>;
   readonly speakText?: (text: string, rate: number) => Promise<void>;
   readonly stopSpeech?: () => Promise<void>;
+  readonly downloadRemote?: (url: string) => Promise<string>;
+  readonly deleteTempFile?: (uri: string) => Promise<boolean>;
 }
 
 export interface VoicePlaybackResult {
@@ -57,6 +64,22 @@ function normalizeUri(value: string | null | undefined): string | null {
   }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Android(1.0 = 보통)와 iOS AVSpeechUtterance(0.5 = 보통)의 속도 스케일 차이를 보정한다.
+ * - 0.90 -> iOS 0.45 / Android 0.90
+ * - 0.85 -> iOS 0.425 / Android 0.85
+ */
+export function toPlatformSpeechRate(
+  rate: number,
+  platformOs: string = Platform.OS,
+): number {
+  const safe = Number.isFinite(rate) ? Math.max(0.5, Math.min(1.2, rate)) : VOICE_RATE_DEFAULT;
+  if (platformOs === 'ios') {
+    return Number((safe * 0.5).toFixed(3));
+  }
+  return safe;
 }
 
 /**
@@ -127,11 +150,24 @@ export function resolveVoicePlayback(input: ResolveVoiceInput): VoicePayload {
   };
 }
 
+async function defaultDownloadRemote(url: string): Promise<string> {
+  const rec = voiceRecorder();
+  if (!rec.downloadToCache) {
+    throw new Error('downloadToCache_unavailable');
+  }
+  return rec.downloadToCache(url);
+}
+
 function defaultPlayAudioUri(uri: string, rate: number): Promise<boolean> {
   return new Promise<boolean>(resolve => {
     try {
+      // 원격 https:// 는 반드시 선다운로드된 file:// 경로로만 재생해 iOS 동기 블로킹을 차단한다
+      if (uri.startsWith('https://') || uri.startsWith('http://')) {
+        resolve(false);
+        return;
+      }
       const cleanPath = uri.startsWith('file://') ? decodeURIComponent(uri.slice('file://'.length)) : uri;
-      const basePath = uri.startsWith('file://') || uri.startsWith('https://') ? '' : Sound.MAIN_BUNDLE;
+      const basePath = uri.startsWith('file://') ? '' : Sound.MAIN_BUNDLE;
       const sound = new Sound(cleanPath, basePath, err => {
         if (err) {
           try {
@@ -170,10 +206,11 @@ function defaultPlayAudioUri(uri: string, rate: number): Promise<boolean> {
 async function defaultSpeakKorean(text: string, rate: number): Promise<void> {
   await Speech.speak(text, {
     language: 'ko-KR',
-    rate,
+    rate: toPlatformSpeechRate(rate, Platform.OS),
     pitch: 1.0,
     ducking: true,
-  });
+    silentMode: 'ignore',
+  } as Parameters<typeof Speech.speak>[1]);
 }
 
 export async function stopV5VoicePlayback(deps?: Pick<VoicePlaybackDeps, 'stopSpeech'>): Promise<void> {
@@ -202,13 +239,26 @@ export async function playResolvedVoice(
   payload: VoicePayload,
   deps: VoicePlaybackDeps = {},
 ): Promise<VoicePlaybackResult> {
+  // H-4: 동시 재생 중첩을 막기 위해 선행 오디오/TTS를 먼저 정지한다
+  await stopV5VoicePlayback(deps);
   const audioSessionCategory = configureSeniorAudioSession();
   const playUri = deps.playAudioUri ?? defaultPlayAudioUri;
   const speakText = deps.speakText ?? defaultSpeakKorean;
+  const deleteTempFile = deps.deleteTempFile ?? deleteLocalMediaFile;
 
   if (payload.uri && payload.kind !== 'system-fallback') {
+    let playbackUri = payload.uri;
+    let downloadedTempUri: string | null = null;
     try {
-      const played = await playUri(payload.uri, payload.rate);
+      // M-4: 원격 https:// URL은 로컬 캐시에 선다운로드 후 file:// 로 재생한다
+      if (payload.uri.startsWith('https://')) {
+        if (deps.downloadRemote || !deps.playAudioUri) {
+          const downloader = deps.downloadRemote ?? defaultDownloadRemote;
+          downloadedTempUri = await downloader(payload.uri);
+          playbackUri = downloadedTempUri;
+        }
+      }
+      const played = await playUri(playbackUri, payload.rate);
       if (played) {
         return {
           ok: true,
@@ -221,13 +271,26 @@ export async function playResolvedVoice(
       }
     } catch {
       // 오프라인·네트워크 실패 시 system-fallback 진행
+    } finally {
+      if (downloadedTempUri) {
+        await deleteTempFile(downloadedTempUri).catch(() => {});
+      }
     }
   }
 
+  // C-1: text가 비어 있는 녹음 미리듣기 등에서는 기계 TTS 오재생을 원천 차단한다
+  if (payload.text.length === 0) {
+    return {
+      ok: false,
+      playedKind: payload.kind,
+      fallbackUsed: false,
+      aiDisclosure: false,
+      audioSessionCategory,
+    };
+  }
+
   try {
-    if (payload.text.length > 0) {
-      await speakText(payload.text, payload.rate);
-    }
+    await speakText(payload.text, payload.rate);
     return {
       ok: true,
       playedKind: 'system-fallback',

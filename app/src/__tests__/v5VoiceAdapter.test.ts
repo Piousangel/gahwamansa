@@ -1,3 +1,4 @@
+import {Platform} from 'react-native';
 import Sound from 'react-native-sound';
 import Speech from '@mhpdev/react-native-speech';
 import {
@@ -13,6 +14,7 @@ import {
   playResolvedVoice,
   resolveVoicePlayback,
   stopV5VoicePlayback,
+  toPlatformSpeechRate,
 } from '../v5/voice/voiceAdapter';
 
 describe('v5 Task 1: 2단 한국어 보이스 어댑터 & AI 고지 계약 + iOS AVAudioSession Playback', () => {
@@ -150,9 +152,81 @@ describe('v5 Task 1: 2단 한국어 보이스 어댑터 & AI 고지 계약 + iOS
       '오늘 산책 다녀오셨어요',
       expect.objectContaining({
         language: 'ko-KR',
-        rate: 0.85,
+        rate: toPlatformSpeechRate(0.85, Platform.OS),
+        silentMode: 'ignore',
       }),
     );
+  });
+
+  test('C-2: iOS AVSpeechUtterance 속도 단위(0.90->0.45, 0.85->0.425) 및 silentMode ignore를 보정한다', async () => {
+    expect(toPlatformSpeechRate(0.9, 'ios')).toBe(0.45);
+    expect(toPlatformSpeechRate(0.85, 'ios')).toBe(0.425);
+    expect(toPlatformSpeechRate(0.9, 'android')).toBe(0.9);
+    expect(toPlatformSpeechRate(0.85, 'android')).toBe(0.85);
+
+    const origOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {value: 'ios', configurable: true});
+    const speakSpy = jest.spyOn(Speech, 'speak').mockResolvedValue('utt-ios' as never);
+    try {
+      const slowFallback = resolveVoicePlayback({
+        text: '천천히 또박또박 읽어 드려요',
+        slow: true,
+      });
+      await playResolvedVoice(slowFallback);
+      expect(speakSpy).toHaveBeenCalledWith(
+        '천천히 또박또박 읽어 드려요',
+        expect.objectContaining({
+          language: 'ko-KR',
+          rate: 0.425,
+          silentMode: 'ignore',
+        }),
+      );
+    } finally {
+      Object.defineProperty(Platform, 'OS', {value: origOs, configurable: true});
+    }
+  });
+
+  test('H-4: playResolvedVoice 진입 시 이전 재생을 먼저 정지해 오디오 중첩을 차단한다', async () => {
+    const stopSpeech = jest.fn(async () => {});
+    const playAudioUri = jest.fn(async () => true);
+
+    const payload = resolveVoicePlayback({
+      bundledAssetUri: 'studio_word_gatsaeng.m4a',
+      text: '갓생',
+    });
+
+    await playResolvedVoice(payload, {playAudioUri, stopSpeech});
+    expect(stopSpeech).toHaveBeenCalledTimes(1);
+    expect(playAudioUri).toHaveBeenCalledTimes(1);
+    expect(stopSpeech.mock.invocationCallOrder[0]).toBeLessThan(
+      playAudioUri.mock.invocationCallOrder[0],
+    );
+  });
+
+  test('M-4: 원격 https:// .m4a 재생 시 로컬 캐시로 선다운로드 후 file:// 경로로 재생한다', async () => {
+    const downloadRemote = jest.fn(async () => 'file:///tmp/family-media-cache/play_cached.m4a');
+    const playAudioUri = jest.fn(async () => true);
+    const deleteTempFile = jest.fn(async () => true);
+
+    const tier2 = resolveVoicePlayback({
+      dynamicAudioUri: 'https://cdn.gahwa.kr/supertonic/reply_01.m4a',
+      text: '어머니 안녕하세요',
+    });
+
+    const result = await playResolvedVoice(tier2, {
+      downloadRemote,
+      playAudioUri,
+      deleteTempFile,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.playedKind).toBe('tier2-supertonic');
+    expect(downloadRemote).toHaveBeenCalledWith('https://cdn.gahwa.kr/supertonic/reply_01.m4a');
+    expect(playAudioUri).toHaveBeenCalledWith(
+      'file:///tmp/family-media-cache/play_cached.m4a',
+      0.9,
+    );
+    expect(deleteTempFile).toHaveBeenCalledWith('file:///tmp/family-media-cache/play_cached.m4a');
   });
 
   test('Speech 모듈까지 실패해도 미처리 Promise 거절 없이 안전 종료한다', async () => {
