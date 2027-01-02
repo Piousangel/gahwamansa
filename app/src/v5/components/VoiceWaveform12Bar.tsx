@@ -4,8 +4,8 @@
  * - 정지 시 잔잔한 휴식 높이(8..14dp)로 자연스럽게 복귀해 어르신 눈에 편안한 여운을 남긴다.
  * - GHDS 한지·먹빛·황토·매화적갈 토큰만 사용(외부 라이브러리 0건).
  */
-import React, {useEffect, useMemo} from 'react';
-import {StyleSheet, View} from 'react-native';
+import React, {useEffect, useMemo, useState} from 'react';
+import {AccessibilityInfo, StyleSheet, View} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -16,8 +16,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {GHDS_COLORS} from '../../design-system';
+import {
+  WAVEFORM_BAR_COUNT,
+  computeIdleBreathingBars,
+  computeTargetWaveformBars,
+  quantizeToCalmStep,
+} from '../motion/voiceWaveformPhysics';
 
-export const VOICE_WAVEFORM_BAR_COUNT = 12 as const;
+export const VOICE_WAVEFORM_BAR_COUNT = WAVEFORM_BAR_COUNT;
 export const VOICE_WAVEFORM_MAX_BAR_HEIGHT = 36 as const;
 
 const RESTING_WEIGHTS = [0.24, 0.3, 0.36, 0.28, 0.38, 0.34, 0.36, 0.3, 0.34, 0.28, 0.3, 0.24] as const;
@@ -31,17 +37,33 @@ function clampUnit(value: number): number {
 }
 
 /**
- * 12바 파형 막대 높이(dp) 결정적 계산기.
+ * 12바 파형 막대 높이(dp) 결정적 계산기 (`voiceWaveformPhysics` 실연동).
  * - 정지(isPlaying=false): 8..14dp 잔잔한 휴식 곡선
  * - 재생(isPlaying=true): progress(0..1) 위상에 따라 12개 바가 호흡하듯 실시간 변화 (최대 36dp)
+ * - reduceMotion=true 시 잔잔한 단계형 스텝 게이지로 양자화해 어르신 눈부심/깜빡임 0% 보장.
  */
 export function computeWaveform12BarHeights(
   isPlaying: boolean,
   progress: number = 0,
   maxBarHeight: number = VOICE_WAVEFORM_MAX_BAR_HEIGHT,
+  reduceMotion: boolean = false,
 ): number[] {
   const safeMax = Math.max(16, Math.round(maxBarHeight));
   const clampedProgress = clampUnit(progress);
+
+  if (reduceMotion) {
+    const unitBars = isPlaying
+      ? computeTargetWaveformBars(
+          Math.max(0.25, 0.4 + clampedProgress * 0.5),
+          clampedProgress * 3600,
+          true,
+        )
+      : computeIdleBreathingBars(0, true);
+    return unitBars.map(unit => {
+      const stepped = quantizeToCalmStep(unit);
+      return Math.max(8, Math.min(safeMax, Math.round(stepped * safeMax)));
+    });
+  }
 
   return Array.from({length: VOICE_WAVEFORM_BAR_COUNT}, (_, idx) => {
     if (!isPlaying) {
@@ -63,6 +85,7 @@ interface WaveformBarProps {
   readonly barWidth: number;
   readonly color: string;
   readonly isPlaying: boolean;
+  readonly reduceMotion: boolean;
 }
 
 function AnimatedWaveformBar({
@@ -71,19 +94,20 @@ function AnimatedWaveformBar({
   barWidth,
   color,
   isPlaying,
+  reduceMotion,
 }: WaveformBarProps) {
   const barHeight = useSharedValue(targetHeight);
   const breathScale = useSharedValue(1);
 
   useEffect(() => {
     barHeight.value = withTiming(targetHeight, {
-      duration: isPlaying ? 180 : 280,
+      duration: reduceMotion ? 160 : isPlaying ? 180 : 280,
       easing: Easing.out(Easing.cubic),
     });
-  }, [barHeight, isPlaying, targetHeight]);
+  }, [barHeight, isPlaying, reduceMotion, targetHeight]);
 
   useEffect(() => {
-    if (isPlaying) {
+    if (isPlaying && !reduceMotion) {
       const staggerMs = (index % 4) * 70;
       const peak = index % 2 === 0 ? 1.14 : 1.09;
       const trough = index % 3 === 0 ? 0.82 : 0.88;
@@ -99,9 +123,9 @@ function AnimatedWaveformBar({
         ),
       );
     } else {
-      breathScale.value = withTiming(1, {duration: 260, easing: Easing.out(Easing.ease)});
+      breathScale.value = withTiming(1, {duration: 220, easing: Easing.out(Easing.ease)});
     }
-  }, [breathScale, index, isPlaying]);
+  }, [breathScale, index, isPlaying, reduceMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     height: barHeight.value,
@@ -143,12 +167,40 @@ export function VoiceWaveform12Bar({
   maxBarHeight = VOICE_WAVEFORM_MAX_BAR_HEIGHT,
   testID = 'voice-waveform-12bar',
 }: VoiceWaveform12BarProps) {
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then(enabled => {
+        if (active) {
+          setReduceMotion(Boolean(enabled));
+        }
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', enabled => {
+      if (active) {
+        setReduceMotion(Boolean(enabled));
+      }
+    });
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
+
   const effectiveMode = mode ?? (isPlaying ? 'playing' : 'idle');
   const clampedProgress = clampUnit(progress);
   const effectiveMaxH = Math.min(height - 4, maxBarHeight);
   const heights = useMemo(
-    () => computeWaveform12BarHeights(isPlaying, clampedProgress, effectiveMaxH),
-    [clampedProgress, effectiveMaxH, isPlaying],
+    () =>
+      computeWaveform12BarHeights(
+        isPlaying,
+        clampedProgress,
+        effectiveMaxH,
+        reduceMotion,
+      ),
+    [clampedProgress, effectiveMaxH, isPlaying, reduceMotion],
   );
 
   const gap = 6;
@@ -209,6 +261,7 @@ export function VoiceWaveform12Bar({
               barWidth={barWidth}
               color={color}
               isPlaying={isPlaying}
+              reduceMotion={reduceMotion}
             />
           );
         })}

@@ -7,7 +7,7 @@
  * - applySafeArea(기본 false)로 부모 ScrollView와의 하단 SafeArea 중복 패딩 차단.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
+import {AppState, Image, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -23,6 +23,11 @@ import {
   type VoiceRecorderAdapter,
 } from '../../native/voiceRecorder';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import {getSeasonalWatercolor} from '../content/hanjiWatercolorRegistry';
+import {
+  createDuplicateTapGuard,
+  getEdgeDefenseGuide,
+} from '../family-loop/edgeDefenseMatrix';
 import {
   POSTCARD_MAX_DURATION_SEC,
   clampPostcardDurationSec,
@@ -175,9 +180,19 @@ export function VoicePostcardComposer({
   const [recordError, setRecordError] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [retryingSend, setRetryingSend] = useState(false);
+  const [watercolorFailed, setWatercolorFailed] = useState(false);
   const [sentModeLabel, setSentModeLabel] = useState<string>(
     '오늘의 목소리 엽서가 소중히 저장되었어요',
   );
+
+  const seasonalWatercolor = useMemo(
+    () => getSeasonalWatercolor(prompt.seasonTag),
+    [prompt.seasonTag],
+  );
+  const offlineGuide = useMemo(() => getEdgeDefenseGuide('G-E01'), []);
+  const micGuide = useMemo(() => getEdgeDefenseGuide('G-E02'), []);
+  const interruptGuide = useMemo(() => getEdgeDefenseGuide('G-E05'), []);
+  const sendTapGuardRef = useRef(createDuplicateTapGuard(650));
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const previewTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -455,6 +470,9 @@ export function VoicePostcardComposer({
     if (!draft) {
       return;
     }
+    if (!sendTapGuardRef.current.tryAcquire(`send:${draft.id}`)) {
+      return;
+    }
 
     envelopeY.value = withTiming(-48, {duration: 280});
     envelopeScale.value = withSpring(0.94, {damping: 16, stiffness: 180});
@@ -556,6 +574,16 @@ export function VoicePostcardComposer({
 
       <View style={styles.illustrationWrap}>
         <ReminiscenceSceneSvg seasonTag={prompt.seasonTag} />
+        {!watercolorFailed ? (
+          <Image
+            testID="postcard-seasonal-watercolor-img"
+            source={seasonalWatercolor.source}
+            style={styles.watercolorOverlay}
+            resizeMode="cover"
+            accessibilityLabel={seasonalWatercolor.altKo}
+            onError={() => setWatercolorFailed(true)}
+          />
+        ) : null}
       </View>
 
       <Text style={styles.promptTitle}>{prompt.title}</Text>
@@ -638,10 +666,8 @@ export function VoicePostcardComposer({
 
       {micPermissionDenied ? (
         <View testID="postcard-mic-permission-notice" style={styles.noticeBanner}>
-          <Text style={styles.noticeTitle}>마이크 사용을 허용해 주세요</Text>
-          <Text style={styles.noticeText}>
-            휴대폰 설정에서 마이크 권한을 켜 주시면 목소리 엽서를 녹음할 수 있어요
-          </Text>
+          <Text style={styles.noticeTitle}>{micGuide.titleKo}</Text>
+          <Text style={styles.noticeText}>{micGuide.bodyKo}</Text>
         </View>
       ) : null}
 
@@ -653,9 +679,7 @@ export function VoicePostcardComposer({
 
       {recoveredFromInterrupt ? (
         <View testID="postcard-draft-recovered-notice" style={styles.noticeBanner}>
-          <Text style={styles.noticeText}>
-            잠시 중단되어도 방금 말씀하신 이야기가 안전하게 보관되었어요
-          </Text>
+          <Text style={styles.noticeText}>{interruptGuide.bodyKo}</Text>
         </View>
       ) : null}
 
@@ -739,7 +763,7 @@ export function VoicePostcardComposer({
 
       {phase === 'queued' ? (
         <View testID="postcard-queued-offline-banner" style={styles.noticeBanner}>
-          <Text style={styles.noticeTitle}>지금은 인터넷이 약해 안전하게 보관해 두었어요</Text>
+          <Text style={styles.noticeTitle}>{offlineGuide.titleKo}</Text>
           <View testID="postcard-sync-status-pill" style={styles.syncStatusPill}>
             <Text style={styles.syncStatusPillText}>
               {pendingCount > 0
@@ -750,7 +774,7 @@ export function VoicePostcardComposer({
           <Text style={styles.noticeText}>
             {pendingCount > 0
               ? `대기 중인 엽서 ${pendingCount}편을 연결이 돌아오면 자동으로 보내 드릴게요`
-              : '연결이 돌아오면 소중한 목소리 엽서를 자동으로 보내 드릴게요'}
+              : offlineGuide.bodyKo}
           </Text>
           <Pressable
             testID="postcard-retry-send-btn"
@@ -843,8 +867,18 @@ const styles = StyleSheet.create({
   },
   illustrationWrap: {
     width: '100%',
+    position: 'relative',
     borderRadius: GHDS_RADIUS.tile,
     overflow: 'hidden',
+  },
+  watercolorOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   micButton: {
     minWidth: 184,

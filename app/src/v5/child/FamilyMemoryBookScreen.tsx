@@ -23,10 +23,20 @@ import {KoText as Text} from '../components/KoText';
 import {VoiceSourceBadge} from '../components/VoiceSourceBadge';
 import {VoiceWaveform12Bar} from '../components/VoiceWaveform12Bar';
 import {
+  getRecommendedChildQuestions,
+  type ChildCheckInQuestion,
+} from '../content/childCheckInQuestions50';
+import {WeeklyMemoryPostcardView} from '../family-loop/WeeklyMemoryPostcardView';
+import {
   getSharedV5FamilySyncBridge,
   type V5FamilySyncBridge,
   type V5MemoryBookPostcardItem,
 } from '../sync/familySyncBridge';
+import {
+  ChildEditorialTimelineCard,
+  ChildInviteShareCard,
+  type ChildTimelineItem,
+} from '../ui/child';
 import {AUDIO_CODEC_SPEC, getVoiceBadgeMeta} from '../voice/aiDisclosure';
 import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
 import {createAppleSignInAdapter, type ChildAppleSignInAdapter} from './appleSignInContract';
@@ -146,11 +156,13 @@ const defaultCustomWordStorage: CustomWordStorage = {
 
 export interface FamilyMemoryBookScreenProps {
   readonly postcardCount?: number;
+  readonly inviteCode?: string;
   readonly billingAdapter?: V5RevenueCatBillingAdapter;
   readonly appleSignInAdapter?: ChildAppleSignInAdapter;
   readonly wordStorage?: CustomWordStorage;
   readonly syncBridge?: V5FamilySyncBridge;
   readonly onAddCustomWordCard?: (card: CustomWordCardInput) => void;
+  readonly onSelectCheckInQuestion?: (question: ChildCheckInQuestion) => void;
   readonly onOpenTerms?: () => void;
   readonly onOpenPrivacy?: () => void;
   readonly onBack?: () => void;
@@ -158,11 +170,13 @@ export interface FamilyMemoryBookScreenProps {
 
 export function FamilyMemoryBookScreen({
   postcardCount = 12,
+  inviteCode,
   billingAdapter,
   appleSignInAdapter,
   wordStorage = defaultCustomWordStorage,
   syncBridge,
   onAddCustomWordCard,
+  onSelectCheckInQuestion,
   onOpenTerms,
   onOpenPrivacy,
   onBack,
@@ -184,6 +198,35 @@ export function FamilyMemoryBookScreen({
   const [playingProgress, setPlayingProgress] = useState(0);
   const mountedRef = useRef(true);
   const playTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const recommendedQuestions = useMemo(
+    () => getRecommendedChildQuestions(new Date(), 4),
+    [],
+  );
+
+  const editorialHighlightItem = useMemo<ChildTimelineItem | null>(() => {
+    const first = timeline[0];
+    if (!first) {
+      return null;
+    }
+    const dt = new Date(first.recordedAtIso);
+    const dateLabel = Number.isNaN(dt.getTime())
+      ? '오늘'
+      : `${dt.getMonth() + 1}월 ${dt.getDate()}일`;
+    const timeLabel = Number.isNaN(dt.getTime())
+      ? '방금'
+      : `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    return {
+      id: `editorial-${first.id}`,
+      kind: 'voice_postcard_60s',
+      dateLabel,
+      timeLabel,
+      parentName: first.speakerLabel,
+      title: first.promptTitle,
+      audioUri: first.audioUri,
+      durationSec: first.durationSec,
+    };
+  }, [timeline]);
 
   const clearPlayTimer = useCallback(() => {
     if (playTimerRef.current) {
@@ -340,6 +383,20 @@ export function FamilyMemoryBookScreen({
           <Text style={styles.cardMeta}>
             어르신이 남기신 60초 추억 목소리 엽서가 도착하면 이곳에 차곡차곡 모여요
           </Text>
+          {editorialHighlightItem ? (
+            <ChildEditorialTimelineCard
+              testID="memory-book-editorial-highlight-card"
+              item={editorialHighlightItem}
+              isPlaying={playingPostcardId === timeline[0]?.id}
+              playbackProgress={playingPostcardId === timeline[0]?.id ? playingProgress : 0}
+              isLastInTimeline
+              onTogglePlay={() => {
+                if (timeline[0]) {
+                  handlePlayTimelinePostcard(timeline[0]).catch(() => {});
+                }
+              }}
+            />
+          ) : null}
           {timeline.map(item => {
             const isPlayingItem = playingPostcardId === item.id;
             const syncLabel =
@@ -384,6 +441,67 @@ export function FamilyMemoryBookScreen({
             );
           })}
         </View>
+      ) : null}
+
+      {/* G-S4 자녀용 1탭 안부 질문 50종 추천 */}
+      <View testID="memory-book-checkin-questions" style={styles.infoCard}>
+        <Text style={styles.cardHeading}>부모님께 보내는 1탭 안부 질문</Text>
+        <Text style={styles.cardMeta}>
+          지금 시간과 계절에 어울리는 안부 질문을 1탭으로 골라 보세요
+        </Text>
+        <View style={styles.questionList}>
+          {recommendedQuestions.map(q => (
+            <Pressable
+              key={q.id}
+              testID={`child-checkin-q-${q.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${q.topicLabel}: ${q.shortButtonLabel}`}
+              onPress={() => {
+                onSelectCheckInQuestion?.(q);
+                setStatusNote(`안부 문구 준비 완료: "${q.textMessage}"`);
+              }}
+              style={styles.questionChip}>
+              <Text style={styles.questionTopicText}>{q.topicLabel}</Text>
+              <Text style={styles.questionLabelText}>{q.shortButtonLabel}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {/* G-S6 이번 주 가족 목소리 추억 엽서 공유 카드 */}
+      <WeeklyMemoryPostcardView
+        testID="memory-book-weekly-postcard"
+        input={{
+          familyName: '우리 가족',
+          parentVoiceCount: Math.max(postcardCount, timeline.length),
+          childVoiceCount: Math.max(1, savedWords.length),
+          totalDurationSec: timeline.reduce(
+            (sum, item) => sum + item.durationSec,
+            Math.max(60, postcardCount * 24),
+          ),
+          warmHighlightQuote:
+            timeline[0]?.promptTitle
+              ? `"${timeline[0].promptTitle}" 이야기를 함께 나눈 따뜻한 한 주였어요.`
+              : '부모님과 주고받은 따뜻한 목소리가 이번 주 추억으로 모였어요.',
+        }}
+        onShared={res => {
+          if (res.status === 'shared') {
+            setStatusNote('이번 주 가족 목소리 추억 엽서를 따뜻하게 나눴어요');
+          }
+        }}
+      />
+
+      {/* G-S5 자녀 10초 가족 초대장 카드 (inviteCode 전달 시 노출) */}
+      {inviteCode ? (
+        <ChildInviteShareCard
+          testID="memory-book-invite-share-card"
+          inviteCode={inviteCode}
+          onShareComplete={res => {
+            if (res.ok) {
+              setStatusNote('가족 초대장 링크가 준비되었어요');
+            }
+          }}
+        />
       ) : null}
 
       {/* 보관 정책 및 90일 소프트 잠금 안내 */}
@@ -817,6 +935,28 @@ const styles = StyleSheet.create({
   legalChipText: {
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 14,
+    fontWeight: '700',
+  },
+  questionList: {
+    gap: GHDS_SPACING.s2,
+  },
+  questionChip: {
+    minHeight: 52,
+    borderRadius: GHDS_RADIUS.tile,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s3,
+    gap: 2,
+    justifyContent: 'center',
+  },
+  questionTopicText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  questionLabelText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
     fontWeight: '700',
   },
 });

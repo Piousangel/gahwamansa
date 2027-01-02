@@ -20,6 +20,8 @@ import {TearOffCalendar} from '../components/TearOffCalendar';
 import {VoicePostcardComposer} from '../components/VoicePostcardComposer';
 import {VoiceSourceBadge} from '../components/VoiceSourceBadge';
 import {VoiceWaveform12Bar} from '../components/VoiceWaveform12Bar';
+import {getMorningTeacupWatercolor} from '../content/hanjiWatercolorRegistry';
+import {getCalendarEntryForDate} from '../content/seasonalCalendar365';
 import {
   getSeedWordsByCategory,
   type SeedWordCategory,
@@ -88,12 +90,15 @@ export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScree
   const [arrivalPlaying, setArrivalPlaying] = useState(false);
   const [arrivalProgress, setArrivalProgress] = useState(0);
   const [arrivalBadge, setArrivalBadge] = useState<VoiceBadgeMeta | null>(null);
+  const [morningArtFailed, setMorningArtFailed] = useState(false);
 
   const mountedRef = useRef(true);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const postcardYRef = useRef(0);
   const arrivalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const todayCalendar = useMemo(() => getCalendarEntryForDate(), []);
+  const morningTeacupArt = useMemo(() => getMorningTeacupWatercolor(), []);
   const todayPrompt = useMemo(() => getPromptForDate(), []);
   const activePostcardPrompt = linkedWordPrompt ?? todayPrompt;
   const visibleWords = useMemo(
@@ -231,6 +236,25 @@ export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScree
               <Text style={styles.homeBtnText}>홈으로</Text>
             </Pressable>
           ) : null}
+        </View>
+
+        <View testID="daily-joy-solar-greeting-strip" style={styles.solarStrip}>
+          {!morningArtFailed ? (
+            <Image
+              testID="daily-joy-morning-watercolor"
+              source={morningTeacupArt.source}
+              style={styles.solarThumb}
+              resizeMode="cover"
+              accessibilityLabel={morningTeacupArt.altKo}
+              onError={() => setMorningArtFailed(true)}
+            />
+          ) : null}
+          <View style={styles.solarTextWrap}>
+            <Text style={styles.solarBadgeText}>
+              {`${todayCalendar.currentSolarTerm.name} 절기 · ${todayCalendar.dailyMessage.themeLabel}`}
+            </Text>
+            <Text style={styles.solarMessageText}>{todayCalendar.primaryHanjiCopy}</Text>
+          </View>
         </View>
 
         {/* 0. 자녀가 보낸 사진·목소리·오늘의 가족 낱말 최상단 도착 카드 */}
@@ -435,6 +459,35 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 18,
     fontWeight: '700',
+  },
+  solarStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s3,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
+  },
+  solarThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: GHDS_RADIUS.tile,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+  },
+  solarTextWrap: {
+    flex: 1,
+    gap: 4,
+  },
+  solarBadgeText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  solarMessageText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    lineHeight: 25,
+    fontWeight: '600',
   },
   arrivalCard: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,

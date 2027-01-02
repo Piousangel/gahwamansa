@@ -71,3 +71,15 @@ export {
   type SeniorVoicePlan,
   type VoiceScriptClipEntry,
 } from './voiceScriptTiming088';
+
+export {
+  HANJI_WATERCOLOR_ASSETS,
+  MARKET_BASKET_COUNT_SPEC,
+  getMarketBasketWatercolor,
+  getMorningTeacupWatercolor,
+  getSeasonalWatercolor,
+  getWatercolorAssetById,
+  getWatercolorForMonth,
+  type HanjiWatercolorAsset,
+  type HanjiWatercolorAssetId,
+} from './hanjiWatercolorRegistry';

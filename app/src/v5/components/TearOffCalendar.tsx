@@ -8,6 +8,8 @@
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  AccessibilityInfo,
+  Image,
   PanResponder,
   Pressable,
   StyleSheet,
@@ -39,6 +41,16 @@ import {
   type CheckinStorage,
   type DailyCheckinRecord,
 } from '../checkin/dailyCheckin';
+import {getSeasonalWatercolor} from '../content/hanjiWatercolorRegistry';
+import {getCalendarEntryForDate} from '../content/seasonalCalendar365';
+import {
+  HANJI_MAX_FOLD_ANGLE_DEG,
+  HANJI_REDUCE_MOTION_FADE_MS,
+  computeHanjiFoldAngleDeg,
+  resolveHanjiHapticTier,
+  triggerOneTapHanjiTear,
+  type HanjiHapticTier,
+} from '../motion/hanjiTearPhysics';
 import {
   playResolvedVoice,
   resolveVoicePlayback,
@@ -139,19 +151,28 @@ export interface TearPhysicsState {
   readonly perforationGapPx: number;
   readonly perforationDotOpacity: number;
   readonly thresholdReached: boolean;
+  readonly hapticTier: HanjiHapticTier;
 }
 
 /**
  * 한지 일력 잡아당기기 물리 계산기 (0..1 진행률).
- * - 당긴 거리에 비례해 상단 절취선 간격이 벌어지고 종이가 왼쪽으로 부드럽게 기울어진다.
+ * - hanjiTearPhysics와 실연동해 어르신 멀미 방지 최대 14deg 젖힘 상한과 Reduce Motion(0deg)을 강제한다.
  */
-export function computeTearPhysics(dy: number): TearPhysicsState {
+export function computeTearPhysics(
+  dy: number,
+  reduceMotion = false,
+): TearPhysicsState {
   const safeDy = Number.isFinite(dy) ? dy : 0;
   const clampedY = Math.max(0, Math.min(TEAR_MAX_PULL_Y, safeDy));
   const progress = Math.max(0, Math.min(1, clampedY / TEAR_THRESHOLD_Y));
-  const rotateDeg = Number((-(clampedY / TEAR_MAX_PULL_Y) * 11).toFixed(2));
-  const perforationGapPx = Number((4 + progress * 16).toFixed(1));
+  const pullRatio = clampedY / TEAR_MAX_PULL_Y;
+  const foldAngle = computeHanjiFoldAngleDeg(pullRatio, reduceMotion);
+  const rotateDeg = foldAngle === 0 ? 0 : -foldAngle;
+  const perforationGapPx = reduceMotion
+    ? 4
+    : Number((4 + progress * 16).toFixed(1));
   const perforationDotOpacity = Number((1 - progress * 0.65).toFixed(2));
+  const hapticTier = resolveHanjiHapticTier(progress);
   return {
     clampedY,
     progress,
@@ -159,6 +180,7 @@ export function computeTearPhysics(dy: number): TearPhysicsState {
     perforationGapPx,
     perforationDotOpacity,
     thresholdReached: clampedY >= TEAR_THRESHOLD_Y,
+    hapticTier,
   };
 }
 
@@ -256,7 +278,17 @@ export function TearOffCalendar({
   );
   const targetDate = useMemo(() => date ?? new Date(), [date]);
   const greeting = useMemo(() => getDailyGreetingForTime(targetDate), [targetDate]);
+  const calendarEntry = useMemo(
+    () => getCalendarEntryForDate(targetDate),
+    [targetDate],
+  );
+  const seasonalWatercolor = useMemo(
+    () => getSeasonalWatercolor(calendarEntry.season),
+    [calendarEntry.season],
+  );
   const [record, setRecord] = useState<DailyCheckinRecord | null>(null);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [watercolorFailed, setWatercolorFailed] = useState(false);
   const [isTearing, setIsTearing] = useState(false);
   const [pullStage, setPullStage] = useState<'idle' | 'pulling' | 'ready'>('idle');
   const [pullProgressState, setPullProgressState] = useState(0);
@@ -288,6 +320,21 @@ export function TearOffCalendar({
 
   useEffect(() => {
     mountedRef.current = true;
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then(enabled => {
+        if (mountedRef.current) {
+          setReduceMotion(Boolean(enabled));
+        }
+      })
+      .catch(() => {});
+    const reduceSub = AccessibilityInfo.addEventListener?.(
+      'reduceMotionChanged',
+      enabled => {
+        if (mountedRef.current) {
+          setReduceMotion(Boolean(enabled));
+        }
+      },
+    );
     loadDailyCheckin(storage, targetDate)
       .then(existing => {
         if (!mountedRef.current) {
@@ -302,6 +349,7 @@ export function TearOffCalendar({
       .catch(() => {});
     return () => {
       mountedRef.current = false;
+      reduceSub?.remove?.();
       clearGreetingTimer();
     };
   }, [clearGreetingTimer, sheetOpacity, storage, targetDate, translateY]);
@@ -361,8 +409,8 @@ export function TearOffCalendar({
   ]);
 
   const applyPullDy = useCallback((dy: number) => {
-    const physics = computeTearPhysics(dy);
-    translateY.value = physics.clampedY;
+    const physics = computeTearPhysics(dy, reduceMotion);
+    translateY.value = reduceMotion ? 0 : physics.clampedY;
     rotateDeg.value = physics.rotateDeg;
     perforationGap.value = physics.perforationGapPx;
     perforationOpacity.value = physics.perforationDotOpacity;
@@ -380,7 +428,7 @@ export function TearOffCalendar({
         physics.thresholdReached ? 'ready' : physics.progress > 0.12 ? 'pulling' : 'idle',
       );
     }
-  }, [perforationGap, perforationOpacity, rotateDeg, translateY]);
+  }, [perforationGap, perforationOpacity, reduceMotion, rotateDeg, translateY]);
 
   const resetPullVisuals = useCallback(() => {
     thresholdHapticFiredRef.current = false;
@@ -410,22 +458,30 @@ export function TearOffCalendar({
       setPullProgressState(0);
     }
 
-    // 종이 펄럭이며 날아가는 물리 애니메이션
-    perforationGap.value = withTiming(22, {duration: 160});
-    perforationOpacity.value = withTiming(0.15, {duration: 160});
-    translateX.value = withSequence(
-      withTiming(8, {duration: 90, easing: Easing.out(Easing.quad)}),
-      withTiming(-28, {duration: 240, easing: Easing.in(Easing.cubic)}),
-    );
-    translateY.value = withSequence(
-      withTiming(96, {duration: 110, easing: Easing.out(Easing.quad)}),
-      withTiming(210, {duration: 240, easing: Easing.in(Easing.cubic)}),
-    );
-    rotateDeg.value = withSequence(
-      withTiming(-5, {duration: 90}),
-      withTiming(-15, {duration: 240}),
-    );
-    sheetOpacity.value = withTiming(0.1, {duration: 280});
+    // hanjiTearPhysics 14deg 상한 & Reduce Motion 220ms 페이드 디졸브 연동
+    const commitPlan = triggerOneTapHanjiTear({reduceMotion});
+    if (commitPlan.mode === 'reduce_motion_fade') {
+      rotateDeg.value = 0;
+      translateX.value = 0;
+      translateY.value = 0;
+      sheetOpacity.value = withTiming(0.25, {duration: HANJI_REDUCE_MOTION_FADE_MS});
+    } else {
+      perforationGap.value = withTiming(22, {duration: 160});
+      perforationOpacity.value = withTiming(0.15, {duration: 160});
+      translateX.value = withSequence(
+        withTiming(8, {duration: 90, easing: Easing.out(Easing.quad)}),
+        withTiming(-24, {duration: 240, easing: Easing.in(Easing.cubic)}),
+      );
+      translateY.value = withSequence(
+        withTiming(96, {duration: 110, easing: Easing.out(Easing.quad)}),
+        withTiming(190, {duration: 240, easing: Easing.in(Easing.cubic)}),
+      );
+      rotateDeg.value = withSequence(
+        withTiming(-5, {duration: 90}),
+        withTiming(-HANJI_MAX_FOLD_ANGLE_DEG, {duration: 240}),
+      );
+      sheetOpacity.value = withTiming(0.1, {duration: 280});
+    }
 
     try {
       const {created, record: saved} = await recordDailyTearOff(storage, targetDate);
@@ -455,6 +511,7 @@ export function TearOffCalendar({
     perforationOpacity,
     playGreetingVoice,
     record,
+    reduceMotion,
     revealOpacity,
     rotateDeg,
     sheetOpacity,
@@ -590,7 +647,9 @@ export function TearOffCalendar({
           : null,
       ]}>
       <View style={styles.bindingBar}>
-        <Text style={styles.bindingTitle}>{greeting.seasonLabel}</Text>
+        <Text testID="tear-off-solar-term-label" style={styles.bindingTitle}>
+          {`${calendarEntry.solarTerm ? calendarEntry.solarTerm.name : calendarEntry.currentSolarTerm.name} · ${greeting.seasonLabel}`}
+        </Text>
         <Text style={styles.bindingDate}>{monthLabel}</Text>
       </View>
 
@@ -637,6 +696,22 @@ export function TearOffCalendar({
                 <View style={styles.pullGripBar} />
               </View>
             ) : null}
+            {!watercolorFailed ? (
+              <View
+                style={[
+                  styles.watercolorVignetteWrap,
+                  {backgroundColor: seasonalWatercolor.fallbackBgHex},
+                ]}>
+                <Image
+                  testID="tear-off-seasonal-watercolor"
+                  source={seasonalWatercolor.source}
+                  style={styles.watercolorVignetteImg}
+                  resizeMode="cover"
+                  accessibilityLabel={seasonalWatercolor.altKo}
+                  onError={() => setWatercolorFailed(true)}
+                />
+              </View>
+            ) : null}
             <SeasonalCalendarMotifSvg
               month={targetDate.getMonth() + 1}
               height={layout.motifHeight}
@@ -671,6 +746,9 @@ export function TearOffCalendar({
                 </Text>
               ) : null}
               <Text style={styles.doneTitle}>오늘 일력을 기분 좋게 넘기셨어요</Text>
+              <Text testID="tear-off-solar-copy" style={styles.solarCopyText}>
+                {calendarEntry.primaryHanjiCopy}
+              </Text>
               <Text style={styles.doneSub}>
                 가족에게 조용한 오늘 안부가 자연스럽게 전해졌어요
               </Text>
@@ -818,6 +896,23 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: GHDS_COLORS.hanji.hanjiPetal,
     opacity: 0.55,
+  },
+  watercolorVignetteWrap: {
+    width: '100%',
+    height: 56,
+    borderRadius: GHDS_RADIUS.tile,
+    overflow: 'hidden',
+  },
+  watercolorVignetteImg: {
+    width: '100%',
+    height: '100%',
+  },
+  solarCopyText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    lineHeight: 26,
+    textAlign: 'center',
+    fontWeight: '600',
   },
   dayNumber: {
     color: GHDS_COLORS.hanji.textPrimary,
