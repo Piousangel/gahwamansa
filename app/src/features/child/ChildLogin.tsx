@@ -26,7 +26,14 @@ const RESEND_WAIT_MS = GHDS_DURATIONS.otpResendCooldownMs; // 다시 받기 대�
 const CODE_VALID_MS = GHDS_DURATIONS.otpValidWindowMs; // 메일 템플릿 기준 유효 10분
 
 // 로그인 스택 경로(ChildStack ChildParams 와 같은 모양, features 는 app/ 를 import 하지 않는다)
-type LoginParams = {Login: undefined; LoginEmail: undefined; LoginCode: {email: string}};
+type LoginParams = {
+  Login: undefined;
+  LoginEmail: undefined;
+  LoginCode: {email: string};
+  FamilyRoomSetup:
+    | {signedInProvider?: 'apple' | 'kakao' | 'google'; quickSetup?: boolean}
+    | undefined;
+};
 
 // 약관 줄 + 연령 줄(본문 끝, 시안 C0 v4: sub 역할·보조색, 약관 링크 400 + 밑줄). C0-a·C0-b 공통
 export function LegalAndAge({legal}: {legal: ReturnType<typeof useLegalOpen>}) {
@@ -93,7 +100,7 @@ export function ChildLogin() {
     }
   };
   const toEmail = useCallback(() => navigation.navigate('LoginEmail'), [navigation]);
-  // H-1: 자녀 전용 Sign in with Apple(App Store Guideline 4.8) 진입 어댑터
+  // H-1: 자녀 전용 Sign in with Apple(App Store Guideline 4.8) → 10초 가족 방 생성·초대장 복사 직결
   const handleAppleSignIn = useCallback(async () => {
     if (!beginBusy()) {
       return;
@@ -103,14 +110,19 @@ export function ChildLogin() {
       const appleAdapter = createAppleSignInAdapter();
       const res = await appleAdapter.signInWithApple();
       if (res.status === 'ready_for_native_binding') {
-        setNote('Apple 계정으로 자녀 로그인을 안전하게 연결할 준비가 되었어요');
+        recordChildTerms(api).catch(() => {});
+        setNote('Apple 계정으로 연결되었어요 · 10초 만에 가족 방을 열어 드릴게요');
+        navigation.navigate('FamilyRoomSetup', {
+          signedInProvider: 'apple',
+          quickSetup: true,
+        });
       }
     } catch {
       setNote(t.failed.title);
     } finally {
       endBusy();
     }
-  }, [beginBusy, endBusy]);
+  }, [api, beginBusy, endBusy, navigation]);
   const failed = note === t.failed.title;
   const fold = useFoldGap(2, FOLD_GAP);
   // 카드는 묶음 전체가 첫 화면에 들 때만(12-17 에뮬레이터 360×780·100%: 키 760 이상이라 그렸는데 Dock 이 커서 들지 않아,

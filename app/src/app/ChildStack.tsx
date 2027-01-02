@@ -130,9 +130,12 @@ function SendTab() {
 
 function FamilyRoomSetupRoute({
   navigation,
+  route,
 }: NativeStackScreenProps<ChildParams, 'FamilyRoomSetup'>) {
   return (
     <ChildDay0RoomSetupScreen
+      signedInProvider={route.params?.signedInProvider}
+      quickSetup={route.params?.quickSetup}
       onCompleteFirstPhoto={() => navigation.navigate('Tabs', {screen: 'Send'} as never)}
       onEnterDemoTour={() => navigation.navigate('Tabs', {screen: 'Send'} as never)}
       onBack={() => navigation.goBack()}

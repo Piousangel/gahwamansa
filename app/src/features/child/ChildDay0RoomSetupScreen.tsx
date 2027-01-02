@@ -16,6 +16,7 @@ import {
   HybridTextInput,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {StageAScreen} from '../../ui/stageA/Primitives';
 import {QrCodeSvg} from '../../ui/stageA/QrCodeSvg';
 
@@ -23,18 +24,22 @@ const ELDER_TITLE_OPTIONS = ['엄마', '어머니', '아빠', '아버지', '할�
 
 export interface ChildDay0RoomSetupScreenProps {
   readonly syncAdapter?: FamilySyncAdapter;
+  readonly signedInProvider?: 'apple' | 'kakao' | 'google';
+  readonly quickSetup?: boolean;
   readonly onCompleteFirstPhoto?: () => void;
   readonly onEnterDemoTour?: () => void;
   readonly onBack?: () => void;
 }
 
 /**
- * Day 0 자녀 새 가족 방 만들기 화면.
- * - 어르신 성함·호칭·배송지를 동적으로 입력받아 6자리 초대 번호 + QR + 카톡/시스템 1탭 공유를 생성한다.
- * - 첫 사진 1장 + 15초 목소리 전송 온보딩으로 바로 연결되며, 둘러보기 체험은 별도 버튼으로 완전 격리한다.
+ * Day 0 자녀 새 가족 방 만들기 화면 (10초 가족 방 생성 · 6자리 초대 번호 발급 · 1탭 초대장 복사).
+ * - Sign in with Apple / 소셜 로그인 직후 10초 내 호칭만으로 가족 방을 개설하거나 성함·배송지를 함께 입력할 수 있다.
+ * - 6자리 초대 번호 + QR + 카카오톡·문자용 따뜻한 초대장 1탭 복사 및 시스템 공유를 즉시 제공한다.
  */
 export function ChildDay0RoomSetupScreen({
   syncAdapter,
+  signedInProvider,
+  quickSetup = false,
   onCompleteFirstPhoto,
   onEnterDemoTour,
   onBack,
@@ -47,12 +52,23 @@ export function ChildDay0RoomSetupScreen({
   const [formError, setFormError] = useState<string | null>(null);
   const [createdProfile, setCreatedProfile] = useState<FamilyRoomProfile | null>(existingProfile);
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   const qrMatrix = useMemo(() => {
     if (!createdProfile) {
       return null;
     }
     return generateQrMatrix(`https://gahwamansa.com/c#${createdProfile.inviteCode}`);
+  }, [createdProfile]);
+
+  const inviteShareText = useMemo(() => {
+    if (!createdProfile) {
+      return '';
+    }
+    return buildChildInviteShareMessage({
+      code: createdProfile.inviteCode,
+      parentTitle: createdProfile.elderTitle,
+    });
   }, [createdProfile]);
 
   const handleCreateRoom = async () => {
@@ -69,21 +85,42 @@ export function ChildDay0RoomSetupScreen({
     });
     if (profile) {
       setCreatedProfile(profile);
+      setCopiedInvite(false);
     }
   };
 
-  const handleShareInvite = async () => {
-    if (!createdProfile) {
+  const handleQuickCreateRoom = async () => {
+    setFormError(null);
+    const resolvedName = elderName.trim() || elderTitle;
+    const profile = await adapter.createFamilyRoom?.({
+      elderName: resolvedName,
+      elderTitle,
+      shippingAddress: shippingAddress.trim(),
+    });
+    if (profile) {
+      setCreatedProfile(profile);
+      setCopiedInvite(false);
+    }
+  };
+
+  const handleCopyInviteMessage = () => {
+    if (!createdProfile || !inviteShareText) {
       return;
     }
-    const shareText = buildChildInviteShareMessage({
-      code: createdProfile.inviteCode,
-      parentTitle: createdProfile.elderTitle,
-    });
-    copyText(shareText);
+    copyText(inviteShareText);
+    setCopiedInvite(true);
+    setShareNotice('따뜻한 초대장을 복사했어요 · 카카오톡이나 문자에 바로 붙여 넣어 주세요');
+  };
+
+  const handleShareInvite = async () => {
+    if (!createdProfile || !inviteShareText) {
+      return;
+    }
+    copyText(inviteShareText);
+    setCopiedInvite(true);
     try {
       await Share.share({
-        message: shareText,
+        message: inviteShareText,
         title: `${createdProfile.familyName} 초대 번호`,
       });
       setShareNotice('초대 번호와 링크를 공유했어요');
@@ -99,15 +136,19 @@ export function ChildDay0RoomSetupScreen({
       if (updated) {
         setCreatedProfile(updated);
       }
+      setCopiedInvite(false);
       setShareNotice('새 6자리 초대 번호를 발급했어요');
     }
   };
 
   const header = (
     <View style={styles.headerRow}>
-      <HybridText variant="sectionHeading" accessibilityRole="header">
-        새 가족 방 만들기
-      </HybridText>
+      <View style={styles.headerBrandRow}>
+        <BrandSymbol size={30} />
+        <HybridText variant="sectionHeading" accessibilityRole="header">
+          새 가족 방 만들기
+        </HybridText>
+      </View>
       {onBack ? (
         <HybridCapsule
           testID="day0-setup-back-btn"
@@ -128,9 +169,15 @@ export function ChildDay0RoomSetupScreen({
       {!createdProfile ? (
         <View style={styles.formStack}>
           <HybridToneSurface padding={GHDS_SPACING.s4} gap={GHDS_SPACING.s35}>
-            <HybridText variant="eyebrow">DAY 0 · 1분 가족 방 개설</HybridText>
+            <HybridText testID="day0-apple-quick-badge" variant="eyebrow">
+              {signedInProvider === 'apple'
+                ? 'Apple 로그인 완료 · 10초 가족 방 만들기'
+                : quickSetup
+                  ? '10초 가족 방 개설 · 6자리 초대 번호 즉시 발급'
+                  : '10초 가족 방 개설 · 6자리 초대 번호 발급'}
+            </HybridText>
             <HybridText variant="cardTitle">
-              어르신 성함과 호칭을 알려 주시면 우리 집 전용 액자를 바로 열어 드려요
+              호칭만 고르거나 성함을 적어 주시면 10초 만에 우리 집 전용 액자를 열어 드려요
             </HybridText>
 
             <View style={styles.fieldGroup}>
@@ -186,6 +233,16 @@ export function ChildDay0RoomSetupScreen({
                 {formError}
               </HybridText>
             ) : null}
+
+            <HybridCapsule
+              testID="day0-quick-create-room-btn"
+              variant="wax"
+              icon="family"
+              label={`${elderTitle} 가족 방 10초 만에 바로 만들기`}
+              onPress={() => {
+                handleQuickCreateRoom().catch(() => {});
+              }}
+            />
 
             <HybridCapsule
               testID="day0-create-room-btn"
@@ -244,9 +301,32 @@ export function ChildDay0RoomSetupScreen({
               ) : null}
             </View>
 
+            {inviteShareText ? (
+              <HybridToneSurface
+                testID="day0-invite-message-preview"
+                tone="pressed"
+                padding={GHDS_SPACING.s35}
+                gap={GHDS_SPACING.s2}>
+                <HybridText variant="eyebrow">카카오톡 · 문자용 따뜻한 초대장</HybridText>
+                <HybridText variant="cardMeta">{inviteShareText}</HybridText>
+              </HybridToneSurface>
+            ) : null}
+
+            <HybridCapsule
+              testID="day0-copy-invite-btn"
+              variant="wax"
+              icon="book"
+              label={
+                copiedInvite
+                  ? '따뜻한 초대장 복사 완료'
+                  : '카카오톡 · 문자용 초대장 1탭 복사'
+              }
+              onPress={handleCopyInviteMessage}
+            />
+
             <HybridCapsule
               testID="day0-share-invite-btn"
-              variant="wax"
+              variant="espresso"
               icon="send"
               label="카카오톡 · 문자로 1탭 초대 공유"
               onPress={() => {
@@ -266,7 +346,8 @@ export function ChildDay0RoomSetupScreen({
                 testID="day0-share-notice"
                 variant="cardMeta"
                 colorOverride={GHDS_COLORS.hanji.textAccent}
-                align="center">
+                align="center"
+                accessibilityLiveRegion="polite">
                 {shareNotice}
               </HybridText>
             ) : null}
@@ -298,6 +379,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: GHDS_SPACING.touchChildMin,
     gap: GHDS_SPACING.s2,
+  },
+  headerBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+    flexShrink: 1,
   },
   formStack: {
     gap: GHDS_SPACING.s4,

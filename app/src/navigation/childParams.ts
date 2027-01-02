@@ -9,7 +9,9 @@ export type ChildParams = {
   LoginEmail: undefined;
   LoginCode: {email: string};
   Relation: undefined;
-  FamilyRoomSetup: undefined;
+  FamilyRoomSetup:
+    | {signedInProvider?: 'apple' | 'kakao' | 'google'; quickSetup?: boolean}
+    | undefined;
   SundayInbox: {initialWeek?: number} | undefined;
   FamilyMemoryBook: undefined;
   Code: {code: string; title: string; renewed?: boolean; expiresAt?: string};
