@@ -115,7 +115,12 @@ describe('v5 Task 1: 2단 한국어 보이스 어댑터 & AI 고지 계약 + iOS
   });
 
   test('iOS 물리 무음 스위치에서도 어르신 음성이 출력되도록 AVAudioSession Playback 카테고리를 설정한다', async () => {
-    configureSeniorAudioSession();
+    const soundStatic = Sound as typeof Sound & {enableInSilenceMode?: jest.Mock};
+    configureSeniorAudioSession('ios');
+    expect(Sound.setCategory).toHaveBeenCalledWith('Playback', false);
+    expect(soundStatic.enableInSilenceMode).toHaveBeenCalledWith(true);
+
+    configureSeniorAudioSession('android');
     expect(Sound.setCategory).toHaveBeenCalledWith('Playback', true);
 
     const payload = resolveVoicePlayback({

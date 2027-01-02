@@ -27,6 +27,48 @@
 		F0A1B2C32D4E5F6000000105 /* Pretendard-Medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = F0A1B2C32D4E5F6000000005 /* Pretendard-Medium.otf */; };
 		F0A1B2C32D4E5F6000000106 /* Pretendard-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = F0A1B2C32D4E5F6000000006 /* Pretendard-SemiBold.otf */; };
 		F0A1B2C32D4E5F6000000107 /* Pretendard-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = F0A1B2C32D4E5F6000000007 /* Pretendard-Bold.otf */; };
+		F0B2C3D42E5F607000010001 /* v5_word_slang_gatsaeng.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000001 /* v5_word_slang_gatsaeng.m4a */; };
+		F0B2C3D42E5F607000010002 /* v5_word_slang_sohwakhaeng.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000002 /* v5_word_slang_sohwakhaeng.m4a */; };
+		F0B2C3D42E5F607000010003 /* v5_word_slang_eokka.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000003 /* v5_word_slang_eokka.m4a */; };
+		F0B2C3D42E5F607000010004 /* v5_word_slang_aljalttak.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000004 /* v5_word_slang_aljalttak.m4a */; };
+		F0B2C3D42E5F607000010005 /* v5_word_slang_tmi.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000005 /* v5_word_slang_tmi.m4a */; };
+		F0B2C3D42E5F607000010006 /* v5_word_slang_kkuankku.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000006 /* v5_word_slang_kkuankku.m4a */; };
+		F0B2C3D42E5F607000010007 /* v5_word_slang_ounwan.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000007 /* v5_word_slang_ounwan.m4a */; };
+		F0B2C3D42E5F607000010008 /* v5_word_slang_jeommechu.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000008 /* v5_word_slang_jeommechu.m4a */; };
+		F0B2C3D42E5F607000010009 /* v5_word_slang_wannaeseu.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000009 /* v5_word_slang_wannaeseu.m4a */; };
+		F0B2C3D42E5F607000010010 /* v5_word_slang_byeoldajul.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000010 /* v5_word_slang_byeoldajul.m4a */; };
+		F0B2C3D42E5F607000010011 /* v5_word_digital_kiosk.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000011 /* v5_word_digital_kiosk.m4a */; };
+		F0B2C3D42E5F607000010012 /* v5_word_digital_wifi.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000012 /* v5_word_digital_wifi.m4a */; };
+		F0B2C3D42E5F607000010013 /* v5_word_digital_blood_sugar_spike.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000013 /* v5_word_digital_blood_sugar_spike.m4a */; };
+		F0B2C3D42E5F607000010014 /* v5_word_digital_qrcode.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000014 /* v5_word_digital_qrcode.m4a */; };
+		F0B2C3D42E5F607000010015 /* v5_word_digital_bluetooth.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000015 /* v5_word_digital_bluetooth.m4a */; };
+		F0B2C3D42E5F607000010016 /* v5_word_digital_app_update.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000016 /* v5_word_digital_app_update.m4a */; };
+		F0B2C3D42E5F607000010017 /* v5_word_digital_slow_aging.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000017 /* v5_word_digital_slow_aging.m4a */; };
+		F0B2C3D42E5F607000010018 /* v5_word_digital_sarcopenia.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000018 /* v5_word_digital_sarcopenia.m4a */; };
+		F0B2C3D42E5F607000010019 /* v5_word_digital_voice_phishing.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000019 /* v5_word_digital_voice_phishing.m4a */; };
+		F0B2C3D42E5F607000010020 /* v5_word_digital_hydration.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000020 /* v5_word_digital_hydration.m4a */; };
+		F0B2C3D42E5F607000010021 /* v5_word_retro_horongbul.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000021 /* v5_word_retro_horongbul.m4a */; };
+		F0B2C3D42E5F607000010022 /* v5_word_retro_yeontan_tongs.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000022 /* v5_word_retro_yeontan_tongs.m4a */; };
+		F0B2C3D42E5F607000010023 /* v5_word_retro_nickel_lunchbox.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000023 /* v5_word_retro_nickel_lunchbox.m4a */; };
+		F0B2C3D42E5F607000010024 /* v5_word_retro_ppeongtwigi.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000024 /* v5_word_retro_ppeongtwigi.m4a */; };
+		F0B2C3D42E5F607000010025 /* v5_word_retro_rubber_shoes.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000025 /* v5_word_retro_rubber_shoes.m4a */; };
+		F0B2C3D42E5F607000010026 /* v5_word_retro_jangdokdae.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000026 /* v5_word_retro_jangdokdae.m4a */; };
+		F0B2C3D42E5F607000010027 /* v5_word_retro_agungi.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000027 /* v5_word_retro_agungi.m4a */; };
+		F0B2C3D42E5F607000010028 /* v5_word_retro_jeonchuk.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000028 /* v5_word_retro_jeonchuk.m4a */; };
+		F0B2C3D42E5F607000010029 /* v5_word_retro_dalgona.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000029 /* v5_word_retro_dalgona.m4a */; };
+		F0B2C3D42E5F607000010030 /* v5_word_retro_gonggi.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000030 /* v5_word_retro_gonggi.m4a */; };
+		F0B2C3D42E5F607000010031 /* v5_greeting_spring_morning.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000031 /* v5_greeting_spring_morning.m4a */; };
+		F0B2C3D42E5F607000010032 /* v5_greeting_summer_morning.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000032 /* v5_greeting_summer_morning.m4a */; };
+		F0B2C3D42E5F607000010033 /* v5_greeting_autumn_morning.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000033 /* v5_greeting_autumn_morning.m4a */; };
+		F0B2C3D42E5F607000010034 /* v5_greeting_winter_morning.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000034 /* v5_greeting_winter_morning.m4a */; };
+		F0B2C3D42E5F607000010035 /* v5_greeting_afternoon_warm.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000035 /* v5_greeting_afternoon_warm.m4a */; };
+		F0B2C3D42E5F607000010036 /* v5_greeting_evening_rest.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000036 /* v5_greeting_evening_rest.m4a */; };
+		F0B2C3D42E5F607000010037 /* v5_praise_minyo_arirang.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000037 /* v5_praise_minyo_arirang.m4a */; };
+		F0B2C3D42E5F607000010038 /* v5_praise_retro_yeontan.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000038 /* v5_praise_retro_yeontan.m4a */; };
+		F0B2C3D42E5F607000010039 /* v5_praise_slang_gatsaeng.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000039 /* v5_praise_slang_gatsaeng.m4a */; };
+		F0B2C3D42E5F607000010040 /* v5_praise_minyo_doraji.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000040 /* v5_praise_minyo_doraji.m4a */; };
+		F0B2C3D42E5F607000010041 /* v5_praise_proverb_market.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000041 /* v5_praise_proverb_market.m4a */; };
+		F0B2C3D42E5F607000010042 /* v5_praise_slang_sohwakhaeng.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F0B2C3D42E5F607000000042 /* v5_praise_slang_sohwakhaeng.m4a */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -57,6 +99,48 @@
 		F0A1B2C32D4E5F6000000005 /* Pretendard-Medium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Pretendard-Medium.otf"; path = "../assets/fonts/Pretendard-Medium.otf"; sourceTree = "<group>"; };
 		F0A1B2C32D4E5F6000000006 /* Pretendard-SemiBold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Pretendard-SemiBold.otf"; path = "../assets/fonts/Pretendard-SemiBold.otf"; sourceTree = "<group>"; };
 		F0A1B2C32D4E5F6000000007 /* Pretendard-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Pretendard-Bold.otf"; path = "../assets/fonts/Pretendard-Bold.otf"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000001 /* v5_word_slang_gatsaeng.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_gatsaeng.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_gatsaeng.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000002 /* v5_word_slang_sohwakhaeng.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_sohwakhaeng.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_sohwakhaeng.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000003 /* v5_word_slang_eokka.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_eokka.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_eokka.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000004 /* v5_word_slang_aljalttak.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_aljalttak.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_aljalttak.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000005 /* v5_word_slang_tmi.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_tmi.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_tmi.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000006 /* v5_word_slang_kkuankku.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_kkuankku.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_kkuankku.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000007 /* v5_word_slang_ounwan.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_ounwan.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_ounwan.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000008 /* v5_word_slang_jeommechu.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_jeommechu.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_jeommechu.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000009 /* v5_word_slang_wannaeseu.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_wannaeseu.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_wannaeseu.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000010 /* v5_word_slang_byeoldajul.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_slang_byeoldajul.m4a"; path = "BumoJasik/VoicePack/v5_word_slang_byeoldajul.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000011 /* v5_word_digital_kiosk.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_kiosk.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_kiosk.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000012 /* v5_word_digital_wifi.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_wifi.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_wifi.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000013 /* v5_word_digital_blood_sugar_spike.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_blood_sugar_spike.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_blood_sugar_spike.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000014 /* v5_word_digital_qrcode.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_qrcode.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_qrcode.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000015 /* v5_word_digital_bluetooth.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_bluetooth.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_bluetooth.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000016 /* v5_word_digital_app_update.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_app_update.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_app_update.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000017 /* v5_word_digital_slow_aging.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_slow_aging.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_slow_aging.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000018 /* v5_word_digital_sarcopenia.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_sarcopenia.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_sarcopenia.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000019 /* v5_word_digital_voice_phishing.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_voice_phishing.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_voice_phishing.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000020 /* v5_word_digital_hydration.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_digital_hydration.m4a"; path = "BumoJasik/VoicePack/v5_word_digital_hydration.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000021 /* v5_word_retro_horongbul.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_horongbul.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_horongbul.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000022 /* v5_word_retro_yeontan_tongs.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_yeontan_tongs.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_yeontan_tongs.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000023 /* v5_word_retro_nickel_lunchbox.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_nickel_lunchbox.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_nickel_lunchbox.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000024 /* v5_word_retro_ppeongtwigi.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_ppeongtwigi.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_ppeongtwigi.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000025 /* v5_word_retro_rubber_shoes.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_rubber_shoes.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_rubber_shoes.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000026 /* v5_word_retro_jangdokdae.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_jangdokdae.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_jangdokdae.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000027 /* v5_word_retro_agungi.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_agungi.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_agungi.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000028 /* v5_word_retro_jeonchuk.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_jeonchuk.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_jeonchuk.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000029 /* v5_word_retro_dalgona.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_dalgona.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_dalgona.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000030 /* v5_word_retro_gonggi.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_word_retro_gonggi.m4a"; path = "BumoJasik/VoicePack/v5_word_retro_gonggi.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000031 /* v5_greeting_spring_morning.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_greeting_spring_morning.m4a"; path = "BumoJasik/VoicePack/v5_greeting_spring_morning.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000032 /* v5_greeting_summer_morning.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_greeting_summer_morning.m4a"; path = "BumoJasik/VoicePack/v5_greeting_summer_morning.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000033 /* v5_greeting_autumn_morning.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_greeting_autumn_morning.m4a"; path = "BumoJasik/VoicePack/v5_greeting_autumn_morning.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000034 /* v5_greeting_winter_morning.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_greeting_winter_morning.m4a"; path = "BumoJasik/VoicePack/v5_greeting_winter_morning.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000035 /* v5_greeting_afternoon_warm.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_greeting_afternoon_warm.m4a"; path = "BumoJasik/VoicePack/v5_greeting_afternoon_warm.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000036 /* v5_greeting_evening_rest.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_greeting_evening_rest.m4a"; path = "BumoJasik/VoicePack/v5_greeting_evening_rest.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000037 /* v5_praise_minyo_arirang.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_praise_minyo_arirang.m4a"; path = "BumoJasik/VoicePack/v5_praise_minyo_arirang.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000038 /* v5_praise_retro_yeontan.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_praise_retro_yeontan.m4a"; path = "BumoJasik/VoicePack/v5_praise_retro_yeontan.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000039 /* v5_praise_slang_gatsaeng.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_praise_slang_gatsaeng.m4a"; path = "BumoJasik/VoicePack/v5_praise_slang_gatsaeng.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000040 /* v5_praise_minyo_doraji.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_praise_minyo_doraji.m4a"; path = "BumoJasik/VoicePack/v5_praise_minyo_doraji.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000041 /* v5_praise_proverb_market.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_praise_proverb_market.m4a"; path = "BumoJasik/VoicePack/v5_praise_proverb_market.m4a"; sourceTree = "<group>"; };
+		F0B2C3D42E5F607000000042 /* v5_praise_slang_sohwakhaeng.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; name = "v5_praise_slang_sohwakhaeng.m4a"; path = "BumoJasik/VoicePack/v5_praise_slang_sohwakhaeng.m4a"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +173,7 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
+				F0B2C3D42E5F607000000201 /* VoicePack */,
 			);
 			name = BumoJasik;
 			sourceTree = "<group>";
@@ -153,6 +238,55 @@
 				F0A1B2C32D4E5F6000000007 /* Pretendard-Bold.otf */,
 			);
 			name = Resources;
+			sourceTree = "<group>";
+		};
+		F0B2C3D42E5F607000000201 /* VoicePack */ = {
+			isa = PBXGroup;
+			children = (
+				F0B2C3D42E5F607000000001 /* v5_word_slang_gatsaeng.m4a */,
+				F0B2C3D42E5F607000000002 /* v5_word_slang_sohwakhaeng.m4a */,
+				F0B2C3D42E5F607000000003 /* v5_word_slang_eokka.m4a */,
+				F0B2C3D42E5F607000000004 /* v5_word_slang_aljalttak.m4a */,
+				F0B2C3D42E5F607000000005 /* v5_word_slang_tmi.m4a */,
+				F0B2C3D42E5F607000000006 /* v5_word_slang_kkuankku.m4a */,
+				F0B2C3D42E5F607000000007 /* v5_word_slang_ounwan.m4a */,
+				F0B2C3D42E5F607000000008 /* v5_word_slang_jeommechu.m4a */,
+				F0B2C3D42E5F607000000009 /* v5_word_slang_wannaeseu.m4a */,
+				F0B2C3D42E5F607000000010 /* v5_word_slang_byeoldajul.m4a */,
+				F0B2C3D42E5F607000000011 /* v5_word_digital_kiosk.m4a */,
+				F0B2C3D42E5F607000000012 /* v5_word_digital_wifi.m4a */,
+				F0B2C3D42E5F607000000013 /* v5_word_digital_blood_sugar_spike.m4a */,
+				F0B2C3D42E5F607000000014 /* v5_word_digital_qrcode.m4a */,
+				F0B2C3D42E5F607000000015 /* v5_word_digital_bluetooth.m4a */,
+				F0B2C3D42E5F607000000016 /* v5_word_digital_app_update.m4a */,
+				F0B2C3D42E5F607000000017 /* v5_word_digital_slow_aging.m4a */,
+				F0B2C3D42E5F607000000018 /* v5_word_digital_sarcopenia.m4a */,
+				F0B2C3D42E5F607000000019 /* v5_word_digital_voice_phishing.m4a */,
+				F0B2C3D42E5F607000000020 /* v5_word_digital_hydration.m4a */,
+				F0B2C3D42E5F607000000021 /* v5_word_retro_horongbul.m4a */,
+				F0B2C3D42E5F607000000022 /* v5_word_retro_yeontan_tongs.m4a */,
+				F0B2C3D42E5F607000000023 /* v5_word_retro_nickel_lunchbox.m4a */,
+				F0B2C3D42E5F607000000024 /* v5_word_retro_ppeongtwigi.m4a */,
+				F0B2C3D42E5F607000000025 /* v5_word_retro_rubber_shoes.m4a */,
+				F0B2C3D42E5F607000000026 /* v5_word_retro_jangdokdae.m4a */,
+				F0B2C3D42E5F607000000027 /* v5_word_retro_agungi.m4a */,
+				F0B2C3D42E5F607000000028 /* v5_word_retro_jeonchuk.m4a */,
+				F0B2C3D42E5F607000000029 /* v5_word_retro_dalgona.m4a */,
+				F0B2C3D42E5F607000000030 /* v5_word_retro_gonggi.m4a */,
+				F0B2C3D42E5F607000000031 /* v5_greeting_spring_morning.m4a */,
+				F0B2C3D42E5F607000000032 /* v5_greeting_summer_morning.m4a */,
+				F0B2C3D42E5F607000000033 /* v5_greeting_autumn_morning.m4a */,
+				F0B2C3D42E5F607000000034 /* v5_greeting_winter_morning.m4a */,
+				F0B2C3D42E5F607000000035 /* v5_greeting_afternoon_warm.m4a */,
+				F0B2C3D42E5F607000000036 /* v5_greeting_evening_rest.m4a */,
+				F0B2C3D42E5F607000000037 /* v5_praise_minyo_arirang.m4a */,
+				F0B2C3D42E5F607000000038 /* v5_praise_retro_yeontan.m4a */,
+				F0B2C3D42E5F607000000039 /* v5_praise_slang_gatsaeng.m4a */,
+				F0B2C3D42E5F607000000040 /* v5_praise_minyo_doraji.m4a */,
+				F0B2C3D42E5F607000000041 /* v5_praise_proverb_market.m4a */,
+				F0B2C3D42E5F607000000042 /* v5_praise_slang_sohwakhaeng.m4a */,
+			);
+			name = VoicePack;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -224,6 +358,48 @@
 				F0A1B2C32D4E5F6000000105 /* Pretendard-Medium.otf in Resources */,
 				F0A1B2C32D4E5F6000000106 /* Pretendard-SemiBold.otf in Resources */,
 				F0A1B2C32D4E5F6000000107 /* Pretendard-Bold.otf in Resources */,
+				F0B2C3D42E5F607000010001 /* v5_word_slang_gatsaeng.m4a in Resources */,
+				F0B2C3D42E5F607000010002 /* v5_word_slang_sohwakhaeng.m4a in Resources */,
+				F0B2C3D42E5F607000010003 /* v5_word_slang_eokka.m4a in Resources */,
+				F0B2C3D42E5F607000010004 /* v5_word_slang_aljalttak.m4a in Resources */,
+				F0B2C3D42E5F607000010005 /* v5_word_slang_tmi.m4a in Resources */,
+				F0B2C3D42E5F607000010006 /* v5_word_slang_kkuankku.m4a in Resources */,
+				F0B2C3D42E5F607000010007 /* v5_word_slang_ounwan.m4a in Resources */,
+				F0B2C3D42E5F607000010008 /* v5_word_slang_jeommechu.m4a in Resources */,
+				F0B2C3D42E5F607000010009 /* v5_word_slang_wannaeseu.m4a in Resources */,
+				F0B2C3D42E5F607000010010 /* v5_word_slang_byeoldajul.m4a in Resources */,
+				F0B2C3D42E5F607000010011 /* v5_word_digital_kiosk.m4a in Resources */,
+				F0B2C3D42E5F607000010012 /* v5_word_digital_wifi.m4a in Resources */,
+				F0B2C3D42E5F607000010013 /* v5_word_digital_blood_sugar_spike.m4a in Resources */,
+				F0B2C3D42E5F607000010014 /* v5_word_digital_qrcode.m4a in Resources */,
+				F0B2C3D42E5F607000010015 /* v5_word_digital_bluetooth.m4a in Resources */,
+				F0B2C3D42E5F607000010016 /* v5_word_digital_app_update.m4a in Resources */,
+				F0B2C3D42E5F607000010017 /* v5_word_digital_slow_aging.m4a in Resources */,
+				F0B2C3D42E5F607000010018 /* v5_word_digital_sarcopenia.m4a in Resources */,
+				F0B2C3D42E5F607000010019 /* v5_word_digital_voice_phishing.m4a in Resources */,
+				F0B2C3D42E5F607000010020 /* v5_word_digital_hydration.m4a in Resources */,
+				F0B2C3D42E5F607000010021 /* v5_word_retro_horongbul.m4a in Resources */,
+				F0B2C3D42E5F607000010022 /* v5_word_retro_yeontan_tongs.m4a in Resources */,
+				F0B2C3D42E5F607000010023 /* v5_word_retro_nickel_lunchbox.m4a in Resources */,
+				F0B2C3D42E5F607000010024 /* v5_word_retro_ppeongtwigi.m4a in Resources */,
+				F0B2C3D42E5F607000010025 /* v5_word_retro_rubber_shoes.m4a in Resources */,
+				F0B2C3D42E5F607000010026 /* v5_word_retro_jangdokdae.m4a in Resources */,
+				F0B2C3D42E5F607000010027 /* v5_word_retro_agungi.m4a in Resources */,
+				F0B2C3D42E5F607000010028 /* v5_word_retro_jeonchuk.m4a in Resources */,
+				F0B2C3D42E5F607000010029 /* v5_word_retro_dalgona.m4a in Resources */,
+				F0B2C3D42E5F607000010030 /* v5_word_retro_gonggi.m4a in Resources */,
+				F0B2C3D42E5F607000010031 /* v5_greeting_spring_morning.m4a in Resources */,
+				F0B2C3D42E5F607000010032 /* v5_greeting_summer_morning.m4a in Resources */,
+				F0B2C3D42E5F607000010033 /* v5_greeting_autumn_morning.m4a in Resources */,
+				F0B2C3D42E5F607000010034 /* v5_greeting_winter_morning.m4a in Resources */,
+				F0B2C3D42E5F607000010035 /* v5_greeting_afternoon_warm.m4a in Resources */,
+				F0B2C3D42E5F607000010036 /* v5_greeting_evening_rest.m4a in Resources */,
+				F0B2C3D42E5F607000010037 /* v5_praise_minyo_arirang.m4a in Resources */,
+				F0B2C3D42E5F607000010038 /* v5_praise_retro_yeontan.m4a in Resources */,
+				F0B2C3D42E5F607000010039 /* v5_praise_slang_gatsaeng.m4a in Resources */,
+				F0B2C3D42E5F607000010040 /* v5_praise_minyo_doraji.m4a in Resources */,
+				F0B2C3D42E5F607000010041 /* v5_praise_proverb_market.m4a in Resources */,
+				F0B2C3D42E5F607000010042 /* v5_praise_slang_sohwakhaeng.m4a in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
