@@ -159,6 +159,29 @@ describe('v5 Task 6: 자녀 전용 가족 추억록(₩2,900/월 · 90일 소프
     expect(socialBtnSrc).toContain('apple-symbol');
     expect(socialBtnSrc).toContain('#000000');
 
+    // P0-2: ParentDailyJoyScreen & FamilyMemoryBookScreen SafeAreaView edges=['top', 'bottom'] + overflow:'hidden' 클리핑
+    const parentJoySrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'v5/parent/ParentDailyJoyScreen.tsx'),
+      'utf8',
+    );
+    const memoryBookSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'v5/child/FamilyMemoryBookScreen.tsx'),
+      'utf8',
+    );
+    for (const src of [parentJoySrc, memoryBookSrc]) {
+      expect(src).toContain('SafeAreaView');
+      expect(src).toMatch(/edges=\{\['top',\s*'bottom'\]\}/);
+      expect(src).toContain("overflow: 'hidden'");
+    }
+
+    // Day 0 빈 가족 ParentMoreSheet에도 onOpenDailyJoy 연결 확인
+    const livingFrameSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'features/frame/ParentLivingFrameScreen.tsx'),
+      'utf8',
+    );
+    const dailyJoyMatches = livingFrameSrc.match(/onOpenDailyJoy=\{onOpenDailyJoy\}/g) ?? [];
+    expect(dailyJoyMatches.length).toBeGreaterThanOrEqual(2);
+
     expect(FAMILY_MEMORY_BOOK_PLANS.monthly.priceKrw).toBe(2900);
     expect(FAMILY_MEMORY_BOOK_PLANS.annual.priceKrw).toBe(24900);
     expect(FAMILY_MEMORY_BOOK_PLANS.maxFamilySeats).toBe(5);

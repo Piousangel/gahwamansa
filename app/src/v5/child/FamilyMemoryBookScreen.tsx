@@ -12,14 +12,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {defaultStore} from '../../lib/kvStore';
-import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import {KoText as Text} from '../components/KoText';
 import {AUDIO_CODEC_SPEC} from '../voice/aiDisclosure';
 import {createAppleSignInAdapter, type ChildAppleSignInAdapter} from './appleSignInContract';
 
@@ -153,7 +153,6 @@ export function FamilyMemoryBookScreen({
   onAddCustomWordCard,
   onBack,
 }: FamilyMemoryBookScreenProps) {
-  const insets = useSafeInsetsOptional();
   const {fontScale} = useWindowDimensions();
   const stackPlans = fontScale >= 1.5;
   const billing = useMemo(() => billingAdapter ?? createRevenueCatBillingStub(), [billingAdapter]);
@@ -220,16 +219,15 @@ export function FamilyMemoryBookScreen({
   };
 
   return (
-    <ScrollView
-      testID="family-memory-book-screen"
-      style={styles.root}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: Math.max(GHDS_SPACING.s5, insets.top + GHDS_SPACING.s3),
-          paddingBottom: Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s4),
-        },
-      ]}>
+    <SafeAreaView
+      testID="family-memory-book-safe-area"
+      edges={['top', 'bottom']}
+      style={styles.root}>
+      <ScrollView
+        testID="family-memory-book-screen"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}>
       <View testID="memory-book-top-row" style={styles.topRow}>
         <Text testID="memory-book-title" style={styles.screenTitle}>
           가족 추억록
@@ -401,7 +399,8 @@ export function FamilyMemoryBookScreen({
           <Text style={styles.statusBannerText}>{statusNote}</Text>
         </View>
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -409,9 +408,16 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    overflow: 'hidden',
+  },
+  scroll: {
+    flex: 1,
+    overflow: 'hidden',
   },
   content: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s4,
+    paddingBottom: GHDS_SPACING.s6,
     gap: GHDS_SPACING.s4,
   },
   topRow: {

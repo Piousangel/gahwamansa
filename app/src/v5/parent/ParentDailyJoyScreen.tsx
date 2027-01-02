@@ -7,10 +7,11 @@
  * - 상업·가격·잠금·의료 표현 0건.
  */
 import React, {useMemo, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
-import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {BrainJoyGames} from '../components/BrainJoyGames';
+import {KoText as Text} from '../components/KoText';
 import {TapWordCardModal} from '../components/TapWordCardModal';
 import {TearOffCalendar} from '../components/TearOffCalendar';
 import {VoicePostcardComposer} from '../components/VoicePostcardComposer';
@@ -32,7 +33,6 @@ const WORD_CATEGORIES: readonly {readonly key: SeedWordCategory; readonly label:
 ] as const;
 
 export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
-  const insets = useSafeInsetsOptional();
   const [selectedWord, setSelectedWord] = useState<SeedWordEntry | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<SeedWordCategory>('grandkid_slang');
   const [scrollLocked, setScrollLocked] = useState(false);
@@ -44,16 +44,14 @@ export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
   );
 
   return (
-    <View testID="parent-daily-joy-screen" style={styles.root}>
+    <SafeAreaView
+      testID="parent-daily-joy-screen"
+      edges={['top', 'bottom']}
+      style={styles.root}>
       <ScrollView
         scrollEnabled={!scrollLocked}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: Math.max(GHDS_SPACING.s5, insets.top + GHDS_SPACING.s3),
-            paddingBottom: Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s4),
-          },
-        ]}
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>오늘의 가족 일력</Text>
@@ -130,7 +128,7 @@ export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
         wordEntry={selectedWord}
         onClose={() => setSelectedWord(null)}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -138,9 +136,16 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    overflow: 'hidden',
+  },
+  scroll: {
+    flex: 1,
+    overflow: 'hidden',
   },
   content: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s4,
+    paddingBottom: GHDS_SPACING.s6,
     gap: GHDS_SPACING.s5,
   },
   headerRow: {

@@ -432,6 +432,7 @@ export function ParentLivingFrameScreen({
           requireLongPressGuard={requireRoleLongPressGuard}
           onClose={() => setMoreOpen(false)}
           onOpenSundayInterview={onOpenSundayInterview}
+          onOpenDailyJoy={onOpenDailyJoy}
           onOpenConnect={onOpenConnect}
           onSwitchToChild={onSwitchToChild}
           onOpenSettings={onOpenSettings}
