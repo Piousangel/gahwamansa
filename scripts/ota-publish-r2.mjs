@@ -232,7 +232,7 @@ export async function publishOtaRelease({
   kvBinding = 'OTA_KV',
   wranglerBin = process.env.WRANGLER_BIN || 'wrangler',
   dryRun = true,
-  execRunner = (cmd, args) => execFileSync(cmd, args, {stdio: 'inherit'}),
+  execRunner = (cmd, args) => execFileSync(cmd, args, {stdio: ['ignore', process.stderr, process.stderr]}),
 }) {
   const effectiveBackend = String(backend || 'kv').trim().toLowerCase();
   if (!BACKENDS.has(effectiveBackend)) {

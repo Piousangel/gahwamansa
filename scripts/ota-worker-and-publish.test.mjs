@@ -350,7 +350,7 @@ test('Phase 1.5b: Workers KV 어댑터 (GET /health, /api/v1/manifest 200/204/ro
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-ota-kv-'));
   try {
-    // 1) GET /health -> 200 + kv 스토리지 + 보안 헤더
+    // 1) GET /health -> 200 + kv 스토리지 + kvBound/r2Bound + 보안 헤더
     const healthRes = await worker.fetch(new Request('https://gahwa-ota-worker.testsub.workers.dev/health'), env);
     assert.equal(healthRes.status, 200);
     assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
@@ -359,6 +359,16 @@ test('Phase 1.5b: Workers KV 어댑터 (GET /health, /api/v1/manifest 200/204/ro
     assert.equal(healthJson.ok, true);
     assert.equal(healthJson.service, 'gahwa-ota-worker');
     assert.equal(healthJson.storage, 'kv');
+    assert.equal(healthJson.kvBound, true);
+    assert.equal(healthJson.r2Bound, true);
+
+    const kvOnlyHealthRes = await worker.fetch(
+      new Request('https://gahwa-ota-worker.testsub.workers.dev/health'),
+      {OTA_KV: kv, ALLOWED_CHANNELS: 'staging', OTA_STORAGE_BACKEND: 'kv'},
+    );
+    const kvOnlyHealthJson = await kvOnlyHealthRes.json();
+    assert.equal(kvOnlyHealthJson.kvBound, true);
+    assert.equal(kvOnlyHealthJson.r2Bound, false);
 
     // 2) 스테이징 번들 + .meta + 매니페스트 KV 적재
     const bundleFile = path.join(tmpDir, 'index.android.bundle');

@@ -200,7 +200,13 @@ final class OtaBundleManager {
   private static let stagingAllowedHostPattern =
     "^(?:gahwa-ota-worker(?:-[a-z0-9-]+)?\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.workers\\.dev|(?:ota-staging|staging-ota)\\.gahwamansasung\\.kr)$"
   static let pinnedPublicKeyPem: String = ""
-  static let pinnedStagingAllowedHost: String = ""
+  static let pinnedStagingAllowedHost: String = "gahwa-ota-worker.piousangel.workers.dev"
+  static let pinnedStagingPublicKeyPem: String = """
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaje/PcNPkacgzc/Tb8KBYewgzme
+RnnzC1+CVlEoWDeIRbV8iukQvt4m0AAp92V78K7qtQdvXVgBdXp3mg/ZuQ==
+-----END PUBLIC KEY-----
+"""
 
   private let lock = NSLock()
   private var bootResolved = false
@@ -266,15 +272,28 @@ final class OtaBundleManager {
       return resolvePinnedAllowedHost(channel: channel, rawConfiguredHost: configured) ?? ""
     }
     let compileSlot = Self.pinnedStagingAllowedHost.trimmingCharacters(in: .whitespacesAndNewlines)
-    let configured = !compileSlot.isEmpty ? compileSlot : (plistHost ?? "")
+    let plistStagingHost = (Bundle.main.object(forInfoDictionaryKey: "GahwaOtaStagingAllowedHost") as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let configured = !compileSlot.isEmpty ? compileSlot : (!plistStagingHost.isEmpty ? plistStagingHost : (plistHost ?? ""))
     return resolvePinnedAllowedHost(channel: channel, rawConfiguredHost: configured) ?? ""
   }
 
   func pinnedPublicKeyPemValue() -> String {
-    let compileSlot = Self.pinnedPublicKeyPem.trimmingCharacters(in: .whitespacesAndNewlines)
-    let plistSlot = (Bundle.main.object(forInfoDictionaryKey: "GahwaOtaPublicKeyPem") as? String)?
-      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let raw = !compileSlot.isEmpty ? compileSlot : plistSlot
+    guard let channel = pinnedChannel() else { return "" }
+    let raw: String
+    if channel == "staging" {
+      let compileSlot = Self.pinnedStagingPublicKeyPem.trimmingCharacters(in: .whitespacesAndNewlines)
+      let plistStagingSlot = (Bundle.main.object(forInfoDictionaryKey: "GahwaOtaStagingPublicKeyPem") as? String)?
+        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      let plistSlot = (Bundle.main.object(forInfoDictionaryKey: "GahwaOtaPublicKeyPem") as? String)?
+        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      raw = !compileSlot.isEmpty ? compileSlot : (!plistStagingSlot.isEmpty ? plistStagingSlot : plistSlot)
+    } else {
+      let compileSlot = Self.pinnedPublicKeyPem.trimmingCharacters(in: .whitespacesAndNewlines)
+      let plistSlot = (Bundle.main.object(forInfoDictionaryKey: "GahwaOtaPublicKeyPem") as? String)?
+        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      raw = !compileSlot.isEmpty ? compileSlot : plistSlot
+    }
     let normalized = raw.replacingOccurrences(of: "\\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     if normalized.contains("PRIVATE KEY") {
       return ""

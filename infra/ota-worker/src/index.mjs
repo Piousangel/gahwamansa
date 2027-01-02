@@ -406,6 +406,8 @@ export default {
           ok: true,
           service: 'gahwa-ota-worker',
           storage: storage ? storage.backend : 'unconfigured',
+          kvBound: Boolean(env?.OTA_KV),
+          r2Bound: Boolean(env?.OTA_BUCKET),
         },
         200,
         {

@@ -5,7 +5,16 @@ import type {OtaPlatform} from './otaTypes';
 export const DEFAULT_OTA_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6시간 쿨다운
 export const OTA_LAST_CHECK_STORAGE_KEY = 'gahwa:ota:lastCheckedAtMs';
 
-// [C-2] 공개키·허용 호스트·빌드 채널은 JS가 아닌 네이티브 바이너리(OtaBundleManager.kt / OtaBundleManager.swift)에 핀닝된다.
+// [C-2 / P1.5b] 실제 신뢰 경계(공개키·허용 호스트·빌드 채널)는 네이티브 바이너리(BuildConfig / Info.plist / OtaBundleManager)에 핀닝된다.
+// 아래 스테이징 상수는 배포 핀닝 동기화·정합성 검증용 읽기 전용 SPKI 공개키/호스트이며 JS 브리지 인자로 전달되지 않는다.
+export const OTA_STAGING_PINNED_HOST = 'gahwa-ota-worker.piousangel.workers.dev';
+export const OTA_STAGING_PINNED_PUBLIC_KEY_PEM = [
+  '-----BEGIN PUBLIC KEY-----',
+  'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaje/PcNPkacgzc/Tb8KBYewgzme',
+  'RnnzC1+CVlEoWDeIRbV8iukQvt4m0AAp92V78K7qtQdvXVgBdXp3mg/ZuQ==',
+  '-----END PUBLIC KEY-----',
+].join('\n');
+
 export type ResolvedOtaConfig = {
   enabled: boolean;
   platform: OtaPlatform;

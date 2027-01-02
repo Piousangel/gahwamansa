@@ -180,12 +180,14 @@ def appLinkPlaceholders = { String h -> [appLinkHost: h ?: "applinks.invalid", a
 def escapeBuildConfigString = { String raw ->
     (raw ?: "").replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n")
 }
-def otaStagingHost = ((project.findProperty("GAHWA_OTA_STAGING_HOST") ?: System.getenv("GAHWA_OTA_STAGING_HOST")) ?: "").toString().trim().toLowerCase()
+def OTA_STAGING_DEFAULT_HOST = "gahwa-ota-worker.piousangel.workers.dev"
+def OTA_STAGING_DEFAULT_PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaje/PcNPkacgzc/Tb8KBYewgzme\nRnnzC1+CVlEoWDeIRbV8iukQvt4m0AAp92V78K7qtQdvXVgBdXp3mg/ZuQ==\n-----END PUBLIC KEY-----"
+def otaStagingHost = ((project.findProperty("GAHWA_OTA_STAGING_HOST") ?: System.getenv("GAHWA_OTA_STAGING_HOST")) ?: OTA_STAGING_DEFAULT_HOST).toString().trim().toLowerCase()
 def OTA_STAGING_HOST_RE = ~/^(?:gahwa-ota-worker(?:-[a-z0-9-]+)?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev|(?:ota-staging|staging-ota)\.gahwamansasung\.kr)$/
 if (otaStagingHost && !(otaStagingHost ==~ OTA_STAGING_HOST_RE)) {
     throw new GradleException("GAHWA_OTA_STAGING_HOST 형식이 올바르지 않아요(스킴·경로 없이 gahwa-ota-worker.<subdomain>.workers.dev만 허용): ${otaStagingHost}")
 }
-def otaStagingPublicKeyPem = ((project.findProperty("GAHWA_OTA_STAGING_PUBLIC_KEY_PEM") ?: System.getenv("GAHWA_OTA_STAGING_PUBLIC_KEY_PEM")) ?: "").toString().trim()
+def otaStagingPublicKeyPem = ((project.findProperty("GAHWA_OTA_STAGING_PUBLIC_KEY_PEM") ?: System.getenv("GAHWA_OTA_STAGING_PUBLIC_KEY_PEM")) ?: OTA_STAGING_DEFAULT_PUBLIC_KEY_PEM).toString().trim()
 def otaProductionPublicKeyPem = ((project.findProperty("GAHWA_OTA_PRODUCTION_PUBLIC_KEY_PEM") ?: System.getenv("GAHWA_OTA_PRODUCTION_PUBLIC_KEY_PEM")) ?: "").toString().trim()
 if (otaStagingPublicKeyPem.contains("PRIVATE KEY") || otaProductionPublicKeyPem.contains("PRIVATE KEY")) {
     throw new GradleException("OTA 공개키 슬롯에 PRIVATE KEY를 넣을 수 없어요(SPKI PUBLIC KEY만 허용).")

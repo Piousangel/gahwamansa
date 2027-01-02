@@ -11,10 +11,10 @@ workers_dev = true
 [observability]
 enabled = false
 
-# Workers KV 바인딩 (실배포 승인 시 실제 KV namespace ID 주입; R2 바인딩 0건)
+# Workers KV 바인딩 (실배포 승인 완료 · R2 바인딩 0건 · ₩0 무카드)
 [[kv_namespaces]]
 binding = "OTA_KV"
-id = "REPLACE_WITH_STAGING_KV_NAMESPACE_ID"
+id = "4a8918e186964bb4b018cdb053b56220"
 
 [vars]
 ALLOWED_CHANNELS = "staging"

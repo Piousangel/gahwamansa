@@ -43,6 +43,10 @@ import {
   validateManifestFailClosed,
 } from '../features/ota/otaStateMachine';
 import {
+  OTA_STAGING_PINNED_HOST,
+  OTA_STAGING_PINNED_PUBLIC_KEY_PEM,
+} from '../features/ota/otaConfig';
+import {
   checkAndStageSilentOtaUpdate,
   confirmOtaBootOnLaunch,
 } from '../features/ota/otaUpdater';
@@ -853,6 +857,8 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     expect(androidGradle).toContain('OTA_PUBLIC_KEY_PEM');
     expect(androidGradle).toContain('GAHWA_OTA_STAGING_HOST');
     expect(androidGradle).toContain('ota.gahwamansasung.kr');
+    expect(androidGradle).toContain(OTA_STAGING_PINNED_HOST);
+    expect(androidGradle).toContain('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaje/PcNPkacgzc/Tb8KBYewgzme');
     expect(androidOtaMgr).toContain('resolvePinnedAllowedHost');
     expect(androidOtaMgr).toContain('PRODUCTION_ALLOWED_HOST');
     expect(androidOtaMgr).toContain('BuildConfig.OTA_ALLOWED_HOST');
@@ -862,11 +868,18 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     expect(iosInfoPlist).toContain('<key>GahwaOtaChannel</key>');
     expect(iosInfoPlist).toContain('<key>GahwaOtaAllowedHost</key>');
     expect(iosInfoPlist).toContain('<key>GahwaOtaPublicKeyPem</key>');
+    expect(iosInfoPlist).toContain('<key>GahwaOtaStagingAllowedHost</key>');
+    expect(iosInfoPlist).toContain('<key>GahwaOtaStagingPublicKeyPem</key>');
+    expect(iosInfoPlist).toContain(OTA_STAGING_PINNED_HOST);
+    expect(iosInfoPlist).toContain('MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaje/PcNPkacgzc/Tb8KBYewgzme');
     expect(iosOtaMgr).toContain('GahwaOtaChannel');
     expect(iosOtaMgr).toContain('GahwaOtaAllowedHost');
     expect(iosOtaMgr).toContain('GahwaOtaPublicKeyPem');
+    expect(iosOtaMgr).toContain(OTA_STAGING_PINNED_HOST);
     expect(iosOtaMgr).toContain('resolvePinnedAllowedHost');
     expect(iosOtaMgr).toContain('productionAllowedHost');
     expect(iosOtaMgr).toContain('.workers.dev');
+    expect(OTA_STAGING_PINNED_PUBLIC_KEY_PEM).toContain('BEGIN PUBLIC KEY');
+    expect(OTA_STAGING_PINNED_PUBLIC_KEY_PEM).not.toContain('PRIVATE KEY');
   });
 });
