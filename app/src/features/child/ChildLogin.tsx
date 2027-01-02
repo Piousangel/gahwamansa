@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import {CommonActions, useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {GHDS_DURATIONS, GHDS_SPACING, GHDS_TYPOGRAPHY} from '../../design-system';
+import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING, GHDS_TYPOGRAPHY} from '../../design-system';
 import {useSession} from '../../state/session';
 import {useGhdsBackAction} from '../../ui/ghds/GhdsBackBar';
 import {AudienceProvider, Banner, Button, Card, DsScreen, Field, Heading, Text} from '../../ui/ds';
@@ -128,13 +128,22 @@ export function ChildLogin() {
     <AudienceProvider value="child">
       <DsScreen
         variant="form"
-        back={{to: t.back, onPress: resetRole}}
+        backgroundColor={GHDS_COLORS.hanji.bgPrimary}
         onViewport={fold.onViewport}
         dock={{
           primary: {
             social: [
               {provider: 'kakao', label: busy ? t.signing_in : t.kakao, disabled: busy, onPress: () => social('kakao')},
               {provider: 'google', label: t.google, disabled: busy, onPress: () => social('google')},
+              {
+                provider: 'apple',
+                label: 'Apple로 계속하기',
+                disabled: busy,
+                testID: 'child-login-apple-btn',
+                onPress: () => {
+                  handleAppleSignIn().catch(() => {});
+                },
+              },
             ],
           },
           secondary: {kind: 'text', label: t.email_link, disabled: busy, onPress: toEmail},
@@ -175,17 +184,6 @@ export function ChildLogin() {
             <StatusLine testID="login-status" text={busy ? t.signing_in : note} />
             {failed ? <Text role="body">{t.failed.body}</Text> : null}
             <LegalAndAge legal={legal} />
-            <Button
-              kind="secondary"
-              size="inline"
-              align="start"
-              label="Apple로 계속하기"
-              disabled={busy}
-              onPress={() => {
-                handleAppleSignIn().catch(() => {});
-              }}
-              testID="child-login-apple-btn"
-            />
             <Button
               kind="text"
               size="inline"

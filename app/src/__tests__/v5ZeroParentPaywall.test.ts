@@ -139,14 +139,25 @@ describe('v5 Task 6: 자녀 전용 가족 추억록(₩2,900/월 · 90일 소프
     expect(childStackSrc).toContain('FamilyMemoryBookScreen');
     expect(childStackSrc).toContain('postcardCount=');
 
-    // H-1: 실제 자녀 로그인 화면(ChildLogin.tsx)에 Sign in with Apple(4.8) 실배선 확인
+    // H-1 & P0-1: 실제 자녀 로그인 화면(ChildLogin.tsx) 소셜 도크에 Apple HIG 규격(풀폭·60dp·#000000·SVG 심볼) 실배선 + 한지 배경 + 처음으로 1개 정리
     const childLoginSrc = fs.readFileSync(
       path.join(SRC_ROOT, 'features/child/ChildLogin.tsx'),
       'utf8',
     );
     expect(childLoginSrc).toContain('appleSignInContract');
+    expect(childLoginSrc).toContain("provider: 'apple'");
     expect(childLoginSrc).toContain('child-login-apple-btn');
     expect(childLoginSrc).toContain('Apple로 계속하기');
+    expect(childLoginSrc).toContain('GHDS_COLORS.hanji.bgPrimary');
+    expect(childLoginSrc).not.toContain('back={{to: t.back, onPress: resetRole}}');
+
+    const socialBtnSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'ui/ds/SocialButton.tsx'),
+      'utf8',
+    );
+    expect(socialBtnSrc).toContain("provider === 'apple'");
+    expect(socialBtnSrc).toContain('apple-symbol');
+    expect(socialBtnSrc).toContain('#000000');
 
     expect(FAMILY_MEMORY_BOOK_PLANS.monthly.priceKrw).toBe(2900);
     expect(FAMILY_MEMORY_BOOK_PLANS.annual.priceKrw).toBe(24900);

@@ -30,12 +30,13 @@ for (const [name, w, h] of [
   ['S25 411×891', 411, 891],
   ['360×640', 360, 640],
 ] as const) {
-  test(`${name} 글자 1.0: Dock 은 카카오·구글 + 이메일 링크, 약관·연령은 본문, 부모님 출구는 제목 바로 아래`, async () => {
+  test(`${name} 글자 1.0: Dock 은 카카오·구글·Apple + 이메일 링크, 약관·연령은 본문, 부모님 출구는 제목 바로 아래`, async () => {
     await openC0(w, h);
     const dock = within(screen.getByTestId('screen-dock'));
     expect(dock.getAllByRole('button').map(b => b.props.accessibilityLabel)).toEqual([
       expect.stringMatching(/카카오/),
       expect.stringMatching(/Google/),
+      expect.stringMatching(/Apple/),
       expect.stringMatching(/이메일로 시작하기/),
     ]);
     for (const id of ['legal-child', 'age-notice', 'parent-exit']) {
@@ -102,16 +103,19 @@ test('약관 링크는 400 + 밑줄, 문장은 sub 보조색(700 은 제목·버
   }
 });
 
-test('소셜 버튼은 최소 높이만(고정 높이 없음), 카카오·구글 같은 최소 높이(GUIDELINES: 같은 높이·같은 폭)', async () => {
+test('소셜 버튼은 최소 높이만(고정 높이 없음), 카카오·구글·Apple 같은 최소 높이·전체 폭(Apple HIG & App Store 4.8)', async () => {
   await openC0(411, 891);
-  const [kakao, google] = within(screen.getByTestId('dock-social')).getAllByRole('button');
+  const [kakao, google, apple] = within(screen.getByTestId('dock-social')).getAllByRole('button');
   const st = (n: typeof kakao) => StyleSheet.flatten(typeof n.props.style === 'function' ? n.props.style({pressed: false}) : n.props.style);
-  for (const b of [kakao, google]) {
+  for (const b of [kakao, google, apple]) {
     expect(st(b).minHeight).toBe(SOCIAL_MIN_HEIGHT);
     expect(st(b).height).toBeUndefined();
     expect(st(b).alignSelf).toBe('stretch');
   }
   expect(st(kakao).backgroundColor).toBe('#FEE500'); // 카카오 컨테이너 색 규정
+  expect(st(apple).backgroundColor).toBe('#000000'); // Apple HIG 흑색 배경 규정
+  expect(st(apple).paddingHorizontal).toBeGreaterThanOrEqual(16);
+  expect(within(apple).getByTestId('apple-symbol', {includeHiddenElements: true})).toBeTruthy();
 });
 
 test('C0-b 이메일: BackLink \'로그인으로\', Field \'이메일 주소\'(placeholder 없음), Dock 은 인증번호 받기만', async () => {
