@@ -1,0 +1,15 @@
+# 가화만사성 자체 호스팅 Cloudflare Workers + R2 OTA 배포 템플릿
+# 주의: 독립 보안/코드 리뷰 및 오케스트레이션 승인 전까지 `wrangler deploy` 및 R2 버킷 생성 금지!
+
+name = "gahwa-ota-worker"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "OTA_BUCKET"
+bucket_name = "gahwa-ota-bundles"
+
+[vars]
+ALLOWED_CHANNELS = "staging,production"
+# 개인키는 절대 이곳에 넣지 않는다(서명은 로컬 CLI에서만, R2에는 서명된 매니페스트만 저장)

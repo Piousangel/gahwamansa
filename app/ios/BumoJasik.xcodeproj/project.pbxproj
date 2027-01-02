@@ -16,6 +16,9 @@
 		761780F52CA45675006654F5 /* VoiceRecorderModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 761780F42CA45675006654F4 /* VoiceRecorderModule.m */; };
 		761780F72CA45675006654F7 /* PhotoPickerModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780F62CA45675006654F6 /* PhotoPickerModule.swift */; };
 		761780F92CA45675006654F9 /* PhotoPickerModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 761780F82CA45675006654F8 /* PhotoPickerModule.m */; };
+		761781012CA4567600665401 /* OtaBundleManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761781002CA4567600665400 /* OtaBundleManager.swift */; };
+		761781032CA4567600665403 /* OtaModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761781022CA4567600665402 /* OtaModule.swift */; };
+		761781052CA4567600665405 /* OtaModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 761781042CA4567600665404 /* OtaModule.m */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		F0A1B2C32D4E5F6000000101 /* MaruBuri-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A1B2C32D4E5F6000000001 /* MaruBuri-Regular.ttf */; };
 		F0A1B2C32D4E5F6000000102 /* MaruBuri-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A1B2C32D4E5F6000000002 /* MaruBuri-SemiBold.ttf */; };
@@ -41,6 +44,9 @@
 		761780F42CA45675006654F4 /* VoiceRecorderModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = VoiceRecorderModule.m; path = BumoJasik/VoiceRecorderModule.m; sourceTree = "<group>"; };
 		761780F62CA45675006654F6 /* PhotoPickerModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhotoPickerModule.swift; path = BumoJasik/PhotoPickerModule.swift; sourceTree = "<group>"; };
 		761780F82CA45675006654F8 /* PhotoPickerModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = PhotoPickerModule.m; path = BumoJasik/PhotoPickerModule.m; sourceTree = "<group>"; };
+		761781002CA4567600665400 /* OtaBundleManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OtaBundleManager.swift; path = BumoJasik/OtaBundleManager.swift; sourceTree = "<group>"; };
+		761781022CA4567600665402 /* OtaModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OtaModule.swift; path = BumoJasik/OtaModule.swift; sourceTree = "<group>"; };
+		761781042CA4567600665404 /* OtaModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OtaModule.m; path = BumoJasik/OtaModule.m; sourceTree = "<group>"; };
 		761780FA2CA45675006654FA /* BumoJasik-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "BumoJasik-Bridging-Header.h"; path = "BumoJasik/BumoJasik-Bridging-Header.h"; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = BumoJasik/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
@@ -76,6 +82,9 @@
 				761780F42CA45675006654F4 /* VoiceRecorderModule.m */,
 				761780F62CA45675006654F6 /* PhotoPickerModule.swift */,
 				761780F82CA45675006654F8 /* PhotoPickerModule.m */,
+				761781002CA4567600665400 /* OtaBundleManager.swift */,
+				761781022CA4567600665402 /* OtaModule.swift */,
+				761781042CA4567600665404 /* OtaModule.m */,
 				761780FA2CA45675006654FA /* BumoJasik-Bridging-Header.h */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
@@ -307,6 +316,9 @@
 				761780F52CA45675006654F5 /* VoiceRecorderModule.m in Sources */,
 				761780F72CA45675006654F7 /* PhotoPickerModule.swift in Sources */,
 				761780F92CA45675006654F9 /* PhotoPickerModule.m in Sources */,
+				761781012CA4567600665401 /* OtaBundleManager.swift in Sources */,
+				761781032CA4567600665403 /* OtaModule.swift in Sources */,
+				761781052CA4567600665405 /* OtaModule.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

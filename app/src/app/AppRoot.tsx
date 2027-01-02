@@ -37,6 +37,7 @@ import {prefs} from '../lib/prefs';
 import {isFeatureOn} from '../lib/features';
 import {ensureAppDay0Adapter} from '../lib/syncConfig';
 import {flushFamilyMediaOutbox} from '../shared/familyMediaOutbox';
+import {useSilentOtaUpdater} from '../features/ota/otaUpdater';
 
 // 덮개 하루 하나(A8): 마지막으로 보인 날을 이 기기에 남긴다(ui 는 저장소를 모르므로 조립 계층에서 붙인다)
 configureCoverQueue({load: () => prefs().coverDay(), save: day => prefs().setCoverDay(day)});
@@ -64,6 +65,8 @@ export function AppRoot({
     ensureAppDay0Adapter();
     return true;
   });
+  // v5 Phase 1.5: 100% 무음 백그라운드 OTA 부팅 확정 및 서명 번들 스테이징(UI·팝업 0건)
+  useSilentOtaUpdater();
   const [content, setContent] = useState<TodayContent | null | undefined>(undefined);
   const [who, setWho] = useState<Role | null | 'loading'>(role ?? (restore ? 'loading' : null));
   const [start, setStart] = useState<Start>(restore && role !== 'child' ? 'loading' : 'Connect');

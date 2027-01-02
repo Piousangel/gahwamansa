@@ -11,15 +11,20 @@ import com.bumojasik.app.audio.GahwaAudioClarityPackage
 import com.bumojasik.app.haptic.HapticPackage
 import com.bumojasik.app.invite.InvitePackage
 import com.bumojasik.app.media.FamilyMediaPackage
+import com.bumojasik.app.ota.OtaBundleManager
+import com.bumojasik.app.ota.OtaPackage
 import com.bumojasik.app.push.PushPackage
 import com.bumojasik.app.splash.SplashPackage
 import com.bumojasik.app.widget.GahwaFamilyWidgetPackage
 
 class MainApplication : Application(), ReactApplication {
 
+  fun getJSBundleFile(): String? = OtaBundleManager.resolveJsBundleFilePath(applicationContext)
+
   override val reactHost: ReactHost by lazy {
     getDefaultReactHost(
       context = applicationContext,
+      jsBundleFilePath = getJSBundleFile(),
       packageList =
         PackageList(this).packages.apply {
           // 스플래시를 JS 첫 화면이 그려진 뒤 걷기 위한 작은 모듈(자동 연결 대상 아님)
@@ -36,6 +41,8 @@ class MainApplication : Application(), ReactApplication {
           add(GahwaFamilyWidgetPackage())
           // Stage B: 0.85x 피치 보존 + 2~4kHz +4dB 자음 명료도 EQ + 스피커폰 오디오 브리지
           add(GahwaAudioClarityPackage())
+          // v5 Phase 1.5: 자체 호스팅 Cloudflare Workers/R2 서명 OTA 번들 로더(외부 3P 의존성 0)
+          add(OtaPackage())
         },
     )
   }
