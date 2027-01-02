@@ -20,6 +20,8 @@ supabase/.env
 !.env.example
 *.jks
 *.keystore
+*.pem
+ota-keys/
 !debug.keystore
 google-services.json
 GoogleService-Info.plist

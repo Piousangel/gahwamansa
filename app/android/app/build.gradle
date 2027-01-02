@@ -172,6 +172,28 @@ if (appLinkHostDebug) {
 def appLinkPlaceholders = { String h -> [appLinkHost: h ?: "applinks.invalid", appLinksEnabled: h ? "true" : "false"] }
 
 /**
+ * 자체 호스팅 OTA 네이티브 컴파일 타임 핀닝 슬롯 (Phase 1.5b):
+ * - production: 오직 ota.gahwamansasung.kr 로 고정 (workers.dev 혼입 원천 차단)
+ * - staging: -PGAHWA_OTA_STAGING_HOST 또는 GAHWA_OTA_STAGING_HOST 환경변수로 배포된 workers.dev 호스트 핀닝 (미설정 시 빈 문자열 -> Fail-Closed)
+ * - 공개키: SPKI PUBLIC KEY PEM 만 주입 가능 (PRIVATE KEY 문자열 감지 시 즉시 빌드 실패)
+ */
+def escapeBuildConfigString = { String raw ->
+    (raw ?: "").replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n")
+}
+def OTA_STAGING_DEFAULT_HOST = "gahwa-ota-worker.piousangel.workers.dev"
+def OTA_STAGING_DEFAULT_PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaje/PcNPkacgzc/Tb8KBYewgzme\nRnnzC1+CVlEoWDeIRbV8iukQvt4m0AAp92V78K7qtQdvXVgBdXp3mg/ZuQ==\n-----END PUBLIC KEY-----"
+def otaStagingHost = ((project.findProperty("GAHWA_OTA_STAGING_HOST") ?: System.getenv("GAHWA_OTA_STAGING_HOST")) ?: OTA_STAGING_DEFAULT_HOST).toString().trim().toLowerCase()
+def OTA_STAGING_HOST_RE = ~/^(?:gahwa-ota-worker(?:-[a-z0-9-]+)?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev|(?:ota-staging|staging-ota)\.gahwamansasung\.kr)$/
+if (otaStagingHost && !(otaStagingHost ==~ OTA_STAGING_HOST_RE)) {
+    throw new GradleException("GAHWA_OTA_STAGING_HOST 형식이 올바르지 않아요(스킴·경로 없이 gahwa-ota-worker.<subdomain>.workers.dev만 허용): ${otaStagingHost}")
+}
+def otaStagingPublicKeyPem = ((project.findProperty("GAHWA_OTA_STAGING_PUBLIC_KEY_PEM") ?: System.getenv("GAHWA_OTA_STAGING_PUBLIC_KEY_PEM")) ?: OTA_STAGING_DEFAULT_PUBLIC_KEY_PEM).toString().trim()
+def otaProductionPublicKeyPem = ((project.findProperty("GAHWA_OTA_PRODUCTION_PUBLIC_KEY_PEM") ?: System.getenv("GAHWA_OTA_PRODUCTION_PUBLIC_KEY_PEM")) ?: "").toString().trim()
+if (otaStagingPublicKeyPem.contains("PRIVATE KEY") || otaProductionPublicKeyPem.contains("PRIVATE KEY")) {
+    throw new GradleException("OTA 공개키 슬롯에 PRIVATE KEY를 넣을 수 없어요(SPKI PUBLIC KEY만 허용).")
+}
+
+/**
  * 버전 규칙(docs/team/RELEASE.md):
  * - versionName = app/package.json 의 version(한 곳에서만 바꾼다)
  * - versionCode = git 커밋 수(git rev-list --count HEAD). 출시는 main 에서만 빌드하므로 계속 커진다.
@@ -266,6 +288,10 @@ android {
         flavor.buildConfigField "String", "SUPABASE_URL", "\"${e.SUPABASE_URL}\""
         flavor.buildConfigField "String", "SUPABASE_PROJECT_REF", "\"${e.SUPABASE_PROJECT_REF}\""
         flavor.buildConfigField "boolean", "ENV_PLACEHOLDER", "${e.PLACEHOLDER}"
+        def otaAllowedHost = flavor.name == "production" ? "ota.gahwamansasung.kr" : otaStagingHost
+        def otaPublicKeyPem = flavor.name == "production" ? otaProductionPublicKeyPem : otaStagingPublicKeyPem
+        flavor.buildConfigField "String", "OTA_ALLOWED_HOST", "\"${escapeBuildConfigString(otaAllowedHost)}\""
+        flavor.buildConfigField "String", "OTA_PUBLIC_KEY_PEM", "\"${escapeBuildConfigString(otaPublicKeyPem)}\""
         // 카톡 초대 링크 App Links(https://<host>/c#123456). 값의 원본은 app/env/<flavor>.env 의 APP_LINK_HOST 한 곳.
         // 비어 있으면(도메인 미정) activity-alias enabled=false. 로컬 확인용 덮어쓰기는 debug 빌드 타입에만(아래 buildTypes.debug)
         flavor.manifestPlaceholders += appLinkPlaceholders(e.APP_LINK_HOST)

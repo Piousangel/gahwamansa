@@ -24,6 +24,21 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>GahwaAppEnv</key>
+	<string>production</string>
+	<key>GahwaOtaChannel</key>
+	<string>production</string>
+	<key>GahwaOtaAllowedHost</key>
+	<string>ota.gahwamansasung.kr</string>
+	<key>GahwaOtaPublicKeyPem</key>
+	<string></string>
+	<key>GahwaOtaStagingAllowedHost</key>
+	<string>gahwa-ota-worker.piousangel.workers.dev</string>
+	<key>GahwaOtaStagingPublicKeyPem</key>
+	<string>-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaje/PcNPkacgzc/Tb8KBYewgzme
+RnnzC1+CVlEoWDeIRbV8iukQvt4m0AAp92V78K7qtQdvXVgBdXp3mg/ZuQ==
+-----END PUBLIC KEY-----</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
