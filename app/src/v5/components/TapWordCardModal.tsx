@@ -1,0 +1,511 @@
+/**
+ * 가화만사성 v5.0 단어 터치 즉석 낭독·뜻 풀이 모달 카드.
+ * - Reanimated 4.8 스프링 확대 + 따뜻한 테라코타 후광 + GoldWaveformSvg 파형.
+ * - 3단계 낭독(발음 → 쉬운 1줄 뜻 → 생활 예문) + 어절 하이라이트 페이싱.
+ * - >= 56dp 천천히 다시 듣기 (0.85x), 로컬 기기 임시 전용 나도 따라 말해보기(서버 업로드·STT 0회).
+ * - Dynamic Island / Home Indicator SafeArea 대응 및 큰 글씨 200% · 360dp 협폭 무잘림 보장.
+ */
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Modal, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import type {SeedWordEntry} from '../dictionary/seedWords';
+import {
+  playResolvedVoice,
+  resolveVoicePlayback,
+  stopV5VoicePlayback,
+  type VoicePayload,
+} from '../voice/voiceAdapter';
+import {GoldWaveformSvg} from './GoldWaveformSvg';
+
+export type LocalPracticeState = 'idle' | 'recording_local' | 'ready_local_preview';
+
+export interface TapWordCardModalProps {
+  readonly visible: boolean;
+  readonly wordEntry: SeedWordEntry | null;
+  readonly realVoiceUri?: string | null;
+  readonly dynamicAudioUri?: string | null;
+  readonly onClose: () => void;
+  readonly onLike?: (entry: SeedWordEntry) => void;
+  readonly onLocalPracticeStateChange?: (state: LocalPracticeState) => void;
+}
+
+type ReadoutStep = 'pronunciation' | 'meaning' | 'example';
+
+export function TapWordCardModal({
+  visible,
+  wordEntry,
+  realVoiceUri,
+  dynamicAudioUri,
+  onClose,
+  onLike,
+  onLocalPracticeStateChange,
+}: TapWordCardModalProps) {
+  const insets = useSafeInsetsOptional();
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isSlow, setIsSlow] = useState(false);
+  const [activeStep, setActiveStep] = useState<ReadoutStep>('pronunciation');
+  const [activeTokenIndex, setActiveTokenIndex] = useState(0);
+  const [liked, setLiked] = useState(false);
+  const [practiceState, setPracticeState] = useState<LocalPracticeState>('idle');
+  const [lastPayload, setLastPayload] = useState<VoicePayload | null>(null);
+  const pacingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const cardScale = useSharedValue(0.92);
+  const glowOpacity = useSharedValue(0.2);
+
+  const tokens = useMemo(() => {
+    if (!wordEntry) {
+      return [] as string[];
+    }
+    return [
+      wordEntry.word,
+      ...wordEntry.easyMeaning.split(/\s+/).filter(Boolean),
+      ...wordEntry.example.split(/\s+/).filter(Boolean),
+    ];
+  }, [wordEntry]);
+
+  const clearPacing = useCallback(() => {
+    if (pacingTimerRef.current) {
+      clearInterval(pacingTimerRef.current);
+      pacingTimerRef.current = null;
+    }
+  }, []);
+
+  const triggerReadout = useCallback(
+    async (slowMode: boolean) => {
+      if (!wordEntry) {
+        return;
+      }
+      clearPacing();
+      setIsSlow(slowMode);
+      setIsSpeaking(true);
+      setActiveStep('pronunciation');
+      setActiveTokenIndex(0);
+
+      const fullScript = `${wordEntry.word}. ${wordEntry.pronunciation}. 쉽게 말하면 ${wordEntry.easyMeaning}. 예를 들면 ${wordEntry.example}`;
+      const payload = resolveVoicePlayback({
+        realVoiceUri,
+        bundledAssetUri: wordEntry.studioAudioUri,
+        dynamicAudioUri,
+        text: fullScript,
+        slow: slowMode,
+      });
+      setLastPayload(payload);
+
+      const meaningLen = wordEntry.easyMeaning.split(/\s+/).filter(Boolean).length;
+      const stepMs = slowMode ? 420 : 320;
+      let cursor = 0;
+      pacingTimerRef.current = setInterval(() => {
+        cursor += 1;
+        setActiveTokenIndex(cursor);
+        if (cursor <= 1) {
+          setActiveStep('pronunciation');
+        } else if (cursor <= 1 + meaningLen) {
+          setActiveStep('meaning');
+        } else {
+          setActiveStep('example');
+        }
+        if (cursor >= Math.max(1, tokens.length - 1)) {
+          clearPacing();
+        }
+      }, stepMs);
+
+      await playResolvedVoice(payload);
+      clearPacing();
+      if (mountedRef.current) {
+        setIsSpeaking(false);
+      }
+    },
+    [clearPacing, dynamicAudioUri, realVoiceUri, tokens.length, wordEntry],
+  );
+
+  useEffect(() => {
+    if (visible && wordEntry) {
+      setLiked(false);
+      setPracticeState('idle');
+      cardScale.value = withSpring(1, {damping: 16, stiffness: 180});
+      glowOpacity.value = withSpring(1, {damping: 18, stiffness: 140});
+      triggerReadout(false).catch(() => {});
+    } else {
+      cardScale.value = 0.92;
+      glowOpacity.value = 0.2;
+      clearPacing();
+      stopV5VoicePlayback().catch(() => {});
+    }
+    return () => {
+      clearPacing();
+    };
+  }, [cardScale, clearPacing, glowOpacity, triggerReadout, visible, wordEntry]);
+
+  const animatedCardStyle = useAnimatedStyle(() => ({
+    transform: [{scale: cardScale.value}],
+  }));
+
+  const animatedGlowStyle = useAnimatedStyle(() => ({
+    opacity: glowOpacity.value,
+  }));
+
+  if (!visible || !wordEntry) {
+    return null;
+  }
+
+  const handleTogglePractice = () => {
+    // 로컬 기기 임시 따라 말하기 전용 — 서버 전송 및 외부 STT 호출 0회
+    const next: LocalPracticeState =
+      practiceState === 'idle'
+        ? 'recording_local'
+        : practiceState === 'recording_local'
+          ? 'ready_local_preview'
+          : 'idle';
+    setPracticeState(next);
+    onLocalPracticeStateChange?.(next);
+  };
+
+  const handleLike = () => {
+    setLiked(prev => !prev);
+    onLike?.(wordEntry);
+  };
+
+  const practiceLabel =
+    practiceState === 'recording_local'
+      ? '따라 말하기 멈추고 내 목소리 듣기'
+      : practiceState === 'ready_local_preview'
+        ? '임시 녹음 다시 해보기'
+        : '나도 따라 말해보기';
+
+  const meaningTokens = wordEntry.easyMeaning.split(/\s+/).filter(Boolean);
+  const exampleTokens = wordEntry.example.split(/\s+/).filter(Boolean);
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}>
+      <View
+        style={[
+          styles.backdrop,
+          {
+            paddingTop: Math.max(GHDS_SPACING.s5, insets.top + GHDS_SPACING.s3),
+            paddingBottom: Math.max(GHDS_SPACING.s5, insets.bottom + GHDS_SPACING.s3),
+          },
+        ]}>
+        <Animated.View testID="tap-word-card-modal" style={[styles.cardShell, animatedCardStyle]}>
+          <Animated.View style={[styles.haloRing, animatedGlowStyle]} pointerEvents="none" />
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}>
+            <View style={styles.headerRow}>
+              <View style={styles.categoryChip}>
+                <Text style={styles.categoryText}>{wordEntry.categoryLabel}</Text>
+              </View>
+              <Pressable
+                testID="tap-word-close-btn"
+                accessibilityRole="button"
+                accessibilityLabel="단어 카드 닫기"
+                onPress={onClose}
+                style={styles.closeBtn}>
+                <Text style={styles.closeBtnText}>닫기</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.wordHero}>
+              <Text testID="tap-word-title" style={styles.wordTitle}>
+                {wordEntry.word}
+              </Text>
+              <GoldWaveformSvg active={isSpeaking} />
+              {lastPayload?.aiDisclosure && lastPayload.disclosureLabel ? (
+                <View testID="tap-word-ai-disclosure" style={styles.disclosurePill}>
+                  <Text style={styles.disclosureText}>{lastPayload.disclosureLabel}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View
+              testID="tap-word-step-pronunciation"
+              style={[
+                styles.stepBox,
+                activeStep === 'pronunciation' ? styles.stepBoxActive : null,
+              ]}>
+              <Text style={styles.stepLabel}>1단계 · 또박또박 발음</Text>
+              <Text style={styles.pronunciationText}>{wordEntry.pronunciation}</Text>
+            </View>
+
+            <View
+              testID="tap-word-step-meaning"
+              style={[styles.stepBox, activeStep === 'meaning' ? styles.stepBoxActive : null]}>
+              <Text style={styles.stepLabel}>2단계 · 쉬운 한 줄 뜻</Text>
+              <View style={styles.tokenWrap}>
+                {meaningTokens.map((tok, i) => {
+                  const globalIdx = 1 + i;
+                  const highlighted = isSpeaking && activeTokenIndex === globalIdx;
+                  return (
+                    <Text
+                      key={`m-${i}`}
+                      style={[styles.bodyText, highlighted ? styles.tokenHighlight : null]}>
+                      {tok}{' '}
+                    </Text>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View
+              testID="tap-word-step-example"
+              style={[styles.stepBox, activeStep === 'example' ? styles.stepBoxActive : null]}>
+              <Text style={styles.stepLabel}>3단계 · 생활 속 예문</Text>
+              <View style={styles.tokenWrap}>
+                {exampleTokens.map((tok, i) => {
+                  const globalIdx = 1 + meaningTokens.length + i;
+                  const highlighted = isSpeaking && activeTokenIndex === globalIdx;
+                  return (
+                    <Text
+                      key={`e-${i}`}
+                      style={[styles.bodyText, highlighted ? styles.tokenHighlight : null]}>
+                      {tok}{' '}
+                    </Text>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.actionsStack}>
+              <Pressable
+                testID="tap-word-slow-replay-btn"
+                accessibilityRole="button"
+                accessibilityLabel="천천히 다시 듣기 0.85배속"
+                onPress={() => {
+                  triggerReadout(true).catch(() => {});
+                }}
+                style={styles.primaryActionBtn}>
+                <Text style={styles.primaryActionText}>
+                  {isSpeaking && isSlow
+                    ? '천천히 읽어 드리는 중 (0.85x)'
+                    : '천천히 다시 듣기 (0.85x)'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                testID="tap-word-practice-btn"
+                accessibilityRole="button"
+                accessibilityLabel={practiceLabel}
+                onPress={handleTogglePractice}
+                style={styles.secondaryActionBtn}>
+                <Text style={styles.secondaryActionText}>{practiceLabel}</Text>
+              </Pressable>
+
+              {practiceState !== 'idle' ? (
+                <Text testID="tap-word-local-only-notice" style={styles.localNoticeText}>
+                  이 연습 목소리는 이 휴대폰에만 잠시 남고 어디에도 전송되지 않아요
+                </Text>
+              ) : null}
+
+              <Pressable
+                testID="tap-word-like-btn"
+                accessibilityRole="button"
+                accessibilityLabel="재밌었어요 마음 표시"
+                onPress={handleLike}
+                style={[styles.likeActionBtn, liked ? styles.likeActionBtnActive : null]}>
+                <Text style={[styles.likeActionText, liked ? styles.likeActionTextActive : null]}>
+                  {liked ? '재밌었어요 ♥' : '재밌었어요 ♡'}
+                </Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: GHDS_COLORS.hanji.scrim,
+    justifyContent: 'center',
+    paddingHorizontal: GHDS_SPACING.s4,
+  },
+  cardShell: {
+    maxHeight: '92%',
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.sheet,
+    overflow: 'hidden',
+  },
+  haloRing: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 6,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  scrollContent: {
+    padding: GHDS_SPACING.s5,
+    gap: GHDS_SPACING.s35,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s2,
+  },
+  categoryChip: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s2,
+    borderRadius: GHDS_RADIUS.capsule,
+  },
+  categoryText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  closeBtn: {
+    minHeight: 56,
+    minWidth: 72,
+    paddingHorizontal: GHDS_SPACING.s4,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+  },
+  closeBtnText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  wordHero: {
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+    paddingVertical: GHDS_SPACING.s2,
+  },
+  wordTitle: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 32,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  disclosurePill: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s1,
+    borderRadius: GHDS_RADIUS.capsule,
+  },
+  disclosureText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  stepBox: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s1,
+  },
+  stepBoxActive: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+  },
+  stepLabel: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  pronunciationText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 22,
+    fontWeight: '700',
+  },
+  tokenWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  bodyText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 20,
+    lineHeight: 30,
+  },
+  tokenHighlight: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontWeight: '800',
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+  },
+  actionsStack: {
+    gap: GHDS_SPACING.s3,
+    paddingTop: GHDS_SPACING.s2,
+  },
+  primaryActionBtn: {
+    minHeight: 58,
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryActionText: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  secondaryActionBtn: {
+    minHeight: 56,
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryActionText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  localNoticeText: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
+  likeActionBtn: {
+    minHeight: 56,
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  likeActionBtnActive: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+  },
+  likeActionText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  likeActionTextActive: {
+    color: GHDS_COLORS.hanji.textAccent,
+  },
+});
