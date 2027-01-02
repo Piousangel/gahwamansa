@@ -1,0 +1,82 @@
+import React from 'react';
+import {StyleSheet} from 'react-native';
+import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {
+  BRAIN_JOY_GAMES,
+  DAILY_GAME_SOFT_CAP,
+  type BrainJoyGameItem,
+} from '../v5/games/gameData';
+import {BrainJoyGames} from '../v5/components/BrainJoyGames';
+import * as voiceAdapter from '../v5/voice/voiceAdapter';
+import {isAacM4aUri} from '../v5/voice/aiDisclosure';
+
+describe('v5 Task 5: 스트레스 0% 두뇌 놀이 3종 (퍼블릭 도메인 민요·속담 전용)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test('모든 놀이 데이터는 퍼블릭 도메인(민요·속담)·추억 숨은물건·손주 신조어 3종이며 상업 가요·트로트가 0건이다', () => {
+    expect(DAILY_GAME_SOFT_CAP).toBe(3);
+
+    const kinds = new Set(BRAIN_JOY_GAMES.map(g => g.kind));
+    expect(kinds).toEqual(
+      new Set(['minyo_proverb', 'retro_hidden_object', 'grandkid_slang_quiz']),
+    );
+
+    const COMMERCIAL_TROT_RE = /남행열차|동백아가씨|무조건|소양강\s*처녀|안동역|사랑의\s*배터리|트로트/;
+    for (const item of BRAIN_JOY_GAMES) {
+      expect(item.copyrightStatus).toBe('public_domain');
+      expect(isAacM4aUri(item.praiseAudioUri)).toBe(true);
+      const serialized = JSON.stringify(item);
+      expect(serialized).not.toMatch(COMMERCIAL_TROT_RE);
+    }
+  });
+
+  test('오답 선택 시 빨간 X·틀렸습니다·감점 0%이며 따뜻한 유머 힌트를 보여주고, 정답 시 SVG 꽃 개화와 칭찬 보이스를 재생한다', async () => {
+    const playSpy = jest.spyOn(voiceAdapter, 'playResolvedVoice').mockResolvedValue({
+      ok: true,
+      playedKind: 'tier1-studio',
+      fallbackUsed: false,
+      aiDisclosure: false,
+      audioSessionCategory: 'Playback',
+    });
+
+    const sampleGames: readonly BrainJoyGameItem[] = BRAIN_JOY_GAMES.slice(0, 3);
+    const {getByTestId, queryByText} = render(<BrainJoyGames games={sampleGames} />);
+
+    // 1) 첫 게임에서 일부러 오답 선택 → 빨간 X / 틀렸습니다 / 감점 0% + 따뜻한 힌트
+    const first = sampleGames[0];
+    const wrongIdx = first.choices.findIndex(c => c.id !== first.correctChoiceId);
+    const wrongBtn = getByTestId(`brain-game-choice-${first.choices[wrongIdx].id}`);
+    expect(StyleSheet.flatten(wrongBtn.props.style).minHeight).toBeGreaterThanOrEqual(56);
+
+    fireEvent.press(wrongBtn);
+
+    expect(getByTestId('brain-game-warm-hint')).toBeTruthy();
+    expect(queryByText(/틀렸습니다|오답|감점|❌/)).toBeNull();
+
+    // 2) 정답 선택 → SVG 꽃 개화 축하 + 칭찬 보이스 재생
+    fireEvent.press(getByTestId(`brain-game-choice-${first.correctChoiceId}`));
+
+    await waitFor(() => {
+      expect(getByTestId('brain-game-bloom-svg')).toBeTruthy();
+      expect(playSpy).toHaveBeenCalled();
+    });
+
+    // 3) 2번째, 3번째 게임 완료 → 하루 소프트 상한 3게임 달성 시 부드럽게 마무리
+    fireEvent.press(getByTestId('brain-game-next-btn'));
+    fireEvent.press(getByTestId(`brain-game-choice-${sampleGames[1].correctChoiceId}`));
+    await waitFor(() => {
+      expect(getByTestId('brain-game-next-btn')).toBeTruthy();
+    });
+
+    fireEvent.press(getByTestId('brain-game-next-btn'));
+    fireEvent.press(getByTestId(`brain-game-choice-${sampleGames[2].correctChoiceId}`));
+    await waitFor(() => {
+      expect(getByTestId('brain-game-next-btn')).toBeTruthy();
+    });
+
+    fireEvent.press(getByTestId('brain-game-next-btn'));
+    expect(getByTestId('brain-game-daily-cap-banner')).toBeTruthy();
+  });
+});
