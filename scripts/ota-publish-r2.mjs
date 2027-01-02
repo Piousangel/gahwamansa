@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// 가화만사성 v5 Phase 1.5 로컬 Cloudflare R2 OTA 퍼블리셔 CLI (외부 의존성 0, --dry-run 기본 지원).
-// - 서명 개인키(*.pem)는 gitignore된 로컬 경로에서만 읽으며 절대 커밋·로그 출력 금지!
+// 가화만사성 v5 Phase 1.5b 로컬 Cloudflare Workers KV(기본) / R2(옵트인) OTA 퍼블리셔 CLI (외부 의존성 0, --dry-run 기본 지원).
+// - 서명 개인키(*.pem)는 저장소 외부 경로에서만 읽으며 절대 커밋·로그 출력 금지!
 // - [L-2 정적 애셋 정책] OTA는 순수 JS 로직·문구 패치 전용이다. 신규 정적 이미지(require('*.png')),
 //   글꼴, 네이티브 모듈 변경은 반드시 Play Store / App Store 바이너리 릴리스로 배포해야 한다.
-// - 사용 예시 (실배포 승인 후):
+// - 사용 예시 (승인 후 Workers KV 스테이징):
 //   node scripts/ota-publish-r2.mjs \
+//     --backend kv --kv-namespace-id <KV_NS_ID> \
 //     --platform android --channel staging --runtime-version 1.0.0 \
 //     --bundle /path/to/index.android.bundle \
-//     --private-key-file /path/outside-repo/ota-signing-private.pem \
-//     --bucket gahwa-ota-bundles --dry-run
+//     --private-key-file /path/outside-repo/ota-signing-private.pem --dry-run
 
 import {execFileSync} from 'node:child_process';
 import crypto from 'node:crypto';
@@ -20,10 +20,41 @@ import {fileURLToPath} from 'node:url';
 const CANONICAL_PREFIX = 'gahwa-ota-v1';
 const PLATFORMS = new Set(['android', 'ios']);
 const CHANNELS = new Set(['staging', 'production']);
+const BACKENDS = new Set(['kv', 'r2']);
 // [H-1] `.` 및 `..` 전면 차단
 const RELEASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const RUNTIME_VERSION_INPUT_RE = /^[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[a-zA-Z0-9._-]+)?$/;
 const MAX_BUNDLE_BYTES = 25 * 1024 * 1024;
+const DEFAULT_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function isPathInsideDir(targetPath, dirPath) {
+  const rel = path.relative(dirPath, targetPath);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * 서명 개인키가 저장소 내부 경로(심볼릭 링크 포함)에 위치하지 않았는지 Fail-Closed 검증한다.
+ */
+export function assertExternalPrivateKeyPath(privateKeyFile, repoRoot = DEFAULT_REPO_ROOT) {
+  if (typeof privateKeyFile !== 'string' || !privateKeyFile.trim()) {
+    throw new Error('Private key file path is required');
+  }
+  const resolvedRepo = fs.existsSync(repoRoot) ? fs.realpathSync(repoRoot) : path.resolve(repoRoot);
+  const rawResolvedRepo = path.resolve(repoRoot);
+  const resolvedKey = path.resolve(privateKeyFile);
+
+  if (isPathInsideDir(resolvedKey, resolvedRepo) || isPathInsideDir(resolvedKey, rawResolvedRepo)) {
+    throw new Error('Private key file must be stored outside the repository root (never store *.pem inside the repo)');
+  }
+  if (fs.existsSync(resolvedKey)) {
+    const realKey = fs.realpathSync(resolvedKey);
+    if (isPathInsideDir(realKey, resolvedRepo) || isPathInsideDir(realKey, rawResolvedRepo)) {
+      throw new Error('Private key symlink resolves inside the repository root (blocked)');
+    }
+    return realKey;
+  }
+  return resolvedKey;
+}
 
 export function normalizeRuntimeVersion(raw) {
   const core = String(raw).split('-')[0].trim();
@@ -123,7 +154,9 @@ export function prepareOtaRelease({
   let sha256 = '';
   let bundleSize = 0;
   let bundlePath = '';
-  let bundleR2Key = null;
+  let bundleKey = null;
+  let bundleMetaKey = null;
+  let bundleMeta = null;
   let resolvedBundleFile = null;
 
   if (!rollbackToEmbedded) {
@@ -138,8 +171,18 @@ export function prepareOtaRelease({
     sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
     bundleSize = bytes.byteLength;
     const filename = defaultBundleFilename(platform);
-    bundleR2Key = `bundles/${platform}/${channel}/${effectiveReleaseId}/${filename}`;
-    bundlePath = `/${bundleR2Key}`;
+    bundleKey = `bundles/${platform}/${channel}/${effectiveReleaseId}/${filename}`;
+    bundleMetaKey = `${bundleKey}.meta`;
+    bundlePath = `/${bundleKey}`;
+    bundleMeta = {
+      etag: `"${sha256}"`,
+      size: bundleSize,
+      sha256,
+      contentType: 'application/octet-stream',
+      releaseId: effectiveReleaseId,
+      platform,
+      channel,
+    };
   }
 
   const unsignedManifest = {
@@ -167,47 +210,177 @@ export function prepareOtaRelease({
     throw new Error('Self-verification of ECDSA P-256 manifest signature failed');
   }
 
-  const manifestR2Key = `manifests/${platform}/${channel}/${normalizedRv}/latest.json`;
+  const manifestKey = `manifests/${platform}/${channel}/${normalizedRv}/latest.json`;
   return {
     manifest,
-    manifestR2Key,
-    bundleR2Key,
+    manifestKey,
+    manifestR2Key: manifestKey,
+    bundleKey,
+    bundleR2Key: bundleKey,
+    bundleMetaKey,
+    bundleMeta,
     bundleFile: resolvedBundleFile,
   };
 }
 
 export async function publishOtaRelease({
   prepared,
+  backend = 'kv',
   bucket = 'gahwa-ota-bundles',
+  kvNamespaceId = process.env.OTA_KV_NAMESPACE_ID || '',
+  wranglerConfig = '',
+  kvBinding = 'OTA_KV',
+  wranglerBin = process.env.WRANGLER_BIN || 'wrangler',
   dryRun = true,
   execRunner = (cmd, args) => execFileSync(cmd, args, {stdio: 'inherit'}),
 }) {
-  const operations = [];
-  if (prepared.bundleR2Key && prepared.bundleFile) {
+  const effectiveBackend = String(backend || 'kv').trim().toLowerCase();
+  if (!BACKENDS.has(effectiveBackend)) {
+    throw new Error(`Unsupported backend: ${backend} (expected kv or r2)`);
+  }
+  const effectiveWranglerBin = String(wranglerBin || 'wrangler').trim();
+  if (!effectiveWranglerBin) {
+    throw new Error('wranglerBin must be a non-empty executable path or command');
+  }
+
+  const effectiveBundleKey = prepared.bundleKey ?? prepared.bundleR2Key ?? null;
+  const effectiveManifestKey = prepared.manifestKey ?? prepared.manifestR2Key;
+  const effectiveBundleMetaKey =
+    prepared.bundleMetaKey ?? (effectiveBundleKey ? `${effectiveBundleKey}.meta` : null);
+
+  if (effectiveBackend === 'kv') {
+    const operations = [];
+    if (effectiveBundleKey && prepared.bundleFile) {
+      operations.push({
+        key: effectiveBundleKey,
+        kvKey: effectiveBundleKey,
+        contentType: 'application/octet-stream',
+        cacheControl: 'public, max-age=31536000, immutable',
+        sourceFile: prepared.bundleFile,
+        metadata: prepared.bundleMeta ?? null,
+      });
+      if (effectiveBundleMetaKey && prepared.bundleMeta) {
+        operations.push({
+          key: effectiveBundleMetaKey,
+          kvKey: effectiveBundleMetaKey,
+          contentType: 'application/json',
+          cacheControl: 'public, max-age=31536000, immutable',
+          sourceJson: JSON.stringify(prepared.bundleMeta),
+          tmpFilename: 'bundle.meta.json',
+        });
+      }
+    }
     operations.push({
-      r2Key: prepared.bundleR2Key,
+      key: effectiveManifestKey,
+      kvKey: effectiveManifestKey,
+      contentType: 'application/json',
+      cacheControl: 'public, max-age=60, stale-while-revalidate=300',
+      sourceJson: JSON.stringify(prepared.manifest, null, 2),
+      tmpFilename: 'latest.json',
+    });
+
+    const summarizeKvOps = ops =>
+      ops.map(({key, kvKey, contentType, cacheControl, metadata}) => ({
+        key,
+        kvKey,
+        contentType,
+        cacheControl,
+        ...(metadata ? {hasMetadata: true} : {}),
+      }));
+
+    if (dryRun) {
+      return {
+        dryRun: true,
+        backend: 'kv',
+        kvNamespaceId: kvNamespaceId || null,
+        wranglerConfig: wranglerConfig || null,
+        wranglerBin: effectiveWranglerBin,
+        manifest: prepared.manifest,
+        operations: summarizeKvOps(operations),
+      };
+    }
+
+    const cleanNsId = String(kvNamespaceId || '').trim();
+    const cleanConfig = String(wranglerConfig || '').trim();
+    if (!cleanNsId && !cleanConfig) {
+      throw new Error(
+        'Workers KV publish requires --kv-namespace-id (or OTA_KV_NAMESPACE_ID) or --wrangler-config',
+      );
+    }
+    if (cleanNsId && /^REPLACE_WITH_/i.test(cleanNsId)) {
+      throw new Error('Placeholder KV namespace ID is not allowed for live publish');
+    }
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-ota-kv-'));
+    try {
+      for (const op of operations) {
+        let fileArg = op.sourceFile;
+        if (!fileArg) {
+          fileArg = path.join(tmpDir, op.tmpFilename);
+          fs.writeFileSync(fileArg, op.sourceJson, 'utf8');
+        }
+        const args = ['kv', 'key', 'put', op.kvKey, '--path', fileArg];
+        if (cleanNsId) {
+          args.push('--namespace-id', cleanNsId);
+        } else {
+          args.push('--config', cleanConfig, '--binding', kvBinding);
+        }
+        if (op.metadata) {
+          args.push('--metadata', JSON.stringify(op.metadata));
+        }
+        args.push('--remote');
+        execRunner(effectiveWranglerBin, args);
+      }
+    } finally {
+      fs.rmSync(tmpDir, {recursive: true, force: true});
+    }
+
+    return {
+      dryRun: false,
+      backend: 'kv',
+      kvNamespaceId: cleanNsId || null,
+      wranglerConfig: cleanConfig || null,
+      wranglerBin: effectiveWranglerBin,
+      manifest: prepared.manifest,
+      operations: summarizeKvOps(operations),
+    };
+  }
+
+  // R2 백엔드 (향후 옵트인용 100% 보존)
+  const operations = [];
+  if (effectiveBundleKey && prepared.bundleFile) {
+    operations.push({
+      key: effectiveBundleKey,
+      r2Key: effectiveBundleKey,
       contentType: 'application/octet-stream',
       cacheControl: 'public, max-age=31536000, immutable',
       sourceFile: prepared.bundleFile,
     });
   }
   operations.push({
-    r2Key: prepared.manifestR2Key,
+    key: effectiveManifestKey,
+    r2Key: effectiveManifestKey,
     contentType: 'application/json',
     cacheControl: 'public, max-age=60, stale-while-revalidate=300',
     sourceJson: JSON.stringify(prepared.manifest, null, 2),
   });
 
+  const summarizeR2Ops = ops =>
+    ops.map(({key, r2Key, contentType, cacheControl}) => ({
+      key,
+      r2Key,
+      contentType,
+      cacheControl,
+    }));
+
   if (dryRun) {
     return {
       dryRun: true,
+      backend: 'r2',
       bucket,
+      wranglerBin: effectiveWranglerBin,
       manifest: prepared.manifest,
-      operations: operations.map(({r2Key, contentType, cacheControl}) => ({
-        r2Key,
-        contentType,
-        cacheControl,
-      })),
+      operations: summarizeR2Ops(operations),
     };
   }
 
@@ -218,7 +391,7 @@ export async function publishOtaRelease({
 
     for (const op of operations) {
       const fileArg = op.sourceFile ?? manifestTmpFile;
-      execRunner('wrangler', [
+      execRunner(effectiveWranglerBin, [
         'r2',
         'object',
         'put',
@@ -238,18 +411,22 @@ export async function publishOtaRelease({
 
   return {
     dryRun: false,
+    backend: 'r2',
     bucket,
+    wranglerBin: effectiveWranglerBin,
     manifest: prepared.manifest,
-    operations: operations.map(({r2Key, contentType, cacheControl}) => ({
-      r2Key,
-      contentType,
-      cacheControl,
-    })),
+    operations: summarizeR2Ops(operations),
   };
 }
 
 function parseArgs(argv) {
-  const out = {dryRun: false, rollbackToEmbedded: false, bucket: 'gahwa-ota-bundles'};
+  const out = {
+    backend: 'kv',
+    dryRun: false,
+    rollbackToEmbedded: false,
+    bucket: 'gahwa-ota-bundles',
+    kvBinding: 'OTA_KV',
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--dry-run') {
@@ -272,16 +449,17 @@ if (isCliEntry) {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     console.log(
-      'Usage: node scripts/ota-publish-r2.mjs --platform android|ios --channel staging|production --runtime-version 1.0.0 --bundle <file> --private-key-file <pem> [--manifest-seq <int>] [--dry-run]\n' +
+      'Usage: node scripts/ota-publish-r2.mjs --backend kv|r2 [--kv-namespace-id <id> | --wrangler-config <toml>] [--bucket <r2-bucket>] [--wrangler-bin <path>] --platform android|ios --channel staging|production --runtime-version 1.0.0 (--bundle <file> | --rollback-to-embedded) --private-key-file <external-pem> [--manifest-seq <int>] [--dry-run]\n' +
         'Policy: OTA is strictly for pure JS logic/copy patches. New static images/fonts/native modules require a Play Store / App Store release.',
     );
     process.exit(0);
   }
   if (!args.privateKeyFile || !fs.existsSync(args.privateKeyFile)) {
-    console.error('[ota-publish-r2] --private-key-file is required (never commit *.pem)');
+    console.error('[ota-publish] --private-key-file is required (must be outside the repository, never commit *.pem)');
     process.exit(1);
   }
-  const privateKeyPem = fs.readFileSync(args.privateKeyFile, 'utf8');
+  const safePrivateKeyPath = assertExternalPrivateKeyPath(args.privateKeyFile);
+  const privateKeyPem = fs.readFileSync(safePrivateKeyPath, 'utf8');
   const publicKeyPem = args.publicKeyFile ? fs.readFileSync(args.publicKeyFile, 'utf8') : undefined;
   const prepared = prepareOtaRelease({
     platform: args.platform,
@@ -297,7 +475,12 @@ if (isCliEntry) {
   });
   const res = await publishOtaRelease({
     prepared,
+    backend: args.backend,
     bucket: args.bucket,
+    kvNamespaceId: args.kvNamespaceId,
+    wranglerConfig: args.wranglerConfig,
+    kvBinding: args.kvBinding,
+    wranglerBin: args.wranglerBin,
     dryRun: args.dryRun,
   });
   console.log(JSON.stringify(res, null, 2));

@@ -1,5 +1,6 @@
-# 가화만사성 자체 호스팅 Cloudflare Workers + R2 OTA 배포 템플릿
-# 주의: 독립 보안/코드 리뷰 및 오케스트레이션 승인 전까지 `wrangler deploy` 및 R2 버킷 생성 금지!
+# 가화만사성 자체 호스팅 Cloudflare Workers OTA 프로덕션 설정 (KV 기본 · R2 향후 옵트인 보존)
+# 주의: 독립 보안/코드 리뷰 및 오케스트레이션 승인 전까지 `wrangler deploy` 금지!
+# R2는 카드 등록이 필요하므로 기본 비활성(주석 처리). 무료 Workers KV 또는 승인된 R2 바인딩 사용.
 
 name = "gahwa-ota-worker"
 main = "src/index.mjs"
@@ -7,13 +8,22 @@ compatibility_date = "2026-12-01"
 # [M-4] 프로덕션 보안 강화: *.workers.dev 공개 노출 차단(승인 후 커스텀 도메인 라우트만 연결)
 workers_dev = false
 
+[observability]
+enabled = false
+
 # 승인 후 실배포 시 활성화:
 # routes = [{ pattern = "ota.gahwamansasung.kr/*", custom_domain = true }]
 
-[[r2_buckets]]
-binding = "OTA_BUCKET"
-bucket_name = "gahwa-ota-bundles"
+# Workers KV 바인딩 (₩0 · 무카드 · 25MiB/값, 실배포 승인 시 실제 namespace ID 주입):
+# [[kv_namespaces]]
+# binding = "OTA_KV"
+# id = "REPLACE_WITH_PRODUCTION_KV_NAMESPACE_ID"
+
+# 향후 R2 옵트인 시에만 활성화 (현재 R2 미활성화 — 카드 등록 절대 금지):
+# [[r2_buckets]]
+# binding = "OTA_BUCKET"
+# bucket_name = "gahwa-ota-bundles"
 
 [vars]
-ALLOWED_CHANNELS = "staging,production"
-# 개인키는 절대 이곳에 넣지 않는다(서명은 로컬 CLI에서만, R2에는 서명된 매니페스트만 저장)
+ALLOWED_CHANNELS = "production"
+# 개인키는 절대 이곳에 넣지 않는다(서명은 로컬 CLI에서만, 스토리지에는 서명된 매니페스트만 저장)

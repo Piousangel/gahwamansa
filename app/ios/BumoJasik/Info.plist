@@ -26,6 +26,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>GahwaAppEnv</key>
 	<string>production</string>
+	<key>GahwaOtaChannel</key>
+	<string>production</string>
+	<key>GahwaOtaAllowedHost</key>
+	<string>ota.gahwamansasung.kr</string>
+	<key>GahwaOtaPublicKeyPem</key>
+	<string></string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>

@@ -47,9 +47,18 @@ object OtaBundleManager {
   private const val CONNECT_TIMEOUT_MS = 15_000
   private const val READ_TIMEOUT_MS = 30_000
 
-  // [C-2] 네이티브 바이너리 고정 트러스트 앵커 (승인·실배포 시 SPKI 공개키만 컴파일 타임 삽입; 비어 있으면 Fail-Closed)
-  const val PINNED_PUBLIC_KEY_PEM: String = ""
-  const val PINNED_ALLOWED_HOST: String = "ota.gahwamansasung.kr"
+  // [C-2 / P1.5b] 네이티브 바이너리 컴파일 타임 트러스트 앵커 (JS 브리지 인자 절대 불신; 미설정 시 Fail-Closed)
+  // - production: 오직 ota.gahwamansasung.kr 고정 (workers.dev 혼입 시 즉시 Fail-Closed 거부)
+  // - staging: BuildConfig.OTA_ALLOWED_HOST로 컴파일 타임 핀닝된 gahwa-ota-worker.<subdomain>.workers.dev만 허용
+  const val PRODUCTION_ALLOWED_HOST: String = "ota.gahwamansasung.kr"
+  private val STAGING_ALLOWED_HOST_RE =
+    Regex("^(?:gahwa-ota-worker(?:-[a-z0-9-]+)?\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.workers\\.dev|(?:ota-staging|staging-ota)\\.gahwamansasung\\.kr)$")
+
+  val PINNED_PUBLIC_KEY_PEM: String
+    get() = BuildConfig.OTA_PUBLIC_KEY_PEM.replace("\\n", "\n").trim()
+
+  val PINNED_ALLOWED_HOST: String
+    get() = resolvePinnedAllowedHost(pinnedChannel(), BuildConfig.OTA_ALLOWED_HOST) ?: ""
 
   // [H-1] `.` 및 `..` 완전 차단
   private val RELEASE_ID_RE = Regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -124,10 +133,51 @@ object OtaBundleManager {
     return if (ALLOWED_CHANNELS.contains(env)) env else null
   }
 
-  fun isOtaConfigured(): Boolean =
-    PINNED_PUBLIC_KEY_PEM.contains("BEGIN PUBLIC KEY") &&
-      PINNED_ALLOWED_HOST.isNotBlank() &&
+  /**
+   * [P1.5b] 채널별 컴파일 타임 호스트 핀닝 Fail-Closed 검증.
+   * - production: 오직 ota.gahwamansasung.kr만 허용 (.workers.dev 혼입 차단)
+   * - staging: gahwa-ota-worker*.<subdomain>.workers.dev(또는 전용 staging 도메인)만 허용
+   * - 빈 문자열·스킴(http/https)·포트·경로·userinfo·공백·와일드카드 모두 즉시 거부
+   */
+  fun resolvePinnedAllowedHost(channel: String?, rawConfiguredHost: String?): String? {
+    val normalizedChannel = channel?.trim()?.lowercase() ?: return null
+    val candidate = rawConfiguredHost?.trim()?.lowercase() ?: ""
+    if (candidate.isEmpty()) return null
+    if (
+      candidate.contains("://") ||
+      candidate.contains("/") ||
+      candidate.contains(":") ||
+      candidate.contains("@") ||
+      candidate.contains("*") ||
+      candidate.any { it.isWhitespace() }
+    ) {
+      return null
+    }
+    return when (normalizedChannel) {
+      "production" ->
+        if (candidate == PRODUCTION_ALLOWED_HOST && !candidate.endsWith(".workers.dev")) {
+          PRODUCTION_ALLOWED_HOST
+        } else {
+          null
+        }
+      "staging" ->
+        if (STAGING_ALLOWED_HOST_RE.matches(candidate)) {
+          candidate
+        } else {
+          null
+        }
+      else -> null
+    }
+  }
+
+  fun isOtaConfigured(): Boolean {
+    val pubKey = PINNED_PUBLIC_KEY_PEM
+    val host = resolvePinnedAllowedHost(pinnedChannel(), BuildConfig.OTA_ALLOWED_HOST) ?: return false
+    return pubKey.contains("BEGIN PUBLIC KEY") &&
+      !pubKey.contains("PRIVATE KEY") &&
+      host.isNotBlank() &&
       pinnedChannel() != null
+  }
 
   fun normalizeRuntimeVersion(raw: String): String {
     val core = raw.substringBefore("-").trim()
@@ -551,10 +601,13 @@ object OtaBundleManager {
   }
 
   private fun validatePinnedBundleUrl(rawUrl: String, expectedPath: String): URL {
+    val pinnedHost = requireNotNull(resolvePinnedAllowedHost(pinnedChannel(), BuildConfig.OTA_ALLOWED_HOST)) {
+      "Pinned OTA host is not configured"
+    }
     require(rawUrl.startsWith("https://")) { "Only https bundle URLs are allowed" }
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", ignoreCase = true)) { "Invalid scheme" }
-    require(parsed.host.equals(PINNED_ALLOWED_HOST, ignoreCase = true)) { "Unpinned bundle host" }
+    require(parsed.host.equals(pinnedHost, ignoreCase = true)) { "Unpinned bundle host" }
     require(parsed.port == -1 || parsed.port == 443) { "Non-standard port blocked" }
     require(parsed.userInfo.isNullOrEmpty()) { "URL userinfo blocked" }
     require(parsed.query.isNullOrEmpty()) { "URL query blocked" }

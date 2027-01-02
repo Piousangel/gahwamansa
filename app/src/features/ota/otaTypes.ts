@@ -3,6 +3,7 @@ export type OtaChannel = 'staging' | 'production';
 export type OtaActiveState = 'embedded' | 'pending' | 'confirmed';
 
 export const OTA_CANONICAL_PREFIX = 'gahwa-ota-v1';
+export const OTA_PRODUCTION_ALLOWED_HOST = 'ota.gahwamansasung.kr';
 export const OTA_MAX_BUNDLE_BYTES = 25 * 1024 * 1024;
 export const OTA_MAX_PENDING_BOOTS = 1;
 export const OTA_MAX_QUARANTINE_ENTRIES = 20;
@@ -10,6 +11,9 @@ export const OTA_MAX_QUARANTINE_ENTRIES = 20;
 // [H-1] `.` 및 `..` 경로 순회 전면 금지
 const RELEASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const SHA256_RE = /^[a-f0-9]{64}$/;
+// [P1.5b] staging 채널은 컴파일 타임 핀닝된 gahwa-ota-worker*.<subdomain>.workers.dev(또는 전용 staging 도메인)만 허용
+const STAGING_ALLOWED_HOST_RE =
+  /^(?:gahwa-ota-worker(?:-[a-z0-9-]+)?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev|(?:ota-staging|staging-ota)\.gahwamansasung\.kr)$/;
 
 export type OtaManifest = {
   releaseId: string;
@@ -94,6 +98,36 @@ export function isValidReleaseId(id: string): boolean {
 
 export function isValidSha256(hex: string): boolean {
   return typeof hex === 'string' && SHA256_RE.test(hex.toLowerCase());
+}
+
+/**
+ * [P1.5b] 채널별 OTA 호스트 핀닝 Fail-Closed 검증.
+ * - production: 오직 ota.gahwamansasung.kr만 허용 (.workers.dev 혼입 차단)
+ * - staging: 핀닝된 gahwa-ota-worker*.<subdomain>.workers.dev(또는 전용 staging 도메인)만 허용
+ */
+export function isAllowedOtaHostForChannel(channel: OtaChannel, host: string): boolean {
+  if (typeof host !== 'string') {
+    return false;
+  }
+  const candidate = host.trim().toLowerCase();
+  if (
+    !candidate ||
+    candidate.includes('://') ||
+    candidate.includes('/') ||
+    candidate.includes(':') ||
+    candidate.includes('@') ||
+    candidate.includes('*') ||
+    /\s/.test(candidate)
+  ) {
+    return false;
+  }
+  if (channel === 'production') {
+    return candidate === OTA_PRODUCTION_ALLOWED_HOST && !candidate.endsWith('.workers.dev');
+  }
+  if (channel === 'staging') {
+    return STAGING_ALLOWED_HOST_RE.test(candidate);
+  }
+  return false;
 }
 
 // [H-2] iOS 2자리('1.0') 및 Android 접미사('1.0.0-staging')를 3자리 SemVer('1.0.0')로 통일 정규화

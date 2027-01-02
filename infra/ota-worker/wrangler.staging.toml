@@ -1,0 +1,22 @@
+# 가화만사성 자체 호스팅 Cloudflare Workers + KV OTA 스테이징 설정 (₩0 · 무카드 · R2 호출 0건)
+# 주의: Role Pod #6 델타 보안 감사 통과 및 오케스트레이션 승인 전까지 `wrangler deploy` 및 KV 생성 금지!
+# 배포 예시 (승인 후): cd infra/ota-worker && wrangler deploy --config wrangler.staging.toml
+
+name = "gahwa-ota-worker"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+# 스테이징 전용 *.workers.dev 활성화 (네이티브 com.bumojasik.app.staging 빌드에 정확 호스트 컴파일 타임 핀닝)
+workers_dev = true
+
+[observability]
+enabled = false
+
+# Workers KV 바인딩 (실배포 승인 시 실제 KV namespace ID 주입; R2 바인딩 0건)
+[[kv_namespaces]]
+binding = "OTA_KV"
+id = "REPLACE_WITH_STAGING_KV_NAMESPACE_ID"
+
+[vars]
+ALLOWED_CHANNELS = "staging"
+OTA_STORAGE_BACKEND = "kv"
+# 개인키는 절대 이곳에 넣지 않는다(서명은 로컬 CLI에서만, KV에는 서명된 매니페스트만 저장)

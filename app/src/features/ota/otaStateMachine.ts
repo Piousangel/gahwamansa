@@ -3,6 +3,7 @@ import {
   OTA_MAX_PENDING_BOOTS,
   OTA_MAX_QUARANTINE_ENTRIES,
   buildCanonicalManifestPayload,
+  isAllowedOtaHostForChannel,
   isRuntimeVersionCompatible,
   isValidReleaseId,
   isValidSha256,
@@ -16,6 +17,7 @@ import {
 
 export type OtaValidationFailureReason =
   | 'missing_public_key'
+  | 'invalid_pinned_host'
   | 'invalid_release_id'
   | 'invalid_manifest_seq'
   | 'invalid_published_at'
@@ -311,6 +313,9 @@ export function validateManifestFailClosed(opts: {
 
   if (!opts.publicKeyPem || !opts.publicKeyPem.includes('BEGIN PUBLIC KEY')) {
     return {ok: false, reason: 'missing_public_key'};
+  }
+  if (!isAllowedOtaHostForChannel(opts.expectedChannel, opts.allowedHost)) {
+    return {ok: false, reason: 'invalid_pinned_host'};
   }
   if (!isValidReleaseId(manifest.releaseId)) {
     return {ok: false, reason: 'invalid_release_id'};

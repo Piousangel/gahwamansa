@@ -25,6 +25,7 @@ const path: {
 import {
   OTA_CANONICAL_PREFIX,
   buildCanonicalManifestPayload,
+  isAllowedOtaHostForChannel,
   isRuntimeVersionCompatible,
   isValidReleaseId,
   isValidSha256,
@@ -630,5 +631,242 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
       }
     }
     expect(violations).toEqual([]);
+  });
+
+  test('Phase 1.5b: staging vs production 네이티브 호스트 핀닝 Fail-Closed (production workers.dev 차단 · staging 핀닝 workers.dev만 허용 · Android/iOS 슬롯 계약)', async () => {
+    const {publicKey, privateKey} = createEphemeralEcKeyPair();
+    const bundleBytes = NodeBuffer.from('console.log("gahwa-staging-kv");', 'utf8');
+    const validSha = sha256OfBuffer(bundleBytes);
+    const pinnedStagingHost = 'gahwa-ota-worker.gahwa-staging-acct.workers.dev';
+
+    // 1) 채널별 호스트 화이트리스트 Fail-Closed 검증
+    expect(isAllowedOtaHostForChannel('production', 'ota.gahwamansasung.kr')).toBe(true);
+    expect(isAllowedOtaHostForChannel('production', pinnedStagingHost)).toBe(false);
+    expect(isAllowedOtaHostForChannel('production', 'gahwa-ota-worker-staging.acct.workers.dev')).toBe(false);
+    expect(isAllowedOtaHostForChannel('production', '')).toBe(false);
+    expect(isAllowedOtaHostForChannel('production', 'https://ota.gahwamansasung.kr')).toBe(false);
+    expect(isAllowedOtaHostForChannel('production', 'http://ota.gahwamansasung.kr')).toBe(false);
+
+    expect(isAllowedOtaHostForChannel('staging', pinnedStagingHost)).toBe(true);
+    expect(isAllowedOtaHostForChannel('staging', 'gahwa-ota-worker-staging.acct.workers.dev')).toBe(true);
+    expect(isAllowedOtaHostForChannel('staging', '')).toBe(false);
+    expect(isAllowedOtaHostForChannel('staging', 'ota.gahwamansasung.kr')).toBe(false);
+    expect(isAllowedOtaHostForChannel('staging', 'evil.workers.dev')).toBe(false);
+    expect(isAllowedOtaHostForChannel('staging', `https://${pinnedStagingHost}`)).toBe(false);
+    expect(isAllowedOtaHostForChannel('staging', `http://${pinnedStagingHost}`)).toBe(false);
+    expect(isAllowedOtaHostForChannel('staging', `${pinnedStagingHost}:443`)).toBe(false);
+    expect(isAllowedOtaHostForChannel('staging', '*.workers.dev')).toBe(false);
+
+    // 2) 상태 머신 Fail-Closed 검증: production에서 workers.dev 혼입 거부 / staging 핀닝 호스트만 통과
+    const stagingManifest = signManifestWithPrivateKey(
+      {
+        releaseId: 'rel-20270102-stg1',
+        manifestSeq: 300,
+        publishedAt: '2027-01-02T09:00:00.000Z',
+        platform: 'android',
+        channel: 'staging',
+        runtimeVersion: '1.0.0',
+        minRuntimeVersion: '1.0.0',
+        rollbackToEmbedded: false,
+        sha256: validSha,
+        bundleSize: bundleBytes.byteLength,
+        bundlePath: '/bundles/android/staging/rel-20270102-stg1/index.android.bundle',
+        bundleUrl: `https://${pinnedStagingHost}/bundles/android/staging/rel-20270102-stg1/index.android.bundle`,
+      },
+      privateKey,
+    );
+
+    expect(
+      validateManifestFailClosed({
+        manifest: stagingManifest,
+        expectedPlatform: 'android',
+        expectedChannel: 'staging',
+        nativeRuntimeVersion: '1.0.0-staging',
+        allowedHost: pinnedStagingHost,
+        publicKeyPem: publicKey,
+        quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
+        downloadedSha256: validSha,
+        downloadedBytes: bundleBytes.byteLength,
+        verifySignature: verifyCanonicalEcdsa,
+      }),
+    ).toEqual({ok: true});
+
+    // staging 미설정(빈 문자열) -> Fail-Closed
+    expect(
+      validateManifestFailClosed({
+        manifest: stagingManifest,
+        expectedPlatform: 'android',
+        expectedChannel: 'staging',
+        nativeRuntimeVersion: '1.0.0-staging',
+        allowedHost: '',
+        publicKeyPem: publicKey,
+        quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
+        downloadedSha256: validSha,
+        downloadedBytes: bundleBytes.byteLength,
+        verifySignature: verifyCanonicalEcdsa,
+      }),
+    ).toEqual({ok: false, reason: 'invalid_pinned_host'});
+
+    // staging 비HTTPS URL 거부
+    expect(
+      validateManifestFailClosed({
+        manifest: {
+          ...stagingManifest,
+          bundleUrl: `http://${pinnedStagingHost}/bundles/android/staging/rel-20270102-stg1/index.android.bundle`,
+        },
+        expectedPlatform: 'android',
+        expectedChannel: 'staging',
+        nativeRuntimeVersion: '1.0.0-staging',
+        allowedHost: pinnedStagingHost,
+        publicKeyPem: publicKey,
+        quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
+        downloadedSha256: validSha,
+        downloadedBytes: bundleBytes.byteLength,
+        verifySignature: verifyCanonicalEcdsa,
+      }),
+    ).toEqual({ok: false, reason: 'invalid_bundle_url'});
+
+    // staging 다른 workers.dev 서브도메인 거부
+    expect(
+      validateManifestFailClosed({
+        manifest: {
+          ...stagingManifest,
+          bundleUrl: 'https://gahwa-ota-worker.other-acct.workers.dev/bundles/android/staging/rel-20270102-stg1/index.android.bundle',
+        },
+        expectedPlatform: 'android',
+        expectedChannel: 'staging',
+        nativeRuntimeVersion: '1.0.0-staging',
+        allowedHost: pinnedStagingHost,
+        publicKeyPem: publicKey,
+        quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
+        downloadedSha256: validSha,
+        downloadedBytes: bundleBytes.byteLength,
+        verifySignature: verifyCanonicalEcdsa,
+      }),
+    ).toEqual({ok: false, reason: 'invalid_bundle_url'});
+
+    // production에서 workers.dev 혼입 거부
+    const prodManifest = signManifestWithPrivateKey(
+      {
+        releaseId: 'rel-20270102-prod1',
+        manifestSeq: 301,
+        publishedAt: '2027-01-02T09:01:00.000Z',
+        platform: 'android',
+        channel: 'production',
+        runtimeVersion: '1.0.0',
+        minRuntimeVersion: '1.0.0',
+        rollbackToEmbedded: false,
+        sha256: validSha,
+        bundleSize: bundleBytes.byteLength,
+        bundlePath: '/bundles/android/production/rel-20270102-prod1/index.android.bundle',
+        bundleUrl: `https://${pinnedStagingHost}/bundles/android/production/rel-20270102-prod1/index.android.bundle`,
+      },
+      privateKey,
+    );
+    expect(
+      validateManifestFailClosed({
+        manifest: prodManifest,
+        expectedPlatform: 'android',
+        expectedChannel: 'production',
+        nativeRuntimeVersion: '1.0.0',
+        allowedHost: pinnedStagingHost,
+        publicKeyPem: publicKey,
+        quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
+        downloadedSha256: validSha,
+        downloadedBytes: bundleBytes.byteLength,
+        verifySignature: verifyCanonicalEcdsa,
+      }),
+    ).toEqual({ok: false, reason: 'invalid_pinned_host'});
+
+    // 3) 업데이터 레벨: production + workers.dev 혼입 시 네트워크 호출 0건 Fail-Closed
+    const fetchSpy = jest.fn(async () => ({status: 200, ok: true, json: async () => stagingManifest}));
+    const pollutedProdBridge: OtaNativeBridge = {
+      getBootStatus: jest.fn(async () => ({
+        activeReleaseId: null,
+        activeState: 'embedded' as const,
+        runtimeVersion: '1.0.0',
+        channel: 'production' as const,
+        allowedHost: pinnedStagingHost,
+        otaConfigured: true,
+        highestManifestSeq: 0,
+        quarantinedReleaseIds: [],
+        rolledBack: false,
+      })),
+      confirmOtaBoot: jest.fn(),
+      stageSignedBundle: jest.fn(),
+      applySignedRollback: jest.fn(),
+    };
+    const prodBlocked = await checkAndStageSilentOtaUpdate({
+      bridge: pollutedProdBridge,
+      platform: 'android',
+      nowMs: 1_000_000,
+      lastCheckedAtMs: 0,
+      cooldownMs: 60_000,
+      fetchImpl: fetchSpy as unknown as typeof fetch,
+    });
+    expect(prodBlocked).toEqual({status: 'disabled'});
+    expect(fetchSpy).toHaveBeenCalledTimes(0);
+
+    // staging 핀닝 호스트 정상 요청 & 스테이징 (JS 브리지 인자에 allowedHost/publicKeyPem 0건)
+    const stagedBridge: OtaNativeBridge = {
+      getBootStatus: jest.fn(async () => ({
+        activeReleaseId: null,
+        activeState: 'embedded' as const,
+        runtimeVersion: '1.0.0',
+        channel: 'staging' as const,
+        allowedHost: pinnedStagingHost,
+        otaConfigured: true,
+        highestManifestSeq: 0,
+        quarantinedReleaseIds: [],
+        rolledBack: false,
+      })),
+      confirmOtaBoot: jest.fn(),
+      stageSignedBundle: jest.fn(async () => ({staged: true, releaseId: stagingManifest.releaseId})),
+      applySignedRollback: jest.fn(),
+    };
+    const stgOk = await checkAndStageSilentOtaUpdate({
+      bridge: stagedBridge,
+      platform: 'android',
+      nowMs: 2_000_000,
+      lastCheckedAtMs: 0,
+      cooldownMs: 60_000,
+      fetchImpl: fetchSpy as unknown as typeof fetch,
+    });
+    expect(stgOk).toEqual({status: 'staged', releaseId: 'rel-20270102-stg1'});
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // 4) Android Gradle / Kotlin & iOS Info.plist / Swift 컴파일 타임 핀닝 슬롯 계약 확인
+    const androidGradle = fs.readFileSync(path.join(REPO_ROOT, 'app/android/app/build.gradle'), 'utf8');
+    const androidOtaMgr = fs.readFileSync(
+      path.join(REPO_ROOT, 'app/android/app/src/main/java/com/bumojasik/app/ota/OtaBundleManager.kt'),
+      'utf8',
+    );
+    const iosInfoPlist = fs.readFileSync(path.join(REPO_ROOT, 'app/ios/BumoJasik/Info.plist'), 'utf8');
+    const iosOtaMgr = fs.readFileSync(path.join(REPO_ROOT, 'app/ios/BumoJasik/OtaBundleManager.swift'), 'utf8');
+
+    expect(androidGradle).toContain('OTA_ALLOWED_HOST');
+    expect(androidGradle).toContain('OTA_PUBLIC_KEY_PEM');
+    expect(androidGradle).toContain('GAHWA_OTA_STAGING_HOST');
+    expect(androidGradle).toContain('ota.gahwamansasung.kr');
+    expect(androidOtaMgr).toContain('resolvePinnedAllowedHost');
+    expect(androidOtaMgr).toContain('PRODUCTION_ALLOWED_HOST');
+    expect(androidOtaMgr).toContain('BuildConfig.OTA_ALLOWED_HOST');
+    expect(androidOtaMgr).toContain('BuildConfig.OTA_PUBLIC_KEY_PEM');
+    expect(androidOtaMgr).toContain('.workers.dev');
+
+    expect(iosInfoPlist).toContain('<key>GahwaOtaChannel</key>');
+    expect(iosInfoPlist).toContain('<key>GahwaOtaAllowedHost</key>');
+    expect(iosInfoPlist).toContain('<key>GahwaOtaPublicKeyPem</key>');
+    expect(iosOtaMgr).toContain('GahwaOtaChannel');
+    expect(iosOtaMgr).toContain('GahwaOtaAllowedHost');
+    expect(iosOtaMgr).toContain('GahwaOtaPublicKeyPem');
+    expect(iosOtaMgr).toContain('resolvePinnedAllowedHost');
+    expect(iosOtaMgr).toContain('productionAllowedHost');
+    expect(iosOtaMgr).toContain('.workers.dev');
   });
 });

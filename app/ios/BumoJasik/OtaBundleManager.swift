@@ -193,9 +193,14 @@ final class OtaBundleManager {
   private static let maxBundleBytes: Int64 = 25 * 1024 * 1024
   private static let allowedChannels: Set<String> = ["staging", "production"]
 
-  // [C-2] 네이티브 바이너리 고정 트러스트 앵커 (승인·실배포 시 SPKI 공개키만 컴파일 타임 삽입; 비어 있으면 Fail-Closed)
+  // [C-2 / P1.5b] 네이티브 바이너리 컴파일 타임/Info.plist 고정 트러스트 앵커 (JS 브리지 인자 절대 불신; 미설정 시 Fail-Closed)
+  // - production: 오직 ota.gahwamansasung.kr 고정 (.workers.dev 혼입 시 즉시 Fail-Closed 거부)
+  // - staging: Info.plist(GahwaOtaChannel=="staging", GahwaOtaAllowedHost) 또는 컴파일 타임 상수로 핀닝된 workers.dev만 허용
+  static let productionAllowedHost: String = "ota.gahwamansasung.kr"
+  private static let stagingAllowedHostPattern =
+    "^(?:gahwa-ota-worker(?:-[a-z0-9-]+)?\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.workers\\.dev|(?:ota-staging|staging-ota)\\.gahwamansasung\\.kr)$"
   static let pinnedPublicKeyPem: String = ""
-  static let pinnedAllowedHost: String = "ota.gahwamansasung.kr"
+  static let pinnedStagingAllowedHost: String = ""
 
   private let lock = NSLock()
   private var bootResolved = false
@@ -208,15 +213,81 @@ final class OtaBundleManager {
   private init() {}
 
   func pinnedChannel() -> String? {
-    let raw = (Bundle.main.object(forInfoDictionaryKey: "GahwaAppEnv") as? String)?
+    let otaChannel = (Bundle.main.object(forInfoDictionaryKey: "GahwaOtaChannel") as? String)?
       .trimmingCharacters(in: .whitespacesAndNewlines)
       .lowercased() ?? ""
-    return Self.allowedChannels.contains(raw) ? raw : nil
+    let appEnv = (Bundle.main.object(forInfoDictionaryKey: "GahwaAppEnv") as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+      .lowercased() ?? ""
+    if !otaChannel.isEmpty && !appEnv.isEmpty && otaChannel != appEnv {
+      return nil
+    }
+    let resolved = !otaChannel.isEmpty ? otaChannel : appEnv
+    return Self.allowedChannels.contains(resolved) ? resolved : nil
+  }
+
+  /// [P1.5b] 채널별 호스트 핀닝 Fail-Closed 검증.
+  func resolvePinnedAllowedHost(channel: String?, rawConfiguredHost: String?) -> String? {
+    guard let normalizedChannel = channel?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+          Self.allowedChannels.contains(normalizedChannel)
+    else {
+      return nil
+    }
+    let candidate = rawConfiguredHost?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+    guard !candidate.isEmpty else { return nil }
+    if candidate.contains("://") ||
+      candidate.contains("/") ||
+      candidate.contains(":") ||
+      candidate.contains("@") ||
+      candidate.contains("*") ||
+      candidate.rangeOfCharacter(from: .whitespacesAndNewlines) != nil
+    {
+      return nil
+    }
+    if normalizedChannel == "production" {
+      if candidate == Self.productionAllowedHost && !candidate.hasSuffix(".workers.dev") {
+        return Self.productionAllowedHost
+      }
+      return nil
+    }
+    if normalizedChannel == "staging" {
+      return candidate.range(of: Self.stagingAllowedHostPattern, options: .regularExpression) != nil
+        ? candidate
+        : nil
+    }
+    return nil
+  }
+
+  func pinnedAllowedHost() -> String {
+    guard let channel = pinnedChannel() else { return "" }
+    let plistHost = Bundle.main.object(forInfoDictionaryKey: "GahwaOtaAllowedHost") as? String
+    if channel == "production" {
+      let configured = plistHost ?? Self.productionAllowedHost
+      return resolvePinnedAllowedHost(channel: channel, rawConfiguredHost: configured) ?? ""
+    }
+    let compileSlot = Self.pinnedStagingAllowedHost.trimmingCharacters(in: .whitespacesAndNewlines)
+    let configured = !compileSlot.isEmpty ? compileSlot : (plistHost ?? "")
+    return resolvePinnedAllowedHost(channel: channel, rawConfiguredHost: configured) ?? ""
+  }
+
+  func pinnedPublicKeyPemValue() -> String {
+    let compileSlot = Self.pinnedPublicKeyPem.trimmingCharacters(in: .whitespacesAndNewlines)
+    let plistSlot = (Bundle.main.object(forInfoDictionaryKey: "GahwaOtaPublicKeyPem") as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let raw = !compileSlot.isEmpty ? compileSlot : plistSlot
+    let normalized = raw.replacingOccurrences(of: "\\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    if normalized.contains("PRIVATE KEY") {
+      return ""
+    }
+    return normalized
   }
 
   func isOtaConfigured() -> Bool {
-    Self.pinnedPublicKeyPem.contains("BEGIN PUBLIC KEY") &&
-      !Self.pinnedAllowedHost.isEmpty &&
+    let pubKey = pinnedPublicKeyPemValue()
+    let host = pinnedAllowedHost()
+    return pubKey.contains("BEGIN PUBLIC KEY") &&
+      !pubKey.contains("PRIVATE KEY") &&
+      !host.isEmpty &&
       pinnedChannel() != nil
   }
 
@@ -357,7 +428,7 @@ final class OtaBundleManager {
       activeState: state.activeState,
       runtimeVersion: currentRuntimeVersion(),
       channel: pinnedChannel(),
-      allowedHost: Self.pinnedAllowedHost,
+      allowedHost: pinnedAllowedHost(),
       otaConfigured: isOtaConfigured(),
       highestManifestSeq: state.highestManifestSeq,
       quarantinedReleaseIds: state.quarantinedReleaseIds,
@@ -391,7 +462,7 @@ final class OtaBundleManager {
       activeState: state.activeState,
       runtimeVersion: runtimeVersion,
       channel: pinnedChannel(),
-      allowedHost: Self.pinnedAllowedHost,
+      allowedHost: pinnedAllowedHost(),
       otaConfigured: isOtaConfigured(),
       highestManifestSeq: state.highestManifestSeq,
       quarantinedReleaseIds: state.quarantinedReleaseIds,
@@ -493,7 +564,7 @@ final class OtaBundleManager {
       bundleSize: req.bundleSize,
       bundlePath: expectedBundlePath
     )
-    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: Self.pinnedPublicKeyPem) else {
+    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: pinnedPublicKeyPemValue()) else {
       finish(.failure(OtaError.invalidSignature))
       return
     }
@@ -629,7 +700,7 @@ final class OtaBundleManager {
       bundleSize: 0,
       bundlePath: ""
     )
-    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: Self.pinnedPublicKeyPem) else {
+    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: pinnedPublicKeyPemValue()) else {
       throw OtaError.invalidSignature
     }
 
@@ -666,14 +737,15 @@ final class OtaBundleManager {
     }
   }
 
-  // [M-1] 포트/userinfo/query/fragment 전면 차단 + 네이티브 고정 호스트 검증
+  // [M-1 / P1.5b] 포트/userinfo/query/fragment 전면 차단 + 채널별 네이티브 고정 호스트 검증
   private func validatePinnedBundleUrl(_ rawUrl: String, expectedPath: String) -> URL? {
-    guard rawUrl.hasPrefix("https://"), let comps = URLComponents(string: rawUrl) else {
+    let allowedHost = pinnedAllowedHost()
+    guard !allowedHost.isEmpty, rawUrl.hasPrefix("https://"), let comps = URLComponents(string: rawUrl) else {
       return nil
     }
     guard comps.scheme?.lowercased() == "https",
           let host = comps.host,
-          host.caseInsensitiveCompare(Self.pinnedAllowedHost) == .orderedSame,
+          host.caseInsensitiveCompare(allowedHost) == .orderedSame,
           comps.port == nil || comps.port == 443,
           comps.user == nil,
           comps.password == nil,

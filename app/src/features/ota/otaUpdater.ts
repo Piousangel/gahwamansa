@@ -5,6 +5,7 @@ import {OTA_LAST_CHECK_STORAGE_KEY, resolveOtaConfig} from './otaConfig';
 import {getOtaNativeBridge} from './otaNativeBridge';
 import {validateBundleUrlPinned} from './otaStateMachine';
 import {
+  isAllowedOtaHostForChannel,
   isRuntimeVersionCompatible,
   isValidReleaseId,
   isValidSha256,
@@ -74,7 +75,8 @@ export async function checkAndStageSilentOtaUpdate(opts: {
       !bootStatus.otaConfigured ||
       !bootStatus.channel ||
       !bootStatus.allowedHost ||
-      !ALLOWED_HOST_RE.test(bootStatus.allowedHost)
+      !ALLOWED_HOST_RE.test(bootStatus.allowedHost) ||
+      !isAllowedOtaHostForChannel(bootStatus.channel, bootStatus.allowedHost)
     ) {
       return {status: 'disabled'};
     }
