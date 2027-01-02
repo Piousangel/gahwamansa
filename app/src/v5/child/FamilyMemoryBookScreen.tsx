@@ -194,14 +194,19 @@ export function FamilyMemoryBookScreen({
   const [customMeaning, setCustomMeaning] = useState('');
   const [savedWords, setSavedWords] = useState<readonly CustomWordCardInput[]>([]);
   const [timeline, setTimeline] = useState<readonly V5MemoryBookPostcardItem[]>([]);
+  const [showAllQuestions, setShowAllQuestions] = useState(false);
   const [playingPostcardId, setPlayingPostcardId] = useState<string | null>(null);
   const [playingProgress, setPlayingProgress] = useState(0);
   const mountedRef = useRef(true);
   const playTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const recommendedQuestions = useMemo(
-    () => getRecommendedChildQuestions(new Date(), 4),
+    () => getRecommendedChildQuestions(new Date(), 6),
     [],
+  );
+  const visibleQuestions = useMemo(
+    () => (showAllQuestions ? recommendedQuestions : recommendedQuestions.slice(0, 3)),
+    [recommendedQuestions, showAllQuestions],
   );
 
   const editorialHighlightItem = useMemo<ChildTimelineItem | null>(() => {
@@ -356,25 +361,27 @@ export function FamilyMemoryBookScreen({
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
-      <View testID="memory-book-top-row" style={styles.topRow}>
-        <Text testID="memory-book-title" style={styles.screenTitle}>
-          가족 추억록
-        </Text>
-        {onBack ? (
-          <Pressable
-            testID="memory-book-back-btn"
-            accessibilityRole="button"
-            accessibilityLabel="이전 화면으로 돌아가기"
-            onPress={onBack}
-            style={styles.backBtn}>
-            <Text style={styles.backBtnText}>돌아가기</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      <View style={styles.headerBlock}>
+        <View testID="memory-book-top-row" style={styles.topRow}>
+          <Text testID="memory-book-title" style={styles.screenTitle}>
+            가족 추억록
+          </Text>
+          {onBack ? (
+            <Pressable
+              testID="memory-book-back-btn"
+              accessibilityRole="button"
+              accessibilityLabel="이전 화면으로 돌아가기"
+              onPress={onBack}
+              style={styles.backBtn}>
+              <Text style={styles.backBtnText}>돌아가기</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
-      <Text style={styles.subtitle}>
-        부모님이 남기신 소중한 목소리 엽서를 가족 모두가 영구 보관하고 나눠 듣는 공간이에요
-      </Text>
+        <Text style={styles.subtitle}>
+          부모님이 남기신 소중한 목소리 엽서를 가족 모두가 영구 보관하고 나눠 듣는 공간이에요
+        </Text>
+      </View>
 
       {/* 부모님이 방금 남기신 60초 목소리 엽서 타임라인 */}
       {timeline.length > 0 ? (
@@ -443,14 +450,33 @@ export function FamilyMemoryBookScreen({
         </View>
       ) : null}
 
-      {/* G-S4 자녀용 1탭 안부 질문 50종 추천 */}
-      <View testID="memory-book-checkin-questions" style={styles.infoCard}>
-        <Text style={styles.cardHeading}>부모님께 보내는 1탭 안부 질문</Text>
-        <Text style={styles.cardMeta}>
+      {/* G-S4 자녀용 1탭 안부 질문 50종 추천 (상단 핵심 3개 노출 + 더보기 토글) */}
+      <View testID="memory-book-checkin-questions" style={styles.compactInfoCard}>
+        <View style={styles.questionHeaderRow}>
+          <Text style={styles.compactCardHeading}>부모님께 보내는 1탭 안부 질문</Text>
+          {recommendedQuestions.length > 3 ? (
+            <Pressable
+              testID="memory-book-checkin-toggle-btn"
+              accessibilityRole="button"
+              accessibilityLabel={
+                showAllQuestions ? '추천 안부 질문 3개만 보기' : '추천 안부 질문 더보기'
+              }
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+              onPress={() => setShowAllQuestions(prev => !prev)}
+              style={styles.questionToggleBtn}>
+              <Text style={styles.questionToggleText}>
+                {showAllQuestions
+                  ? '접기'
+                  : `더보기 +${recommendedQuestions.length - 3}`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Text style={styles.compactCardMeta}>
           지금 시간과 계절에 어울리는 안부 질문을 1탭으로 골라 보세요
         </Text>
         <View style={styles.questionList}>
-          {recommendedQuestions.map(q => (
+          {visibleQuestions.map(q => (
             <Pressable
               key={q.id}
               testID={`child-checkin-q-${q.id}`}
@@ -719,9 +745,12 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    paddingTop: GHDS_SPACING.s4,
-    paddingBottom: 28,
-    gap: GHDS_SPACING.s4,
+    paddingTop: GHDS_SPACING.s2,
+    paddingBottom: 80,
+    gap: 10,
+  },
+  headerBlock: {
+    gap: 4,
   },
   topRow: {
     flexDirection: 'row',
@@ -732,7 +761,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     color: GHDS_COLORS.hanji.textPrimary,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     flexShrink: 1,
   },
@@ -751,14 +780,33 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: GHDS_COLORS.hanji.textSecondary,
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: 14,
+    lineHeight: 20,
   },
   infoCard: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     borderRadius: GHDS_RADIUS.sheet,
-    padding: GHDS_SPACING.s4,
-    gap: GHDS_SPACING.s3,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    gap: 10,
+  },
+  compactInfoCard: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.sheet,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  compactCardHeading: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  compactCardMeta: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 14,
+    lineHeight: 19,
   },
   cardHeading: {
     color: GHDS_COLORS.hanji.textPrimary,
@@ -937,26 +985,51 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  questionList: {
-    gap: GHDS_SPACING.s2,
+  questionHeaderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
-  questionChip: {
-    minHeight: 52,
-    borderRadius: GHDS_RADIUS.tile,
-    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
-    paddingHorizontal: GHDS_SPACING.s35,
-    paddingVertical: GHDS_SPACING.s3,
-    gap: 2,
+  questionToggleBtn: {
+    minHeight: 32,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: 5,
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  questionTopicText: {
+  questionToggleText: {
     color: GHDS_COLORS.hanji.textAccent,
     fontSize: 13,
     fontWeight: '700',
   },
+  questionList: {
+    gap: 6,
+  },
+  questionChip: {
+    minHeight: 48,
+    borderRadius: GHDS_RADIUS.tile,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: GHDS_SPACING.s2,
+    rowGap: 2,
+  },
+  questionTopicText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 12,
+    fontWeight: '700',
+  },
   questionLabelText: {
     color: GHDS_COLORS.hanji.textPrimary,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
+    flexShrink: 1,
   },
 });

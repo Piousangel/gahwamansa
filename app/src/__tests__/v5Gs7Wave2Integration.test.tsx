@@ -1,4 +1,5 @@
 import React from 'react';
+import {StyleSheet} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {fireEvent, render, waitFor} from '@testing-library/react-native';
 import {
@@ -175,6 +176,17 @@ describe('G-S7 Wave 2 유기적 통합: G-S3~G-S6 Pod Bus + 한지 수채화 6�
     );
 
     expect(view.getByTestId('memory-book-checkin-questions')).toBeTruthy();
+    expect(view.getAllByTestId(/^child-checkin-q-/)).toHaveLength(3);
+    fireEvent.press(view.getByTestId('memory-book-checkin-toggle-btn'));
+    expect(view.getAllByTestId(/^child-checkin-q-/)).toHaveLength(6);
+    fireEvent.press(view.getByTestId('memory-book-checkin-toggle-btn'));
+    expect(view.getAllByTestId(/^child-checkin-q-/)).toHaveLength(3);
+
+    const scrollStyle = StyleSheet.flatten(
+      view.getByTestId('family-memory-book-screen').props.contentContainerStyle,
+    );
+    expect(scrollStyle.paddingBottom).toBeGreaterThanOrEqual(72);
+
     expect(view.getByTestId('memory-book-weekly-postcard')).toBeTruthy();
     expect(view.getByTestId('memory-book-invite-share-card')).toBeTruthy();
 

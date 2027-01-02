@@ -32,8 +32,8 @@ function CamelliaSealSvg({seal}: {readonly seal: SeasonalCamelliaSeal}) {
   return (
     <Svg
       testID="weekly-postcard-camellia-seal"
-      width={64}
-      height={64}
+      width={50}
+      height={50}
       viewBox="0 0 64 64"
       accessible
       accessibilityLabel={seal.sealTitleKo}>
@@ -224,14 +224,15 @@ export function WeeklyMemoryPostcardView({
 const styles = StyleSheet.create({
   outerPaper: {
     backgroundColor: HANJI_BG,
-    padding: 16,
-    borderRadius: 20,
+    padding: 8,
+    borderRadius: 18,
   },
   cardSurface: {
     backgroundColor: HANJI_CARD,
-    borderRadius: 18,
-    padding: 20,
-    gap: 16,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 8,
     borderWidth: 1.5,
     borderColor: HANJI_MAT,
   },
@@ -239,43 +240,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 14,
+    gap: 10,
   },
   headerColumnLargeFont: {
     flexDirection: 'column',
   },
   headerTextWrap: {
     flexShrink: 1,
-    gap: 6,
+    gap: 2,
   },
   weekBadgeText: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: PINE_ACCENT,
   },
   cardTitleText: {
-    fontSize: 22,
+    fontSize: 19,
     fontWeight: '800',
     color: INK_PRIMARY,
   },
   familyNameText: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '600',
     color: INK_SECONDARY,
   },
   sealWrap: {
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   sealCaptionText: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
     color: CAMELLIA_PRIMARY,
   },
   statsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 8,
   },
   statsColumnLargeFont: {
     flexDirection: 'column',
@@ -283,56 +284,57 @@ const styles = StyleSheet.create({
   },
   statBox: {
     backgroundColor: HANJI_BG,
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    minWidth: 140,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    minWidth: 132,
     flexGrow: 1,
-    gap: 4,
+    gap: 2,
   },
   statLabelText: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '600',
     color: INK_SECONDARY,
   },
   statValueText: {
-    fontSize: 22,
+    fontSize: 19,
     fontWeight: '800',
     color: PINE_ACCENT,
   },
   statMetaText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     color: INK_PRIMARY,
   },
   quoteBox: {
     backgroundColor: HANJI_BG,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    gap: 3,
   },
   quoteHeadingText: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
     color: PINE_ACCENT,
   },
   quoteBodyText: {
-    fontSize: 19,
+    fontSize: 16,
     fontWeight: '600',
     color: INK_PRIMARY,
   },
   sealSubCaptionText: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '500',
     color: INK_SECONDARY,
   },
   shareButton: {
     width: '100%',
     alignSelf: 'stretch',
-    minHeight: 60,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 16,
+    minHeight: 56,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
     backgroundColor: CAMELLIA_PRIMARY,
     justifyContent: 'center',
     alignItems: 'center',
@@ -341,7 +343,7 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   shareButtonText: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: '800',
     color: TEXT_ON_ACCENT,
     textAlign: 'center',
