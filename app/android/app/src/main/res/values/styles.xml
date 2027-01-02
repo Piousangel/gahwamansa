@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
 
     <!-- Base application theme. -->
@@ -6,14 +7,18 @@
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
         <!-- 라이트 고정: 다크 모드에서 대화상자·입력칸만 어두워지는 문제 방지. 상태 표시줄 아이콘 어둡게(종이색 위) -->
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 
-    <!-- 시스템 스플래시(SPL_A): 종이색 바탕 + 심볼만. 다크 모드도 고정. JS 첫 화면이 그려질 때까지(최대 3초) 유지 -->
+    <!-- 시스템 스플래시(Android 12+ SplashScreen & 레거시 호환): 따뜻한 한지색(#F5EFE6) 바탕 + v5 동백꽃 마크. 백색 플래시 0 -->
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/paper</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
         <item name="postSplashScreenTheme">@style/AppTheme</item>
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:statusBarColor">@color/splash_background</item>
+        <item name="android:navigationBarColor">@color/splash_background</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
 </resources>
