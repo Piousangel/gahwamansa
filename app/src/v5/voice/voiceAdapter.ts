@@ -16,6 +16,10 @@ import {
   getAiDisclosureForKind,
   type VoicePlaybackKind,
 } from './aiDisclosure';
+import {
+  getVoicePackClipByUri,
+  isBundledVoicePackUri,
+} from './voicePackRegistry';
 
 export const VOICE_RATE_DEFAULT = 0.9;
 export const VOICE_RATE_SLOW = 0.85;
@@ -23,6 +27,7 @@ export const VOICE_RATE_SLOW = 0.85;
 export interface VoicePayload {
   readonly kind: VoicePlaybackKind;
   readonly uri?: string;
+  readonly voicePackClipId?: string;
   readonly text: string;
   readonly rate: number;
   readonly codec?: typeof AUDIO_CODEC_SPEC.codec;
@@ -57,6 +62,8 @@ export interface VoicePlaybackResult {
 }
 
 let activeSound: Sound | null = null;
+let activeSoundResolve: ((played: boolean) => void) | null = null;
+let playbackGen = 0;
 
 function normalizeUri(value: string | null | undefined): string | null {
   if (typeof value !== 'string') {
@@ -83,12 +90,25 @@ export function toPlatformSpeechRate(
 }
 
 /**
- * iOS AVAudioSession Playback 카테고리(mixWithOthers: true)를 강제해
+ * Fun-CosyVoice3 보이스팩 v1 42클립은 이미 어르신 0.90x 속도로 마스터링되어 있으므로
+ * 기본(0.90x) 재생 시 1.0배속(이중 감속 방지), 느리게(0.85x) 시 0.944배속으로 보정한다.
+ */
+export function toBundledAudioPlaybackRate(uri: string, targetRate: number): number {
+  const safe = Number.isFinite(targetRate) ? Math.max(0.5, Math.min(1.2, targetRate)) : VOICE_RATE_DEFAULT;
+  if (isBundledVoicePackUri(uri)) {
+    return Number(Math.max(0.5, Math.min(1.5, safe / VOICE_RATE_DEFAULT)).toFixed(3));
+  }
+  return safe;
+}
+
+/**
+ * iOS AVAudioSession Playback 카테고리(mixWithOthers: true) 및 SpokenAudio 모드를 강제해
  * 하드웨어 무음 스위치 ON 상태에서도 어르신 음성이 안정적으로 재생되도록 보장한다.
  */
 export function configureSeniorAudioSession(): 'Playback' {
   try {
     Sound.setCategory?.('Playback', true);
+    Sound.setMode?.('SpokenAudio');
   } catch {
     // 네이티브 오디오 세션 미지원 환경에서도 흐름을 막지 않는다
   }
@@ -116,9 +136,11 @@ export function resolveVoicePlayback(input: ResolveVoiceInput): VoicePayload {
   const studioUri = normalizeUri(input.bundledAssetUri);
   if (studioUri) {
     const disclosure = getAiDisclosureForKind('tier1-studio');
+    const packClip = getVoicePackClipByUri(studioUri);
     return {
       kind: 'tier1-studio',
       uri: studioUri,
+      ...(packClip ? {voicePackClipId: packClip.clipId} : {}),
       text,
       rate,
       codec: AUDIO_CODEC_SPEC.codec,
@@ -159,46 +181,80 @@ async function defaultDownloadRemote(url: string): Promise<string> {
 }
 
 function defaultPlayAudioUri(uri: string, rate: number): Promise<boolean> {
+  const myGen = playbackGen;
   return new Promise<boolean>(resolve => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (activeSoundResolve === finish) {
+        activeSoundResolve = null;
+      }
+      resolve(ok);
+    };
+
     try {
       // 원격 https:// 는 반드시 선다운로드된 file:// 경로로만 재생해 iOS 동기 블로킹을 차단한다
       if (uri.startsWith('https://') || uri.startsWith('http://')) {
-        resolve(false);
+        finish(false);
         return;
       }
       const cleanPath = uri.startsWith('file://') ? decodeURIComponent(uri.slice('file://'.length)) : uri;
       const basePath = uri.startsWith('file://') ? '' : Sound.MAIN_BUNDLE;
-      const sound = new Sound(cleanPath, basePath, err => {
-        if (err) {
+      let sound: Sound | null = null;
+      let loadError: unknown = null;
+      let callbackFired = false;
+
+      const startLoadedSound = () => {
+        if (!sound || settled) {
+          return;
+        }
+        if (loadError || myGen !== playbackGen) {
           try {
             sound.release();
           } catch {
             // 해제 오류 무시
           }
-          resolve(false);
+          finish(false);
           return;
         }
         activeSound = sound;
+        activeSoundResolve = finish;
         try {
-          sound.setSpeed?.(rate);
+          sound.setSpeed?.(toBundledAudioPlaybackRate(cleanPath, rate));
           sound.setVolume?.(1.0);
         } catch {
           // 속도/볼륨 미지원 단말 안전 무시
         }
-        sound.play(success => {
-          if (activeSound === sound) {
+        const playingSound = sound;
+        playingSound.play(success => {
+          if (activeSound === playingSound) {
             activeSound = null;
           }
           try {
-            sound.release();
+            playingSound.release();
           } catch {
             // 해제 오류 무시
           }
-          resolve(Boolean(success));
+          finish(Boolean(success));
         });
+      };
+
+      // 생성자 안에서 로드 콜백이 동기 호출될 때도 안전하게 초기화 순서를 보장한다
+      sound = new Sound(cleanPath, basePath, err => {
+        loadError = err ?? null;
+        callbackFired = true;
+        if (sound) {
+          startLoadedSound();
+        }
       });
+      if (callbackFired) {
+        startLoadedSound();
+      }
     } catch {
-      resolve(false);
+      finish(false);
     }
   });
 }
@@ -214,6 +270,7 @@ async function defaultSpeakKorean(text: string, rate: number): Promise<void> {
 }
 
 export async function stopV5VoicePlayback(deps?: Pick<VoicePlaybackDeps, 'stopSpeech'>): Promise<void> {
+  playbackGen += 1;
   if (activeSound) {
     const s = activeSound;
     activeSound = null;
@@ -223,6 +280,11 @@ export async function stopV5VoicePlayback(deps?: Pick<VoicePlaybackDeps, 'stopSp
     } catch {
       // 정지 오류 무시
     }
+  }
+  if (activeSoundResolve) {
+    const settle = activeSoundResolve;
+    activeSoundResolve = null;
+    settle(false);
   }
   try {
     if (deps?.stopSpeech) {
@@ -241,6 +303,7 @@ export async function playResolvedVoice(
 ): Promise<VoicePlaybackResult> {
   // H-4: 동시 재생 중첩을 막기 위해 선행 오디오/TTS를 먼저 정지한다
   await stopV5VoicePlayback(deps);
+  const myGen = playbackGen;
   const audioSessionCategory = configureSeniorAudioSession();
   const playUri = deps.playAudioUri ?? defaultPlayAudioUri;
   const speakText = deps.speakText ?? defaultSpeakKorean;
@@ -269,7 +332,26 @@ export async function playResolvedVoice(
           audioSessionCategory,
         };
       }
+      // 후속 재생/정지로 중단된 경우 이전 텍스트의 기기 TTS 폴백 오재생을 차단한다
+      if (myGen !== playbackGen) {
+        return {
+          ok: false,
+          playedKind: payload.kind,
+          fallbackUsed: false,
+          aiDisclosure: false,
+          audioSessionCategory,
+        };
+      }
     } catch {
+      if (myGen !== playbackGen) {
+        return {
+          ok: false,
+          playedKind: payload.kind,
+          fallbackUsed: false,
+          aiDisclosure: false,
+          audioSessionCategory,
+        };
+      }
       // 오프라인·네트워크 실패 시 system-fallback 진행
     } finally {
       if (downloadedTempUri) {

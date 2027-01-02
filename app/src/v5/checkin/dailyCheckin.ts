@@ -37,34 +37,68 @@ export function formatWeekdayKo(date: Date = new Date()): string {
   return days[date.getDay()] ?? '오늘';
 }
 
-export function getSeasonalMorningGreeting(date: Date = new Date()): SeasonalGreeting {
-  const month = date.getMonth() + 1;
-  if (month >= 3 && month <= 5) {
-    return {
-      seasonLabel: '봄날 한지 일력',
-      greetingText: '어머니, 봄바람처럼 포근하고 상쾌한 아침이에요',
-      studioAudioUri: 'v5_greeting_spring_morning.m4a',
-    };
-  }
-  if (month >= 6 && month <= 8) {
-    return {
-      seasonLabel: '여름 한지 일력',
-      greetingText: '어머니, 시원한 물 한 잔으로 건강하게 시작하는 아침이에요',
-      studioAudioUri: 'v5_greeting_summer_morning.m4a',
-    };
-  }
-  if (month >= 9 && month <= 11) {
-    return {
-      seasonLabel: '가을 한지 일력',
-      greetingText: '어머니, 맑은 가을 하늘처럼 평안하고 기분 좋은 아침이에요',
-      studioAudioUri: 'v5_greeting_autumn_morning.m4a',
-    };
-  }
-  return {
+export const DAILY_GREETING_CLIPS: readonly SeasonalGreeting[] = [
+  {
+    seasonLabel: '봄날 한지 일력',
+    greetingText: '어머니, 봄바람처럼 포근하고 상쾌한 아침이에요',
+    studioAudioUri: 'v5_greeting_spring_morning.m4a',
+  },
+  {
+    seasonLabel: '여름 한지 일력',
+    greetingText: '어머니, 시원한 물 한 잔으로 건강하게 시작하는 아침이에요',
+    studioAudioUri: 'v5_greeting_summer_morning.m4a',
+  },
+  {
+    seasonLabel: '가을 한지 일력',
+    greetingText: '어머니, 맑은 가을 하늘처럼 평안하고 기분 좋은 아침이에요',
+    studioAudioUri: 'v5_greeting_autumn_morning.m4a',
+  },
+  {
     seasonLabel: '겨울 한지 일력',
     greetingText: '어머니, 따뜻한 차 한 잔과 함께 포근한 아침 맞이하세요',
     studioAudioUri: 'v5_greeting_winter_morning.m4a',
-  };
+  },
+  {
+    seasonLabel: '오후 안부 인사',
+    greetingText: '어머니, 포근한 오후예요. 잠깐 기지개 한 번 켜시고 물도 한 모금 드세요.',
+    studioAudioUri: 'v5_greeting_afternoon_warm.m4a',
+  },
+  {
+    seasonLabel: '저녁 안부 인사',
+    greetingText: '어머니, 오늘 하루도 참 수고 많으셨어요. 편안하고 따뜻한 저녁 보내세요.',
+    studioAudioUri: 'v5_greeting_evening_rest.m4a',
+  },
+] as const;
+
+export function getSeasonalMorningGreeting(date: Date = new Date()): SeasonalGreeting {
+  const month = date.getMonth() + 1;
+  if (month >= 3 && month <= 5) {
+    return DAILY_GREETING_CLIPS[0];
+  }
+  if (month >= 6 && month <= 8) {
+    return DAILY_GREETING_CLIPS[1];
+  }
+  if (month >= 9 && month <= 11) {
+    return DAILY_GREETING_CLIPS[2];
+  }
+  return DAILY_GREETING_CLIPS[3];
+}
+
+/**
+ * 시간대별 6종 보이스팩 인사 클립 선택:
+ * - 오전(00:00~11:59): 계절별 아침 인사 (greet_01..04)
+ * - 오후(12:00~17:59): 오후 안부 인사 (greet_05)
+ * - 저녁(18:00~23:59): 저녁 안부 인사 (greet_06)
+ */
+export function getDailyGreetingForTime(date: Date = new Date()): SeasonalGreeting {
+  const hour = date.getHours();
+  if (hour >= 18) {
+    return DAILY_GREETING_CLIPS[5];
+  }
+  if (hour >= 12) {
+    return DAILY_GREETING_CLIPS[4];
+  }
+  return getSeasonalMorningGreeting(date);
 }
 
 export const defaultCheckinStorage: CheckinStorage = {

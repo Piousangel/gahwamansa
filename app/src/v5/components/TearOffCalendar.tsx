@@ -21,7 +21,7 @@ import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {
   defaultCheckinStorage,
   formatWeekdayKo,
-  getSeasonalMorningGreeting,
+  getDailyGreetingForTime,
   loadDailyCheckin,
   recordDailyTearOff,
   type CheckinStorage,
@@ -90,7 +90,7 @@ export function TearOffCalendar({
 }: TearOffCalendarProps) {
   const insets = useSafeInsetsOptional();
   const targetDate = useMemo(() => date ?? new Date(), [date]);
-  const greeting = useMemo(() => getSeasonalMorningGreeting(targetDate), [targetDate]);
+  const greeting = useMemo(() => getDailyGreetingForTime(targetDate), [targetDate]);
   const [record, setRecord] = useState<DailyCheckinRecord | null>(null);
   const [isTearing, setIsTearing] = useState(false);
   const mountedRef = useRef(true);
