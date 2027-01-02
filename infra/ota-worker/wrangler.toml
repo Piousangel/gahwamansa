@@ -4,7 +4,11 @@
 name = "gahwa-ota-worker"
 main = "src/index.mjs"
 compatibility_date = "2026-12-01"
-workers_dev = true
+# [M-4] 프로덕션 보안 강화: *.workers.dev 공개 노출 차단(승인 후 커스텀 도메인 라우트만 연결)
+workers_dev = false
+
+# 승인 후 실배포 시 활성화:
+# routes = [{ pattern = "ota.gahwamansasung.kr/*", custom_domain = true }]
 
 [[r2_buckets]]
 binding = "OTA_BUCKET"

@@ -10,6 +10,7 @@ import java.util.concurrent.Executors
 
 /**
  * 자체 호스팅 OTA 번들 로더 JS 브리지 모듈(외부 3P 의존성 0, 무음 백그라운드 전용).
+ * [C-2] 공개키·허용 호스트·빌드 채널은 네이티브(OtaBundleManager)에 핀닝되며 JS 인자로 받지 않는다.
  */
 class OtaModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
   override fun getName(): String = NAME
@@ -47,6 +48,8 @@ class OtaModule(private val context: ReactApplicationContext) : ReactContextBase
         val req =
           OtaBundleManager.StageRequest(
             releaseId = params.getString("releaseId") ?: "",
+            manifestSeq = if (params.hasKey("manifestSeq")) params.getDouble("manifestSeq").toLong() else 0L,
+            publishedAt = params.getString("publishedAt") ?: "",
             channel = params.getString("channel") ?: "",
             runtimeVersion = params.getString("runtimeVersion") ?: "",
             minRuntimeVersion = params.getString("minRuntimeVersion") ?: "",
@@ -55,8 +58,6 @@ class OtaModule(private val context: ReactApplicationContext) : ReactContextBase
             sha256 = params.getString("sha256") ?: "",
             bundleSize = if (params.hasKey("bundleSize")) params.getDouble("bundleSize").toLong() else 0L,
             signatureBase64 = params.getString("signature") ?: "",
-            publicKeyPem = params.getString("publicKeyPem") ?: "",
-            allowedHost = params.getString("allowedHost") ?: "",
           )
         val releaseId = OtaBundleManager.stageSignedBundle(context.applicationContext, req)
         val result =
@@ -78,11 +79,12 @@ class OtaModule(private val context: ReactApplicationContext) : ReactContextBase
         val req =
           OtaBundleManager.RollbackRequest(
             releaseId = params.getString("releaseId") ?: "",
+            manifestSeq = if (params.hasKey("manifestSeq")) params.getDouble("manifestSeq").toLong() else 0L,
+            publishedAt = params.getString("publishedAt") ?: "",
             channel = params.getString("channel") ?: "",
             runtimeVersion = params.getString("runtimeVersion") ?: "",
             minRuntimeVersion = params.getString("minRuntimeVersion") ?: "",
             signatureBase64 = params.getString("signature") ?: "",
-            publicKeyPem = params.getString("publicKeyPem") ?: "",
           )
         val applied = OtaBundleManager.applySignedRollback(context.applicationContext, req)
         val result =
@@ -110,6 +112,14 @@ class OtaModule(private val context: ReactApplicationContext) : ReactContextBase
       }
       putString("activeState", status.activeState)
       putString("runtimeVersion", status.runtimeVersion)
+      if (status.channel != null) {
+        putString("channel", status.channel)
+      } else {
+        putNull("channel")
+      }
+      putString("allowedHost", status.allowedHost)
+      putBoolean("otaConfigured", status.otaConfigured)
+      putDouble("highestManifestSeq", status.highestManifestSeq.toDouble())
       val arr = Arguments.createArray()
       status.quarantinedReleaseIds.forEach { arr.pushString(it) }
       putArray("quarantinedReleaseIds", arr)

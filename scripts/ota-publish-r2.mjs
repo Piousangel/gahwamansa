@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // 가화만사성 v5 Phase 1.5 로컬 Cloudflare R2 OTA 퍼블리셔 CLI (외부 의존성 0, --dry-run 기본 지원).
 // - 서명 개인키(*.pem)는 gitignore된 로컬 경로에서만 읽으며 절대 커밋·로그 출력 금지!
+// - [L-2 정적 애셋 정책] OTA는 순수 JS 로직·문구 패치 전용이다. 신규 정적 이미지(require('*.png')),
+//   글꼴, 네이티브 모듈 변경은 반드시 Play Store / App Store 바이너리 릴리스로 배포해야 한다.
 // - 사용 예시 (실배포 승인 후):
 //   node scripts/ota-publish-r2.mjs \
 //     --platform android --channel staging --runtime-version 1.0.0 \
@@ -18,19 +20,31 @@ import {fileURLToPath} from 'node:url';
 const CANONICAL_PREFIX = 'gahwa-ota-v1';
 const PLATFORMS = new Set(['android', 'ios']);
 const CHANNELS = new Set(['staging', 'production']);
-const RELEASE_ID_RE = /^[a-zA-Z0-9._-]{1,64}$/;
-const RUNTIME_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9._-]+)?$/;
+// [H-1] `.` 및 `..` 전면 차단
+const RELEASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const RUNTIME_VERSION_INPUT_RE = /^[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[a-zA-Z0-9._-]+)?$/;
 const MAX_BUNDLE_BYTES = 25 * 1024 * 1024;
+
+export function normalizeRuntimeVersion(raw) {
+  const core = String(raw).split('-')[0].trim();
+  const parts = core.split('.');
+  if (parts.length === 2) {
+    return `${parts[0]}.${parts[1]}.0`;
+  }
+  return `${parts[0]}.${parts[1]}.${parts[2]}`;
+}
 
 export function buildCanonicalManifestPayload(manifest) {
   const rollback = Boolean(manifest.rollbackToEmbedded);
   return [
     CANONICAL_PREFIX,
     `releaseId=${manifest.releaseId}`,
+    `manifestSeq=${manifest.manifestSeq}`,
+    `publishedAt=${manifest.publishedAt}`,
     `platform=${manifest.platform}`,
     `channel=${manifest.channel}`,
-    `runtimeVersion=${manifest.runtimeVersion}`,
-    `minRuntimeVersion=${manifest.minRuntimeVersion}`,
+    `runtimeVersion=${normalizeRuntimeVersion(manifest.runtimeVersion)}`,
+    `minRuntimeVersion=${normalizeRuntimeVersion(manifest.minRuntimeVersion)}`,
     `rollbackToEmbedded=${rollback ? 'true' : 'false'}`,
     `sha256=${rollback ? '' : String(manifest.sha256).toLowerCase()}`,
     `bundleSize=${rollback ? 0 : manifest.bundleSize}`,
@@ -71,6 +85,7 @@ export function prepareOtaRelease({
   runtimeVersion,
   minRuntimeVersion = runtimeVersion,
   releaseId,
+  manifestSeq = Math.floor(Date.now() / 1000),
   bundleFile,
   rollbackToEmbedded = false,
   privateKeyPem,
@@ -83,13 +98,23 @@ export function prepareOtaRelease({
   if (!CHANNELS.has(channel)) {
     throw new Error(`Unsupported channel: ${channel}`);
   }
-  if (!RUNTIME_VERSION_RE.test(runtimeVersion) || !RUNTIME_VERSION_RE.test(minRuntimeVersion)) {
-    throw new Error('runtimeVersion and minRuntimeVersion must be valid semver');
+  if (!RUNTIME_VERSION_INPUT_RE.test(runtimeVersion) || !RUNTIME_VERSION_INPUT_RE.test(minRuntimeVersion)) {
+    throw new Error('runtimeVersion and minRuntimeVersion must be valid semver (e.g. 1.0 or 1.0.0)');
   }
+  const normalizedRv = normalizeRuntimeVersion(runtimeVersion);
+  const normalizedMinRv = normalizeRuntimeVersion(minRuntimeVersion);
+
   const effectiveReleaseId =
     releaseId || `rel-${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}`;
   if (!RELEASE_ID_RE.test(effectiveReleaseId)) {
-    throw new Error(`Invalid releaseId: ${effectiveReleaseId}`);
+    throw new Error(`Invalid releaseId (must match ${RELEASE_ID_RE}): ${effectiveReleaseId}`);
+  }
+  const effectiveSeq = Number(manifestSeq);
+  if (!Number.isSafeInteger(effectiveSeq) || effectiveSeq <= 0) {
+    throw new Error(`Invalid manifestSeq (must be positive integer): ${manifestSeq}`);
+  }
+  if (typeof publishedAt !== 'string' || !publishedAt.trim()) {
+    throw new Error('publishedAt must be a non-empty ISO timestamp');
   }
   if (!privateKeyPem || !privateKeyPem.includes('PRIVATE KEY')) {
     throw new Error('Valid ECDSA P-256 privateKeyPem is required');
@@ -119,15 +144,16 @@ export function prepareOtaRelease({
 
   const unsignedManifest = {
     releaseId: effectiveReleaseId,
+    manifestSeq: effectiveSeq,
+    publishedAt,
     platform,
     channel,
-    runtimeVersion,
-    minRuntimeVersion,
+    runtimeVersion: normalizedRv,
+    minRuntimeVersion: normalizedMinRv,
     rollbackToEmbedded: Boolean(rollbackToEmbedded),
     sha256,
     bundleSize,
     bundlePath,
-    publishedAt,
   };
 
   const signature = signManifestPayload(unsignedManifest, privateKeyPem);
@@ -141,7 +167,7 @@ export function prepareOtaRelease({
     throw new Error('Self-verification of ECDSA P-256 manifest signature failed');
   }
 
-  const manifestR2Key = `manifests/${platform}/${channel}/${runtimeVersion}/latest.json`;
+  const manifestR2Key = `manifests/${platform}/${channel}/${normalizedRv}/latest.json`;
   return {
     manifest,
     manifestR2Key,
@@ -230,6 +256,8 @@ function parseArgs(argv) {
       out.dryRun = true;
     } else if (a === '--rollback-to-embedded') {
       out.rollbackToEmbedded = true;
+    } else if (a === '--help' || a === '-h') {
+      out.help = true;
     } else if (a.startsWith('--')) {
       const key = a.slice(2).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
       out[key] = argv[i + 1];
@@ -242,6 +270,13 @@ function parseArgs(argv) {
 const isCliEntry = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isCliEntry) {
   const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    console.log(
+      'Usage: node scripts/ota-publish-r2.mjs --platform android|ios --channel staging|production --runtime-version 1.0.0 --bundle <file> --private-key-file <pem> [--manifest-seq <int>] [--dry-run]\n' +
+        'Policy: OTA is strictly for pure JS logic/copy patches. New static images/fonts/native modules require a Play Store / App Store release.',
+    );
+    process.exit(0);
+  }
   if (!args.privateKeyFile || !fs.existsSync(args.privateKeyFile)) {
     console.error('[ota-publish-r2] --private-key-file is required (never commit *.pem)');
     process.exit(1);
@@ -254,6 +289,7 @@ if (isCliEntry) {
     runtimeVersion: args.runtimeVersion,
     minRuntimeVersion: args.minRuntimeVersion || args.runtimeVersion,
     releaseId: args.releaseId,
+    ...(args.manifestSeq ? {manifestSeq: Number(args.manifestSeq)} : {}),
     bundleFile: args.bundle,
     rollbackToEmbedded: args.rollbackToEmbedded,
     privateKeyPem,

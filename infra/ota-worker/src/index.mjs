@@ -1,20 +1,35 @@
 // 가화만사성 v5 Phase 1.5 자체 호스팅 Cloudflare Workers + R2 OTA 서버.
 // - 개인정보 비수집: IP / 기기 ID / 가족 ID / 쿠키 읽기·로깅 0건.
-// - GET /api/v1/manifest?platform=android|ios&channel=staging|production&runtimeVersion=1.0.0[&currentReleaseId=...]
-// - GET /bundles/<platform>/<channel>/<releaseId>/<filename>
+// - [H-1] RELEASE_ID_RE = ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ (`.`/`..` 전면 금지)
+// - [H-2] iOS 2자리('1.0') 및 Android 접미사('1.0.0-staging') runtimeVersion 자동 정규화
+// - [M-4] 저장된 매니페스트 교차 필드(bundlePath·bundleSize 상한 25MB·manifestSeq·publishedAt) 엄격 검증
 
 const PLATFORMS = new Set(['android', 'ios']);
-const RUNTIME_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9._-]+)?$/;
-const RELEASE_ID_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+const RUNTIME_VERSION_INPUT_RE = /^[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[a-zA-Z0-9._-]+)?$/;
+const RELEASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const SHA256_RE = /^[a-f0-9]{64}$/;
+const MAX_BUNDLE_BYTES = 25 * 1024 * 1024;
 const BUNDLE_PATH_RE =
-  /^\/bundles\/(android|ios)\/(staging|production)\/([a-zA-Z0-9._-]{1,64})\/(index\.android\.bundle|main\.jsbundle)$/;
+  /^\/bundles\/(android|ios)\/(staging|production)\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/(index\.android\.bundle|main\.jsbundle)$/;
 
 const BASE_SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'X-Robots-Tag': 'noindex, nofollow',
 };
+
+function normalizeRuntimeVersion(raw) {
+  const core = String(raw).split('-')[0].trim();
+  const parts = core.split('.');
+  if (parts.length === 2) {
+    return `${parts[0]}.${parts[1]}.0`;
+  }
+  return `${parts[0]}.${parts[1]}.${parts[2]}`;
+}
+
+function expectedBundleFilename(platform) {
+  return platform === 'ios' ? 'main.jsbundle' : 'index.android.bundle';
+}
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -54,14 +69,21 @@ function isValidStoredManifest(data, expectedPlatform, expectedChannel, expected
   if (typeof data.releaseId !== 'string' || !RELEASE_ID_RE.test(data.releaseId)) {
     return false;
   }
+  if (!Number.isSafeInteger(data.manifestSeq) || data.manifestSeq <= 0) {
+    return false;
+  }
+  if (typeof data.publishedAt !== 'string' || !data.publishedAt.trim()) {
+    return false;
+  }
   if (data.platform !== expectedPlatform || data.channel !== expectedChannel) {
     return false;
   }
   if (
     typeof data.runtimeVersion !== 'string' ||
-    data.runtimeVersion !== expectedRuntimeVersion ||
+    !RUNTIME_VERSION_INPUT_RE.test(data.runtimeVersion) ||
+    normalizeRuntimeVersion(data.runtimeVersion) !== expectedRuntimeVersion ||
     typeof data.minRuntimeVersion !== 'string' ||
-    !RUNTIME_VERSION_RE.test(data.minRuntimeVersion)
+    !RUNTIME_VERSION_INPUT_RE.test(data.minRuntimeVersion)
   ) {
     return false;
   }
@@ -74,10 +96,17 @@ function isValidStoredManifest(data, expectedPlatform, expectedChannel, expected
   if (typeof data.sha256 !== 'string' || !SHA256_RE.test(data.sha256.toLowerCase())) {
     return false;
   }
-  if (typeof data.bundleSize !== 'number' || !Number.isInteger(data.bundleSize) || data.bundleSize <= 0) {
+  if (
+    typeof data.bundleSize !== 'number' ||
+    !Number.isInteger(data.bundleSize) ||
+    data.bundleSize <= 0 ||
+    data.bundleSize > MAX_BUNDLE_BYTES
+  ) {
     return false;
   }
-  if (typeof data.bundlePath !== 'string' || !BUNDLE_PATH_RE.test(data.bundlePath)) {
+  // [M-4] 교차 필드 일치 검증: bundlePath가 (platform, channel, releaseId, filename)과 정확히 일치해야 함
+  const expectedPath = `/bundles/${expectedPlatform}/${expectedChannel}/${data.releaseId}/${expectedBundleFilename(expectedPlatform)}`;
+  if (typeof data.bundlePath !== 'string' || data.bundlePath !== expectedPath || !BUNDLE_PATH_RE.test(data.bundlePath)) {
     return false;
   }
   return true;
@@ -86,11 +115,11 @@ function isValidStoredManifest(data, expectedPlatform, expectedChannel, expected
 async function handleManifestRequest(url, env) {
   const platform = url.searchParams.get('platform') ?? '';
   const channel = url.searchParams.get('channel') ?? '';
-  const runtimeVersion = url.searchParams.get('runtimeVersion') ?? '';
+  const rawRuntimeVersion = url.searchParams.get('runtimeVersion') ?? '';
   const currentReleaseId = url.searchParams.get('currentReleaseId') ?? '';
 
   const allowedChannels = allowedChannelsFromEnv(env);
-  if (!PLATFORMS.has(platform) || !allowedChannels.has(channel) || !RUNTIME_VERSION_RE.test(runtimeVersion)) {
+  if (!PLATFORMS.has(platform) || !allowedChannels.has(channel) || !RUNTIME_VERSION_INPUT_RE.test(rawRuntimeVersion)) {
     return jsonResponse({error: 'invalid_query_parameters'}, 400, {'Cache-Control': 'no-store'});
   }
   if (currentReleaseId && !RELEASE_ID_RE.test(currentReleaseId)) {
@@ -100,6 +129,7 @@ async function handleManifestRequest(url, env) {
     return jsonResponse({error: 'storage_unavailable'}, 503, {'Cache-Control': 'no-store'});
   }
 
+  const runtimeVersion = normalizeRuntimeVersion(rawRuntimeVersion);
   const manifestKey = `manifests/${platform}/${channel}/${runtimeVersion}/latest.json`;
   const obj = await env.OTA_BUCKET.get(manifestKey);
   if (!obj) {
@@ -123,17 +153,18 @@ async function handleManifestRequest(url, env) {
 
   const responseBody = {
     releaseId: manifest.releaseId,
+    manifestSeq: manifest.manifestSeq,
+    publishedAt: manifest.publishedAt,
     platform: manifest.platform,
     channel: manifest.channel,
-    runtimeVersion: manifest.runtimeVersion,
-    minRuntimeVersion: manifest.minRuntimeVersion,
+    runtimeVersion: normalizeRuntimeVersion(manifest.runtimeVersion),
+    minRuntimeVersion: normalizeRuntimeVersion(manifest.minRuntimeVersion),
     rollbackToEmbedded: Boolean(manifest.rollbackToEmbedded),
     sha256: manifest.rollbackToEmbedded ? '' : manifest.sha256.toLowerCase(),
     bundleSize: manifest.rollbackToEmbedded ? 0 : manifest.bundleSize,
     bundlePath: manifest.rollbackToEmbedded ? '' : manifest.bundlePath,
     bundleUrl: manifest.rollbackToEmbedded ? '' : `${url.origin}${manifest.bundlePath}`,
     signature: manifest.signature,
-    ...(typeof manifest.publishedAt === 'string' ? {publishedAt: manifest.publishedAt} : {}),
   };
 
   return jsonResponse(responseBody, 200, {
@@ -158,8 +189,8 @@ async function handleBundleRequest(request, url, env) {
   }
 
   const [, platform, channel, releaseId, filename] = match;
-  if (!allowedChannelsFromEnv(env).has(channel)) {
-    return jsonResponse({error: 'invalid_channel'}, 400, {'Cache-Control': 'no-store'});
+  if (!allowedChannelsFromEnv(env).has(channel) || filename !== expectedBundleFilename(platform)) {
+    return jsonResponse({error: 'invalid_bundle_path'}, 400, {'Cache-Control': 'no-store'});
   }
   if (!env?.OTA_BUCKET) {
     return jsonResponse({error: 'storage_unavailable'}, 503, {'Cache-Control': 'no-store'});

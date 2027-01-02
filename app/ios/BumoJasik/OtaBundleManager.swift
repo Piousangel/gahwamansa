@@ -1,15 +1,17 @@
 import CryptoKit
 import Foundation
 
-/// HTTPS 리다이렉트 차단 및 25MB 용량 상한을 강제하는 OTA 번들 다운로드 델리게이트.
+/// HTTPS 리다이렉트 차단 · HTTP 200 엄격 검증 · 25MB 용량 상한을 강제하는 OTA 번들 다운로드 델리게이트.
 private final class OtaBundleDownloadDelegate: NSObject, URLSessionDownloadDelegate, URLSessionTaskDelegate {
   private let maxBytes: Int64
+  private let stagingDir: URL
   private let lock = NSLock()
   private var finished = false
   private let completion: (Result<URL, Error>) -> Void
 
-  init(maxBytes: Int64, completion: @escaping (Result<URL, Error>) -> Void) {
+  init(maxBytes: Int64, stagingDir: URL, completion: @escaping (Result<URL, Error>) -> Void) {
     self.maxBytes = maxBytes
+    self.stagingDir = stagingDir
     self.completion = completion
     super.init()
   }
@@ -53,13 +55,15 @@ private final class OtaBundleDownloadDelegate: NSObject, URLSessionDownloadDeleg
     downloadTask: URLSessionDownloadTask,
     didFinishDownloadingTo location: URL
   ) {
-    if let http = downloadTask.response as? HTTPURLResponse, http.statusCode != 200 {
-      settle(.failure(OtaError.httpError(http.statusCode)))
+    // [M-1] HTTPURLResponse 캐스팅 실패(비-HTTP 응답) 시에도 Fail-Closed 거부
+    guard let http = downloadTask.response as? HTTPURLResponse, http.statusCode == 200 else {
+      let code = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? -1
+      settle(.failure(OtaError.httpError(code)))
       return
     }
     do {
-      let tempCopy = FileManager.default.temporaryDirectory
-        .appendingPathComponent("gahwa_ota_\(UUID().uuidString).bundle.tmp")
+      try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+      let tempCopy = stagingDir.appendingPathComponent("gahwa_ota_\(UUID().uuidString).bundle.tmp")
       try FileManager.default.moveItem(at: location, to: tempCopy)
       settle(.success(tempCopy))
     } catch {
@@ -77,37 +81,51 @@ private final class OtaBundleDownloadDelegate: NSObject, URLSessionDownloadDeleg
 }
 
 enum OtaError: LocalizedError {
+  case otaNotConfigured
+  case channelMismatch
   case invalidReleaseId
+  case invalidManifestSeq
+  case invalidPublishedAt
   case invalidSha256
   case invalidBundleSize
-  case missingPublicKey
   case runtimeVersionMismatch
   case invalidBundleUrl
   case releaseQuarantined
   case releaseAlreadyActive
+  case stagingInProgress
+  case stateChangedDuringDownload
+  case downgradeReplayBlocked
   case invalidSignature
   case bundleTooLarge
   case httpError(Int)
   case emptyDownload
   case sha256Mismatch
   case sizeMismatch
+  case statePersistFailed
 
   var errorDescription: String? {
     switch self {
+    case .otaNotConfigured: return "OTA trust anchors are not configured"
+    case .channelMismatch: return "Channel does not match native build channel"
     case .invalidReleaseId: return "Invalid releaseId"
+    case .invalidManifestSeq: return "Invalid manifestSeq"
+    case .invalidPublishedAt: return "Invalid publishedAt"
     case .invalidSha256: return "Invalid sha256"
     case .invalidBundleSize: return "Invalid bundleSize"
-    case .missingPublicKey: return "Missing public key"
     case .runtimeVersionMismatch: return "Runtime version mismatch"
     case .invalidBundleUrl: return "Invalid or unpinned bundle URL"
     case .releaseQuarantined: return "Release is quarantined"
     case .releaseAlreadyActive: return "Release is already active"
+    case .stagingInProgress: return "OTA staging already in progress"
+    case .stateChangedDuringDownload: return "OTA state changed during download"
+    case .downgradeReplayBlocked: return "Manifest sequence downgrade blocked"
     case .invalidSignature: return "Invalid ECDSA P-256 manifest signature"
     case .bundleTooLarge: return "Bundle exceeds maximum allowed size"
     case .httpError(let code): return "Unexpected HTTP status: \(code)"
     case .emptyDownload: return "Empty OTA bundle download"
     case .sha256Mismatch: return "SHA-256 digest mismatch"
     case .sizeMismatch: return "Downloaded bundle size mismatch"
+    case .statePersistFailed: return "Failed to persist OTA state"
     }
   }
 }
@@ -119,11 +137,14 @@ struct OtaState: Codable {
   var activeState: String // "embedded" | "pending" | "confirmed"
   var pendingBootCount: Int
   var lastConfirmedReleaseId: String?
+  var highestManifestSeq: Int64
   var quarantinedReleaseIds: [String]
 }
 
 struct OtaStageRequest {
   let releaseId: String
+  let manifestSeq: Int64
+  let publishedAt: String
   let channel: String
   let runtimeVersion: String
   let minRuntimeVersion: String
@@ -132,49 +153,98 @@ struct OtaStageRequest {
   let sha256: String
   let bundleSize: Int64
   let signatureBase64: String
-  let publicKeyPem: String
-  let allowedHost: String
 }
 
 struct OtaRollbackRequest {
   let releaseId: String
+  let manifestSeq: Int64
+  let publishedAt: String
   let channel: String
   let runtimeVersion: String
   let minRuntimeVersion: String
   let signatureBase64: String
-  let publicKeyPem: String
 }
 
 struct OtaBootStatus {
   let activeReleaseId: String?
   let activeState: String
   let runtimeVersion: String
+  let channel: String?
+  let allowedHost: String
+  let otaConfigured: Bool
+  let highestManifestSeq: Int64
   let quarantinedReleaseIds: [String]
   let rolledBack: Bool
 }
 
 /// Bare RN 0.88.1 iOS 자체 호스팅 경량 네이티브 서명 OTA 번들 로더 (CryptoKit 사용, 외부 Pod 0).
+/// Round 2 적대적 리뷰 C-1..L-2 전량 반영.
 final class OtaBundleManager {
   static let shared = OtaBundleManager()
 
   private static let otaDirName = "gahwa-ota"
   private static let releasesDirName = "releases"
+  private static let stagingDirName = "staging"
   private static let stateFileName = "state.json"
   private static let bundleFileName = "main.jsbundle"
   private static let canonicalPrefix = "gahwa-ota-v1"
   private static let maxPendingBoots = 1
   private static let maxQuarantineEntries = 20
   private static let maxBundleBytes: Int64 = 25 * 1024 * 1024
+  private static let allowedChannels: Set<String> = ["staging", "production"]
+
+  // [C-2] 네이티브 바이너리 고정 트러스트 앵커 (승인·실배포 시 SPKI 공개키만 컴파일 타임 삽입; 비어 있으면 Fail-Closed)
+  static let pinnedPublicKeyPem: String = ""
+  static let pinnedAllowedHost: String = "ota.gahwamansasung.kr"
 
   private let lock = NSLock()
+  private var bootResolved = false
+  private var cachedBootBundleURL: URL?
+  private var bootedReleaseId: String?
   private var lastBootRolledBack = false
+  private var isStaging = false
+  private var stateGeneration: Int64 = 0
 
   private init() {}
 
+  func pinnedChannel() -> String? {
+    let raw = (Bundle.main.object(forInfoDictionaryKey: "GahwaAppEnv") as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+      .lowercased() ?? ""
+    return Self.allowedChannels.contains(raw) ? raw : nil
+  }
+
+  func isOtaConfigured() -> Bool {
+    Self.pinnedPublicKeyPem.contains("BEGIN PUBLIC KEY") &&
+      !Self.pinnedAllowedHost.isEmpty &&
+      pinnedChannel() != nil
+  }
+
+  // [H-2] 2자리 SemVer ('1.0') 및 '-staging' 접미사 일관 정규화
+  func normalizeRuntimeVersion(_ raw: String) -> String {
+    let core = raw.split(separator: "-", maxSplits: 1).first
+      .map(String.init)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard !core.isEmpty else { return "1.0.0" }
+    let parts = core.split(separator: ".").map(String.init)
+    let allNumeric: ([String]) -> Bool = { arr in
+      arr.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isNumber } }
+    }
+    if parts.count == 1 && allNumeric(parts) {
+      return "\(parts[0]).0.0"
+    }
+    if parts.count == 2 && allNumeric(parts) {
+      return "\(parts[0]).\(parts[1]).0"
+    }
+    if parts.count >= 3 && allNumeric(Array(parts.prefix(3))) {
+      return "\(parts[0]).\(parts[1]).\(parts[2])"
+    }
+    return core
+  }
+
   func currentRuntimeVersion() -> String {
     let raw = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.0"
-    let base = raw.split(separator: "-", maxSplits: 1).first.map(String.init)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "1.0.0"
-    return base.isEmpty ? "1.0.0" : base
+    return normalizeRuntimeVersion(raw)
   }
 
   func currentBinaryFingerprint() -> String {
@@ -185,6 +255,8 @@ final class OtaBundleManager {
 
   func buildCanonicalPayload(
     releaseId: String,
+    manifestSeq: Int64,
+    publishedAt: String,
     platform: String,
     channel: String,
     runtimeVersion: String,
@@ -195,12 +267,14 @@ final class OtaBundleManager {
     bundlePath: String
   ) -> String {
     [
-      OtaBundleManager.canonicalPrefix,
+      Self.canonicalPrefix,
       "releaseId=\(releaseId)",
+      "manifestSeq=\(manifestSeq)",
+      "publishedAt=\(publishedAt)",
       "platform=\(platform)",
       "channel=\(channel)",
-      "runtimeVersion=\(runtimeVersion)",
-      "minRuntimeVersion=\(minRuntimeVersion)",
+      "runtimeVersion=\(normalizeRuntimeVersion(runtimeVersion))",
+      "minRuntimeVersion=\(normalizeRuntimeVersion(minRuntimeVersion))",
       "rollbackToEmbedded=\(rollbackToEmbedded ? "true" : "false")",
       "sha256=\(sha256)",
       "bundleSize=\(bundleSize)",
@@ -209,7 +283,7 @@ final class OtaBundleManager {
   }
 
   /// SceneDelegate.bundleURL() 에서 호출한다.
-  /// nil 반환 시 App Store IPA 내장 main.jsbundle 을 로드한다.
+  /// [H-3] 프로세스 수명주기당 정확히 1회만 부팅 판정(pendingBootCount 증가)을 수행하고 메모이즈한다.
   func resolveBundleURL() -> URL? {
     #if DEBUG
     return nil
@@ -217,16 +291,30 @@ final class OtaBundleManager {
     lock.lock()
     defer { lock.unlock() }
 
+    if bootResolved {
+      return cachedBootBundleURL
+    }
+
+    let resolved = resolveBootLocked()
+    cachedBootBundleURL = resolved
+    bootResolved = true
+    return resolved
+    #endif
+  }
+
+  private func resolveBootLocked() -> URL? {
     lastBootRolledBack = false
+    bootedReleaseId = nil
     let fingerprint = currentBinaryFingerprint()
     let runtimeVersion = currentRuntimeVersion()
     guard let state = loadStateLocked() else {
       return nil
     }
 
-    if state.binaryFingerprint != fingerprint {
+    // [M-3] App Store 네이티브 업그레이드 또는 runtimeVersion 불일치 시 구 OTA 자동 무효화
+    if state.binaryFingerprint != fingerprint || normalizeRuntimeVersion(state.runtimeVersion) != runtimeVersion {
       clearAllReleasesLocked()
-      saveStateLocked(emptyState(fingerprint: fingerprint, runtimeVersion: runtimeVersion))
+      _ = saveStateLocked(emptyState(fingerprint: fingerprint, runtimeVersion: runtimeVersion))
       return nil
     }
 
@@ -238,24 +326,26 @@ final class OtaBundleManager {
       return rollbackToFallbackLocked(state: state, badReleaseId: activeId)
     }
 
-    let bundleUrl = releaseBundleURL(releaseId: activeId)
-    guard fileExistsAndNonEmpty(bundleUrl) else {
+    guard let bundleUrl = safeReleaseBundleURL(releaseId: activeId), fileExistsAndNonEmpty(bundleUrl) else {
       return rollbackToFallbackLocked(state: state, badReleaseId: activeId)
     }
 
     if state.activeState == "pending" {
-      if state.pendingBootCount >= OtaBundleManager.maxPendingBoots {
-        // 직전 부팅에서 JS가 confirmOtaBoot()를 호출하지 못하고 종료됨 -> 자동 격리 + 롤백
+      if state.pendingBootCount >= Self.maxPendingBoots {
         return rollbackToFallbackLocked(state: state, badReleaseId: activeId)
       }
       var next = state
       next.pendingBootCount += 1
-      saveStateLocked(next)
+      // [H-3] pendingBootCount 영속 저장 실패 시 pending 번들 로드 금지(내장 번들로 Fail-Closed)
+      guard saveStateLocked(next) else {
+        return nil
+      }
+      bootedReleaseId = activeId
       return bundleUrl
     }
 
+    bootedReleaseId = activeId
     return bundleUrl
-    #endif
   }
 
   func getBootStatus() -> OtaBootStatus {
@@ -266,36 +356,68 @@ final class OtaBundleManager {
       activeReleaseId: state.activeReleaseId,
       activeState: state.activeState,
       runtimeVersion: currentRuntimeVersion(),
+      channel: pinnedChannel(),
+      allowedHost: Self.pinnedAllowedHost,
+      otaConfigured: isOtaConfigured(),
+      highestManifestSeq: state.highestManifestSeq,
       quarantinedReleaseIds: state.quarantinedReleaseIds,
       rolledBack: lastBootRolledBack
     )
   }
 
+  /// [C-1] 현재 프로세스가 실제로 해당 pending 번들로 부팅한 경우(pendingBootCount >= 1 && bootedReleaseId == activeReleaseId)에만 승격.
   func confirmBoot() -> OtaBootStatus {
     lock.lock()
     defer { lock.unlock() }
     let fingerprint = currentBinaryFingerprint()
     let runtimeVersion = currentRuntimeVersion()
     var state = loadStateLocked() ?? emptyState(fingerprint: fingerprint, runtimeVersion: runtimeVersion)
-    if state.activeState == "pending", let activeId = state.activeReleaseId {
-      state.activeState = "confirmed"
-      state.lastConfirmedReleaseId = activeId
-      state.pendingBootCount = 0
-      saveStateLocked(state)
-      pruneOldReleasesLocked(keep: Set([activeId]))
+    if state.activeState == "pending",
+       let activeId = state.activeReleaseId,
+       state.pendingBootCount >= 1,
+       activeId == bootedReleaseId
+    {
+      var promoted = state
+      promoted.activeState = "confirmed"
+      promoted.lastConfirmedReleaseId = activeId
+      promoted.pendingBootCount = 0
+      if saveStateLocked(promoted) {
+        state = promoted
+        pruneOldReleasesLocked(keep: Set([activeId]))
+      }
     }
     return OtaBootStatus(
       activeReleaseId: state.activeReleaseId,
       activeState: state.activeState,
       runtimeVersion: runtimeVersion,
+      channel: pinnedChannel(),
+      allowedHost: Self.pinnedAllowedHost,
+      otaConfigured: isOtaConfigured(),
+      highestManifestSeq: state.highestManifestSeq,
       quarantinedReleaseIds: state.quarantinedReleaseIds,
       rolledBack: lastBootRolledBack
     )
   }
 
   func stageSignedBundle(_ req: OtaStageRequest, completion: @escaping (Result<String, Error>) -> Void) {
+    guard isOtaConfigured(), let expectedChannel = pinnedChannel() else {
+      completion(.failure(OtaError.otaNotConfigured))
+      return
+    }
+    guard req.channel == expectedChannel else {
+      completion(.failure(OtaError.channelMismatch))
+      return
+    }
     guard isValidReleaseId(req.releaseId) else {
       completion(.failure(OtaError.invalidReleaseId))
+      return
+    }
+    guard req.manifestSeq > 0 else {
+      completion(.failure(OtaError.invalidManifestSeq))
+      return
+    }
+    guard !req.publishedAt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      completion(.failure(OtaError.invalidPublishedAt))
       return
     }
     let normalizedSha = req.sha256.lowercased()
@@ -303,12 +425,8 @@ final class OtaBundleManager {
       completion(.failure(OtaError.invalidSha256))
       return
     }
-    guard req.bundleSize > 0 && req.bundleSize <= OtaBundleManager.maxBundleBytes else {
+    guard req.bundleSize > 0 && req.bundleSize <= Self.maxBundleBytes else {
       completion(.failure(OtaError.invalidBundleSize))
-      return
-    }
-    guard req.publicKeyPem.contains("BEGIN PUBLIC KEY") else {
-      completion(.failure(OtaError.missingPublicKey))
       return
     }
 
@@ -318,44 +436,65 @@ final class OtaBundleManager {
       return
     }
 
-    guard req.bundleUrl.hasPrefix("https://"),
-          let parsedUrl = URL(string: req.bundleUrl),
-          let host = parsedUrl.host,
-          !req.allowedHost.isEmpty,
-          host.caseInsensitiveCompare(req.allowedHost) == .orderedSame,
-          parsedUrl.path == req.bundlePath
+    let expectedBundlePath = "/bundles/ios/\(expectedChannel)/\(req.releaseId)/\(Self.bundleFileName)"
+    guard req.bundlePath == expectedBundlePath,
+          let parsedUrl = validatePinnedBundleUrl(req.bundleUrl, expectedPath: expectedBundlePath)
     else {
       completion(.failure(OtaError.invalidBundleUrl))
       return
     }
 
+    // [M-2] 단일 스테이징 직렬화
     lock.lock()
+    if isStaging {
+      lock.unlock()
+      completion(.failure(OtaError.stagingInProgress))
+      return
+    }
     let existingState = loadStateLocked()
-    lock.unlock()
     if let state = existingState {
       if state.quarantinedReleaseIds.contains(req.releaseId) {
+        lock.unlock()
         completion(.failure(OtaError.releaseQuarantined))
         return
       }
       if state.activeReleaseId == req.releaseId {
+        lock.unlock()
         completion(.failure(OtaError.releaseAlreadyActive))
         return
       }
+      if req.manifestSeq <= state.highestManifestSeq {
+        lock.unlock()
+        completion(.failure(OtaError.downgradeReplayBlocked))
+        return
+      }
+    }
+    isStaging = true
+    let startGeneration = stateGeneration
+    lock.unlock()
+
+    let finish: (Result<String, Error>) -> Void = { [weak self] result in
+      self?.lock.lock()
+      self?.isStaging = false
+      self?.lock.unlock()
+      completion(result)
     }
 
     let canonical = buildCanonicalPayload(
       releaseId: req.releaseId,
+      manifestSeq: req.manifestSeq,
+      publishedAt: req.publishedAt,
       platform: "ios",
-      channel: req.channel,
+      channel: expectedChannel,
       runtimeVersion: req.runtimeVersion,
       minRuntimeVersion: req.minRuntimeVersion,
       rollbackToEmbedded: false,
       sha256: normalizedSha,
       bundleSize: req.bundleSize,
-      bundlePath: req.bundlePath
+      bundlePath: expectedBundlePath
     )
-    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: req.publicKeyPem) else {
-      completion(.failure(OtaError.invalidSignature))
+    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: Self.pinnedPublicKeyPem) else {
+      finish(.failure(OtaError.invalidSignature))
       return
     }
 
@@ -365,38 +504,67 @@ final class OtaBundleManager {
     config.timeoutIntervalForRequest = 15
     config.timeoutIntervalForResource = 30
 
-    let delegate = OtaBundleDownloadDelegate(maxBytes: OtaBundleManager.maxBundleBytes) { [weak self] result in
+    let stagingDir = otaRootURL().appendingPathComponent(Self.stagingDirName, isDirectory: true)
+    let delegate = OtaBundleDownloadDelegate(maxBytes: Self.maxBundleBytes, stagingDir: stagingDir) { [weak self] result in
       guard let self = self else { return }
       switch result {
       case .failure(let err):
-        completion(.failure(err))
+        finish(.failure(err))
       case .success(let tempFile):
         defer { try? FileManager.default.removeItem(at: tempFile) }
         do {
           let attrs = try FileManager.default.attributesOfItem(atPath: tempFile.path)
           let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
           guard size == req.bundleSize else {
-            completion(.failure(OtaError.sizeMismatch))
+            finish(.failure(OtaError.sizeMismatch))
             return
           }
           let actualSha = try self.computeStreamingSha256Hex(fileUrl: tempFile)
           guard self.constantTimeEquals(actualSha, normalizedSha) else {
-            completion(.failure(OtaError.sha256Mismatch))
+            finish(.failure(OtaError.sha256Mismatch))
             return
           }
 
           self.lock.lock()
           defer { self.lock.unlock() }
 
-          let targetUrl = self.releaseBundleURL(releaseId: req.releaseId)
-          try FileManager.default.createDirectory(at: targetUrl.deletingLastPathComponent(), withIntermediateDirectories: true)
-          if FileManager.default.fileExists(atPath: targetUrl.path) {
-            try FileManager.default.removeItem(at: targetUrl)
+          // [M-2] 다운로드 완료 후 락 내부 TOCTOU 상태 재검증
+          guard self.stateGeneration == startGeneration else {
+            self.isStaging = false
+            completion(.failure(OtaError.stateChangedDuringDownload))
+            return
           }
-          try FileManager.default.moveItem(at: tempFile, to: targetUrl)
-
           let fingerprint = self.currentBinaryFingerprint()
           var next = self.loadStateLocked() ?? self.emptyState(fingerprint: fingerprint, runtimeVersion: nativeRv)
+          guard !next.quarantinedReleaseIds.contains(req.releaseId) else {
+            self.isStaging = false
+            completion(.failure(OtaError.releaseQuarantined))
+            return
+          }
+          guard next.activeReleaseId != req.releaseId else {
+            self.isStaging = false
+            completion(.failure(OtaError.releaseAlreadyActive))
+            return
+          }
+          guard req.manifestSeq > next.highestManifestSeq else {
+            self.isStaging = false
+            completion(.failure(OtaError.downgradeReplayBlocked))
+            return
+          }
+          guard let targetUrl = self.safeReleaseBundleURL(releaseId: req.releaseId) else {
+            self.isStaging = false
+            completion(.failure(OtaError.invalidReleaseId))
+            return
+          }
+
+          try FileManager.default.createDirectory(at: targetUrl.deletingLastPathComponent(), withIntermediateDirectories: true)
+          // [M-2] 선행 삭제 없이 replaceItemAt 기반 아토믹 교체
+          if FileManager.default.fileExists(atPath: targetUrl.path) {
+            _ = try FileManager.default.replaceItemAt(targetUrl, withItemAt: tempFile)
+          } else {
+            try FileManager.default.moveItem(at: tempFile, to: targetUrl)
+          }
+
           if next.activeState == "confirmed", let confirmedId = next.activeReleaseId {
             next.lastConfirmedReleaseId = confirmedId
           }
@@ -405,16 +573,26 @@ final class OtaBundleManager {
           next.activeReleaseId = req.releaseId
           next.activeState = "pending"
           next.pendingBootCount = 0
-          self.saveStateLocked(next)
+          next.highestManifestSeq = req.manifestSeq
+          guard self.saveStateLocked(next) else {
+            self.isStaging = false
+            completion(.failure(OtaError.statePersistFailed))
+            return
+          }
+          self.stateGeneration += 1
 
           var keep = Set<String>([req.releaseId])
           if let lastConfirmed = next.lastConfirmedReleaseId {
             keep.insert(lastConfirmed)
           }
+          if let booted = self.bootedReleaseId {
+            keep.insert(booted)
+          }
           self.pruneOldReleasesLocked(keep: keep)
+          self.isStaging = false
           completion(.success(req.releaseId))
         } catch {
-          completion(.failure(error))
+          finish(.failure(error))
         }
       }
     }
@@ -426,16 +604,24 @@ final class OtaBundleManager {
   }
 
   func applySignedRollback(_ req: OtaRollbackRequest) throws -> Bool {
+    guard isOtaConfigured(), let expectedChannel = pinnedChannel() else { throw OtaError.otaNotConfigured }
+    guard req.channel == expectedChannel else { throw OtaError.channelMismatch }
     guard isValidReleaseId(req.releaseId) else { throw OtaError.invalidReleaseId }
-    guard req.publicKeyPem.contains("BEGIN PUBLIC KEY") else { throw OtaError.missingPublicKey }
+    guard req.manifestSeq > 0 else { throw OtaError.invalidManifestSeq }
+    guard !req.publishedAt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      throw OtaError.invalidPublishedAt
+    }
+
     let nativeRv = currentRuntimeVersion()
     guard isRuntimeVersionCompatible(current: nativeRv, minRequired: req.minRuntimeVersion, target: req.runtimeVersion) else {
       throw OtaError.runtimeVersionMismatch
     }
     let canonical = buildCanonicalPayload(
       releaseId: req.releaseId,
+      manifestSeq: req.manifestSeq,
+      publishedAt: req.publishedAt,
       platform: "ios",
-      channel: req.channel,
+      channel: expectedChannel,
       runtimeVersion: req.runtimeVersion,
       minRuntimeVersion: req.minRuntimeVersion,
       rollbackToEmbedded: true,
@@ -443,7 +629,7 @@ final class OtaBundleManager {
       bundleSize: 0,
       bundlePath: ""
     )
-    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: req.publicKeyPem) else {
+    guard verifyEcdsaP256Signature(payload: canonical, signatureBase64: req.signatureBase64, publicKeyPem: Self.pinnedPublicKeyPem) else {
       throw OtaError.invalidSignature
     }
 
@@ -451,12 +637,16 @@ final class OtaBundleManager {
     defer { lock.unlock() }
     let fingerprint = currentBinaryFingerprint()
     var next = loadStateLocked() ?? emptyState(fingerprint: fingerprint, runtimeVersion: nativeRv)
+    guard req.manifestSeq > next.highestManifestSeq else { throw OtaError.downgradeReplayBlocked }
     next.binaryFingerprint = fingerprint
     next.runtimeVersion = nativeRv
     next.activeReleaseId = nil
     next.activeState = "embedded"
     next.pendingBootCount = 0
-    saveStateLocked(next)
+    next.lastConfirmedReleaseId = nil
+    next.highestManifestSeq = req.manifestSeq
+    guard saveStateLocked(next) else { throw OtaError.statePersistFailed }
+    stateGeneration += 1
     clearAllReleasesLocked()
     return true
   }
@@ -476,6 +666,26 @@ final class OtaBundleManager {
     }
   }
 
+  // [M-1] 포트/userinfo/query/fragment 전면 차단 + 네이티브 고정 호스트 검증
+  private func validatePinnedBundleUrl(_ rawUrl: String, expectedPath: String) -> URL? {
+    guard rawUrl.hasPrefix("https://"), let comps = URLComponents(string: rawUrl) else {
+      return nil
+    }
+    guard comps.scheme?.lowercased() == "https",
+          let host = comps.host,
+          host.caseInsensitiveCompare(Self.pinnedAllowedHost) == .orderedSame,
+          comps.port == nil || comps.port == 443,
+          comps.user == nil,
+          comps.password == nil,
+          comps.query == nil,
+          comps.fragment == nil,
+          comps.path == expectedPath
+    else {
+      return nil
+    }
+    return comps.url
+  }
+
   private func computeStreamingSha256Hex(fileUrl: URL) throws -> String {
     let data = try Data(contentsOf: fileUrl, options: [.mappedIfSafe])
     let digest = SHA256.hash(data: data)
@@ -493,9 +703,10 @@ final class OtaBundleManager {
     return diff == 0
   }
 
+  // [H-1] `.` 및 `..` 전면 차단
   private func isValidReleaseId(_ id: String) -> Bool {
     guard !id.isEmpty && id.count <= 64 else { return false }
-    return id.range(of: "^[a-zA-Z0-9._-]{1,64}$", options: .regularExpression) != nil
+    return id.range(of: "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", options: .regularExpression) != nil
   }
 
   private func isValidSha256(_ hex: String) -> Bool {
@@ -503,15 +714,17 @@ final class OtaBundleManager {
   }
 
   private func isRuntimeVersionCompatible(current: String, minRequired: String, target: String) -> Bool {
-    guard current.trimmingCharacters(in: .whitespacesAndNewlines) == target.trimmingCharacters(in: .whitespacesAndNewlines) else {
+    let normCurrent = normalizeRuntimeVersion(current)
+    let normTarget = normalizeRuntimeVersion(target)
+    guard normCurrent == normTarget else {
       return false
     }
-    return compareSemver(current, minRequired) >= 0
+    return compareSemver(normCurrent, minRequired) >= 0
   }
 
   private func compareSemver(_ a: String, _ b: String) -> Int {
-    let pa = a.split(separator: "-", maxSplits: 1).first?.split(separator: ".").map { Int($0) ?? 0 } ?? [0]
-    let pb = b.split(separator: "-", maxSplits: 1).first?.split(separator: ".").map { Int($0) ?? 0 } ?? [0]
+    let pa = normalizeRuntimeVersion(a).split(separator: ".").map { Int($0) ?? 0 }
+    let pb = normalizeRuntimeVersion(b).split(separator: ".").map { Int($0) ?? 0 }
     let len = max(pa.count, pb.count)
     for i in 0..<len {
       let va = i < pa.count ? pa[i] : 0
@@ -529,25 +742,25 @@ final class OtaBundleManager {
     if !quarantined.contains(badReleaseId) {
       quarantined.append(badReleaseId)
     }
-    if quarantined.count > OtaBundleManager.maxQuarantineEntries {
-      quarantined = Array(quarantined.suffix(OtaBundleManager.maxQuarantineEntries))
+    if quarantined.count > Self.maxQuarantineEntries {
+      quarantined = Array(quarantined.suffix(Self.maxQuarantineEntries))
     }
 
     if let fallbackId = state.lastConfirmedReleaseId,
        fallbackId != badReleaseId,
        isValidReleaseId(fallbackId),
-       !quarantined.contains(fallbackId)
+       !quarantined.contains(fallbackId),
+       let fallbackUrl = safeReleaseBundleURL(releaseId: fallbackId),
+       fileExistsAndNonEmpty(fallbackUrl)
     {
-      let fallbackUrl = releaseBundleURL(releaseId: fallbackId)
-      if fileExistsAndNonEmpty(fallbackUrl) {
-        var restored = state
-        restored.activeReleaseId = fallbackId
-        restored.activeState = "confirmed"
-        restored.pendingBootCount = 0
-        restored.quarantinedReleaseIds = quarantined
-        saveStateLocked(restored)
-        return fallbackUrl
-      }
+      var restored = state
+      restored.activeReleaseId = fallbackId
+      restored.activeState = "confirmed"
+      restored.pendingBootCount = 0
+      restored.quarantinedReleaseIds = quarantined
+      _ = saveStateLocked(restored)
+      bootedReleaseId = fallbackId
+      return fallbackUrl
     }
 
     var embedded = state
@@ -556,14 +769,15 @@ final class OtaBundleManager {
     embedded.pendingBootCount = 0
     embedded.lastConfirmedReleaseId = nil
     embedded.quarantinedReleaseIds = quarantined
-    saveStateLocked(embedded)
+    _ = saveStateLocked(embedded)
+    bootedReleaseId = nil
     return nil
   }
 
   private func otaRootURL() -> URL {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
       ?? FileManager.default.temporaryDirectory
-    var root = base.appendingPathComponent(OtaBundleManager.otaDirName, isDirectory: true)
+    var root = base.appendingPathComponent(Self.otaDirName, isDirectory: true)
     if !FileManager.default.fileExists(atPath: root.path) {
       try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
       var values = URLResourceValues()
@@ -573,14 +787,23 @@ final class OtaBundleManager {
     return root
   }
 
-  private func releaseDirURL(releaseId: String) -> URL {
-    otaRootURL()
-      .appendingPathComponent(OtaBundleManager.releasesDirName, isDirectory: true)
-      .appendingPathComponent(releaseId, isDirectory: true)
+  private func releasesRootURL() -> URL {
+    otaRootURL().appendingPathComponent(Self.releasesDirName, isDirectory: true)
   }
 
-  private func releaseBundleURL(releaseId: String) -> URL {
-    releaseDirURL(releaseId: releaseId).appendingPathComponent(OtaBundleManager.bundleFileName)
+  // [H-1] 정규식 + standardizedFileURL 경계 이중 검증
+  private func safeReleaseDirURL(releaseId: String) -> URL? {
+    guard isValidReleaseId(releaseId) else { return nil }
+    let root = releasesRootURL().standardizedFileURL
+    let candidate = root.appendingPathComponent(releaseId, isDirectory: true).standardizedFileURL
+    guard candidate.path.hasPrefix(root.path + "/") else {
+      return nil
+    }
+    return candidate
+  }
+
+  private func safeReleaseBundleURL(releaseId: String) -> URL? {
+    safeReleaseDirURL(releaseId: releaseId)?.appendingPathComponent(Self.bundleFileName)
   }
 
   private func fileExistsAndNonEmpty(_ url: URL) -> Bool {
@@ -593,17 +816,16 @@ final class OtaBundleManager {
   }
 
   private func deleteReleaseDirLocked(releaseId: String) {
-    guard isValidReleaseId(releaseId) else { return }
-    try? FileManager.default.removeItem(at: releaseDirURL(releaseId: releaseId))
-  }
-
-  private func clearAllReleasesLocked() {
-    let dir = otaRootURL().appendingPathComponent(OtaBundleManager.releasesDirName, isDirectory: true)
+    guard let dir = safeReleaseDirURL(releaseId: releaseId) else { return }
     try? FileManager.default.removeItem(at: dir)
   }
 
+  private func clearAllReleasesLocked() {
+    try? FileManager.default.removeItem(at: releasesRootURL())
+  }
+
   private func pruneOldReleasesLocked(keep: Set<String>) {
-    let dir = otaRootURL().appendingPathComponent(OtaBundleManager.releasesDirName, isDirectory: true)
+    let dir = releasesRootURL()
     guard let entries = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
       return
     }
@@ -620,20 +842,25 @@ final class OtaBundleManager {
       activeState: "embedded",
       pendingBootCount: 0,
       lastConfirmedReleaseId: nil,
+      highestManifestSeq: 0,
       quarantinedReleaseIds: []
     )
   }
 
   private func loadStateLocked() -> OtaState? {
-    let fileUrl = otaRootURL().appendingPathComponent(OtaBundleManager.stateFileName)
+    let fileUrl = otaRootURL().appendingPathComponent(Self.stateFileName)
     guard let data = try? Data(contentsOf: fileUrl) else { return nil }
     return try? JSONDecoder().decode(OtaState.self, from: data)
   }
 
-  private func saveStateLocked(_ state: OtaState) {
-    let fileUrl = otaRootURL().appendingPathComponent(OtaBundleManager.stateFileName)
-    if let data = try? JSONEncoder().encode(state) {
-      try? data.write(to: fileUrl, options: [.atomic])
+  private func saveStateLocked(_ state: OtaState) -> Bool {
+    let fileUrl = otaRootURL().appendingPathComponent(Self.stateFileName)
+    do {
+      let data = try JSONEncoder().encode(state)
+      try data.write(to: fileUrl, options: [.atomic])
+      return true
+    } catch {
+      return false
     }
   }
 }

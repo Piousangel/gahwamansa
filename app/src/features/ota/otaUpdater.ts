@@ -8,8 +8,8 @@ import {
   isRuntimeVersionCompatible,
   isValidReleaseId,
   isValidSha256,
+  normalizeRuntimeVersion,
   type OtaBootStatus,
-  type OtaChannel,
   type OtaManifest,
   type OtaNativeBridge,
   type OtaPlatform,
@@ -24,21 +24,11 @@ export type SilentOtaCheckResult =
   | {status: 'ignored_invalid'; reason: string}
   | {status: 'ignored_error'};
 
-function parseAllowedHost(baseUrl: string): string | null {
-  try {
-    const parsed = new URL(baseUrl);
-    if (parsed.protocol !== 'https:' || !parsed.hostname) {
-      return null;
-    }
-    return parsed.hostname;
-  } catch {
-    return null;
-  }
-}
+const ALLOWED_HOST_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
 
 /**
  * JS 런타임 정상 마운트 직후 1회 호출한다.
- * pending OTA 번들이 크래시 없이 부팅되었음을 네이티브에 확정(confirmed)시켜 자동 롤백을 해제한다.
+ * [C-1] 네이티브는 현재 프로세스가 실제로 해당 pending 번들로 부팅한 경우(pendingBootCount >= 1 && bootedReleaseId == activeReleaseId)에만 승격한다.
  */
 export async function confirmOtaBootOnLaunch(
   bridge: OtaNativeBridge | null = getOtaNativeBridge(),
@@ -55,29 +45,20 @@ export async function confirmOtaBootOnLaunch(
 
 /**
  * 100% 조용한 백그라운드 OTA 매니페스트 확인 및 네이티브 서명 검증 스테이징.
+ * - [C-2] 공개키·호스트·채널은 네이티브 트러스트 앵커(bootStatus)를 따르며 JS에서 넘기지 않는다.
  * - 개인정보 비수집: 기기 ID·가족 ID·인증 헤더·쿠키 전송 0건(credentials: 'omit').
  * - 무음 원칙: UI 팝업·프로그레스·토스트·예외 전파 0건.
- * - 즉시 재시작 금지: 스테이징 완료 후 다음 자연 실행 시 무음 적용.
  */
 export async function checkAndStageSilentOtaUpdate(opts: {
   bridge: OtaNativeBridge | null;
   platform: OtaPlatform;
-  channel: OtaChannel;
-  runtimeVersion: string;
-  manifestBaseUrl: string;
-  publicKeyPem: string;
   nowMs?: number;
   lastCheckedAtMs?: number;
   cooldownMs: number;
   fetchImpl?: typeof fetch;
 }): Promise<SilentOtaCheckResult> {
-  const {bridge, platform, channel, runtimeVersion, manifestBaseUrl, publicKeyPem, cooldownMs} = opts;
-  if (!bridge || !publicKeyPem || !publicKeyPem.includes('BEGIN PUBLIC KEY')) {
-    return {status: 'disabled'};
-  }
-
-  const allowedHost = parseAllowedHost(manifestBaseUrl);
-  if (!allowedHost) {
+  const {bridge, platform, cooldownMs} = opts;
+  if (!bridge) {
     return {status: 'disabled'};
   }
 
@@ -89,7 +70,18 @@ export async function checkAndStageSilentOtaUpdate(opts: {
 
   try {
     const bootStatus = await bridge.getBootStatus();
-    const effectiveRv = bootStatus.runtimeVersion || runtimeVersion;
+    if (
+      !bootStatus.otaConfigured ||
+      !bootStatus.channel ||
+      !bootStatus.allowedHost ||
+      !ALLOWED_HOST_RE.test(bootStatus.allowedHost)
+    ) {
+      return {status: 'disabled'};
+    }
+
+    const channel = bootStatus.channel;
+    const allowedHost = bootStatus.allowedHost;
+    const effectiveRv = normalizeRuntimeVersion(bootStatus.runtimeVersion || '1.0.0');
     const queryParts = [
       `platform=${encodeURIComponent(platform)}`,
       `channel=${encodeURIComponent(channel)}`,
@@ -98,7 +90,7 @@ export async function checkAndStageSilentOtaUpdate(opts: {
     if (bootStatus.activeReleaseId && isValidReleaseId(bootStatus.activeReleaseId)) {
       queryParts.push(`currentReleaseId=${encodeURIComponent(bootStatus.activeReleaseId)}`);
     }
-    const cleanBase = manifestBaseUrl.replace(/\/+$/, '');
+    const cleanBase = `https://${allowedHost}`;
     const manifestUrl = `${cleanBase}/api/v1/manifest?${queryParts.join('&')}`;
 
     const fetchFn = opts.fetchImpl ?? fetch;
@@ -123,13 +115,24 @@ export async function checkAndStageSilentOtaUpdate(opts: {
     }
 
     const releaseId = typeof raw.releaseId === 'string' ? raw.releaseId : '';
+    const manifestSeq = typeof raw.manifestSeq === 'number' ? raw.manifestSeq : 0;
+    const publishedAt = typeof raw.publishedAt === 'string' ? raw.publishedAt : '';
     const signature = typeof raw.signature === 'string' ? raw.signature : '';
     const minRuntimeVersion = typeof raw.minRuntimeVersion === 'string' ? raw.minRuntimeVersion : '';
     const manifestRv = typeof raw.runtimeVersion === 'string' ? raw.runtimeVersion : '';
     const rollbackToEmbedded = Boolean(raw.rollbackToEmbedded);
 
-    if (!isValidReleaseId(releaseId) || !signature) {
+    if (
+      !isValidReleaseId(releaseId) ||
+      !Number.isInteger(manifestSeq) ||
+      manifestSeq <= 0 ||
+      !publishedAt.trim() ||
+      !signature
+    ) {
       return {status: 'ignored_invalid', reason: 'invalid_release_or_signature'};
+    }
+    if (manifestSeq <= bootStatus.highestManifestSeq) {
+      return {status: 'ignored_invalid', reason: 'downgrade_replay_blocked'};
     }
     if (raw.platform !== platform || raw.channel !== channel) {
       return {status: 'ignored_invalid', reason: 'platform_or_channel_mismatch'};
@@ -144,11 +147,12 @@ export async function checkAndStageSilentOtaUpdate(opts: {
       }
       const rb = await bridge.applySignedRollback({
         releaseId,
+        manifestSeq,
+        publishedAt,
         channel,
-        runtimeVersion: manifestRv,
-        minRuntimeVersion,
+        runtimeVersion: normalizeRuntimeVersion(manifestRv),
+        minRuntimeVersion: normalizeRuntimeVersion(minRuntimeVersion),
         signature,
-        publicKeyPem,
       });
       return rb.applied
         ? {status: 'rollback_applied', releaseId}
@@ -177,19 +181,19 @@ export async function checkAndStageSilentOtaUpdate(opts: {
       return {status: 'ignored_invalid', reason: 'invalid_bundle_url'};
     }
 
-    // 네이티브 레이어가 ECDSA P-256 서명 재검증 -> HTTPS 무리다이렉트 다운로드 -> SHA-256 검증 -> 아토믹 스테이징 수행
+    // 네이티브 레이어가 자체 핀닝된 공개키·호스트·채널로 ECDSA P-256 검증 -> HTTPS 무리다이렉트 다운로드 -> SHA-256 검증 -> 아토믹 스테이징
     const staged = await bridge.stageSignedBundle({
       releaseId,
+      manifestSeq,
+      publishedAt,
       channel,
-      runtimeVersion: manifestRv,
-      minRuntimeVersion,
+      runtimeVersion: normalizeRuntimeVersion(manifestRv),
+      minRuntimeVersion: normalizeRuntimeVersion(minRuntimeVersion),
       bundleUrl,
       bundlePath,
       sha256,
       bundleSize,
       signature,
-      publicKeyPem,
-      allowedHost,
     });
 
     return staged.staged
@@ -209,7 +213,7 @@ export function useSilentOtaUpdater(): void {
 
   useEffect(() => {
     const bridge = getOtaNativeBridge();
-    // 콜드부트 직후 부팅 확정(크래시 롤백 카운터 해제)은 개발/운영 구분 없이 즉시 수행
+    // 콜드부트 직후 부팅 확정(네이티브에서 pendingBootCount >= 1 && bootedReleaseId == activeReleaseId 조건 검증)
     confirmOtaBootOnLaunch(bridge).catch(() => {});
 
     const cfg = resolveOtaConfig();
@@ -231,10 +235,6 @@ export function useSilentOtaUpdater(): void {
         const res = await checkAndStageSilentOtaUpdate({
           bridge,
           platform: cfg.platform,
-          channel: cfg.channel,
-          runtimeVersion: cfg.runtimeVersion,
-          manifestBaseUrl: cfg.manifestBaseUrl,
-          publicKeyPem: cfg.publicKeyPem,
           nowMs,
           lastCheckedAtMs,
           cooldownMs: cfg.cooldownMs,
@@ -251,7 +251,6 @@ export function useSilentOtaUpdater(): void {
       }
     };
 
-    // 첫 화면 렌더·스플래시 핸드오프가 끝난 뒤 조용히 백그라운드 체크 시작
     const initialTimer = setTimeout(() => {
       runSilentCheck().catch(() => {});
     }, 1500);

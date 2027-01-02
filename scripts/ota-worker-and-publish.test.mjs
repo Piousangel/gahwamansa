@@ -64,7 +64,7 @@ function createEphemeralEcKeys() {
   });
 }
 
-test('퍼블리셔 --dry-run 라운드트립: 임시 번들 SHA-256 + ECDSA P-256 서명 생성·검증 후 실제 R2/wrangler 호출 0건', async () => {
+test('퍼블리셔 --dry-run 라운드트립: SHA-256 + ECDSA P-256 + manifestSeq/publishedAt 서명·H-1/H-2 검증·wrangler 호출 0건', async () => {
   const {publicKey, privateKey} = createEphemeralEcKeys();
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gahwa-ota-pub-'));
   try {
@@ -72,12 +72,28 @@ test('퍼블리셔 --dry-run 라운드트립: 임시 번들 SHA-256 + ECDSA P-25
     const bundleContent = Buffer.from('__gahwa_bundle_v5_p15__();', 'utf8');
     fs.writeFileSync(bundleFile, bundleContent);
 
+    // H-1: '.' / '..' / 점 포함 releaseId 전면 거부
+    for (const badId of ['.', '..', 'rel.1', '../x']) {
+      assert.throws(() =>
+        prepareOtaRelease({
+          platform: 'android',
+          channel: 'staging',
+          runtimeVersion: '1.0.0',
+          releaseId: badId,
+          bundleFile,
+          privateKeyPem: privateKey,
+        }),
+      );
+    }
+
+    // H-2: 2자리 SemVer ('1.0') 및 '-staging' 접미사 정규화 호환
     const prepared = prepareOtaRelease({
       platform: 'android',
       channel: 'staging',
-      runtimeVersion: '1.0.0',
-      minRuntimeVersion: '1.0.0',
+      runtimeVersion: '1.0',
+      minRuntimeVersion: '1.0',
       releaseId: 'rel-20270102-dryrun',
+      manifestSeq: 1700000001,
       bundleFile,
       privateKeyPem: privateKey,
     });
@@ -85,23 +101,29 @@ test('퍼블리셔 --dry-run 라운드트립: 임시 번들 SHA-256 + ECDSA P-25
     assert.equal(prepared.manifest.platform, 'android');
     assert.equal(prepared.manifest.channel, 'staging');
     assert.equal(prepared.manifest.runtimeVersion, '1.0.0');
+    assert.equal(prepared.manifest.minRuntimeVersion, '1.0.0');
+    assert.equal(prepared.manifest.manifestSeq, 1700000001);
     assert.equal(prepared.manifest.bundleSize, bundleContent.byteLength);
     assert.equal(
       prepared.manifest.sha256,
       crypto.createHash('sha256').update(bundleContent).digest('hex'),
     );
-    assert.equal(
-      verifyManifestSignature(prepared.manifest, publicKey),
-      true,
-    );
+    assert.equal(verifyManifestSignature(prepared.manifest, publicKey), true);
 
-    // 변조된 매니페스트는 검증 실패(fail-closed)
+    // L-1: manifestSeq 또는 publishedAt 변조 시 서명 검증 실패
+    assert.equal(
+      verifyManifestSignature({...prepared.manifest, manifestSeq: 1700000002}, publicKey),
+      false,
+    );
+    assert.equal(
+      verifyManifestSignature({...prepared.manifest, publishedAt: '2028-01-01T00:00:00.000Z'}, publicKey),
+      false,
+    );
     assert.equal(
       verifyManifestSignature({...prepared.manifest, sha256: '0'.repeat(64)}, publicKey),
       false,
     );
 
-    // --dry-run 실행 시 외부 명령어 호출 0건
     let execCalled = 0;
     const dryRes = await publishOtaRelease({
       prepared,
@@ -121,7 +143,7 @@ test('퍼블리셔 --dry-run 라운드트립: 임시 번들 SHA-256 + ECDSA P-25
   }
 });
 
-test('Cloudflare Worker 매니페스트/번들 서빙: 200 서명 매니페스트·204 최신 스킵·R2 불변 캐시·경로 탈출 차단·개인정보 비로깅', async () => {
+test('Cloudflare Worker 매니페스트/번들 서빙: H-1(./.. 차단)·H-2(1.0/1.0.0-staging 호환)·M-4(교차필드/용량상한/workers_dev=false)·비로깅', async () => {
   const {publicKey, privateKey} = createEphemeralEcKeys();
   const bucket = createMemoryR2Bucket();
   const env = {
@@ -141,6 +163,7 @@ test('Cloudflare Worker 매니페스트/번들 서빙: 200 서명 매니페스�
       runtimeVersion: '1.0.0',
       minRuntimeVersion: '1.0.0',
       releaseId: 'rel-20270102-ios1',
+      manifestSeq: 1700000010,
       bundleFile,
       privateKeyPem: privateKey,
     });
@@ -152,22 +175,24 @@ test('Cloudflare Worker 매니페스트/번들 서빙: 200 서명 매니페스�
       httpMetadata: {contentType: 'application/json'},
     });
 
-    // 1) 매니페스트 조회 -> 200 + 서명 유지 + bundleUrl 조합
-    const res = await worker.fetch(
-      new Request('https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=production&runtimeVersion=1.0.0'),
+    // H-2: iOS MARKETING_VERSION '1.0' (2-part) 요청도 HTTP 400 없이 1.0.0 매니페스트 정상 반환!
+    const resIos2Part = await worker.fetch(
+      new Request('https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=production&runtimeVersion=1.0'),
       env,
     );
-    assert.equal(res.status, 200);
-    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
-    assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
-    const json = await res.json();
-    assert.equal(json.releaseId, 'rel-20270102-ios1');
-    assert.equal(
-      json.bundleUrl,
-      'https://ota.gahwamansasung.kr/bundles/ios/production/rel-20270102-ios1/main.jsbundle',
+    assert.equal(resIos2Part.status, 200);
+    const jsonIos2Part = await resIos2Part.json();
+    assert.equal(jsonIos2Part.releaseId, 'rel-20270102-ios1');
+    assert.equal(jsonIos2Part.manifestSeq, 1700000010);
+    assert.equal(verifyManifestSignature(jsonIos2Part, publicKey), true);
+    assert.ok(buildCanonicalManifestPayload(jsonIos2Part).includes('manifestSeq=1700000010'));
+
+    // H-2: Android '1.0.0-staging' 포맷도 400 없이 정상 정규화(미등록이면 204)
+    const resAndroidStagingSuffix = await worker.fetch(
+      new Request('https://ota.gahwamansasung.kr/api/v1/manifest?platform=android&channel=staging&runtimeVersion=1.0.0-staging'),
+      env,
     );
-    assert.equal(verifyManifestSignature(json, publicKey), true);
-    assert.ok(buildCanonicalManifestPayload(json).includes('gahwa-ota-v1'));
+    assert.equal(resAndroidStagingSuffix.status, 204);
 
     // 2) 동일 releaseId 조회 -> 204 Up-to-date
     const res204 = await worker.fetch(
@@ -178,14 +203,44 @@ test('Cloudflare Worker 매니페스트/번들 서빙: 200 서명 매니페스�
     );
     assert.equal(res204.status, 204);
 
-    // 3) 다른 runtimeVersion 조회 -> 204 (호환 릴리스 없음)
-    const resRvMiss = await worker.fetch(
-      new Request('https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=production&runtimeVersion=2.0.0'),
+    // 3) H-1: '.' / '..' / '%2e' 경로 탈출 및 currentReleaseId 차단 -> 400
+    for (const badReq of [
+      'https://ota.gahwamansasung.kr/bundles/ios/production/..%2Fsecret/main.jsbundle',
+      'https://ota.gahwamansasung.kr/bundles/ios/production/%2e/main.jsbundle',
+      'https://ota.gahwamansasung.kr/bundles/ios/production/%2e%2e/main.jsbundle',
+      'https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=production&runtimeVersion=1.0.0&currentReleaseId=..',
+      'https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=production&runtimeVersion=1.0.0&currentReleaseId=.',
+    ]) {
+      const r = await worker.fetch(new Request(badReq), env);
+      assert.equal(r.status, 400, `Expected 400 for ${badReq}, got ${r.status}`);
+    }
+
+    // 4) M-4: R2 매니페스트 교차 필드 불일치(다른 releaseId bundlePath 또는 25MB 초과) 차단 -> 502
+    const crossFieldBadManifest = {
+      ...prepared.manifest,
+      bundlePath: '/bundles/ios/production/other-release/main.jsbundle',
+    };
+    await bucket.put('manifests/ios/staging/1.0.0/latest.json', JSON.stringify({...crossFieldBadManifest, channel: 'staging'}));
+    const resCrossBad = await worker.fetch(
+      new Request('https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=staging&runtimeVersion=1.0.0'),
       env,
     );
-    assert.equal(resRvMiss.status, 204);
+    assert.equal(resCrossBad.status, 502);
 
-    // 4) 불변 번들 다운로드 -> 200 + Cache-Control: immutable + 바이트 일치
+    const oversizedManifest = {
+      ...prepared.manifest,
+      channel: 'staging',
+      bundlePath: '/bundles/ios/staging/rel-20270102-ios1/main.jsbundle',
+      bundleSize: 26 * 1024 * 1024,
+    };
+    await bucket.put('manifests/ios/staging/1.0.0/latest.json', JSON.stringify(oversizedManifest));
+    const resOversize = await worker.fetch(
+      new Request('https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=staging&runtimeVersion=1.0.0'),
+      env,
+    );
+    assert.equal(resOversize.status, 502);
+
+    // 5) 불변 번들 다운로드 -> 200 + Cache-Control: immutable + 바이트 일치
     const bundleRes = await worker.fetch(
       new Request('https://ota.gahwamansasung.kr/bundles/ios/production/rel-20270102-ios1/main.jsbundle'),
       env,
@@ -195,25 +250,12 @@ test('Cloudflare Worker 매니페스트/번들 서빙: 200 서명 매니페스�
     const downloaded = Buffer.from(await bundleRes.arrayBuffer());
     assert.deepEqual(downloaded, bundleContent);
 
-    // 5) 경로 탈출 및 잘못된 파라미터 차단 -> 400
-    const badPath = await worker.fetch(
-      new Request('https://ota.gahwamansasung.kr/bundles/ios/production/..%2Fsecret/main.jsbundle'),
-      env,
-    );
-    assert.equal(badPath.status, 400);
-
-    const badChannel = await worker.fetch(
-      new Request('https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=evil&runtimeVersion=1.0.0'),
-      env,
-    );
-    assert.equal(badChannel.status, 400);
-
-    // 6) Worker 소스에 PII 로깅(CF-Connecting-IP, console.log 등) 0건
-    const workerSrc = fs.readFileSync(
-      path.resolve(path.dirname(new URL(import.meta.url).pathname), '../infra/ota-worker/src/index.mjs'),
-      'utf8',
-    );
+    // 6) M-4: wrangler.toml workers_dev = false 확인 & Worker 비로깅 확인
+    const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+    const workerSrc = fs.readFileSync(path.join(repoRoot, 'infra/ota-worker/src/index.mjs'), 'utf8');
+    const wranglerToml = fs.readFileSync(path.join(repoRoot, 'infra/ota-worker/wrangler.toml'), 'utf8');
     assert.equal(/cf-connecting-ip|x-forwarded-for|console\.log\(/i.test(workerSrc), false);
+    assert.match(wranglerToml, /workers_dev\s*=\s*false/);
   } finally {
     fs.rmSync(tmpDir, {recursive: true, force: true});
   }

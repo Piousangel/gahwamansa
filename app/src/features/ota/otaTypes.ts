@@ -7,11 +7,14 @@ export const OTA_MAX_BUNDLE_BYTES = 25 * 1024 * 1024;
 export const OTA_MAX_PENDING_BOOTS = 1;
 export const OTA_MAX_QUARANTINE_ENTRIES = 20;
 
-const RELEASE_ID_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+// [H-1] `.` 및 `..` 경로 순회 전면 금지
+const RELEASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const SHA256_RE = /^[a-f0-9]{64}$/;
 
 export type OtaManifest = {
   releaseId: string;
+  manifestSeq: number;
+  publishedAt: string;
   platform: OtaPlatform;
   channel: OtaChannel;
   runtimeVersion: string;
@@ -22,13 +25,16 @@ export type OtaManifest = {
   bundlePath: string;
   bundleUrl?: string;
   signature: string;
-  publishedAt?: string;
 };
 
 export type OtaBootStatus = {
   activeReleaseId: string | null;
   activeState: OtaActiveState;
   runtimeVersion: string;
+  channel: OtaChannel | null;
+  allowedHost: string;
+  otaConfigured: boolean;
+  highestManifestSeq: number;
   quarantinedReleaseIds: string[];
   rolledBack: boolean;
 };
@@ -40,11 +46,15 @@ export type OtaStateSnapshot = {
   activeState: OtaActiveState;
   pendingBootCount: number;
   lastConfirmedReleaseId: string | null;
+  highestManifestSeq: number;
   quarantinedReleaseIds: string[];
 };
 
+// [C-2] publicKeyPem · allowedHost 는 네이티브 바이너리에 핀닝되며 JS 브리지 인자에서 제외된다
 export type OtaStageNativeParams = {
   releaseId: string;
+  manifestSeq: number;
+  publishedAt: string;
   channel: OtaChannel;
   runtimeVersion: string;
   minRuntimeVersion: string;
@@ -53,17 +63,16 @@ export type OtaStageNativeParams = {
   sha256: string;
   bundleSize: number;
   signature: string;
-  publicKeyPem: string;
-  allowedHost: string;
 };
 
 export type OtaRollbackNativeParams = {
   releaseId: string;
+  manifestSeq: number;
+  publishedAt: string;
   channel: OtaChannel;
   runtimeVersion: string;
   minRuntimeVersion: string;
   signature: string;
-  publicKeyPem: string;
 };
 
 export type OtaNativeBridge = {
@@ -87,9 +96,24 @@ export function isValidSha256(hex: string): boolean {
   return typeof hex === 'string' && SHA256_RE.test(hex.toLowerCase());
 }
 
+// [H-2] iOS 2자리('1.0') 및 Android 접미사('1.0.0-staging')를 3자리 SemVer('1.0.0')로 통일 정규화
 export function normalizeRuntimeVersion(raw: string): string {
-  const base = raw.split('-')[0].trim();
-  return base || '1.0.0';
+  const core = raw.split('-')[0].trim();
+  if (!core) {
+    return '1.0.0';
+  }
+  const parts = core.split('.');
+  const isDigits = (s: string) => /^[0-9]+$/.test(s);
+  if (parts.length === 1 && isDigits(parts[0])) {
+    return `${parts[0]}.0.0`;
+  }
+  if (parts.length === 2 && parts.every(isDigits)) {
+    return `${parts[0]}.${parts[1]}.0`;
+  }
+  if (parts.length >= 3 && parts.slice(0, 3).every(isDigits)) {
+    return `${parts[0]}.${parts[1]}.${parts[2]}`;
+  }
+  return core;
 }
 
 export function compareSemver(a: string, b: string): number {
@@ -123,19 +147,21 @@ export function isRuntimeVersionCompatible(
 }
 
 /**
- * Node 퍼블리셔 CLI · Kotlin · Swift · JS 테스트 간 100% 동일한 결정적 서명 원문 생성기.
+ * Node 퍼블리셔 CLI · Kotlin · Swift · JS 테스트 간 100% 동일한 결정적 서명 원문 생성기(L-1: manifestSeq·publishedAt 포함).
  */
 export function buildCanonicalManifestPayload(
-  manifest: Omit<OtaManifest, 'signature' | 'bundleUrl' | 'publishedAt'>,
+  manifest: Omit<OtaManifest, 'signature' | 'bundleUrl'>,
 ): string {
   const rollback = Boolean(manifest.rollbackToEmbedded);
   return [
     OTA_CANONICAL_PREFIX,
     `releaseId=${manifest.releaseId}`,
+    `manifestSeq=${manifest.manifestSeq}`,
+    `publishedAt=${manifest.publishedAt}`,
     `platform=${manifest.platform}`,
     `channel=${manifest.channel}`,
-    `runtimeVersion=${manifest.runtimeVersion}`,
-    `minRuntimeVersion=${manifest.minRuntimeVersion}`,
+    `runtimeVersion=${normalizeRuntimeVersion(manifest.runtimeVersion)}`,
+    `minRuntimeVersion=${normalizeRuntimeVersion(manifest.minRuntimeVersion)}`,
     `rollbackToEmbedded=${rollback ? 'true' : 'false'}`,
     `sha256=${rollback ? '' : manifest.sha256.toLowerCase()}`,
     `bundleSize=${rollback ? 0 : manifest.bundleSize}`,

@@ -6,6 +6,7 @@ import {
   isRuntimeVersionCompatible,
   isValidReleaseId,
   isValidSha256,
+  normalizeRuntimeVersion,
   type OtaChannel,
   type OtaManifest,
   type OtaPlatform,
@@ -16,6 +17,9 @@ import {
 export type OtaValidationFailureReason =
   | 'missing_public_key'
   | 'invalid_release_id'
+  | 'invalid_manifest_seq'
+  | 'invalid_published_at'
+  | 'downgrade_replay_blocked'
   | 'platform_mismatch'
   | 'channel_mismatch'
   | 'runtime_version_mismatch'
@@ -33,6 +37,7 @@ export type OtaValidationResult =
 
 export type OtaBootResolution = {
   loadReleaseId: string | null;
+  bootedReleaseId: string | null;
   rolledBack: boolean;
   quarantinedReleaseId: string | null;
   nextState: OtaStateSnapshot;
@@ -44,11 +49,12 @@ export function createInitialOtaState(
 ): OtaStateSnapshot {
   return {
     binaryFingerprint,
-    runtimeVersion,
+    runtimeVersion: normalizeRuntimeVersion(runtimeVersion),
     activeReleaseId: null,
     activeState: 'embedded',
     pendingBootCount: 0,
     lastConfirmedReleaseId: null,
+    highestManifestSeq: 0,
     quarantinedReleaseIds: [],
   };
 }
@@ -56,8 +62,13 @@ export function createInitialOtaState(
 export function stagePendingReleaseState(
   prev: OtaStateSnapshot,
   releaseId: string,
+  manifestSeq: number,
 ): OtaStateSnapshot {
-  if (!isValidReleaseId(releaseId)) {
+  if (
+    !isValidReleaseId(releaseId) ||
+    !Number.isInteger(manifestSeq) ||
+    manifestSeq <= prev.highestManifestSeq
+  ) {
     return prev;
   }
   const preservedConfirmed =
@@ -70,11 +81,24 @@ export function stagePendingReleaseState(
     activeState: 'pending',
     pendingBootCount: 0,
     lastConfirmedReleaseId: preservedConfirmed,
+    highestManifestSeq: manifestSeq,
   };
 }
 
-export function confirmOtaBootState(prev: OtaStateSnapshot): OtaStateSnapshot {
-  if (prev.activeState === 'pending' && prev.activeReleaseId) {
+/**
+ * [C-1] 오직 실제로 pending 번들이 1회 이상 부팅되었고(pendingBootCount >= 1)
+ * 현재 프로세스가 로드한 bootedReleaseId가 activeReleaseId와 일치할 때만 confirmed로 승격한다.
+ */
+export function confirmOtaBootState(
+  prev: OtaStateSnapshot,
+  bootedReleaseId: string | null,
+): OtaStateSnapshot {
+  if (
+    prev.activeState === 'pending' &&
+    prev.activeReleaseId !== null &&
+    prev.pendingBootCount >= 1 &&
+    bootedReleaseId === prev.activeReleaseId
+  ) {
     return {
       ...prev,
       activeState: 'confirmed',
@@ -85,12 +109,20 @@ export function confirmOtaBootState(prev: OtaStateSnapshot): OtaStateSnapshot {
   return prev;
 }
 
-export function applyEmbeddedRollbackState(prev: OtaStateSnapshot): OtaStateSnapshot {
+/**
+ * [M-3] 원격 임베디드 롤백 시 lastConfirmedReleaseId 까지 함께 정리하고 highestManifestSeq를 갱신한다.
+ */
+export function applyEmbeddedRollbackState(
+  prev: OtaStateSnapshot,
+  manifestSeq: number,
+): OtaStateSnapshot {
   return {
     ...prev,
     activeReleaseId: null,
     activeState: 'embedded',
     pendingBootCount: 0,
+    lastConfirmedReleaseId: null,
+    highestManifestSeq: Math.max(prev.highestManifestSeq, manifestSeq),
   };
 }
 
@@ -114,6 +146,7 @@ function rollbackToFallback(
   ) {
     return {
       loadReleaseId: fallbackId,
+      bootedReleaseId: fallbackId,
       rolledBack: true,
       quarantinedReleaseId: badReleaseId,
       nextState: {
@@ -128,6 +161,7 @@ function rollbackToFallback(
 
   return {
     loadReleaseId: null,
+    bootedReleaseId: null,
     rolledBack: true,
     quarantinedReleaseId: badReleaseId,
     nextState: {
@@ -143,6 +177,8 @@ function rollbackToFallback(
 
 /**
  * Android OtaBundleManager.kt 및 iOS OtaBundleManager.swift 와 동일한 2단계 부팅·크래시 롤백 상태 전이 함수.
+ * [H-3] persistSucceeded=false(상태 저장 실패) 시 pending 번들을 로드하지 않고 즉시 내장 번들로 Fail-Closed 폴백.
+ * [M-3] binaryFingerprint 또는 runtimeVersion 불일치 시 구 OTA 자동 무효화.
  */
 export function resolveBootTarget(
   state: OtaStateSnapshot,
@@ -150,14 +186,20 @@ export function resolveBootTarget(
     currentBinaryFingerprint: string;
     currentRuntimeVersion: string;
     bundleExists: (releaseId: string) => boolean;
+    persistSucceeded?: boolean;
   },
 ): OtaBootResolution {
-  if (state.binaryFingerprint !== env.currentBinaryFingerprint) {
+  const normCurrentRv = normalizeRuntimeVersion(env.currentRuntimeVersion);
+  if (
+    state.binaryFingerprint !== env.currentBinaryFingerprint ||
+    normalizeRuntimeVersion(state.runtimeVersion) !== normCurrentRv
+  ) {
     return {
       loadReleaseId: null,
+      bootedReleaseId: null,
       rolledBack: false,
       quarantinedReleaseId: null,
-      nextState: createInitialOtaState(env.currentBinaryFingerprint, env.currentRuntimeVersion),
+      nextState: createInitialOtaState(env.currentBinaryFingerprint, normCurrentRv),
     };
   }
 
@@ -165,6 +207,7 @@ export function resolveBootTarget(
   if (state.activeState === 'embedded' || !activeId) {
     return {
       loadReleaseId: null,
+      bootedReleaseId: null,
       rolledBack: false,
       quarantinedReleaseId: null,
       nextState: state,
@@ -183,8 +226,18 @@ export function resolveBootTarget(
     if (state.pendingBootCount >= OTA_MAX_PENDING_BOOTS) {
       return rollbackToFallback(state, activeId, env.bundleExists);
     }
+    if (env.persistSucceeded === false) {
+      return {
+        loadReleaseId: null,
+        bootedReleaseId: null,
+        rolledBack: false,
+        quarantinedReleaseId: null,
+        nextState: state,
+      };
+    }
     return {
       loadReleaseId: activeId,
+      bootedReleaseId: activeId,
       rolledBack: false,
       quarantinedReleaseId: null,
       nextState: {
@@ -196,6 +249,7 @@ export function resolveBootTarget(
 
   return {
     loadReleaseId: activeId,
+    bootedReleaseId: activeId,
     rolledBack: false,
     quarantinedReleaseId: null,
     nextState: state,
@@ -214,6 +268,7 @@ function constantTimeHexEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+// [M-1] 비표준 포트 · userinfo · query · fragment 전면 차단
 export function validateBundleUrlPinned(
   bundleUrl: string | undefined,
   bundlePath: string,
@@ -227,6 +282,11 @@ export function validateBundleUrlPinned(
     return (
       parsed.protocol === 'https:' &&
       parsed.hostname.toLowerCase() === allowedHost.toLowerCase() &&
+      (parsed.port === '' || parsed.port === '443') &&
+      parsed.username === '' &&
+      parsed.password === '' &&
+      parsed.search === '' &&
+      parsed.hash === '' &&
       parsed.pathname === bundlePath
     );
   } catch {
@@ -242,6 +302,7 @@ export function validateManifestFailClosed(opts: {
   allowedHost: string;
   publicKeyPem: string;
   quarantinedReleaseIds: readonly string[];
+  highestManifestSeq: number;
   downloadedSha256?: string;
   downloadedBytes?: number;
   verifySignature: OtaSignatureVerifier;
@@ -253,6 +314,15 @@ export function validateManifestFailClosed(opts: {
   }
   if (!isValidReleaseId(manifest.releaseId)) {
     return {ok: false, reason: 'invalid_release_id'};
+  }
+  if (!Number.isInteger(manifest.manifestSeq) || manifest.manifestSeq <= 0) {
+    return {ok: false, reason: 'invalid_manifest_seq'};
+  }
+  if (typeof manifest.publishedAt !== 'string' || !manifest.publishedAt.trim()) {
+    return {ok: false, reason: 'invalid_published_at'};
+  }
+  if (manifest.manifestSeq <= opts.highestManifestSeq) {
+    return {ok: false, reason: 'downgrade_replay_blocked'};
   }
   if (manifest.platform !== opts.expectedPlatform) {
     return {ok: false, reason: 'platform_mismatch'};
@@ -274,7 +344,12 @@ export function validateManifestFailClosed(opts: {
   }
 
   if (!manifest.rollbackToEmbedded) {
-    if (!validateBundleUrlPinned(manifest.bundleUrl, manifest.bundlePath, opts.allowedHost)) {
+    const expectedFilename = opts.expectedPlatform === 'ios' ? 'main.jsbundle' : 'index.android.bundle';
+    const expectedPath = `/bundles/${opts.expectedPlatform}/${opts.expectedChannel}/${manifest.releaseId}/${expectedFilename}`;
+    if (
+      manifest.bundlePath !== expectedPath ||
+      !validateBundleUrlPinned(manifest.bundleUrl, expectedPath, opts.allowedHost)
+    ) {
       return {ok: false, reason: 'invalid_bundle_url'};
     }
     if (

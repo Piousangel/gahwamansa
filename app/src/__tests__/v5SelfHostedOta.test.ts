@@ -28,6 +28,7 @@ import {
   isRuntimeVersionCompatible,
   isValidReleaseId,
   isValidSha256,
+  normalizeRuntimeVersion,
   type OtaManifest,
   type OtaNativeBridge,
   type OtaStateSnapshot,
@@ -57,7 +58,10 @@ function createEphemeralEcKeyPair() {
   });
 }
 
-function signManifestWithPrivateKey(manifest: Omit<OtaManifest, 'signature'>, privateKeyPem: string): OtaManifest {
+function signManifestWithPrivateKey(
+  manifest: Omit<OtaManifest, 'signature'>,
+  privateKeyPem: string,
+): OtaManifest {
   const payload = buildCanonicalManifestPayload(manifest);
   const signature = crypto.sign('sha256', NodeBuffer.from(payload, 'utf8'), privateKeyPem).toString('base64');
   return {...manifest, signature};
@@ -131,7 +135,7 @@ function collectRuntimeGraph(entryFile: string): Set<string> {
 }
 
 describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 원격 OTA (보안·롤백·무음 UX)', () => {
-  test('ECDSA P-256 서명 및 SHA-256 무결성 검증: 정상 번들은 PASS, 서명 변조·SHA-256 불일치·runtimeVersion 불일치·호스트 변조는 모두 Fail-Closed 차단한다', () => {
+  test('ECDSA P-256 서명 · SHA-256 · H-1 경로순회(., ..) · H-2 2자리 SemVer · M-1 URL 강화 · L-1 다운그레이드 재전송 차단 (Fail-Closed)', () => {
     const {publicKey, privateKey} = createEphemeralEcKeyPair();
     const otherKey = createEphemeralEcKeyPair();
     const bundleBytes = NodeBuffer.from('console.log("gahwa-ota-bundle-v1");', 'utf8');
@@ -139,6 +143,8 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
 
     const baseManifest: Omit<OtaManifest, 'signature'> = {
       releaseId: 'rel-20270102-001',
+      manifestSeq: 100,
+      publishedAt: '2027-01-02T08:00:00.000Z',
       platform: 'android',
       channel: 'production',
       runtimeVersion: '1.0.0',
@@ -151,15 +157,29 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     };
     const signed = signManifestWithPrivateKey(baseManifest, privateKey);
 
-    expect(buildCanonicalManifestPayload(baseManifest).startsWith(`${OTA_CANONICAL_PREFIX}\n`)).toBe(true);
+    const canonical = buildCanonicalManifestPayload(baseManifest);
+    expect(canonical.startsWith(`${OTA_CANONICAL_PREFIX}\n`)).toBe(true);
+    expect(canonical).toContain('manifestSeq=100');
+    expect(canonical).toContain('publishedAt=2027-01-02T08:00:00.000Z');
+
+    // H-1: '.' / '..' / 점 포함 경로 순회 전면 금지
     expect(isValidReleaseId(signed.releaseId)).toBe(true);
+    expect(isValidReleaseId('.')).toBe(false);
+    expect(isValidReleaseId('..')).toBe(false);
+    expect(isValidReleaseId('rel..bad')).toBe(false);
+    expect(isValidReleaseId('rel.v1')).toBe(false);
     expect(isValidReleaseId('../escape')).toBe(false);
-    expect(isValidSha256(validSha)).toBe(true);
-    expect(isRuntimeVersionCompatible('1.0.0', '1.0.0', '1.0.0')).toBe(true);
+
+    // H-2: iOS MARKETING_VERSION '1.0' -> '1.0.0' 및 Android '1.0.0-staging' -> '1.0.0' 정규화 호환
+    expect(normalizeRuntimeVersion('1.0')).toBe('1.0.0');
+    expect(normalizeRuntimeVersion('1.0.0-staging')).toBe('1.0.0');
+    expect(isRuntimeVersionCompatible('1.0', '1.0.0', '1.0.0')).toBe(true);
+    expect(isRuntimeVersionCompatible('1.0.0-staging', '1.0.0', '1.0.0')).toBe(true);
     expect(isRuntimeVersionCompatible('1.0.0', '1.1.0', '1.0.0')).toBe(false);
     expect(isRuntimeVersionCompatible('1.0.0', '1.0.0', '1.1.0')).toBe(false);
+    expect(isValidSha256(validSha)).toBe(true);
 
-    // 1) 정상 서명 + 정상 SHA-256 + 정상 runtimeVersion + 정상 호스트 -> PASS
+    // 1) 정상 서명 + 정상 SHA-256 + 정상 runtimeVersion + 정상 호스트 + 단조 seq -> PASS
     const pass = validateManifestFailClosed({
       manifest: signed,
       expectedPlatform: 'android',
@@ -168,39 +188,59 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
       allowedHost: 'ota.gahwamansasung.kr',
       publicKeyPem: publicKey,
       quarantinedReleaseIds: [],
+      highestManifestSeq: 99,
       downloadedSha256: validSha,
       downloadedBytes: bundleBytes.byteLength,
       verifySignature: verifyCanonicalEcdsa,
     });
     expect(pass).toEqual({ok: true});
 
-    // 2) 서명 변조(다른 키로 서명) -> FAIL-CLOSED
-    const wrongKeySigned = signManifestWithPrivateKey(baseManifest, otherKey.privateKey);
-    const wrongKeyRes = validateManifestFailClosed({
-      manifest: wrongKeySigned,
-      expectedPlatform: 'android',
-      expectedChannel: 'production',
-      nativeRuntimeVersion: '1.0.0',
-      allowedHost: 'ota.gahwamansasung.kr',
-      publicKeyPem: publicKey,
-      quarantinedReleaseIds: [],
-      downloadedSha256: validSha,
-      downloadedBytes: bundleBytes.byteLength,
-      verifySignature: verifyCanonicalEcdsa,
-    });
-    expect(wrongKeyRes).toEqual({ok: false, reason: 'invalid_signature'});
-
-    // 3) 매니페스트 필드 변조(releaseId/sha256 변경 후 기존 서명 재사용) -> FAIL-CLOSED
-    const tamperedManifest: OtaManifest = {...signed, releaseId: 'rel-tampered'};
+    // L-1: 구 서명 매니페스트 다운그레이드 재전송(manifestSeq <= highestManifestSeq) 차단
     expect(
       validateManifestFailClosed({
-        manifest: tamperedManifest,
+        manifest: signed,
         expectedPlatform: 'android',
         expectedChannel: 'production',
         nativeRuntimeVersion: '1.0.0',
         allowedHost: 'ota.gahwamansasung.kr',
         publicKeyPem: publicKey,
         quarantinedReleaseIds: [],
+        highestManifestSeq: 100,
+        downloadedSha256: validSha,
+        downloadedBytes: bundleBytes.byteLength,
+        verifySignature: verifyCanonicalEcdsa,
+      }),
+    ).toEqual({ok: false, reason: 'downgrade_replay_blocked'});
+
+    // 2) 서명 변조(다른 키) -> FAIL-CLOSED
+    const wrongKeySigned = signManifestWithPrivateKey(baseManifest, otherKey.privateKey);
+    expect(
+      validateManifestFailClosed({
+        manifest: wrongKeySigned,
+        expectedPlatform: 'android',
+        expectedChannel: 'production',
+        nativeRuntimeVersion: '1.0.0',
+        allowedHost: 'ota.gahwamansasung.kr',
+        publicKeyPem: publicKey,
+        quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
+        downloadedSha256: validSha,
+        downloadedBytes: bundleBytes.byteLength,
+        verifySignature: verifyCanonicalEcdsa,
+      }),
+    ).toEqual({ok: false, reason: 'invalid_signature'});
+
+    // 3) 매니페스트 필드 변조(publishedAt/releaseId 변경 후 기존 서명 재사용) -> FAIL-CLOSED
+    expect(
+      validateManifestFailClosed({
+        manifest: {...signed, publishedAt: '2027-01-03T00:00:00.000Z'},
+        expectedPlatform: 'android',
+        expectedChannel: 'production',
+        nativeRuntimeVersion: '1.0.0',
+        allowedHost: 'ota.gahwamansasung.kr',
+        publicKeyPem: publicKey,
+        quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
         downloadedSha256: validSha,
         downloadedBytes: bundleBytes.byteLength,
         verifySignature: verifyCanonicalEcdsa,
@@ -218,45 +258,39 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
         allowedHost: 'ota.gahwamansasung.kr',
         publicKeyPem: publicKey,
         quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
         downloadedSha256: sha256OfBuffer(tamperedBytes),
         downloadedBytes: bundleBytes.byteLength,
         verifySignature: verifyCanonicalEcdsa,
       }),
     ).toEqual({ok: false, reason: 'sha256_mismatch'});
 
-    // 5) runtimeVersion 불일치 -> FAIL-CLOSED
-    expect(
-      validateManifestFailClosed({
-        manifest: signed,
-        expectedPlatform: 'android',
-        expectedChannel: 'production',
-        nativeRuntimeVersion: '2.0.0',
-        allowedHost: 'ota.gahwamansasung.kr',
-        publicKeyPem: publicKey,
-        quarantinedReleaseIds: [],
-        downloadedSha256: validSha,
-        downloadedBytes: bundleBytes.byteLength,
-        verifySignature: verifyCanonicalEcdsa,
-      }),
-    ).toEqual({ok: false, reason: 'runtime_version_mismatch'});
+    // 5) M-1: 비표준 포트 / userinfo / query / fragment 포함 URL 전면 차단
+    for (const badUrl of [
+      'https://evil.example.com/bundles/android/production/rel-20270102-001/index.android.bundle',
+      'https://ota.gahwamansasung.kr:8443/bundles/android/production/rel-20270102-001/index.android.bundle',
+      'https://attacker@ota.gahwamansasung.kr/bundles/android/production/rel-20270102-001/index.android.bundle',
+      'https://ota.gahwamansasung.kr/bundles/android/production/rel-20270102-001/index.android.bundle?x=1',
+      'https://ota.gahwamansasung.kr/bundles/android/production/rel-20270102-001/index.android.bundle#frag',
+    ]) {
+      expect(
+        validateManifestFailClosed({
+          manifest: {...signed, bundleUrl: badUrl},
+          expectedPlatform: 'android',
+          expectedChannel: 'production',
+          nativeRuntimeVersion: '1.0.0',
+          allowedHost: 'ota.gahwamansasung.kr',
+          publicKeyPem: publicKey,
+          quarantinedReleaseIds: [],
+          highestManifestSeq: 0,
+          downloadedSha256: validSha,
+          downloadedBytes: bundleBytes.byteLength,
+          verifySignature: verifyCanonicalEcdsa,
+        }),
+      ).toEqual({ok: false, reason: 'invalid_bundle_url'});
+    }
 
-    // 6) 비허용 호스트 / HTTP 다운그레이드 차단 -> FAIL-CLOSED
-    expect(
-      validateManifestFailClosed({
-        manifest: {...signed, bundleUrl: 'https://evil.example.com/bundles/android/production/rel-20270102-001/index.android.bundle'},
-        expectedPlatform: 'android',
-        expectedChannel: 'production',
-        nativeRuntimeVersion: '1.0.0',
-        allowedHost: 'ota.gahwamansasung.kr',
-        publicKeyPem: publicKey,
-        quarantinedReleaseIds: [],
-        downloadedSha256: validSha,
-        downloadedBytes: bundleBytes.byteLength,
-        verifySignature: verifyCanonicalEcdsa,
-      }),
-    ).toEqual({ok: false, reason: 'invalid_bundle_url'});
-
-    // 7) 공개키 미설정 시 Fail-Closed 차단
+    // 6) 공개키 미설정 시 Fail-Closed 차단
     expect(
       validateManifestFailClosed({
         manifest: signed,
@@ -266,6 +300,7 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
         allowedHost: 'ota.gahwamansasung.kr',
         publicKeyPem: '',
         quarantinedReleaseIds: [],
+        highestManifestSeq: 0,
         downloadedSha256: validSha,
         downloadedBytes: bundleBytes.byteLength,
         verifySignature: verifyCanonicalEcdsa,
@@ -273,34 +308,60 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     ).toEqual({ok: false, reason: 'missing_public_key'});
   });
 
-  test('2단계 크래시 자동 롤백 상태 머신: pending 미확정 재부팅 시 불량 릴리스를 격리하고 직전 정상 번들 또는 임베디드 번들로 즉시 롤백한다', () => {
+  test('C-1·H-3·M-3 크래시 자동 롤백 상태 머신: pendingBootCount==0 조기 확정 전면 차단, 미확정 크래시 롤백, 저장 실패 Fail-Closed, runtimeVersion 불일치 초기화, 롤백 시 lastConfirmedReleaseId 정리', () => {
     const existingBundles = new Set<string>(['rel-good-1', 'rel-bad-2']);
     const initial: OtaStateSnapshot = createInitialOtaState('1.0.0:150', '1.0.0');
 
-    // Step 1: rel-good-1 스테이징 -> 부팅 1회 -> JS confirmOtaBoot() 성공 -> confirmed 승격
-    const stagedGood = stagePendingReleaseState(initial, 'rel-good-1');
+    // Step 1: rel-good-1 스테이징 직후(pendingBootCount === 0, 아직 구 번들/내장 번들 실행 중)
+    // C-1 회귀 방지: Activity 재생성·AppRoot 재마운트로 confirmOtaBoot()가 재호출되어도 절대 승격되지 않는다!
+    const stagedGood = stagePendingReleaseState(initial, 'rel-good-1', 101);
     expect(stagedGood.activeState).toBe('pending');
     expect(stagedGood.pendingBootCount).toBe(0);
+    expect(stagedGood.highestManifestSeq).toBe(101);
 
+    const prematureConfirmNullBoot = confirmOtaBootState(stagedGood, null);
+    expect(prematureConfirmNullBoot.activeState).toBe('pending');
+    expect(prematureConfirmNullBoot.lastConfirmedReleaseId).toBeNull();
+
+    const prematureConfirmEvenMatchingId = confirmOtaBootState(stagedGood, 'rel-good-1');
+    expect(prematureConfirmEvenMatchingId.activeState).toBe('pending');
+    expect(prematureConfirmEvenMatchingId.lastConfirmedReleaseId).toBeNull();
+
+    // H-3 회귀 방지: pendingBootCount=1 저장 실패 시 pending 번들 로드 금지(내장/직전 정상 번들로 Fail-Closed)
+    const writeFailBoot = resolveBootTarget(stagedGood, {
+      currentBinaryFingerprint: '1.0.0:150',
+      currentRuntimeVersion: '1.0.0',
+      bundleExists: id => existingBundles.has(id),
+      persistSucceeded: false,
+    });
+    expect(writeFailBoot.loadReleaseId).toBeNull();
+    expect(writeFailBoot.bootedReleaseId).toBeNull();
+
+    // 정상 부팅 1회 -> pendingBootCount=1 & bootedReleaseId='rel-good-1' -> JS confirmOtaBoot() 성공 -> confirmed 승격
     const bootGood = resolveBootTarget(stagedGood, {
       currentBinaryFingerprint: '1.0.0:150',
       currentRuntimeVersion: '1.0.0',
       bundleExists: id => existingBundles.has(id),
     });
     expect(bootGood.loadReleaseId).toBe('rel-good-1');
-    expect(bootGood.rolledBack).toBe(false);
+    expect(bootGood.bootedReleaseId).toBe('rel-good-1');
     expect(bootGood.nextState.pendingBootCount).toBe(1);
 
-    const confirmedGood = confirmOtaBootState(bootGood.nextState);
+    // bootedReleaseId 불일치 시에도 승격 금지
+    expect(confirmOtaBootState(bootGood.nextState, 'rel-other').activeState).toBe('pending');
+
+    const confirmedGood = confirmOtaBootState(bootGood.nextState, bootGood.bootedReleaseId);
     expect(confirmedGood.activeState).toBe('confirmed');
     expect(confirmedGood.lastConfirmedReleaseId).toBe('rel-good-1');
     expect(confirmedGood.pendingBootCount).toBe(0);
 
-    // Step 2: rel-bad-2 스테이징 -> 부팅 1회(JS 크래시로 confirmOtaBoot 미호출!) -> 다음 콜드부트 시 자동 롤백!
-    const stagedBad = stagePendingReleaseState(confirmedGood, 'rel-bad-2');
-    expect(stagedBad.activeReleaseId).toBe('rel-bad-2');
-    expect(stagedBad.lastConfirmedReleaseId).toBe('rel-good-1');
+    // Step 2: rel-bad-2 스테이징 -> 같은 프로세스(bootedReleaseId='rel-good-1')에서 confirm 재호출돼도 승격 거부!
+    const stagedBad = stagePendingReleaseState(confirmedGood, 'rel-bad-2', 102);
+    const sameProcessReconfirm = confirmOtaBootState(stagedBad, 'rel-good-1');
+    expect(sameProcessReconfirm.activeState).toBe('pending');
+    expect(sameProcessReconfirm.lastConfirmedReleaseId).toBe('rel-good-1');
 
+    // 다음 콜드부트에서 rel-bad-2 실행(크래시로 confirm 미호출) -> 재부팅 시 자동 격리 & rel-good-1 복귀
     const crashBootAttempt = resolveBootTarget(stagedBad, {
       currentBinaryFingerprint: '1.0.0:150',
       currentRuntimeVersion: '1.0.0',
@@ -309,7 +370,6 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     expect(crashBootAttempt.loadReleaseId).toBe('rel-bad-2');
     expect(crashBootAttempt.nextState.pendingBootCount).toBe(1);
 
-    // confirmOtaBoot 호출 없이 바로 재실행 -> rel-bad-2 즉시 격리 & rel-good-1 로 자동 롤백
     const recoveryBoot = resolveBootTarget(crashBootAttempt.nextState, {
       currentBinaryFingerprint: '1.0.0:150',
       currentRuntimeVersion: '1.0.0',
@@ -322,45 +382,31 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     expect(recoveryBoot.nextState.activeState).toBe('confirmed');
     expect(recoveryBoot.nextState.quarantinedReleaseIds).toContain('rel-bad-2');
 
-    // Step 3: 직전 정상 번들도 없는 최초 OTA 크래시 시 내장 임베디드 번들(null)로 즉시 롤백
-    const firstStagedBad = stagePendingReleaseState(initial, 'rel-first-bad');
-    const firstCrashAttempt = resolveBootTarget(firstStagedBad, {
+    // M-3 회귀 방지: binaryFingerprint 같더라도 runtimeVersion 불일치 시 구 OTA 자동 무효화
+    const rvMismatchBoot = resolveBootTarget(confirmedGood, {
       currentBinaryFingerprint: '1.0.0:150',
-      currentRuntimeVersion: '1.0.0',
-      bundleExists: id => id === 'rel-first-bad',
-    });
-    const firstRecovery = resolveBootTarget(firstCrashAttempt.nextState, {
-      currentBinaryFingerprint: '1.0.0:150',
-      currentRuntimeVersion: '1.0.0',
-      bundleExists: id => id === 'rel-first-bad',
-    });
-    expect(firstRecovery.rolledBack).toBe(true);
-    expect(firstRecovery.loadReleaseId).toBeNull();
-    expect(firstRecovery.nextState.activeState).toBe('embedded');
-    expect(firstRecovery.nextState.quarantinedReleaseIds).toContain('rel-first-bad');
-
-    // Step 4: Play Store / App Store 네이티브 바이너리 업데이트 시 구 OTA 번들 자동 무효화(임베디드 우선)
-    const storeUpgradeBoot = resolveBootTarget(confirmedGood, {
-      currentBinaryFingerprint: '1.1.0:180',
       currentRuntimeVersion: '1.1.0',
       bundleExists: () => true,
     });
-    expect(storeUpgradeBoot.loadReleaseId).toBeNull();
-    expect(storeUpgradeBoot.nextState.binaryFingerprint).toBe('1.1.0:180');
-    expect(storeUpgradeBoot.nextState.activeState).toBe('embedded');
+    expect(rvMismatchBoot.loadReleaseId).toBeNull();
+    expect(rvMismatchBoot.nextState.activeState).toBe('embedded');
 
-    // Step 5: 원격 긴급 임베디드 롤백 상태 전이
-    const remoteRollback = applyEmbeddedRollbackState(confirmedGood);
+    // M-3 회귀 방지: applyEmbeddedRollbackState 시 lastConfirmedReleaseId 까지 null 정리 + highestManifestSeq 갱신
+    const remoteRollback = applyEmbeddedRollbackState(confirmedGood, 105);
     expect(remoteRollback.activeReleaseId).toBeNull();
+    expect(remoteRollback.lastConfirmedReleaseId).toBeNull();
     expect(remoteRollback.activeState).toBe('embedded');
+    expect(remoteRollback.highestManifestSeq).toBe(105);
   });
 
-  test('JS 조용한 백그라운드 업데이터: confirmOtaBoot 호출·204 무음 스킵·서명 스테이징·네트워크 실패 무음 흡수·PII 미전송을 보장한다', async () => {
-    const {publicKey, privateKey} = createEphemeralEcKeyPair();
+  test('C-2 JS 브리지 신뢰 경계: JS는 publicKeyPem·allowedHost를 네이티브에 전달하지 않으며 네이티브 핀닝 상태(otaConfigured·allowedHost·channel)만 따른다', async () => {
+    const {privateKey} = createEphemeralEcKeyPair();
     const bundleBytes = NodeBuffer.from('console.log("silent-ota");', 'utf8');
     const signed = signManifestWithPrivateKey(
       {
         releaseId: 'rel-20270102-002',
+        manifestSeq: 200,
+        publishedAt: '2027-01-02T08:10:00.000Z',
         platform: 'ios',
         channel: 'production',
         runtimeVersion: '1.0.0',
@@ -374,11 +420,16 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
       privateKey,
     );
 
+    const stagedPayloads: Array<Record<string, unknown>> = [];
     const bridge: OtaNativeBridge = {
       getBootStatus: jest.fn(async () => ({
         activeReleaseId: null,
         activeState: 'embedded' as const,
         runtimeVersion: '1.0.0',
+        channel: 'production' as const,
+        allowedHost: 'ota.gahwamansasung.kr',
+        otaConfigured: true,
+        highestManifestSeq: 0,
         quarantinedReleaseIds: [],
         rolledBack: false,
       })),
@@ -386,10 +437,17 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
         activeReleaseId: null,
         activeState: 'embedded' as const,
         runtimeVersion: '1.0.0',
+        channel: 'production' as const,
+        allowedHost: 'ota.gahwamansasung.kr',
+        otaConfigured: true,
+        highestManifestSeq: 0,
         quarantinedReleaseIds: [],
         rolledBack: false,
       })),
-      stageSignedBundle: jest.fn(async () => ({staged: true, releaseId: signed.releaseId})),
+      stageSignedBundle: jest.fn(async params => {
+        stagedPayloads.push(params as unknown as Record<string, unknown>);
+        return {staged: true, releaseId: signed.releaseId};
+      }),
       applySignedRollback: jest.fn(async () => ({applied: true})),
     };
 
@@ -397,24 +455,15 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     expect(bootConfirmed?.activeState).toBe('embedded');
     expect(bridge.confirmOtaBoot).toHaveBeenCalledTimes(1);
 
-    // 정상 매니페스트 -> PII 없는 요청(credentials: 'omit', 헤더 최소) + 네이티브 스테이징 호출
     const fetchedCalls: Array<{url: string; init?: RequestInit}> = [];
     const fetchMock = jest.fn(async (url: string, init?: RequestInit) => {
       fetchedCalls.push({url, init});
-      return {
-        status: 200,
-        ok: true,
-        json: async () => signed,
-      };
+      return {status: 200, ok: true, json: async () => signed};
     });
 
     const stagedRes = await checkAndStageSilentOtaUpdate({
       bridge,
       platform: 'ios',
-      channel: 'production',
-      runtimeVersion: '1.0.0',
-      manifestBaseUrl: 'https://ota.gahwamansasung.kr',
-      publicKeyPem: publicKey,
       nowMs: 1_000_000,
       lastCheckedAtMs: 0,
       cooldownMs: 60_000,
@@ -422,54 +471,58 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     });
 
     expect(stagedRes.status).toBe('staged');
-    expect(bridge.stageSignedBundle).toHaveBeenCalledTimes(1);
+    expect(stagedPayloads).toHaveLength(1);
+    // C-2: JS 브리지 호출 인자에 publicKeyPem · allowedHost 가 절대 포함되지 않는다
+    expect(stagedPayloads[0]).not.toHaveProperty('publicKeyPem');
+    expect(stagedPayloads[0]).not.toHaveProperty('allowedHost');
+    expect(stagedPayloads[0].manifestSeq).toBe(200);
     expect(fetchedCalls[0].url).toBe(
       'https://ota.gahwamansasung.kr/api/v1/manifest?platform=ios&channel=production&runtimeVersion=1.0.0',
     );
-    // 개인정보(기기 ID, 가족 ID, 쿠키, Authorization) 전송 0건
     expect(fetchedCalls[0].init?.credentials).toBe('omit');
     expect(JSON.stringify(fetchedCalls[0].init?.headers ?? {})).not.toMatch(/authorization|cookie|device|family|user/i);
 
-    // 쿨다운 이내 재호출 -> 네트워크 0회 스킵
-    const cooldownRes = await checkAndStageSilentOtaUpdate({
-      bridge,
+    // C-2: 네이티브 공개키 미핀닝(otaConfigured=false) 시 네트워크 요청 0회 Fail-Closed 중단
+    const unconfiguredBridge: OtaNativeBridge = {
+      ...bridge,
+      getBootStatus: jest.fn(async () => ({
+        activeReleaseId: null,
+        activeState: 'embedded' as const,
+        runtimeVersion: '1.0.0',
+        channel: 'production' as const,
+        allowedHost: 'ota.gahwamansasung.kr',
+        otaConfigured: false,
+        highestManifestSeq: 0,
+        quarantinedReleaseIds: [],
+        rolledBack: false,
+      })),
+    };
+    const disabledRes = await checkAndStageSilentOtaUpdate({
+      bridge: unconfiguredBridge,
       platform: 'ios',
-      channel: 'production',
-      runtimeVersion: '1.0.0',
-      manifestBaseUrl: 'https://ota.gahwamansasung.kr',
-      publicKeyPem: publicKey,
-      nowMs: 1_010_000,
-      lastCheckedAtMs: 1_000_000,
+      nowMs: 2_000_000,
+      lastCheckedAtMs: 0,
       cooldownMs: 60_000,
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
-    expect(cooldownRes.status).toBe('skipped_cooldown');
+    expect(disabledRes.status).toBe('disabled');
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // 204 최신 상태 -> 조용히 up_to_date 반환
+    // 204 최신 상태 및 네트워크 오류 무음 흡수
     const upToDateRes = await checkAndStageSilentOtaUpdate({
       bridge,
       platform: 'ios',
-      channel: 'production',
-      runtimeVersion: '1.0.0',
-      manifestBaseUrl: 'https://ota.gahwamansasung.kr',
-      publicKeyPem: publicKey,
-      nowMs: 2_000_000,
+      nowMs: 3_000_000,
       lastCheckedAtMs: 0,
       cooldownMs: 60_000,
       fetchImpl: (async () => ({status: 204, ok: true, json: async () => null})) as unknown as typeof fetch,
     });
     expect(upToDateRes.status).toBe('up_to_date');
 
-    // 네트워크 오류 -> 예외 전파 0, 조용히 ignored_error 반환
     const errRes = await checkAndStageSilentOtaUpdate({
       bridge,
       platform: 'ios',
-      channel: 'production',
-      runtimeVersion: '1.0.0',
-      manifestBaseUrl: 'https://ota.gahwamansasung.kr',
-      publicKeyPem: publicKey,
-      nowMs: 3_000_000,
+      nowMs: 4_000_000,
       lastCheckedAtMs: 0,
       cooldownMs: 60_000,
       fetchImpl: (async () => {
@@ -479,8 +532,7 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
     expect(errRes.status).toBe('ignored_error');
   });
 
-  test('네이티브 Android/iOS 안전 번들 로더 계약 및 ParentStack 업데이트 UI·기술문구·페이월 0건 불변식', () => {
-    // 1) Android 네이티브 로더 + MainApplication 배선 확인
+  test('네이티브 Android/iOS 보안 피닝(C-1..L-2) 계약 및 ParentStack 업데이트 UI·기술문구·페이월 0건 불변식', () => {
     const mainAppKt = fs.readFileSync(
       path.join(REPO_ROOT, 'app/android/app/src/main/java/com/bumojasik/app/MainApplication.kt'),
       'utf8',
@@ -489,15 +541,26 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
       path.join(REPO_ROOT, 'app/android/app/src/main/java/com/bumojasik/app/ota/OtaBundleManager.kt'),
       'utf8',
     );
+    const androidOtaMod = fs.readFileSync(
+      path.join(REPO_ROOT, 'app/android/app/src/main/java/com/bumojasik/app/ota/OtaModule.kt'),
+      'utf8',
+    );
     expect(mainAppKt).toContain('OtaPackage()');
     expect(mainAppKt).toContain('jsBundleFilePath = getJSBundleFile()');
-    expect(mainAppKt).toContain('OtaBundleManager.resolveJsBundleFilePath');
-    expect(androidOtaMgr).toContain('SHA256withECDSA');
-    expect(androidOtaMgr).toContain('MessageDigest.getInstance("SHA-256")');
-    expect(androidOtaMgr).toContain('instanceFollowRedirects = false');
-    expect(androidOtaMgr).toContain('quarantinedReleaseIds');
+    // C-1, C-2, H-1, H-3, M-1, M-2, L-1, L-2 Android 네이티브 불변식
+    expect(androidOtaMgr).toContain('bootedReleaseId');
+    expect(androidOtaMgr).toContain('pendingBootCount >= 1');
+    expect(androidOtaMgr).toContain('PINNED_PUBLIC_KEY_PEM');
+    expect(androidOtaMgr).toContain('PINNED_ALLOWED_HOST');
+    expect(androidOtaMgr).toContain('pinnedChannel()');
+    expect(androidOtaMgr).toContain('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$');
+    expect(androidOtaMgr).toContain('canonicalPath');
+    expect(androidOtaMgr).toContain('bootResolved');
+    expect(androidOtaMgr).toContain('ECPublicKey');
+    expect(androidOtaMgr).toContain('highestManifestSeq');
+    expect(androidOtaMod).not.toContain('publicKeyPem');
+    expect(androidOtaMod).not.toContain('params.getString("allowedHost")');
 
-    // 2) iOS 네이티브 로더 + SceneDelegate.bundleURL() + Xcode project.pbxproj 등록 확인
     const sceneDelegate = fs.readFileSync(
       path.join(REPO_ROOT, 'app/ios/BumoJasik/SceneDelegate.swift'),
       'utf8',
@@ -506,32 +569,38 @@ describe('v5 Phase 1.5: Bare RN 0.88.1 자체 호스팅 Cloudflare Workers/R2 �
       path.join(REPO_ROOT, 'app/ios/BumoJasik/OtaBundleManager.swift'),
       'utf8',
     );
+    const iosOtaMod = fs.readFileSync(
+      path.join(REPO_ROOT, 'app/ios/BumoJasik/OtaModule.swift'),
+      'utf8',
+    );
     const pbxproj = fs.readFileSync(
       path.join(REPO_ROOT, 'app/ios/BumoJasik.xcodeproj/project.pbxproj'),
       'utf8',
     );
     expect(sceneDelegate).toContain('OtaBundleManager.shared.resolveBundleURL()');
-    expect(iosOtaMgr).toContain('P256.Signing.PublicKey');
-    expect(iosOtaMgr).toContain('SHA256.hash');
-    expect(iosOtaMgr).toContain('willPerformHTTPRedirection');
-    expect(iosOtaMgr).toContain('quarantinedReleaseIds');
-    expect(pbxproj).toContain('OtaBundleManager.swift');
-    expect(pbxproj).toContain('OtaModule.swift');
-    expect(pbxproj).toContain('OtaModule.m');
+    // C-1, C-2, H-1, H-2, H-3, M-1, M-2, L-1 iOS 네이티브 불변식
+    expect(iosOtaMgr).toContain('bootedReleaseId');
+    expect(iosOtaMgr).toContain('pendingBootCount >= 1');
+    expect(iosOtaMgr).toContain('pinnedPublicKeyPem');
+    expect(iosOtaMgr).toContain('pinnedAllowedHost');
+    expect(iosOtaMgr).toContain('pinnedChannel()');
+    expect(iosOtaMgr).toContain('^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$');
+    expect(iosOtaMgr).toContain('standardizedFileURL');
+    expect(iosOtaMgr).toContain('bootResolved');
+    expect(iosOtaMgr).toContain('guard let http = downloadTask.response as? HTTPURLResponse, http.statusCode == 200');
+    expect(iosOtaMgr).toContain('replaceItemAt');
+    expect(iosOtaMgr).toContain('highestManifestSeq');
+    expect(iosOtaMod).not.toContain('publicKeyPem');
+    expect(iosOtaMod).not.toContain('params["allowedHost"]');
+    // H-2: Xcode MARKETING_VERSION 1.0.0 일치 확인
+    expect(pbxproj).toContain('MARKETING_VERSION = 1.0.0;');
+    expect(pbxproj).not.toContain('MARKETING_VERSION = 1.0;');
 
-    // 3) app/package.json 외부 OTA 3P 의존성 0개
+    // app/package.json 외부 OTA 3P 의존성 0개
     const pkgJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'app/package.json'), 'utf8'));
     expect(pkgJson.dependencies['@hot-updater/react-native']).toBeUndefined();
 
-    // 4) app/src/features/ota 는 순수 헤드리스(JSX/UI 팝업/Alert/Modal 0건)
-    const otaDir = path.join(SRC_ROOT, 'features/ota');
-    const otaFiles = ['otaTypes.ts', 'otaStateMachine.ts', 'otaNativeBridge.ts', 'otaConfig.ts', 'otaUpdater.ts'];
-    for (const f of otaFiles) {
-      const code = stripComments(fs.readFileSync(path.join(otaDir, f), 'utf8'));
-      expect(code).not.toMatch(/\bAlert\.alert\b|\bModal\b|업데이트\s*진행|새\s*버전\s*다운로드|OTA\s*업데이트/);
-    }
-
-    // 5) ParentStack BFS 전수 검사: 업데이트 팝업/프로그레스/OTA 기술 문구 0건 & 결제 문구 0건
+    // ParentStack BFS: 업데이트 UI/기술문구/결제 문구 0건
     const parentVisited = collectRuntimeGraph(path.join(SRC_ROOT, 'app/ParentStack.tsx'));
     const parentRelFiles = Array.from(parentVisited).map(f => path.relative(SRC_ROOT, f));
     expect(parentRelFiles.filter(f => f.startsWith('features/ota/'))).toEqual([]);

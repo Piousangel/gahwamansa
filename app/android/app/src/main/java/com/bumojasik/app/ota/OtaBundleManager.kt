@@ -1,6 +1,7 @@
 package com.bumojasik.app.ota
 
 import android.content.Context
+import android.os.Build
 import android.util.Base64
 import com.bumojasik.app.BuildConfig
 import org.json.JSONArray
@@ -9,21 +10,29 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
+import java.security.interfaces.ECPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.UUID
 
 /**
  * Bare RN 0.88.1 자체 호스팅 경량 네이티브 서명 OTA 번들 로더 (외부 3P 의존성 0).
  *
- * 보안·안정성 불변식:
- * 1. Fail-Closed 서명 검증: ECDSA P-256 (SHA256withECDSA) 공개키 서명 통과 전에는 다운로드·스테이징 금지.
- * 2. Fail-Closed 무결성 검증: HTTPS 전용 · 리다이렉트 전면 차단 · 25MB 상한 · SHA-256 상수시간 비교 통과 시에만 아토믹 승격.
- * 3. 2단계 크래시 자동 롤백: pending 번들 첫 부팅 시 pendingBootCount=1 기록 -> JS가 confirmOtaBoot()를 호출하지
- *    못하고 크래시 후 재실행되면 불량 releaseId를 자동 격리(quarantined)하고 직전 정상 번들 또는 APK 내장 번들로 즉시 롤백.
- * 4. 바이너리 버전 일치 가드: Play Store 네이티브 업그레이드(binaryFingerprint 변경) 시 구 OTA 번들 자동 무효화.
+ * 보안·안정성 불변식 (Round 2 적대적 리뷰 C-1..L-2 전량 반영):
+ * 1. [C-2] 네이티브 트러스트 앵커 핀닝: 공개키(PINNED_PUBLIC_KEY_PEM), 호스트(PINNED_ALLOWED_HOST),
+ *    채널(BuildConfig.APP_ENV)을 네이티브 바이너리에 고정하고 JS 브리지 인자에서 받지 않는다(미설정 시 Fail-Closed).
+ * 2. [C-1] 2단계 크래시 자동 롤백: 프로세스당 실제 로드된 bootedReleaseId를 인메모리 추적하며,
+ *    confirmBoot()는 오직 activeState=="pending" && pendingBootCount >= 1 && activeReleaseId==bootedReleaseId 일 때만 승격한다.
+ * 3. [H-1] 경로 순회 원천 차단: RELEASE_ID_RE = ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ (`.`/`..` 전면 금지) + canonicalPath 경계 이중 검증.
+ * 4. [H-2] 2자리/접미사 SemVer 정규화: `1.0` -> `1.0.0`, `1.0.0-staging` -> `1.0.0`.
+ * 5. [H-3] 프로세스 수명주기당 1회 부팅 판정 메모이제이션(bootResolved) + 상태 영속화 실패 시 즉시 내장 번들 Fail-Closed 폴백.
+ * 6. [M-1..M-3] URL 포트/userinfo/query/fragment 차단, 단일 동시 스테이징 직렬화, 다운로드 후 TOCTOU 락 재검증, 아토믹 교체,
+ *    부팅 시 runtimeVersion 일치 검사 및 롤백 시 lastConfirmedReleaseId 정리.
+ * 7. [L-1..L-2] 단조 증가 manifestSeq + publishedAt 서명 원문 포함(다운그레이드 재전송 차단) 및 EC P-256 커브 명시 확인.
  */
 object OtaBundleManager {
   private const val OTA_DIR_NAME = "gahwa-ota"
@@ -38,12 +47,30 @@ object OtaBundleManager {
   private const val CONNECT_TIMEOUT_MS = 15_000
   private const val READ_TIMEOUT_MS = 30_000
 
-  private val RELEASE_ID_RE = Regex("^[a-zA-Z0-9._-]{1,64}$")
+  // [C-2] 네이티브 바이너리 고정 트러스트 앵커 (승인·실배포 시 SPKI 공개키만 컴파일 타임 삽입; 비어 있으면 Fail-Closed)
+  const val PINNED_PUBLIC_KEY_PEM: String = ""
+  const val PINNED_ALLOWED_HOST: String = "ota.gahwamansasung.kr"
+
+  // [H-1] `.` 및 `..` 완전 차단
+  private val RELEASE_ID_RE = Regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
   private val SHA256_RE = Regex("^[a-f0-9]{64}$")
+  private val ALLOWED_CHANNELS = setOf("staging", "production")
   private val stateLock = Any()
 
   @Volatile
+  private var bootResolved: Boolean = false
+
+  @Volatile
+  private var cachedBootBundlePath: String? = null
+
+  @Volatile
+  private var bootedReleaseId: String? = null
+
+  @Volatile
   private var lastBootRolledBack: Boolean = false
+
+  private var isStaging: Boolean = false
+  private var stateGeneration: Long = 0L
 
   data class OtaState(
     val binaryFingerprint: String,
@@ -52,11 +79,14 @@ object OtaBundleManager {
     val activeState: String, // "embedded" | "pending" | "confirmed"
     val pendingBootCount: Int,
     val lastConfirmedReleaseId: String?,
+    val highestManifestSeq: Long,
     val quarantinedReleaseIds: List<String>,
   )
 
   data class StageRequest(
     val releaseId: String,
+    val manifestSeq: Long,
+    val publishedAt: String,
     val channel: String,
     val runtimeVersion: String,
     val minRuntimeVersion: String,
@@ -65,37 +95,62 @@ object OtaBundleManager {
     val sha256: String,
     val bundleSize: Long,
     val signatureBase64: String,
-    val publicKeyPem: String,
-    val allowedHost: String,
   )
 
   data class RollbackRequest(
     val releaseId: String,
+    val manifestSeq: Long,
+    val publishedAt: String,
     val channel: String,
     val runtimeVersion: String,
     val minRuntimeVersion: String,
     val signatureBase64: String,
-    val publicKeyPem: String,
   )
 
   data class BootStatus(
     val activeReleaseId: String?,
     val activeState: String,
     val runtimeVersion: String,
+    val channel: String?,
+    val allowedHost: String,
+    val otaConfigured: Boolean,
+    val highestManifestSeq: Long,
     val quarantinedReleaseIds: List<String>,
     val rolledBack: Boolean,
   )
 
-  fun currentRuntimeVersion(): String {
-    val normalized = BuildConfig.VERSION_NAME.substringBefore("-").trim()
-    return if (normalized.isNotEmpty()) normalized else "1.0.0"
+  fun pinnedChannel(): String? {
+    val env = BuildConfig.APP_ENV.trim().lowercase()
+    return if (ALLOWED_CHANNELS.contains(env)) env else null
   }
 
-  fun currentBinaryFingerprint(): String =
-    "${BuildConfig.VERSION_NAME}:${BuildConfig.VERSION_CODE}"
+  fun isOtaConfigured(): Boolean =
+    PINNED_PUBLIC_KEY_PEM.contains("BEGIN PUBLIC KEY") &&
+      PINNED_ALLOWED_HOST.isNotBlank() &&
+      pinnedChannel() != null
+
+  fun normalizeRuntimeVersion(raw: String): String {
+    val core = raw.substringBefore("-").trim()
+    if (core.isEmpty()) return "1.0.0"
+    val parts = core.split(".")
+    return when {
+      parts.size == 1 && parts[0].all { it.isDigit() } -> "${parts[0]}.0.0"
+      parts.size == 2 && parts.all { it.isNotEmpty() && it.all { c -> c.isDigit() } } ->
+        "${parts[0]}.${parts[1]}.0"
+      parts.size >= 3 && parts.take(3).all { it.isNotEmpty() && it.all { c -> c.isDigit() } } ->
+        "${parts[0]}.${parts[1]}.${parts[2]}"
+      else -> core
+    }
+  }
+
+  fun currentRuntimeVersion(): String = normalizeRuntimeVersion(BuildConfig.VERSION_NAME)
+
+  fun currentBinaryFingerprint(): String = "${BuildConfig.VERSION_NAME}:${BuildConfig.VERSION_CODE}"
 
   fun buildCanonicalPayload(
     releaseId: String,
+    manifestSeq: Long,
+    publishedAt: String,
     platform: String,
     channel: String,
     runtimeVersion: String,
@@ -108,10 +163,12 @@ object OtaBundleManager {
     listOf(
       CANONICAL_PREFIX,
       "releaseId=$releaseId",
+      "manifestSeq=$manifestSeq",
+      "publishedAt=$publishedAt",
       "platform=$platform",
       "channel=$channel",
-      "runtimeVersion=$runtimeVersion",
-      "minRuntimeVersion=$minRuntimeVersion",
+      "runtimeVersion=${normalizeRuntimeVersion(runtimeVersion)}",
+      "minRuntimeVersion=${normalizeRuntimeVersion(minRuntimeVersion)}",
       "rollbackToEmbedded=$rollbackToEmbedded",
       "sha256=$sha256",
       "bundleSize=$bundleSize",
@@ -120,51 +177,76 @@ object OtaBundleManager {
 
   /**
    * MainApplication.getJSBundleFile() 에서 호출한다.
-   * null 반환 시 React Native DefaultReactHost가 APK 내장 assets://index.android.bundle 을 로드한다.
+   * [H-3] 프로세스 수명주기당 정확히 1회만 판정하며, 예외·저장 실패 시 안전하게 null(APK 내장 번들)로 폴백한다.
    */
   fun resolveJsBundleFilePath(context: Context): String? {
     if (BuildConfig.DEBUG) {
       return null
     }
     synchronized(stateLock) {
-      lastBootRolledBack = false
-      val fingerprint = currentBinaryFingerprint()
-      val runtimeVersion = currentRuntimeVersion()
-      val state = loadStateLocked(context) ?: return null
-
-      // Play Store 네이티브 바이너리가 갱신되면 이전 OTA 번들을 즉시 무효화한다
-      if (state.binaryFingerprint != fingerprint) {
-        clearAllReleasesLocked(context)
-        saveStateLocked(context, emptyState(fingerprint, runtimeVersion))
-        return null
+      if (bootResolved) {
+        return cachedBootBundlePath
       }
-
-      val activeId = state.activeReleaseId
-      if (state.activeState == "embedded" || activeId == null) {
-        return null
-      }
-
-      if (!RELEASE_ID_RE.matches(activeId) || state.quarantinedReleaseIds.contains(activeId)) {
-        return rollbackToFallbackLocked(context, state, badReleaseId = activeId)
-      }
-
-      val bundleFile = releaseBundleFile(context, activeId)
-      if (!bundleFile.isFile || bundleFile.length() <= 0L) {
-        return rollbackToFallbackLocked(context, state, badReleaseId = activeId)
-      }
-
-      if (state.activeState == "pending") {
-        if (state.pendingBootCount >= MAX_PENDING_BOOTS) {
-          // 직전 부팅에서 JS가 confirmOtaBoot()를 호출하지 못하고 종료(크래시)됨 -> 자동 격리 + 롤백
-          return rollbackToFallbackLocked(context, state, badReleaseId = activeId)
+      val resolved =
+        try {
+          resolveBootLocked(context)
+        } catch (_: Throwable) {
+          bootedReleaseId = null
+          null
         }
-        val next = state.copy(pendingBootCount = state.pendingBootCount + 1)
-        saveStateLocked(context, next)
-        return bundleFile.absolutePath
-      }
+      cachedBootBundlePath = resolved
+      bootResolved = true
+      return resolved
+    }
+  }
 
+  private fun resolveBootLocked(context: Context): String? {
+    lastBootRolledBack = false
+    bootedReleaseId = null
+    val fingerprint = currentBinaryFingerprint()
+    val runtimeVersion = currentRuntimeVersion()
+    val state = loadStateLocked(context) ?: return null
+
+    // [M-3] Play Store 네이티브 업그레이드 또는 runtimeVersion 불일치 시 구 OTA 자동 무효화
+    if (
+      state.binaryFingerprint != fingerprint ||
+      normalizeRuntimeVersion(state.runtimeVersion) != runtimeVersion
+    ) {
+      clearAllReleasesLocked(context)
+      saveStateLocked(context, emptyState(fingerprint, runtimeVersion))
+      return null
+    }
+
+    val activeId = state.activeReleaseId
+    if (state.activeState == "embedded" || activeId == null) {
+      return null
+    }
+
+    if (!RELEASE_ID_RE.matches(activeId) || state.quarantinedReleaseIds.contains(activeId)) {
+      return rollbackToFallbackLocked(context, state, badReleaseId = activeId)
+    }
+
+    val bundleFile = safeReleaseBundleFile(context, activeId)
+    if (bundleFile == null || !bundleFile.isFile || bundleFile.length() <= 0L) {
+      return rollbackToFallbackLocked(context, state, badReleaseId = activeId)
+    }
+
+    if (state.activeState == "pending") {
+      if (state.pendingBootCount >= MAX_PENDING_BOOTS) {
+        // 직전 부팅에서 JS가 confirmOtaBoot()를 호출하지 못하고 크래시됨 -> 자동 격리 + 롤백
+        return rollbackToFallbackLocked(context, state, badReleaseId = activeId)
+      }
+      val next = state.copy(pendingBootCount = state.pendingBootCount + 1)
+      // [H-3] pendingBootCount 영속 저장 실패 시 pending 번들 로드 금지(내장 번들로 Fail-Closed)
+      if (!saveStateLocked(context, next)) {
+        return null
+      }
+      bootedReleaseId = activeId
       return bundleFile.absolutePath
     }
+
+    bootedReleaseId = activeId
+    return bundleFile.absolutePath
   }
 
   fun getBootStatus(context: Context): BootStatus {
@@ -174,28 +256,44 @@ object OtaBundleManager {
         activeReleaseId = state.activeReleaseId,
         activeState = state.activeState,
         runtimeVersion = currentRuntimeVersion(),
+        channel = pinnedChannel(),
+        allowedHost = PINNED_ALLOWED_HOST,
+        otaConfigured = isOtaConfigured(),
+        highestManifestSeq = state.highestManifestSeq,
         quarantinedReleaseIds = state.quarantinedReleaseIds,
         rolledBack = lastBootRolledBack,
       )
     }
   }
 
+  /**
+   * [C-1] 오직 현재 프로세스가 실제로 해당 pending 번들로 부팅했고(pendingBootCount >= 1 && bootedReleaseId == activeReleaseId)
+   * JS 런타임이 정상 마운트된 경우에만 confirmed로 승격한다.
+   */
   fun confirmBoot(context: Context): BootStatus {
     synchronized(stateLock) {
       val fingerprint = currentBinaryFingerprint()
       val runtimeVersion = currentRuntimeVersion()
       val state = loadStateLocked(context) ?: emptyState(fingerprint, runtimeVersion)
       val next =
-        if (state.activeState == "pending" && state.activeReleaseId != null) {
+        if (
+          state.activeState == "pending" &&
+          state.activeReleaseId != null &&
+          state.pendingBootCount >= 1 &&
+          state.activeReleaseId == bootedReleaseId
+        ) {
           val promoted =
             state.copy(
               activeState = "confirmed",
               lastConfirmedReleaseId = state.activeReleaseId,
               pendingBootCount = 0,
             )
-          saveStateLocked(context, promoted)
-          pruneOldReleasesLocked(context, keepReleaseIds = setOfNotNull(promoted.activeReleaseId))
-          promoted
+          if (saveStateLocked(context, promoted)) {
+            pruneOldReleasesLocked(context, keepReleaseIds = setOfNotNull(promoted.activeReleaseId))
+            promoted
+          } else {
+            state
+          }
         } else {
           state
         }
@@ -203,6 +301,10 @@ object OtaBundleManager {
         activeReleaseId = next.activeReleaseId,
         activeState = next.activeState,
         runtimeVersion = runtimeVersion,
+        channel = pinnedChannel(),
+        allowedHost = PINNED_ALLOWED_HOST,
+        otaConfigured = isOtaConfigured(),
+        highestManifestSeq = next.highestManifestSeq,
         quarantinedReleaseIds = next.quarantinedReleaseIds,
         rolledBack = lastBootRolledBack,
       )
@@ -210,60 +312,68 @@ object OtaBundleManager {
   }
 
   /**
-   * 서명된 OTA 번들을 검증·다운로드·해시 대조 후 다음 앱 실행용으로 아토믹 스테이징한다.
-   * 실패 시 예외를 던지며 기존 실행 중인 번들과 상태는 절대 변경하지 않는다(Fail-Closed).
+   * 서명된 OTA 번들을 네이티브 고정 공개키·호스트·채널 기준으로 검증·다운로드·아토믹 스테이징한다.
    */
   fun stageSignedBundle(context: Context, req: StageRequest): String {
+    require(isOtaConfigured()) { "OTA trust anchors are not configured" }
+    val expectedChannel = requireNotNull(pinnedChannel()) { "Invalid native OTA channel" }
+    require(req.channel == expectedChannel) { "Channel does not match native build channel" }
     require(RELEASE_ID_RE.matches(req.releaseId)) { "Invalid releaseId" }
+    require(req.manifestSeq > 0L) { "Invalid manifestSeq" }
+    require(req.publishedAt.isNotBlank()) { "Invalid publishedAt" }
+
     val normalizedSha = req.sha256.lowercase()
     require(SHA256_RE.matches(normalizedSha)) { "Invalid sha256" }
     require(req.bundleSize in 1L..MAX_BUNDLE_BYTES) { "Invalid bundleSize" }
-    require(req.publicKeyPem.contains("BEGIN PUBLIC KEY")) { "Missing public key" }
 
     val nativeRv = currentRuntimeVersion()
     require(isRuntimeVersionCompatible(nativeRv, req.minRuntimeVersion, req.runtimeVersion)) {
       "Runtime version mismatch"
     }
 
-    // 1. HTTPS + 호스트 고정 + 경로 일치 검증
-    require(req.bundleUrl.startsWith("https://")) { "Only https bundle URLs are allowed" }
-    val parsedUrl = URL(req.bundleUrl)
-    require(req.allowedHost.isNotBlank() && parsedUrl.host.equals(req.allowedHost, ignoreCase = true)) {
-      "Bundle host does not match pinned OTA host"
-    }
-    require(parsedUrl.path == req.bundlePath) { "Bundle path mismatch" }
+    // [M-1] HTTPS + 네이티브 고정 호스트 + 표준 포트(443) + userinfo/query/fragment 전면 금지 + 경로 일치 검증
+    val expectedBundlePath = "/bundles/android/$expectedChannel/${req.releaseId}/$BUNDLE_FILE_NAME"
+    require(req.bundlePath == expectedBundlePath) { "Bundle path does not match canonical release path" }
+    val parsedUrl = validatePinnedBundleUrl(req.bundleUrl, expectedBundlePath)
 
-    // 2. 이미 활성/격리된 릴리스 사전 차단
+    // [M-2] 단일 스테이징 직렬화 및 사전 상태 스냅샷 획득
+    val startGeneration: Long
     synchronized(stateLock) {
+      require(!isStaging) { "OTA staging already in progress" }
       val current = loadStateLocked(context)
       if (current != null) {
         require(!current.quarantinedReleaseIds.contains(req.releaseId)) { "Release is quarantined" }
         require(current.activeReleaseId != req.releaseId) { "Release already active" }
+        require(req.manifestSeq > current.highestManifestSeq) { "Manifest sequence downgrade blocked" }
       }
+      isStaging = true
+      startGeneration = stateGeneration
     }
 
-    // 3. 다운로드 전 ECDSA P-256 (SHA256withECDSA) 서명 선검증 (Fail-Closed)
-    val canonical =
-      buildCanonicalPayload(
-        releaseId = req.releaseId,
-        platform = "android",
-        channel = req.channel,
-        runtimeVersion = req.runtimeVersion,
-        minRuntimeVersion = req.minRuntimeVersion,
-        rollbackToEmbedded = false,
-        sha256 = normalizedSha,
-        bundleSize = req.bundleSize,
-        bundlePath = req.bundlePath,
-      )
-    require(verifyEcdsaP256Signature(canonical, req.signatureBase64, req.publicKeyPem)) {
-      "Invalid ECDSA P-256 manifest signature"
-    }
-
-    // 4. 리다이렉트 차단 + 크기 상한 + 스트리밍 SHA-256 다운로드
     val stagingDir = File(otaRootDir(context), STAGING_DIR_NAME).apply { mkdirs() }
     val tempFile = File(stagingDir, "${UUID.randomUUID()}.bundle.tmp")
     var conn: HttpURLConnection? = null
     try {
+      // 다운로드 전 네이티브 고정 공개키로 ECDSA P-256 서명 선검증 (Fail-Closed)
+      val canonical =
+        buildCanonicalPayload(
+          releaseId = req.releaseId,
+          manifestSeq = req.manifestSeq,
+          publishedAt = req.publishedAt,
+          platform = "android",
+          channel = expectedChannel,
+          runtimeVersion = req.runtimeVersion,
+          minRuntimeVersion = req.minRuntimeVersion,
+          rollbackToEmbedded = false,
+          sha256 = normalizedSha,
+          bundleSize = req.bundleSize,
+          bundlePath = expectedBundlePath,
+        )
+      require(verifyEcdsaP256Signature(canonical, req.signatureBase64, PINNED_PUBLIC_KEY_PEM)) {
+        "Invalid ECDSA P-256 manifest signature"
+      }
+
+      // 리다이렉트 차단 + 크기 상한 + 스트리밍 SHA-256 다운로드
       conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         instanceFollowRedirects = false
@@ -307,21 +417,19 @@ object OtaBundleManager {
         ),
       ) { "SHA-256 digest mismatch" }
 
-      // 5. 아토믹 파일 배치 및 pending 상태 전이
+      // [M-2] 다운로드 완료 후 락 내부에서 TOCTOU 상태 재검증 + 선행 삭제 없는 아토믹 교체
       synchronized(stateLock) {
-        val targetFile = releaseBundleFile(context, req.releaseId)
-        targetFile.parentFile?.mkdirs()
-        if (targetFile.exists()) {
-          targetFile.delete()
-        }
-        val moved = tempFile.renameTo(targetFile)
-        if (!moved) {
-          tempFile.copyTo(targetFile, overwrite = true)
-          tempFile.delete()
-        }
-
+        require(stateGeneration == startGeneration) { "OTA state changed during download" }
         val fingerprint = currentBinaryFingerprint()
         val prev = loadStateLocked(context) ?: emptyState(fingerprint, nativeRv)
+        require(!prev.quarantinedReleaseIds.contains(req.releaseId)) { "Release became quarantined" }
+        require(prev.activeReleaseId != req.releaseId) { "Release already active" }
+        require(req.manifestSeq > prev.highestManifestSeq) { "Manifest sequence superseded during download" }
+
+        val targetFile = requireNotNull(safeReleaseBundleFile(context, req.releaseId)) { "Invalid release path" }
+        targetFile.parentFile?.mkdirs()
+        atomicMoveFile(tempFile, targetFile)
+
         val preservedConfirmed =
           if (prev.activeState == "confirmed" && prev.activeReleaseId != null) {
             prev.activeReleaseId
@@ -336,11 +444,13 @@ object OtaBundleManager {
             activeState = "pending",
             pendingBootCount = 0,
             lastConfirmedReleaseId = preservedConfirmed,
+            highestManifestSeq = req.manifestSeq,
           )
-        saveStateLocked(context, next)
+        require(saveStateLocked(context, next)) { "Failed to persist OTA state" }
+        stateGeneration += 1L
         pruneOldReleasesLocked(
           context,
-          keepReleaseIds = setOfNotNull(next.activeReleaseId, next.lastConfirmedReleaseId),
+          keepReleaseIds = setOfNotNull(next.activeReleaseId, next.lastConfirmedReleaseId, bootedReleaseId),
         )
       }
       return req.releaseId
@@ -349,15 +459,23 @@ object OtaBundleManager {
       if (tempFile.exists()) {
         tempFile.delete()
       }
+      synchronized(stateLock) {
+        isStaging = false
+      }
     }
   }
 
   /**
-   * 서명된 긴급 롤백 명령(rollbackToEmbedded=true)을 검증 후 다음 부팅부터 임베디드 번들로 복귀시킨다.
+   * 서명된 긴급 롤백 명령(rollbackToEmbedded=true)을 네이티브 고정 공개키로 검증 후 적용한다.
    */
   fun applySignedRollback(context: Context, req: RollbackRequest): Boolean {
+    require(isOtaConfigured()) { "OTA trust anchors are not configured" }
+    val expectedChannel = requireNotNull(pinnedChannel()) { "Invalid native OTA channel" }
+    require(req.channel == expectedChannel) { "Channel does not match native build channel" }
     require(RELEASE_ID_RE.matches(req.releaseId)) { "Invalid releaseId" }
-    require(req.publicKeyPem.contains("BEGIN PUBLIC KEY")) { "Missing public key" }
+    require(req.manifestSeq > 0L) { "Invalid manifestSeq" }
+    require(req.publishedAt.isNotBlank()) { "Invalid publishedAt" }
+
     val nativeRv = currentRuntimeVersion()
     require(isRuntimeVersionCompatible(nativeRv, req.minRuntimeVersion, req.runtimeVersion)) {
       "Runtime version mismatch"
@@ -366,8 +484,10 @@ object OtaBundleManager {
     val canonical =
       buildCanonicalPayload(
         releaseId = req.releaseId,
+        manifestSeq = req.manifestSeq,
+        publishedAt = req.publishedAt,
         platform = "android",
-        channel = req.channel,
+        channel = expectedChannel,
         runtimeVersion = req.runtimeVersion,
         minRuntimeVersion = req.minRuntimeVersion,
         rollbackToEmbedded = true,
@@ -375,13 +495,15 @@ object OtaBundleManager {
         bundleSize = 0L,
         bundlePath = "",
       )
-    require(verifyEcdsaP256Signature(canonical, req.signatureBase64, req.publicKeyPem)) {
+    require(verifyEcdsaP256Signature(canonical, req.signatureBase64, PINNED_PUBLIC_KEY_PEM)) {
       "Invalid rollback signature"
     }
 
     synchronized(stateLock) {
       val fingerprint = currentBinaryFingerprint()
       val prev = loadStateLocked(context) ?: emptyState(fingerprint, nativeRv)
+      require(req.manifestSeq > prev.highestManifestSeq) { "Rollback sequence downgrade blocked" }
+      // [M-3] lastConfirmedReleaseId 까지 함께 초기화
       val next =
         prev.copy(
           binaryFingerprint = fingerprint,
@@ -389,13 +511,19 @@ object OtaBundleManager {
           activeReleaseId = null,
           activeState = "embedded",
           pendingBootCount = 0,
+          lastConfirmedReleaseId = null,
+          highestManifestSeq = req.manifestSeq,
         )
-      saveStateLocked(context, next)
+      require(saveStateLocked(context, next)) { "Failed to persist rollback state" }
+      stateGeneration += 1L
       clearAllReleasesLocked(context)
     }
     return true
   }
 
+  /**
+   * [L-2] ECDSA P-256 커브 명시 확인 + SHA256withECDSA ASN.1 DER 서명 검증.
+   */
   fun verifyEcdsaP256Signature(payload: String, signatureBase64: String, publicKeyPem: String): Boolean {
     return try {
       val cleanPem =
@@ -409,8 +537,12 @@ object OtaBundleManager {
       val keyBytes = Base64.decode(cleanPem, Base64.DEFAULT)
       val sigBytes = Base64.decode(signatureBase64.trim(), Base64.DEFAULT)
       val pubKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(keyBytes))
+      val ecPub = pubKey as? ECPublicKey ?: return false
+      if (ecPub.params?.order?.bitLength() != 256 || ecPub.params?.curve?.field?.fieldSize != 256) {
+        return false
+      }
       val verifier = Signature.getInstance("SHA256withECDSA")
-      verifier.initVerify(pubKey)
+      verifier.initVerify(ecPub)
       verifier.update(payload.toByteArray(Charsets.UTF_8))
       verifier.verify(sigBytes)
     } catch (_: Exception) {
@@ -418,22 +550,57 @@ object OtaBundleManager {
     }
   }
 
+  private fun validatePinnedBundleUrl(rawUrl: String, expectedPath: String): URL {
+    require(rawUrl.startsWith("https://")) { "Only https bundle URLs are allowed" }
+    val parsed = URL(rawUrl)
+    require(parsed.protocol.equals("https", ignoreCase = true)) { "Invalid scheme" }
+    require(parsed.host.equals(PINNED_ALLOWED_HOST, ignoreCase = true)) { "Unpinned bundle host" }
+    require(parsed.port == -1 || parsed.port == 443) { "Non-standard port blocked" }
+    require(parsed.userInfo.isNullOrEmpty()) { "URL userinfo blocked" }
+    require(parsed.query.isNullOrEmpty()) { "URL query blocked" }
+    require(parsed.ref.isNullOrEmpty()) { "URL fragment blocked" }
+    require(parsed.path == expectedPath) { "Bundle path mismatch" }
+    return parsed
+  }
+
   fun isRuntimeVersionCompatible(current: String, minRequired: String, target: String): Boolean {
-    if (current.trim() != target.trim()) {
+    val normCurrent = normalizeRuntimeVersion(current)
+    val normTarget = normalizeRuntimeVersion(target)
+    if (normCurrent != normTarget) {
       return false
     }
-    return compareSemver(current, minRequired) >= 0
+    return compareSemver(normCurrent, minRequired) >= 0
   }
 
   private fun compareSemver(a: String, b: String): Int {
-    val pa = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
-    val pb = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+    val pa = normalizeRuntimeVersion(a).split(".").map { it.toIntOrNull() ?: 0 }
+    val pb = normalizeRuntimeVersion(b).split(".").map { it.toIntOrNull() ?: 0 }
     val len = maxOf(pa.size, pb.size)
     for (i in 0 until len) {
       val diff = (pa.getOrElse(i) { 0 }) - (pb.getOrElse(i) { 0 })
       if (diff != 0) return diff
     }
     return 0
+  }
+
+  private fun atomicMoveFile(src: File, dst: File) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      try {
+        Files.move(src.toPath(), dst.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        return
+      } catch (_: Exception) {
+        // fallback below
+      }
+    }
+    if (!src.renameTo(dst)) {
+      val siblingTmp = File(dst.parentFile, "${dst.name}.swap.${UUID.randomUUID()}")
+      src.copyTo(siblingTmp, overwrite = true)
+      src.delete()
+      if (!siblingTmp.renameTo(dst)) {
+        siblingTmp.delete()
+        throw IllegalStateException("Atomic rename failed")
+      }
+    }
   }
 
   private fun rollbackToFallbackLocked(context: Context, state: OtaState, badReleaseId: String): String? {
@@ -448,8 +615,8 @@ object OtaBundleManager {
       RELEASE_ID_RE.matches(fallbackId) &&
       !updatedQuarantine.contains(fallbackId)
     ) {
-      val fallbackFile = releaseBundleFile(context, fallbackId)
-      if (fallbackFile.isFile && fallbackFile.length() > 0L) {
+      val fallbackFile = safeReleaseBundleFile(context, fallbackId)
+      if (fallbackFile != null && fallbackFile.isFile && fallbackFile.length() > 0L) {
         val restored =
           state.copy(
             activeReleaseId = fallbackId,
@@ -458,6 +625,7 @@ object OtaBundleManager {
             quarantinedReleaseIds = updatedQuarantine,
           )
         saveStateLocked(context, restored)
+        bootedReleaseId = fallbackId
         return fallbackFile.absolutePath
       }
     }
@@ -471,29 +639,41 @@ object OtaBundleManager {
         quarantinedReleaseIds = updatedQuarantine,
       )
     saveStateLocked(context, embedded)
+    bootedReleaseId = null
     return null
   }
 
   private fun otaRootDir(context: Context): File = File(context.filesDir, OTA_DIR_NAME)
 
-  private fun releaseDir(context: Context, releaseId: String): File =
-    File(File(otaRootDir(context), RELEASES_DIR_NAME), releaseId)
+  private fun releasesRootDir(context: Context): File = File(otaRootDir(context), RELEASES_DIR_NAME)
 
-  private fun releaseBundleFile(context: Context, releaseId: String): File =
-    File(releaseDir(context, releaseId), BUNDLE_FILE_NAME)
+  // [H-1] 정규식 + canonicalPath 경계 이중 검증
+  private fun safeReleaseDir(context: Context, releaseId: String): File? {
+    if (!RELEASE_ID_RE.matches(releaseId)) return null
+    val root = releasesRootDir(context)
+    val candidate = File(root, releaseId)
+    return try {
+      val rootCanon = root.canonicalPath
+      val candCanon = candidate.canonicalPath
+      if (candCanon.startsWith(rootCanon + File.separator)) candidate else null
+    } catch (_: Exception) {
+      null
+    }
+  }
+
+  private fun safeReleaseBundleFile(context: Context, releaseId: String): File? =
+    safeReleaseDir(context, releaseId)?.let { File(it, BUNDLE_FILE_NAME) }
 
   private fun deleteReleaseDirLocked(context: Context, releaseId: String) {
-    if (!RELEASE_ID_RE.matches(releaseId)) return
-    releaseDir(context, releaseId).deleteRecursively()
+    safeReleaseDir(context, releaseId)?.deleteRecursively()
   }
 
   private fun clearAllReleasesLocked(context: Context) {
-    File(otaRootDir(context), RELEASES_DIR_NAME).deleteRecursively()
+    releasesRootDir(context).deleteRecursively()
   }
 
   private fun pruneOldReleasesLocked(context: Context, keepReleaseIds: Set<String>) {
-    val dir = File(otaRootDir(context), RELEASES_DIR_NAME)
-    dir.listFiles()?.forEach { child ->
+    releasesRootDir(context).listFiles()?.forEach { child ->
       if (child.isDirectory && !keepReleaseIds.contains(child.name)) {
         child.deleteRecursively()
       }
@@ -508,6 +688,7 @@ object OtaBundleManager {
       activeState = "embedded",
       pendingBootCount = 0,
       lastConfirmedReleaseId = null,
+      highestManifestSeq = 0L,
       quarantinedReleaseIds = emptyList(),
     )
 
@@ -530,6 +711,7 @@ object OtaBundleManager {
         activeState = json.optString("activeState", "embedded"),
         pendingBootCount = json.optInt("pendingBootCount", 0).coerceAtLeast(0),
         lastConfirmedReleaseId = json.optString("lastConfirmedReleaseId", "").ifEmpty { null },
+        highestManifestSeq = json.optLong("highestManifestSeq", 0L).coerceAtLeast(0L),
         quarantinedReleaseIds = quarantined,
       )
     } catch (_: Exception) {
@@ -537,27 +719,30 @@ object OtaBundleManager {
     }
   }
 
-  private fun saveStateLocked(context: Context, state: OtaState) {
-    val root = otaRootDir(context).apply { mkdirs() }
-    val json =
-      JSONObject().apply {
-        put("binaryFingerprint", state.binaryFingerprint)
-        put("runtimeVersion", state.runtimeVersion)
-        put("activeReleaseId", state.activeReleaseId ?: "")
-        put("activeState", state.activeState)
-        put("pendingBootCount", state.pendingBootCount)
-        put("lastConfirmedReleaseId", state.lastConfirmedReleaseId ?: "")
-        put("quarantinedReleaseIds", JSONArray(state.quarantinedReleaseIds))
+  private fun saveStateLocked(context: Context, state: OtaState): Boolean {
+    return try {
+      val root = otaRootDir(context).apply { mkdirs() }
+      val json =
+        JSONObject().apply {
+          put("binaryFingerprint", state.binaryFingerprint)
+          put("runtimeVersion", state.runtimeVersion)
+          put("activeReleaseId", state.activeReleaseId ?: "")
+          put("activeState", state.activeState)
+          put("pendingBootCount", state.pendingBootCount)
+          put("lastConfirmedReleaseId", state.lastConfirmedReleaseId ?: "")
+          put("highestManifestSeq", state.highestManifestSeq)
+          put("quarantinedReleaseIds", JSONArray(state.quarantinedReleaseIds))
+        }
+      val tmp = File(root, "$STATE_FILE_NAME.tmp")
+      val dst = File(root, STATE_FILE_NAME)
+      FileOutputStream(tmp).use { out ->
+        out.write(json.toString().toByteArray(Charsets.UTF_8))
+        out.fd.sync()
       }
-    val tmp = File(root, "$STATE_FILE_NAME.tmp")
-    val dst = File(root, STATE_FILE_NAME)
-    FileOutputStream(tmp).use { out ->
-      out.write(json.toString().toByteArray(Charsets.UTF_8))
-      out.fd.sync()
-    }
-    if (!tmp.renameTo(dst)) {
-      tmp.copyTo(dst, overwrite = true)
-      tmp.delete()
+      atomicMoveFile(tmp, dst)
+      true
+    } catch (_: Exception) {
+      false
     }
   }
 }
