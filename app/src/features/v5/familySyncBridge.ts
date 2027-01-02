@@ -1,0 +1,16 @@
+export {
+  createV5FamilySyncBridge,
+  getSharedV5FamilySyncBridge,
+  resetSharedV5FamilySyncBridgeForTest,
+  type UploadPostcardMeta,
+  type V5ArrivedFamilyLetter,
+  type V5CustomWordCard,
+  type V5FamilyArrivalBundle,
+  type V5FamilyConnectionState,
+  type V5FamilySyncApiLike,
+  type V5FamilySyncBridge,
+  type V5FamilySyncBridgeOptions,
+  type V5FamilySyncMode,
+  type V5MemoryBookPostcardItem,
+  type V5PostcardSyncStatus,
+} from '../../v5/sync/familySyncBridge';

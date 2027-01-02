@@ -33,9 +33,16 @@ import {
   type VoicePostcardDraft,
 } from '../reminiscence/postcardQueue';
 import type {ReminiscencePrompt, SeasonTag} from '../reminiscence/prompts';
-import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
-import {GoldWaveformSvg} from './GoldWaveformSvg';
+import type {V5FamilySyncBridge} from '../sync/familySyncBridge';
+import {
+  playResolvedVoice,
+  resolveDynamicSeniorVoice,
+  resolveVoicePlayback,
+  type VoiceBadgeMeta,
+} from '../voice/voiceAdapter';
 import {KoText as Text} from './KoText';
+import {VoiceSourceBadge} from './VoiceSourceBadge';
+import {VoiceWaveform12Bar} from './VoiceWaveform12Bar';
 
 /** P1-4: 60~90년대 계절 한지풍 추억 일러스트 (봄 소풍 김밥·사이다 / 겨울 화로 / 가을 보름달 / 여름 평상) */
 function ReminiscenceSceneSvg({seasonTag}: {readonly seasonTag: SeasonTag}) {
@@ -119,6 +126,7 @@ export interface VoicePostcardComposerProps {
   readonly queueStorage?: PostcardQueueStorage;
   readonly recorder?: VoiceRecorderAdapter;
   readonly uploader?: PostcardUploader;
+  readonly syncBridge?: V5FamilySyncBridge;
   readonly applySafeArea?: boolean;
   readonly onSent?: (draft: VoicePostcardDraft, status: 'sent' | 'queued_offline') => void;
 }
@@ -145,6 +153,7 @@ export function VoicePostcardComposer({
   queueStorage = defaultQueueStorage,
   recorder,
   uploader,
+  syncBridge,
   applySafeArea = false,
   onSent,
 }: VoicePostcardComposerProps) {
@@ -157,12 +166,15 @@ export function VoicePostcardComposer({
   const [draft, setDraft] = useState<VoicePostcardDraft | null>(null);
   const [recoveredFromInterrupt, setRecoveredFromInterrupt] = useState(false);
   const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewProgress, setPreviewProgress] = useState(0);
+  const [activeVoiceBadge, setActiveVoiceBadge] = useState<VoiceBadgeMeta | null>(null);
   const [previewError, setPreviewError] = useState(false);
   const [micPermissionDenied, setMicPermissionDenied] = useState(false);
   const [recordError, setRecordError] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const previewTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const elapsedRef = useRef(0);
   const phaseRef = useRef(phase);
   const startedUriRef = useRef<string | null>(null);
@@ -182,18 +194,33 @@ export function VoicePostcardComposer({
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+    if (previewTimerRef.current) {
+      clearInterval(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
   }, []);
 
   const uploadFn = useMemo<PostcardUploader>(
     () =>
       uploader ??
       (async () => {
-        // 기본 로컬 완료 처리 (Phase 3 서버 업로드 연결 지점)
+        // 기본 로컬 완료 처리 (syncBridge 미주입 시)
       }),
     [uploader],
   );
 
   const flushOfflineQueue = useCallback(async () => {
+    if (syncBridge && !uploader) {
+      const res = await syncBridge.flushPending();
+      if (!mountedRef.current) {
+        return;
+      }
+      setPendingCount(res.remainingCount);
+      if (res.sentIds.length > 0 && res.remainingCount === 0 && phaseRef.current === 'queued') {
+        setPhase('sent');
+      }
+      return;
+    }
     const pendingBefore = await queue.listPending();
     if (pendingBefore.length === 0) {
       if (mountedRef.current) {
@@ -209,7 +236,7 @@ export function VoicePostcardComposer({
     if (res.sentIds.length > 0 && res.remainingCount === 0 && phaseRef.current === 'queued') {
       setPhase('sent');
     }
-  }, [queue, uploadFn]);
+  }, [queue, syncBridge, uploadFn, uploader]);
 
   const finalizeRecording = useCallback(
     async (fallbackSec: number, interrupted: boolean) => {
@@ -351,13 +378,36 @@ export function VoicePostcardComposer({
     }
     setPreviewError(false);
     setPreviewPlaying(true);
+    setPreviewProgress(0.1);
     // C-1: text를 빈 문자열로 전달해 파일 로드 실패 시 질문 문구 TTS 오재생을 원천 차단한다
     const payload = resolveVoicePlayback({
       realVoiceUri: draft.audioUri,
+      familySpeakerName: '어르신',
       text: '',
     });
+    setActiveVoiceBadge(payload.voiceBadge);
+    if (previewTimerRef.current) {
+      clearInterval(previewTimerRef.current);
+    }
+    let step = 0;
+    previewTimerRef.current = setInterval(() => {
+      step += 1;
+      if (mountedRef.current) {
+        setPreviewProgress(Math.min(0.95, 0.1 + step * 0.1));
+      }
+      if (step >= 9 && previewTimerRef.current) {
+        clearInterval(previewTimerRef.current);
+        previewTimerRef.current = null;
+      }
+    }, 300);
+
     const result = await playResolvedVoice(payload);
+    if (previewTimerRef.current) {
+      clearInterval(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
     if (mountedRef.current) {
+      setPreviewProgress(result.ok ? 1 : 0);
       setPreviewPlaying(false);
       if (!result.ok) {
         setPreviewError(true);
@@ -390,7 +440,15 @@ export function VoicePostcardComposer({
     envelopeScale.value = withSpring(0.94, {damping: 16, stiffness: 180});
     envelopeOpacity.value = withTiming(0.85, {duration: 280});
 
-    const result = await queue.sendOrEnqueue(draft, uploadFn);
+    const result =
+      syncBridge && !uploader
+        ? await syncBridge.uploadVoicePostcard(draft, {
+            promptTitle: prompt.title,
+          })
+        : await queue.sendOrEnqueue(draft, uploadFn);
+    if (syncBridge && !uploader && result.status === 'sent') {
+      await queue.clearDraft().catch(() => {});
+    }
     if (!mountedRef.current) {
       return;
     }
@@ -399,9 +457,12 @@ export function VoicePostcardComposer({
     envelopeOpacity.value = withTiming(1, {duration: 220});
 
     if (result.status === 'queued_offline') {
-      const pending = await queue.listPending();
+      const pending =
+        syncBridge && !uploader
+          ? syncBridge.getConnectionState().pendingUploadCount
+          : (await queue.listPending()).length;
       if (mountedRef.current) {
-        setPendingCount(pending.length);
+        setPendingCount(pending);
         setPhase('queued');
       }
     } else {
@@ -416,11 +477,28 @@ export function VoicePostcardComposer({
   }));
 
   const handleReadPrompt = () => {
-    const payload = resolveVoicePlayback({
+    const payload = resolveDynamicSeniorVoice({
       bundledAssetUri: prompt.studioAudioUri,
       text: prompt.question,
     });
-    playResolvedVoice(payload).catch(() => {});
+    setActiveVoiceBadge(payload.voiceBadge);
+    setPreviewPlaying(true);
+    setPreviewProgress(0.15);
+    playResolvedVoice(payload)
+      .then(res => {
+        if (mountedRef.current) {
+          if (res.voiceBadge) {
+            setActiveVoiceBadge(res.voiceBadge);
+          }
+          setPreviewProgress(1);
+          setPreviewPlaying(false);
+        }
+      })
+      .catch(() => {
+        if (mountedRef.current) {
+          setPreviewPlaying(false);
+        }
+      });
   };
 
   return (
@@ -457,7 +535,17 @@ export function VoicePostcardComposer({
       <Text style={styles.promptTitle}>{prompt.title}</Text>
       <Text style={styles.promptQuestion}>{prompt.question}</Text>
 
-      <GoldWaveformSvg active={phase === 'recording' || previewPlaying} />
+      <VoiceWaveform12Bar
+        isPlaying={phase === 'recording' || previewPlaying}
+        progress={
+          phase === 'recording'
+            ? Math.min(1, elapsedSec / POSTCARD_MAX_DURATION_SEC)
+            : previewPlaying
+              ? previewProgress
+              : 0
+        }
+      />
+      {activeVoiceBadge ? <VoiceSourceBadge badge={activeVoiceBadge} /> : null}
 
       <Text testID="postcard-duration-text" style={styles.durationText}>
         {`${elapsedSec}초 / 최대 ${POSTCARD_MAX_DURATION_SEC}초`}

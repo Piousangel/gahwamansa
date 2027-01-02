@@ -1,28 +1,44 @@
 /**
- * 가화만사성 v5.0 어르신 오늘의 일력 · 낱말 · 추억 · 놀이 허브 화면 (ParentDailyJoyScreen).
- * - 어르신 4대 핵심 경험(종이 일력 찢기 · 30단어 전 카테고리 터치 낭독 · 60초 추억 목소리 엽서 · 스트레스 0% 두뇌 놀이)을
- *   한지 팔레트와 큰 버튼(>= 56dp, 마이크 >= 72dp)으로 단정하게 제공한다.
- * - H-2: TearOffCalendar 드래그 중 ScrollView 스크롤 잠금 연동(scrollEnabled={!scrollLocked}).
- * - M-1: 3개 카테고리(손주 요즘 말 / 생활·건강 말 / 추억 옛말) 전환 칩으로 30단어 전체 접근.
- * - 상업·가격·잠금·의료 표현 0건.
+ * 가화만사성 v5.0 어르신 오늘의 일력 · 가족 새 소식 · 낱말 · 추억 · 놀이 허브 화면 (ParentDailyJoyScreen).
+ * - 최상단에 자녀가 보낸 사진·목소리·오늘의 가족 낱말이 실시간/포그라운드 폴링으로 도착해
+ *   부드러운 새 소식 배지와 12바 파형·출처 배지로 따뜻하게 반겨준다.
+ * - 어르신 4대 핵심 경험(물리 한지 일력 찢기 · 30단어+가족 맞춤 낱말 터치 낭독 ·
+ *   60초 추억 목소리 엽서 · 스트레스 0% 꽃잎 축하 두뇌 놀이)을 한지 팔레트와 큰 버튼(>= 56dp, 마이크 >= 72dp)으로 제공.
+ * - 상업·가격·잠금·기술·업데이트 문구 0건.
  */
-import React, {useMemo, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import React, {useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {Image, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {SessionContext} from '../../state/session';
 import {BrainJoyGames} from '../components/BrainJoyGames';
 import {KoText as Text} from '../components/KoText';
 import {TapWordCardModal} from '../components/TapWordCardModal';
 import {TearOffCalendar} from '../components/TearOffCalendar';
 import {VoicePostcardComposer} from '../components/VoicePostcardComposer';
+import {VoiceSourceBadge} from '../components/VoiceSourceBadge';
+import {VoiceWaveform12Bar} from '../components/VoiceWaveform12Bar';
 import {
   getSeedWordsByCategory,
   type SeedWordCategory,
   type SeedWordEntry,
 } from '../dictionary/seedWords';
 import {getPromptForDate} from '../reminiscence/prompts';
+import {
+  createV5FamilySyncBridge,
+  getSharedV5FamilySyncBridge,
+  type V5CustomWordCard,
+  type V5FamilyArrivalBundle,
+  type V5FamilySyncBridge,
+} from '../sync/familySyncBridge';
+import {
+  playResolvedVoice,
+  resolveDynamicSeniorVoice,
+  type VoiceBadgeMeta,
+} from '../voice/voiceAdapter';
 
 export interface ParentDailyJoyScreenProps {
+  readonly syncBridge?: V5FamilySyncBridge;
   readonly onGoHome?: () => void;
 }
 
@@ -32,16 +48,130 @@ const WORD_CATEGORIES: readonly {readonly key: SeedWordCategory; readonly label:
   {key: 'retro_nostalgia', label: '추억 옛말'},
 ] as const;
 
-export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
+function customWordToSeedEntry(card: V5CustomWordCard): SeedWordEntry {
+  return {
+    id: card.id,
+    word: card.word,
+    category: 'grandkid_slang',
+    categoryLabel: card.senderName ? `${card.senderName}님이 보낸 낱말` : '우리 가족 낱말',
+    pronunciation: card.word,
+    easyMeaning: card.easyMeaning,
+    example: `가족과 "${card.word}" 이야기를 나누며 웃어 보세요`,
+    studioAudioUri: '',
+  };
+}
+
+export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScreenProps) {
+  const session = useContext(SessionContext);
+  const bridge = useMemo<V5FamilySyncBridge>(() => {
+    if (syncBridge) {
+      return syncBridge;
+    }
+    if (session?.api) {
+      return createV5FamilySyncBridge({
+        api: session.api,
+        connectedFamilyId: session.content?.linked ? 'linked-family' : null,
+      });
+    }
+    return getSharedV5FamilySyncBridge();
+  }, [session?.api, session?.content?.linked, syncBridge]);
+
   const [selectedWord, setSelectedWord] = useState<SeedWordEntry | null>(null);
+  const [selectedWordSpeaker, setSelectedWordSpeaker] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<SeedWordCategory>('grandkid_slang');
   const [scrollLocked, setScrollLocked] = useState(false);
+  const [arrivals, setArrivals] = useState<V5FamilyArrivalBundle | null>(null);
+  const [arrivalPlaying, setArrivalPlaying] = useState(false);
+  const [arrivalProgress, setArrivalProgress] = useState(0);
+  const [arrivalBadge, setArrivalBadge] = useState<VoiceBadgeMeta | null>(null);
+
+  const mountedRef = useRef(true);
+  const arrivalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const todayPrompt = useMemo(() => getPromptForDate(), []);
   const visibleWords = useMemo(
     () => getSeedWordsByCategory(selectedCategory),
     [selectedCategory],
   );
+
+  const clearArrivalTimer = useCallback(() => {
+    if (arrivalTimerRef.current) {
+      clearInterval(arrivalTimerRef.current);
+      arrivalTimerRef.current = null;
+    }
+  }, []);
+
+  const refreshArrivals = useCallback(async () => {
+    const next = await bridge.fetchParentArrivals();
+    if (!mountedRef.current) {
+      return;
+    }
+    setArrivals(prev => {
+      if (!prev && !next.latestLetter && next.customWords.length === 0) {
+        return prev;
+      }
+      return next;
+    });
+  }, [bridge]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    refreshArrivals().catch(() => {});
+    const unsub = bridge.subscribe(() => {
+      refreshArrivals().catch(() => {});
+    });
+    const stopPolling = bridge.startArrivalPolling({intervalMs: 30_000});
+    return () => {
+      mountedRef.current = false;
+      clearArrivalTimer();
+      unsub();
+      stopPolling();
+    };
+  }, [bridge, clearArrivalTimer, refreshArrivals]);
+
+  const handlePlayArrivedLetter = async () => {
+    const letter = arrivals?.latestLetter;
+    if (!letter) {
+      return;
+    }
+    clearArrivalTimer();
+    const payload = resolveDynamicSeniorVoice({
+      realVoiceUri: letter.voiceUrl,
+      familySpeakerName: letter.senderName,
+      text: `${letter.senderName}님이 보낸 소식이에요. ${letter.caption}`,
+    });
+    setArrivalBadge(payload.voiceBadge);
+    setArrivalPlaying(true);
+    setArrivalProgress(0.1);
+
+    let step = 0;
+    arrivalTimerRef.current = setInterval(() => {
+      step += 1;
+      if (mountedRef.current) {
+        setArrivalProgress(Math.min(0.95, 0.1 + step * 0.1));
+      }
+      if (step >= 9) {
+        clearArrivalTimer();
+      }
+    }, 320);
+
+    const res = await playResolvedVoice(payload);
+    clearArrivalTimer();
+    if (mountedRef.current) {
+      if (res.voiceBadge) {
+        setArrivalBadge(res.voiceBadge);
+      }
+      setArrivalProgress(1);
+      setArrivalPlaying(false);
+    }
+    if (letter.unread) {
+      bridge.markArrivalRead([letter.id]).catch(() => {});
+    }
+  };
+
+  const latestLetter = arrivals?.latestLetter ?? null;
+  const customWords = arrivals?.customWords ?? [];
+  const showArrivalCard = Boolean(latestLetter || customWords.length > 0);
 
   return (
     <SafeAreaView
@@ -67,8 +197,84 @@ export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
           ) : null}
         </View>
 
-        {/* 1. 물리 종이 일력 찢기 (스크롤 잠금 중재 연동) */}
-        <TearOffCalendar onScrollLockChange={setScrollLocked} />
+        {/* 0. 자녀가 보낸 사진·목소리·오늘의 가족 낱말 최상단 도착 카드 */}
+        {showArrivalCard ? (
+          <View testID="daily-joy-family-arrival-card" style={styles.arrivalCard}>
+            {arrivals?.hasNewArrival ? (
+              <View testID="daily-joy-new-arrival-badge" style={styles.newArrivalBadge}>
+                <View style={styles.newArrivalDot} accessible={false} />
+                <Text style={styles.newArrivalBadgeText}>{arrivals.arrivalBadgeText}</Text>
+              </View>
+            ) : null}
+
+            {latestLetter ? (
+              <View style={styles.arrivalLetterWrap}>
+                {latestLetter.photoUrl ? (
+                  <Image
+                    testID="daily-joy-arrival-photo"
+                    source={{uri: latestLetter.photoUrl}}
+                    style={styles.arrivalPhoto}
+                    resizeMode="cover"
+                    accessibilityLabel={`${latestLetter.senderName}님이 보낸 가족 사진`}
+                  />
+                ) : null}
+                <Text style={styles.arrivalSender}>{`${latestLetter.senderName}님의 안부`}</Text>
+                <Text style={styles.arrivalCaption}>{latestLetter.caption}</Text>
+
+                {arrivalBadge ? <VoiceSourceBadge badge={arrivalBadge} /> : null}
+                <VoiceWaveform12Bar
+                  isPlaying={arrivalPlaying}
+                  progress={arrivalProgress}
+                  height={38}
+                  width={216}
+                />
+
+                <Pressable
+                  testID="daily-joy-arrival-play-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={`${latestLetter.senderName}님 소식 목소리로 듣기`}
+                  onPress={() => {
+                    handlePlayArrivedLetter().catch(() => {});
+                  }}
+                  style={styles.arrivalPlayBtn}>
+                  <Text style={styles.arrivalPlayBtnText}>
+                    {arrivalPlaying ? '따뜻하게 들려 드리는 중' : '가족 소식 목소리로 듣기'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {customWords.length > 0 ? (
+              <View testID="daily-joy-family-words-row" style={styles.familyWordsBox}>
+                <Text style={styles.familyWordsHeading}>가족이 보내준 오늘의 낱말</Text>
+                <View style={styles.wordGrid}>
+                  {customWords.map(card => (
+                    <Pressable
+                      key={card.id}
+                      testID={`daily-joy-custom-word-${card.word}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`가족이 보낸 ${card.word} 뜻과 발음 듣기`}
+                      onPress={() => {
+                        setSelectedWordSpeaker(card.senderName ?? null);
+                        setSelectedWord(customWordToSeedEntry(card));
+                      }}
+                      style={styles.customWordChip}>
+                      <Text style={styles.customWordChipText}>{card.word}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* 1. 물리 한지 종이 일력 찢기 (스크롤 잠금 중재 연동 + 오늘의 가족 메시지 연결) */}
+        <TearOffCalendar
+          realMorningVoiceUri={latestLetter?.voiceUrl}
+          familyMessage={latestLetter?.caption}
+          familySpeakerName={latestLetter?.senderName}
+          onScrollLockChange={setScrollLocked}
+        />
 
         {/* 2. 30단어 전 카테고리 터치 즉석 낭독·뜻 풀이 */}
         <View style={styles.sectionCard}>
@@ -108,7 +314,10 @@ export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
                 testID={`daily-joy-word-${item.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.word} 뜻과 발음 듣기`}
-                onPress={() => setSelectedWord(item)}
+                onPress={() => {
+                  setSelectedWordSpeaker(null);
+                  setSelectedWord(item);
+                }}
                 style={styles.wordChip}>
                 <Text style={styles.wordChipText}>{item.word}</Text>
               </Pressable>
@@ -116,8 +325,8 @@ export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
           </View>
         </View>
 
-        {/* 3. 60~90년대 추억 회상 목소리 엽서 */}
-        <VoicePostcardComposer prompt={todayPrompt} />
+        {/* 3. 60~90년대 추억 회상 목소리 엽서 (실사용 브리지 & 오프라인 큐 연동) */}
+        <VoicePostcardComposer prompt={todayPrompt} syncBridge={bridge} />
 
         {/* 4. 스트레스 0% 두뇌 놀이 3종 */}
         <BrainJoyGames />
@@ -126,7 +335,11 @@ export function ParentDailyJoyScreen({onGoHome}: ParentDailyJoyScreenProps) {
       <TapWordCardModal
         visible={selectedWord !== null}
         wordEntry={selectedWord}
-        onClose={() => setSelectedWord(null)}
+        familySpeakerName={selectedWordSpeaker}
+        onClose={() => {
+          setSelectedWord(null);
+          setSelectedWordSpeaker(null);
+        }}
       />
     </SafeAreaView>
   );
@@ -174,6 +387,91 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 18,
     fontWeight: '700',
+  },
+  arrivalCard: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.sheet,
+    padding: GHDS_SPACING.s5,
+    gap: GHDS_SPACING.s3,
+  },
+  newArrivalBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s2,
+    borderRadius: GHDS_RADIUS.capsule,
+  },
+  newArrivalDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  newArrivalBadgeText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  arrivalLetterWrap: {
+    gap: GHDS_SPACING.s2,
+  },
+  arrivalPhoto: {
+    width: '100%',
+    height: 184,
+    borderRadius: GHDS_RADIUS.photo,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+  },
+  arrivalSender: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  arrivalCaption: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 20,
+    lineHeight: 29,
+    fontWeight: '600',
+  },
+  arrivalPlayBtn: {
+    minHeight: 56,
+    width: '100%',
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  arrivalPlayBtnText: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  familyWordsBox: {
+    gap: GHDS_SPACING.s2,
+    paddingTop: GHDS_SPACING.s2,
+  },
+  familyWordsHeading: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  customWordChip: {
+    minHeight: 56,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  customWordChipText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 19,
+    fontWeight: '800',
   },
   sectionCard: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,

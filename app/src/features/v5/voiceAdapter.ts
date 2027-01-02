@@ -1,0 +1,30 @@
+export {
+  AI_DISCLOSURE_LABEL,
+  AUDIO_CODEC_SPEC,
+  VOICE_BADGE_AI_GUIDE,
+  VOICE_BADGE_FAMILY_FALLBACK,
+  getAiDisclosureForKind,
+  getVoiceBadgeMeta,
+  isAacM4aUri,
+  type AiDisclosureContract,
+  type VoiceBadgeMeta,
+  type VoicePlaybackKind,
+  type VoicePriorityTier,
+} from '../../v5/voice/aiDisclosure';
+
+export {
+  VOICE_RATE_DEFAULT,
+  VOICE_RATE_DYNAMIC_SENIOR,
+  VOICE_RATE_SLOW,
+  configureSeniorAudioSession,
+  playResolvedVoice,
+  resolveDynamicSeniorVoice,
+  resolveVoicePlayback,
+  stopV5VoicePlayback,
+  toBundledAudioPlaybackRate,
+  toPlatformSpeechRate,
+  type ResolveVoiceInput,
+  type VoicePayload,
+  type VoicePlaybackDeps,
+  type VoicePlaybackResult,
+} from '../../v5/voice/voiceAdapter';

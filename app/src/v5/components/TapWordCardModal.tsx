@@ -28,8 +28,9 @@ import {
   type VoicePayload,
   type VoicePlaybackResult,
 } from '../voice/voiceAdapter';
-import {GoldWaveformSvg} from './GoldWaveformSvg';
 import {KoText as Text} from './KoText';
+import {VoiceSourceBadge} from './VoiceSourceBadge';
+import {VoiceWaveform12Bar} from './VoiceWaveform12Bar';
 
 export type LocalPracticeState = 'idle' | 'recording_local' | 'ready_local_preview';
 
@@ -38,6 +39,7 @@ export interface TapWordCardModalProps {
   readonly wordEntry: SeedWordEntry | null;
   readonly realVoiceUri?: string | null;
   readonly dynamicAudioUri?: string | null;
+  readonly familySpeakerName?: string | null;
   readonly practiceRecorder?: VoiceRecorderAdapter;
   readonly onClose: () => void;
   readonly onLike?: (entry: SeedWordEntry) => void;
@@ -51,6 +53,7 @@ export function TapWordCardModal({
   wordEntry,
   realVoiceUri,
   dynamicAudioUri,
+  familySpeakerName,
   practiceRecorder,
   onClose,
   onLike,
@@ -127,6 +130,8 @@ export function TapWordCardModal({
         realVoiceUri,
         bundledAssetUri: wordEntry.studioAudioUri,
         dynamicAudioUri,
+        familySpeakerName,
+        preferDynamicSeniorRate: !wordEntry.studioAudioUri,
         text: fullScript,
         slow: slowMode,
       });
@@ -157,7 +162,7 @@ export function TapWordCardModal({
         setIsSpeaking(false);
       }
     },
-    [clearPacing, dynamicAudioUri, realVoiceUri, tokens.length, wordEntry],
+    [clearPacing, dynamicAudioUri, familySpeakerName, realVoiceUri, tokens.length, wordEntry],
   );
 
   useEffect(() => {
@@ -260,7 +265,11 @@ export function TapWordCardModal({
   const aiDisclosureText =
     playbackResult?.disclosureLabel ?? lastPayload?.disclosureLabel ?? '';
   const showFallbackCaption = Boolean(playbackResult?.fallbackUsed);
-  const speedCaption = isSlow ? '0.85x' : '0.90x';
+  const activeVoiceBadge = playbackResult?.voiceBadge ?? lastPayload?.voiceBadge ?? null;
+  const readoutProgress =
+    isSpeaking && tokens.length > 0
+      ? Math.min(0.96, Math.max(0.08, (activeTokenIndex + 1) / tokens.length))
+      : 0;
 
   const actionButtons = (
     <View testID="tap-word-sticky-footer" style={styles.stickyFooter}>
@@ -342,7 +351,15 @@ export function TapWordCardModal({
               <Text testID="tap-word-title" style={styles.wordTitle}>
                 {wordEntry.word}
               </Text>
-              <GoldWaveformSvg active={isSpeaking} />
+              <View testID="gold-waveform-svg">
+                <VoiceWaveform12Bar
+                  isPlaying={isSpeaking}
+                  progress={readoutProgress}
+                  height={44}
+                  width={236}
+                />
+              </View>
+              {activeVoiceBadge ? <VoiceSourceBadge badge={activeVoiceBadge} /> : null}
               {showAiDisclosure ? (
                 <View testID="tap-word-ai-disclosure" style={styles.disclosurePill}>
                   <Text style={styles.disclosureText}>{aiDisclosureText}</Text>
@@ -350,7 +367,7 @@ export function TapWordCardModal({
               ) : null}
               {showFallbackCaption ? (
                 <Text testID="tap-word-fallback-notice" style={styles.voiceCaption}>
-                  {`또박또박 들려 드려요 · ${speedCaption}`}
+                  {`또박또박 들려 드려요 · ${isSlow ? '0.85x' : '0.88x'}`}
                 </Text>
               ) : null}
             </View>

@@ -13,21 +13,32 @@ import {deleteLocalMediaFile} from '../../native/mediaCache';
 import {voiceRecorder} from '../../native/voiceRecorder';
 import {
   AUDIO_CODEC_SPEC,
+  VOICE_BADGE_AI_GUIDE,
   getAiDisclosureForKind,
+  getVoiceBadgeMeta,
+  type VoiceBadgeMeta,
   type VoicePlaybackKind,
+  type VoicePriorityTier,
 } from './aiDisclosure';
 import {
   getVoicePackClipByUri,
   isBundledVoicePackUri,
 } from './voicePackRegistry';
 
+export {VOICE_BADGE_AI_GUIDE, getVoiceBadgeMeta};
+export type {VoiceBadgeMeta, VoicePriorityTier};
+
 export const VOICE_RATE_DEFAULT = 0.9;
+export const VOICE_RATE_DYNAMIC_SENIOR = 0.88;
 export const VOICE_RATE_SLOW = 0.85;
 
 export interface VoicePayload {
   readonly kind: VoicePlaybackKind;
+  readonly voiceTier: VoicePriorityTier;
+  readonly voiceBadge: VoiceBadgeMeta;
   readonly uri?: string;
   readonly voicePackClipId?: string;
+  readonly familySpeakerName?: string;
   readonly text: string;
   readonly rate: number;
   readonly codec?: typeof AUDIO_CODEC_SPEC.codec;
@@ -40,6 +51,8 @@ export interface ResolveVoiceInput {
   readonly realVoiceUri?: string | null;
   readonly bundledAssetUri?: string | null;
   readonly dynamicAudioUri?: string | null;
+  readonly familySpeakerName?: string | null;
+  readonly preferDynamicSeniorRate?: boolean;
   readonly text: string;
   readonly slow?: boolean;
 }
@@ -55,6 +68,8 @@ export interface VoicePlaybackDeps {
 export interface VoicePlaybackResult {
   readonly ok: boolean;
   readonly playedKind: VoicePlaybackKind;
+  readonly voiceTier?: VoicePriorityTier;
+  readonly voiceBadge?: VoiceBadgeMeta;
   readonly fallbackUsed: boolean;
   readonly aiDisclosure: boolean;
   readonly disclosureLabel?: string;
@@ -130,14 +145,27 @@ export function configureSeniorAudioSession(platformOs: string = Platform.OS): '
 
 export function resolveVoicePlayback(input: ResolveVoiceInput): VoicePayload {
   const rate = input.slow ? VOICE_RATE_SLOW : VOICE_RATE_DEFAULT;
+  const dynamicRate = input.slow
+    ? VOICE_RATE_SLOW
+    : input.preferDynamicSeniorRate
+      ? VOICE_RATE_DYNAMIC_SENIOR
+      : VOICE_RATE_DEFAULT;
   const text = input.text.trim();
+  const speakerName =
+    typeof input.familySpeakerName === 'string' && input.familySpeakerName.trim().length > 0
+      ? input.familySpeakerName.trim()
+      : undefined;
 
   const realUri = normalizeUri(input.realVoiceUri);
   if (realUri) {
     const disclosure = getAiDisclosureForKind('real-child');
+    const voiceBadge = getVoiceBadgeMeta('real-child', speakerName);
     return {
       kind: 'real-child',
+      voiceTier: voiceBadge.tier,
+      voiceBadge,
       uri: realUri,
+      ...(speakerName ? {familySpeakerName: speakerName} : {}),
       text,
       rate,
       codec: AUDIO_CODEC_SPEC.codec,
@@ -149,9 +177,12 @@ export function resolveVoicePlayback(input: ResolveVoiceInput): VoicePayload {
   const studioUri = normalizeUri(input.bundledAssetUri);
   if (studioUri) {
     const disclosure = getAiDisclosureForKind('tier1-studio');
+    const voiceBadge = getVoiceBadgeMeta('tier1-studio');
     const packClip = getVoicePackClipByUri(studioUri);
     return {
       kind: 'tier1-studio',
+      voiceTier: voiceBadge.tier,
+      voiceBadge,
       uri: studioUri,
       ...(packClip ? {voicePackClipId: packClip.clipId} : {}),
       text,
@@ -165,11 +196,14 @@ export function resolveVoicePlayback(input: ResolveVoiceInput): VoicePayload {
   const dynamicUri = normalizeUri(input.dynamicAudioUri);
   if (dynamicUri) {
     const disclosure = getAiDisclosureForKind('tier2-supertonic');
+    const voiceBadge = getVoiceBadgeMeta('tier2-supertonic');
     return {
       kind: 'tier2-supertonic',
+      voiceTier: voiceBadge.tier,
+      voiceBadge,
       uri: dynamicUri,
       text,
-      rate,
+      rate: dynamicRate,
       codec: AUDIO_CODEC_SPEC.codec,
       mimeType: AUDIO_CODEC_SPEC.mimeType,
       ...disclosure,
@@ -177,12 +211,28 @@ export function resolveVoicePlayback(input: ResolveVoiceInput): VoicePayload {
   }
 
   const disclosure = getAiDisclosureForKind('system-fallback');
+  const voiceBadge = getVoiceBadgeMeta('system-fallback');
   return {
     kind: 'system-fallback',
+    voiceTier: voiceBadge.tier,
+    voiceBadge,
     text,
-    rate,
+    rate: dynamicRate,
     ...disclosure,
   };
+}
+
+/**
+ * 3단계 우선순위(실제 가족 육성 > 42클립 Fun-CosyVoice3 > 0.88x 어르신 동적 텍스트 폴백) 리졸버.
+ * - 동적 사용자 텍스트는 iOS 0.44(= 0.88 * 0.5) / Android 0.88 차분한 어르신 속도로 재생한다.
+ */
+export function resolveDynamicSeniorVoice(
+  input: Omit<ResolveVoiceInput, 'preferDynamicSeniorRate'>,
+): VoicePayload {
+  return resolveVoicePlayback({
+    ...input,
+    preferDynamicSeniorRate: true,
+  });
 }
 
 async function defaultDownloadRemote(url: string): Promise<string> {
@@ -355,9 +405,15 @@ export async function playResolvedVoice(
   const myGen = ++playbackGen;
   await stopActivePlaybackHandles(deps);
   const audioSessionCategory = configureSeniorAudioSession();
+  const resolvedBadge =
+    payload.voiceBadge ?? getVoiceBadgeMeta(payload.kind, payload.familySpeakerName);
+  const fallbackBadge = getVoiceBadgeMeta('system-fallback');
+
   const makeAborted = (): VoicePlaybackResult => ({
     ok: false,
     playedKind: payload.kind,
+    voiceTier: resolvedBadge.tier,
+    voiceBadge: resolvedBadge,
     fallbackUsed: false,
     aiDisclosure: false,
     audioSessionCategory,
@@ -392,6 +448,8 @@ export async function playResolvedVoice(
         return {
           ok: true,
           playedKind: payload.kind,
+          voiceTier: resolvedBadge.tier,
+          voiceBadge: resolvedBadge,
           fallbackUsed: false,
           aiDisclosure: payload.aiDisclosure,
           disclosureLabel: payload.disclosureLabel,
@@ -428,6 +486,8 @@ export async function playResolvedVoice(
     return {
       ok: true,
       playedKind: 'system-fallback',
+      voiceTier: fallbackBadge.tier,
+      voiceBadge: fallbackBadge,
       fallbackUsed: payload.kind !== 'system-fallback',
       aiDisclosure: false,
       audioSessionCategory,
@@ -436,6 +496,8 @@ export async function playResolvedVoice(
     return {
       ok: false,
       playedKind: 'system-fallback',
+      voiceTier: fallbackBadge.tier,
+      voiceBadge: fallbackBadge,
       fallbackUsed: payload.kind !== 'system-fallback',
       aiDisclosure: false,
       audioSessionCategory,
