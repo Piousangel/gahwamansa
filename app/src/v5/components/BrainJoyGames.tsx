@@ -2,17 +2,18 @@
  * 가화만사성 v5.0 스트레스 0% 두뇌 놀이 3종 컴포넌트 (BrainJoyGames).
  * - 오답 시 빨간 X / "틀렸습니다" / 점수 감점 0% → 따뜻한 유머 힌트 제공.
  * - 정답 시 SVG 꽃 개화 축하(Reanimated 스프링) + 칭찬 보이스(.m4a) 재생.
- * - M-3: 일일 3게임 소프트 상한을 날짜 키로 영속화 + 추억 숨은 물건 찾기 간이 SVG 장면 핫스팟과 큰 텍스트 버튼 병행.
- * - M-4: applySafeArea(기본 false)로 부모 ScrollView와의 하단 SafeArea 중복 패딩 차단.
+ * - P0-3: 원형 마커 56dp 직경 + 정답 짙은 쑥색 #3B4A34 (#FAF6F0 대비 9.13:1 AAA).
+ * - P1-1: 70~80년대 한지풍 겨울 부엌 아궁이(붉은 불빛·가마솥·연탄집게)·창문 선반(양은 도시락·호롱불)·소반 밥상 SVG 일러스트.
+ * - M-3: 일일 3게임 소프트 상한 날짜 키 영속화.
  */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, View} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import Svg, {Circle, Rect} from 'react-native-svg';
+import Svg, {Circle, Ellipse, G, Line, Path, Rect} from 'react-native-svg';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {
@@ -26,6 +27,10 @@ import {
   type BrainJoyGameItem,
 } from '../games/gameData';
 import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
+import {KoText as Text} from './KoText';
+
+export const BRAIN_GAME_SOLVED_MARKER_BG = '#3B4A34' as const;
+export const BRAIN_GAME_MARKER_DIAMETER = 56 as const;
 
 export interface BrainJoyGamesProps {
   readonly games?: readonly BrainJoyGameItem[];
@@ -53,6 +58,83 @@ function BloomingFlowerSvg() {
       <Circle cx={26} cy={50} r={12} fill={GHDS_COLORS.hanji.voiceAmberEmphasis} />
       <Circle cx={20} cy={30} r={12} fill={GHDS_COLORS.hanji.accentWarmDot} />
       <Circle cx={36} cy={36} r={11} fill={GHDS_COLORS.hanji.accentPrimary} />
+    </Svg>
+  );
+}
+
+/** P1-1: 70~80년대 따뜻한 한지풍 겨울 부엌 일러스트 (아궁이·가마솥·연탄집게 / 격자 창문·선반·양은 도시락·호롱불 / 소반 밥상) */
+function RetroKitchenSceneSvg() {
+  return (
+    <Svg
+      testID="brain-game-hidden-scene-svg"
+      width="100%"
+      height={200}
+      viewBox="0 0 320 200"
+      accessible
+      accessibilityLabel="70~80년대 따뜻한 겨울 부엌 아궁이, 창문 선반, 소반 밥상 풍경">
+      {/* 한지 벽면 + 대들보 + 마루 바닥 */}
+      <Rect x={0} y={0} width={320} height={200} rx={16} fill="#F2E9DB" />
+      <Rect x={0} y={0} width={320} height={14} fill="#5D4A36" />
+      <Rect x={0} y={142} width={320} height={58} fill="#DFD0BA" />
+      <Line x1={0} y1={142} x2={320} y2={142} stroke="#9A846B" strokeWidth={2} />
+
+      {/* 좌측: 아궁이 + 붉은 불빛 + 가마솥 + 벽걸이 연탄집게 */}
+      <G testID="kitchen-agungi-group">
+        {/* 부뚜막 */}
+        <Rect x={14} y={96} width={104} height={56} rx={8} fill="#7A6551" />
+        {/* 가마솥 몸체 및 뚜껑 */}
+        <Ellipse cx={66} cy={96} rx={36} ry={10} fill="#2B2521" />
+        <Path d="M36 94 Q66 74 96 94 Z" fill="#3B332E" />
+        <Rect x={60} y={76} width={12} height={6} rx={3} fill="#231D19" />
+        {/* 가마솥 김 */}
+        <Path d="M54 70 Q50 60 56 52" stroke="#FAF6F0" strokeWidth={2.5} strokeLinecap="round" fill="none" />
+        <Path d="M74 68 Q78 58 72 48" stroke="#FAF6F0" strokeWidth={2.5} strokeLinecap="round" fill="none" />
+        {/* 아궁이 아치와 따뜻한 불빛 */}
+        <Path d="M46 152 L46 126 Q66 108 86 126 L86 152 Z" fill="#231D19" />
+        <Path d="M54 152 Q66 124 78 152 Z" fill="#C9522B" />
+        <Path d="M60 152 Q66 134 72 152 Z" fill="#F0B06A" />
+        {/* 벽걸이 연탄집게 실루엣 */}
+        <Circle cx={106} cy={42} r={3.5} fill="#433931" />
+        <Path
+          d="M106 45 L98 76 Q95 84 102 86 M106 45 L114 76 Q117 84 110 86"
+          stroke="#231D19"
+          strokeWidth={3}
+          strokeLinecap="round"
+          fill="none"
+        />
+        <Circle cx={106} cy={62} r={2.5} fill="#762A18" />
+      </G>
+
+      {/* 우상단: 전통 창호지 격자 창문 + 나무 선반 + 양은 도시락 + 호롱불 */}
+      <G testID="kitchen-window-shelf-group">
+        {/* 창틀과 창호지 */}
+        <Rect x={196} y={24} width={104} height={64} rx={4} fill="#FAF6F0" stroke="#5D4A36" strokeWidth={4} />
+        <Line x1={230} y1={24} x2={230} y2={88} stroke="#5D4A36" strokeWidth={2} />
+        <Line x1={266} y1={24} x2={266} y2={88} stroke="#5D4A36" strokeWidth={2} />
+        <Line x1={196} y1={46} x2={300} y2={46} stroke="#5D4A36" strokeWidth={2} />
+        <Line x1={196} y1={68} x2={300} y2={68} stroke="#5D4A36" strokeWidth={2} />
+        {/* 나무 선반 */}
+        <Rect x={188} y={92} width={118} height={8} rx={3} fill="#6E5238" />
+        {/* 노란 양은 도시락 */}
+        <Rect x={204} y={76} width={34} height={16} rx={4} fill="#D9A74A" stroke="#8C6220" strokeWidth={1.5} />
+        <Line x1={204} y1={82} x2={238} y2={82} stroke="#8C6220" strokeWidth={1.5} />
+        {/* 호롱불 */}
+        <Ellipse cx={274} cy={88} rx={11} ry={4.5} fill="#8C4718" />
+        <Path d="M274 84 Q269 76 274 71 Q279 76 274 84 Z" fill="#F0B06A" />
+      </G>
+
+      {/* 중앙 하단: 소반 밥상 + 밥그릇 */}
+      <G testID="kitchen-soban-group">
+        {/* 상다리 */}
+        <Rect x={144} y={160} width={7} height={24} rx={2} fill="#5D4A36" />
+        <Rect x={218} y={160} width={7} height={24} rx={2} fill="#5D4A36" />
+        {/* 소반 상판 */}
+        <Ellipse cx={184} cy={156} rx={54} ry={14} fill="#764B2F" />
+        <Ellipse cx={184} cy={153} rx={48} ry={10} fill="#8D5D3D" />
+        {/* 밥그릇 & 국그릇 */}
+        <Path d="M154 150 Q164 162 174 150 Z" fill="#FAF6F0" />
+        <Path d="M192 149 Q204 162 216 149 Z" fill="#EFE7DA" />
+      </G>
     </Svg>
   );
 }
@@ -183,27 +265,17 @@ export function BrainJoyGames({
       <Text style={styles.promptText}>{current.prompt}</Text>
       <Text style={styles.sourceNote}>{current.sourceNote}</Text>
 
-      {/* M-3: 추억 숨은 물건 찾기 간이 SVG 장면 + 핫스팟 좌표 실사용 */}
+      {/* P1-1 & P0-3: 한지풍 겨울 부엌 일러스트 + 56dp AAA 원형 핫스팟 마커 */}
       {current.kind === 'retro_hidden_object' ? (
         <View style={styles.sceneBox}>
-          <Svg
-            testID="brain-game-hidden-scene-svg"
-            width="100%"
-            height={160}
-            viewBox="0 0 300 160"
-            accessible
-            accessibilityLabel="추억의 겨울 부엌 풍경 그림">
-            <Rect x={0} y={0} width={300} height={160} rx={14} fill={GHDS_COLORS.hanji.bgSecondary} />
-            <Rect x={18} y={76} width={92} height={64} rx={8} fill={GHDS_COLORS.hanji.hanjiSpine} />
-            <Rect x={188} y={22} width={88} height={48} rx={6} fill={GHDS_COLORS.hanji.surfaceElevated} />
-            <Rect x={108} y={110} width={92} height={30} rx={8} fill={GHDS_COLORS.hanji.hanjiPetal} />
-          </Svg>
+          <RetroKitchenSceneSvg />
           {current.choices.map((choice, idx) => {
             if (!choice.hotspot) {
               return null;
             }
-            const leftPct = Math.max(8, Math.min(82, choice.hotspot.xPct));
-            const topPct = Math.max(12, Math.min(72, choice.hotspot.yPct));
+            const leftPct = Math.max(12, Math.min(82, choice.hotspot.xPct));
+            const topPct = Math.max(18, Math.min(76, choice.hotspot.yPct));
+            const isSolvedMarker = solved && choice.id === current.correctChoiceId;
             return (
               <Pressable
                 key={`hs-${choice.id}`}
@@ -214,7 +286,7 @@ export function BrainJoyGames({
                 style={[
                   styles.hotspotDot,
                   {left: `${leftPct}%`, top: `${topPct}%`},
-                  solved && choice.id === current.correctChoiceId ? styles.hotspotDotSolved : null,
+                  isSolvedMarker ? styles.hotspotDotSolved : null,
                 ]}>
                 <Text style={styles.hotspotNum}>{idx + 1}</Text>
               </Pressable>
@@ -327,28 +399,30 @@ const styles = StyleSheet.create({
   },
   sceneBox: {
     width: '100%',
-    minHeight: 160,
+    minHeight: 200,
     position: 'relative',
     borderRadius: GHDS_RADIUS.tile,
     overflow: 'hidden',
   },
   hotspotDot: {
     position: 'absolute',
-    minWidth: 48,
-    minHeight: 48,
+    minWidth: BRAIN_GAME_MARKER_DIAMETER,
+    minHeight: BRAIN_GAME_MARKER_DIAMETER,
     borderRadius: GHDS_RADIUS.capsule,
     backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    borderWidth: 2,
+    borderColor: GHDS_COLORS.hanji.textOnAccent,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: -24,
-    marginTop: -24,
+    marginLeft: -(BRAIN_GAME_MARKER_DIAMETER / 2),
+    marginTop: -(BRAIN_GAME_MARKER_DIAMETER / 2),
   },
   hotspotDotSolved: {
-    backgroundColor: GHDS_COLORS.hanji.accentSecondary,
+    backgroundColor: BRAIN_GAME_SOLVED_MARKER_BG,
   },
   hotspotNum: {
     color: GHDS_COLORS.hanji.textOnAccent,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
   },
   choicesStack: {

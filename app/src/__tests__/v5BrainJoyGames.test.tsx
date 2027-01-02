@@ -7,7 +7,11 @@ import {
   DAILY_GAME_SOFT_CAP,
   type BrainJoyGameItem,
 } from '../v5/games/gameData';
-import {BrainJoyGames} from '../v5/components/BrainJoyGames';
+import {
+  BRAIN_GAME_MARKER_DIAMETER,
+  BRAIN_GAME_SOLVED_MARKER_BG,
+  BrainJoyGames,
+} from '../v5/components/BrainJoyGames';
 import * as voiceAdapter from '../v5/voice/voiceAdapter';
 import {isAacM4aUri} from '../v5/voice/aiDisclosure';
 
@@ -68,15 +72,28 @@ describe('v5 Task 5: 스트레스 0% 두뇌 놀이 3종 (퍼블릭 도메인 민
       expect(playSpy).toHaveBeenCalled();
     });
 
-    // 3) 2번째 게임(추억 숨은 물건 찾기): SVG 장면 + 핫스팟 좌표 실사용 확인
+    // 3) 2번째 게임(추억 숨은 물건 찾기): P0-3 AAA 마커(>= 56dp, #3B4A34) + P1-1 한지풍 겨울 부엌 일러스트 확인
     fireEvent.press(getByTestId('brain-game-next-btn'));
     expect(getByTestId('brain-game-hidden-scene-svg')).toBeTruthy();
-    expect(getByTestId(`brain-game-hotspot-${sampleGames[1].correctChoiceId}`)).toBeTruthy();
+    expect(getByTestId('kitchen-agungi-group')).toBeTruthy();
+    expect(getByTestId('kitchen-window-shelf-group')).toBeTruthy();
+    expect(getByTestId('kitchen-soban-group')).toBeTruthy();
 
-    fireEvent.press(getByTestId(`brain-game-hotspot-${sampleGames[1].correctChoiceId}`));
+    const correctHotspot = getByTestId(`brain-game-hotspot-${sampleGames[1].correctChoiceId}`);
+    expect(BRAIN_GAME_MARKER_DIAMETER).toBeGreaterThanOrEqual(56);
+    expect(BRAIN_GAME_SOLVED_MARKER_BG).toBe('#3B4A34');
+    const hotspotStyleBefore = StyleSheet.flatten(correctHotspot.props.style);
+    expect(hotspotStyleBefore.minWidth).toBeGreaterThanOrEqual(56);
+    expect(hotspotStyleBefore.minHeight).toBeGreaterThanOrEqual(56);
+
+    fireEvent.press(correctHotspot);
     await waitFor(() => {
       expect(getByTestId('brain-game-next-btn')).toBeTruthy();
     });
+    const hotspotStyleAfter = StyleSheet.flatten(
+      getByTestId(`brain-game-hotspot-${sampleGames[1].correctChoiceId}`).props.style,
+    );
+    expect(hotspotStyleAfter.backgroundColor).toBe('#3B4A34');
 
     fireEvent.press(getByTestId('brain-game-next-btn'));
     fireEvent.press(getByTestId(`brain-game-choice-${sampleGames[2].correctChoiceId}`));
