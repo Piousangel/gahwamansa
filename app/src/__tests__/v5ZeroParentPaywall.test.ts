@@ -11,7 +11,9 @@ const path: {
   resolve(...p: string[]): string;
 } = require('path');
 import React from 'react';
-import {fireEvent, render} from '@testing-library/react-native';
+import {StyleSheet} from 'react-native';
+import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {createMemoryCheckinStorage} from '../v5/checkin/dailyCheckin';
 import {
   FAMILY_MEMORY_BOOK_PLANS,
   FamilyMemoryBookScreen,
@@ -103,6 +105,9 @@ describe('v5 Task 6: 자녀 전용 가족 추억록(₩2,900/월 · 90일 소프
       '구독',
       '업그레이드',
       '치매 점수',
+      '치매',
+      '유료',
+      '가격',
       '진단',
       '잠금 해제',
       'Sign in with Apple',
@@ -132,6 +137,16 @@ describe('v5 Task 6: 자녀 전용 가족 추억록(₩2,900/월 · 90일 소프
   test('ChildStack은 FamilyMemoryBookScreen을 배선하며, 90일 소프트 잠금·₩2,900/월 5명 공유·StoreKit 2/Play Billing 통합·Sign in with Apple(4.8)·.m4a ZIP 내보내기를 제공한다', async () => {
     const childStackSrc = fs.readFileSync(path.join(SRC_ROOT, 'app/ChildStack.tsx'), 'utf8');
     expect(childStackSrc).toContain('FamilyMemoryBookScreen');
+    expect(childStackSrc).toContain('postcardCount=');
+
+    // H-1: 실제 자녀 로그인 화면(ChildLogin.tsx)에 Sign in with Apple(4.8) 실배선 확인
+    const childLoginSrc = fs.readFileSync(
+      path.join(SRC_ROOT, 'features/child/ChildLogin.tsx'),
+      'utf8',
+    );
+    expect(childLoginSrc).toContain('appleSignInContract');
+    expect(childLoginSrc).toContain('child-login-apple-btn');
+    expect(childLoginSrc).toContain('Apple로 계속하기');
 
     expect(FAMILY_MEMORY_BOOK_PLANS.monthly.priceKrw).toBe(2900);
     expect(FAMILY_MEMORY_BOOK_PLANS.annual.priceKrw).toBe(24900);
@@ -170,9 +185,11 @@ describe('v5 Task 6: 자녀 전용 가족 추억록(₩2,900/월 · 90일 소프
     });
 
     const onAddCustomWord = jest.fn();
-    const {getByTestId, getByText} = render(
+    const wordStorage = createMemoryCheckinStorage();
+    const {getByTestId, getByText, unmount} = render(
       React.createElement(FamilyMemoryBookScreen, {
         onAddCustomWordCard: onAddCustomWord,
+        wordStorage,
       }),
     );
 
@@ -184,12 +201,33 @@ describe('v5 Task 6: 자녀 전용 가족 추억록(₩2,900/월 · 90일 소프
     expect(getByText(/90일 소프트 잠금/)).toBeTruthy();
     expect(getByTestId('child-apple-signin-entry')).toBeTruthy();
 
+    // C-3: 360dp @ fontScale=2.0에서도 헤더 돌아가기 클리핑 및 요금 칩 분절이 없도록 wrap/shrink/minWidth 보장
+    const topRowStyle = StyleSheet.flatten(getByTestId('memory-book-top-row').props.style);
+    const titleStyle = StyleSheet.flatten(getByTestId('memory-book-title').props.style);
+    const planRowStyle = StyleSheet.flatten(getByTestId('memory-book-plan-row').props.style);
+    const monthlyBtnStyle = StyleSheet.flatten(getByTestId('plan-monthly-btn').props.style);
+    expect(topRowStyle.flexWrap).toBe('wrap');
+    expect(titleStyle.flexShrink).toBe(1);
+    expect(planRowStyle.flexWrap).toBe('wrap');
+    expect(monthlyBtnStyle.minWidth).toBeGreaterThanOrEqual(160);
+
     fireEvent.changeText(getByTestId('custom-word-input'), '꿀잼');
     fireEvent.changeText(getByTestId('custom-meaning-input'), '아주 재미있다는 뜻이에요');
     fireEvent.press(getByTestId('custom-word-submit-btn'));
     expect(onAddCustomWord).toHaveBeenCalledWith({
       word: '꿀잼',
       easyMeaning: '아주 재미있다는 뜻이에요',
+    });
+
+    // L-1: 맞춤 단어 카드가 저장소에 영속화되어 재진입 시 복원된다
+    unmount();
+    const reopened = render(
+      React.createElement(FamilyMemoryBookScreen, {
+        wordStorage,
+      }),
+    );
+    await waitFor(() => {
+      expect(reopened.getByText('꿀잼')).toBeTruthy();
     });
   });
 });

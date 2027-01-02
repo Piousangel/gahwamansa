@@ -19,7 +19,7 @@ import {isAacM4aUri} from '../v5/voice/aiDisclosure';
 
 function createMockRecorder(
   overrides: Partial<VoiceRecorderAdapter> = {},
-): jest.Mocked<VoiceRecorderAdapter> {
+): VoiceRecorderAdapter {
   return {
     startRecording: jest.fn(async (maxMs = 60_000) => ({
       uri: 'file:///tmp/family-media-cache/real_story_01.m4a',
@@ -32,7 +32,7 @@ function createMockRecorder(
       mimeType: 'audio/mp4' as const,
     })),
     cancelRecording: jest.fn(async () => {}),
-    deleteLocalFile: jest.fn(async () => true),
+    deleteLocalFile: jest.fn(async (_uri: string) => true),
     setPreserveDraftOnInterruption: jest.fn(),
     ...overrides,
   };

@@ -6,7 +6,7 @@
  * - RevenueCat 통합 결제 인터페이스(Google Play Billing + Apple StoreKit 2),
  *   크로스플랫폼 정적 CDN(AAC-LC .m4a), APNs 푸시 슬롯, 자녀 전용 Sign in with Apple(4.8) 엔트리 포함.
  */
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Platform,
   Pressable,
@@ -14,9 +14,11 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {defaultStore} from '../../lib/kvStore';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {AUDIO_CODEC_SPEC} from '../voice/aiDisclosure';
 import {createAppleSignInAdapter, type ChildAppleSignInAdapter} from './appleSignInContract';
@@ -122,10 +124,23 @@ export interface CustomWordCardInput {
   readonly easyMeaning: string;
 }
 
+export interface CustomWordStorage {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
+const CUSTOM_WORDS_KEY = 'gahwa:v5:child_custom_words';
+
+const defaultCustomWordStorage: CustomWordStorage = {
+  getItem: key => defaultStore().getItem(key),
+  setItem: (key, value) => defaultStore().setItem(key, value),
+};
+
 export interface FamilyMemoryBookScreenProps {
   readonly postcardCount?: number;
   readonly billingAdapter?: V5RevenueCatBillingAdapter;
   readonly appleSignInAdapter?: ChildAppleSignInAdapter;
+  readonly wordStorage?: CustomWordStorage;
   readonly onAddCustomWordCard?: (card: CustomWordCardInput) => void;
   readonly onBack?: () => void;
 }
@@ -134,10 +149,13 @@ export function FamilyMemoryBookScreen({
   postcardCount = 12,
   billingAdapter,
   appleSignInAdapter,
+  wordStorage = defaultCustomWordStorage,
   onAddCustomWordCard,
   onBack,
 }: FamilyMemoryBookScreenProps) {
   const insets = useSafeInsetsOptional();
+  const {fontScale} = useWindowDimensions();
+  const stackPlans = fontScale >= 1.5;
   const billing = useMemo(() => billingAdapter ?? createRevenueCatBillingStub(), [billingAdapter]);
   const appleAuth = useMemo(() => appleSignInAdapter ?? createAppleSignInAdapter(), [appleSignInAdapter]);
 
@@ -147,6 +165,26 @@ export function FamilyMemoryBookScreen({
   const [customWord, setCustomWord] = useState('');
   const [customMeaning, setCustomMeaning] = useState('');
   const [savedWords, setSavedWords] = useState<readonly CustomWordCardInput[]>([]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    wordStorage
+      .getItem(CUSTOM_WORDS_KEY)
+      .then(raw => {
+        if (!mountedRef.current || !raw) {
+          return;
+        }
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setSavedWords(parsed as CustomWordCardInput[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [wordStorage]);
 
   const handlePurchase = async () => {
     const res = await billing.purchasePlan(selectedPlan);
@@ -172,7 +210,9 @@ export function FamilyMemoryBookScreen({
       return;
     }
     const nextCard: CustomWordCardInput = {word: w, easyMeaning: m};
-    setSavedWords(prev => [nextCard, ...prev]);
+    const nextList = [nextCard, ...savedWords];
+    setSavedWords(nextList);
+    wordStorage.setItem(CUSTOM_WORDS_KEY, JSON.stringify(nextList)).catch(() => {});
     onAddCustomWordCard?.(nextCard);
     setCustomWord('');
     setCustomMeaning('');
@@ -190,8 +230,10 @@ export function FamilyMemoryBookScreen({
           paddingBottom: Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s4),
         },
       ]}>
-      <View style={styles.topRow}>
-        <Text style={styles.screenTitle}>가족 추억록</Text>
+      <View testID="memory-book-top-row" style={styles.topRow}>
+        <Text testID="memory-book-title" style={styles.screenTitle}>
+          가족 추억록
+        </Text>
         {onBack ? (
           <Pressable
             testID="memory-book-back-btn"
@@ -223,7 +265,9 @@ export function FamilyMemoryBookScreen({
           부모님 1~2분과 자녀 포함 총 5명이 함께 쓰고 1인당 월 약 ₩580 수준이에요
         </Text>
 
-        <View style={styles.planRow}>
+        <View
+          testID="memory-book-plan-row"
+          style={[styles.planRow, stackPlans ? styles.planRowStacked : null]}>
           <Pressable
             testID="plan-monthly-btn"
             accessibilityRole="button"
@@ -372,6 +416,7 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s2,
@@ -380,6 +425,7 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 26,
     fontWeight: '800',
+    flexShrink: 1,
   },
   backBtn: {
     minHeight: 48,
@@ -422,16 +468,22 @@ const styles = StyleSheet.create({
   },
   planRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: GHDS_SPACING.s3,
+  },
+  planRowStacked: {
+    flexDirection: 'column',
   },
   planChip: {
     flex: 1,
-    minHeight: 52,
+    minWidth: 160,
+    minHeight: 54,
     borderRadius: GHDS_RADIUS.tile,
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s3,
   },
   planChipActive: {
     backgroundColor: GHDS_COLORS.hanji.accentPrimary,

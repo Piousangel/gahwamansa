@@ -98,7 +98,7 @@ describe('v5 Task 2: 30단어 시드 사전 + 스프링 후광/SVG 파형 3단�
       aiDisclosure: false,
       audioSessionCategory: 'Playback',
     });
-    const practiceRecorder: jest.Mocked<VoiceRecorderAdapter> = {
+    const practiceRecorder: VoiceRecorderAdapter = {
       startRecording: jest.fn(async () => ({
         uri: 'file:///tmp/family-media-cache/local_practice.m4a',
         maxDurationMs: 15_000,
@@ -110,7 +110,7 @@ describe('v5 Task 2: 30단어 시드 사전 + 스프링 후광/SVG 파형 3단�
         mimeType: 'audio/mp4' as const,
       })),
       cancelRecording: jest.fn(async () => {}),
-      deleteLocalFile: jest.fn(async () => true),
+      deleteLocalFile: jest.fn(async (_uri: string) => true),
     };
     const originalFetch = globalThis.fetch;
     const fetchMock = jest.fn();

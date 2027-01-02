@@ -16,6 +16,7 @@ import {legalLinks, useLegalOpen} from '../../shared/legalLinks';
 import {recordChildTerms} from '../../shared/childTerms';
 import {announce} from '../../ui/a11y';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
+import {createAppleSignInAdapter} from '../../v5/child/appleSignInContract';
 
 const t = copy.login;
 // 시안 C0 v4: '이런 앱이에요' 카드는 키가 큰 화면(760 이상)에서만, 브랜드 심볼·카드는 글자 150% 이상이면 숨긴다.
@@ -92,6 +93,24 @@ export function ChildLogin() {
     }
   };
   const toEmail = useCallback(() => navigation.navigate('LoginEmail'), [navigation]);
+  // H-1: 자녀 전용 Sign in with Apple(App Store Guideline 4.8) 진입 어댑터
+  const handleAppleSignIn = useCallback(async () => {
+    if (!beginBusy()) {
+      return;
+    }
+    setNote(null);
+    try {
+      const appleAdapter = createAppleSignInAdapter();
+      const res = await appleAdapter.signInWithApple();
+      if (res.status === 'ready_for_native_binding') {
+        setNote('Apple 계정으로 자녀 로그인을 안전하게 연결할 준비가 되었어요');
+      }
+    } catch {
+      setNote(t.failed.title);
+    } finally {
+      endBusy();
+    }
+  }, [beginBusy, endBusy]);
   const failed = note === t.failed.title;
   const fold = useFoldGap(2, FOLD_GAP);
   // 카드는 묶음 전체가 첫 화면에 들 때만(12-17 에뮬레이터 360×780·100%: 키 760 이상이라 그렸는데 Dock 이 커서 들지 않아,
@@ -156,6 +175,17 @@ export function ChildLogin() {
             <StatusLine testID="login-status" text={busy ? t.signing_in : note} />
             {failed ? <Text role="body">{t.failed.body}</Text> : null}
             <LegalAndAge legal={legal} />
+            <Button
+              kind="secondary"
+              size="inline"
+              align="start"
+              label="Apple로 계속하기"
+              disabled={busy}
+              onPress={() => {
+                handleAppleSignIn().catch(() => {});
+              }}
+              testID="child-login-apple-btn"
+            />
             <Button
               kind="text"
               size="inline"

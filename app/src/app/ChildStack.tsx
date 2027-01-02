@@ -22,6 +22,8 @@ import {ChildPgPolicyScreen} from '../features/child/ChildPgPolicyScreen';
 import {ChildDay0RoomSetupScreen} from '../features/child/ChildDay0RoomSetupScreen';
 import {ChildSundayInboxScreen} from '../features/home/ChildSundayInboxScreen';
 import {FamilyMemoryBookScreen} from '../v5/child/FamilyMemoryBookScreen';
+import {getSharedFamilySyncAdapter} from '../lib/syncConfig';
+import {selectFamilyTruthSummary} from '../shared/familyTruthSelectors';
 import {ChildTabBar} from './ChildChrome';
 import {ToastProvider} from '../ui/Toast';
 import {AudienceProvider} from '../ui/ds';
@@ -152,7 +154,25 @@ function SundayInboxRoute({
 function FamilyMemoryBookRoute({
   navigation,
 }: NativeStackScreenProps<ChildParams, 'FamilyMemoryBook'>) {
-  return <FamilyMemoryBookScreen onBack={() => navigation.goBack()} />;
+  const adapter = getSharedFamilySyncAdapter();
+  const [postcardCount, setPostcardCount] = useState(() => {
+    const summary = selectFamilyTruthSummary(adapter.getSnapshot());
+    return summary.voiceLetterCount + summary.sundayStoryCount;
+  });
+
+  useEffect(() => {
+    return adapter.subscribe(snap => {
+      const summary = selectFamilyTruthSummary(snap);
+      setPostcardCount(summary.voiceLetterCount + summary.sundayStoryCount);
+    });
+  }, [adapter]);
+
+  return (
+    <FamilyMemoryBookScreen
+      postcardCount={postcardCount}
+      onBack={() => navigation.goBack()}
+    />
+  );
 }
 
 function AlbumTab() {
