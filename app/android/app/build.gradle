@@ -404,6 +404,8 @@ android.applicationVariants.configureEach { variant ->
 dependencies {
     // 시스템 스플래시(Android 12+ SplashScreen API, 24~30 은 같은 모습 compat). 정확한 버전 고정(1.2.0, 2025-11 배포)
     implementation("androidx.core:core-splashscreen:1.2.0")
+    // Android 15/16 (targetSdk 36) Edge-to-Edge (MainActivity.enableEdgeToEdge / SystemBarStyle)
+    implementation("androidx.activity:activity-ktx:1.8.1")
     // Google Play Install Referrer(공식 클라이언트, 정확한 버전 고정). 첫 실행 1회만 읽는다 — InstallReferrerModule
     // https://developer.android.com/google/play/installreferrer/library
     implementation("com.android.installreferrer:installreferrer:2.2")
