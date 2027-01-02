@@ -1,6 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 디자인 토큰 코튼 한지(cottonHanji) 와 같은 값 -->
     <color name="paper">#F5EFE6</color>
-    <!-- 하이브리드 Gate 0 에스프레소 린넨 매화 적응형 앱 아이콘 배경 -->
-    <color name="ic_launcher_background">#231D19</color>
+    <!-- v5 스토어급 스플래시 배경: 따뜻한 한지색(#F5EFE6, 백색 플래시 0) -->
+    <color name="splash_background">#F5EFE6</color>
+    <!-- v5 적응형 앱 아이콘 폴백 배경 -->
+    <color name="ic_launcher_background">#F5EFE6</color>
 </resources>
