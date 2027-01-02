@@ -419,9 +419,26 @@ export const VOICEPACK_V1_BY_ID: ReadonlyMap<string, VoicePackClipEntry> = new M
   VOICEPACK_V1_CLIPS.map(clip => [clip.clipId, clip]),
 );
 
+export function makeVoicePackEntryKey(
+  category: VoicePackClipCategory,
+  appEntryId: string,
+): string {
+  return `${category}:${appEntryId.trim()}`;
+}
+
 export const VOICEPACK_V1_BY_ENTRY_ID: ReadonlyMap<string, VoicePackClipEntry> = new Map(
-  VOICEPACK_V1_CLIPS.map(clip => [clip.appEntryId, clip]),
+  VOICEPACK_V1_CLIPS.map(clip => [makeVoicePackEntryKey(clip.category, clip.appEntryId), clip]),
 );
+
+export function getVoicePackClipByEntryId(
+  category: VoicePackClipCategory,
+  appEntryId: string | null | undefined,
+): VoicePackClipEntry | undefined {
+  if (typeof appEntryId !== 'string') {
+    return undefined;
+  }
+  return VOICEPACK_V1_BY_ENTRY_ID.get(makeVoicePackEntryKey(category, appEntryId));
+}
 
 export function getVoicePackClipByUri(
   uri: string | null | undefined,

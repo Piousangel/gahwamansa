@@ -26,9 +26,11 @@ import {
 } from '../v5/checkin/dailyCheckin';
 import {BRAIN_JOY_GAMES} from '../v5/games/gameData';
 import {
+  VOICEPACK_V1_BY_ENTRY_ID,
   VOICEPACK_V1_BY_URI,
   VOICEPACK_V1_CLIPS,
   VOICEPACK_V1_META,
+  getVoicePackClipByEntryId,
   getVoicePackClipByUri,
   getVoicePackClipsByCategory,
   isBundledVoicePackUri,
@@ -36,6 +38,7 @@ import {
 import {
   VOICE_RATE_DEFAULT,
   VOICE_RATE_SLOW,
+  configureSeniorAudioSession,
   playResolvedVoice,
   resolveVoicePlayback,
   stopV5VoicePlayback,
@@ -270,7 +273,9 @@ describe('v5 Phase 2: Fun-CosyVoice3 어르신 보이스팩 v1 (42클립 · Andr
       expect(resIos.ok).toBe(true);
       expect(resIos.playedKind).toBe('system-fallback');
       expect(resIos.audioSessionCategory).toBe('Playback');
-      expect(Sound.setCategory).toHaveBeenCalledWith('Playback', true);
+      const soundStatic = Sound as typeof Sound & {enableInSilenceMode?: jest.Mock};
+      expect(Sound.setCategory).toHaveBeenCalledWith('Playback', false);
+      expect(soundStatic.enableInSilenceMode).toHaveBeenCalledWith(true);
       expect(speakSpy).toHaveBeenCalledWith(
         '민수야, 오늘도 건강하게 잘 지내니?',
         expect.objectContaining({
@@ -384,5 +389,141 @@ describe('v5 Phase 2: Fun-CosyVoice3 어르신 보이스팩 v1 (42클립 · Andr
       expect(reg!.sizeBytes).toBe(raw.m4a.size_bytes);
       expect(reg!.sha256).toBe(raw.m4a.sha256);
     }
+  });
+
+  test('H-1 & L-1: Android 기본(1.0x) 재생 시 setSpeed 미호출, 느리게(0.85x->0.944) 시 play() 직후 setSpeed 호출, iOS New Arch에서는 setVolume(1.0) 생략', async () => {
+    const instances = (Sound as unknown as {__instances: MockSoundInstance[]}).__instances;
+    const origOs = Platform.OS;
+
+    try {
+      // 1) Android 기본(0.90x -> 보이스팩 기마스터링 1.0x): setSpeed 0회, setVolume(1.0) 1회
+      Object.defineProperty(Platform, 'OS', {value: 'android', configurable: true});
+      const normalPayload = resolveVoicePlayback({
+        bundledAssetUri: 'v5_word_slang_gatsaeng.m4a',
+        text: '갓생',
+        slow: false,
+      });
+      const normalPromise = playResolvedVoice(normalPayload);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(instances).toHaveLength(1);
+      const androidNormal = instances[0];
+      expect(androidNormal.play).toHaveBeenCalledTimes(1);
+      expect(androidNormal.setSpeed).not.toHaveBeenCalled();
+      expect(androidNormal.setVolume).toHaveBeenCalledWith(1.0);
+      (androidNormal.play.mock.calls[0]?.[0] as ((ok: boolean) => void) | undefined)?.(true);
+      expect((await normalPromise).ok).toBe(true);
+
+      // 2) Android 느리게(0.85x -> 0.944x): 반드시 play() 호출 직후에 setSpeed(0.944) 호출 (MediaPlayer 조기 반환 방지)
+      instances.length = 0;
+      const slowPayload = resolveVoicePlayback({
+        bundledAssetUri: 'v5_word_slang_gatsaeng.m4a',
+        text: '갓생',
+        slow: true,
+      });
+      const slowPromise = playResolvedVoice(slowPayload);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(instances).toHaveLength(1);
+      const androidSlow = instances[0];
+      expect(androidSlow.play).toHaveBeenCalledTimes(1);
+      expect(androidSlow.setSpeed).toHaveBeenCalledWith(0.944);
+      expect(androidSlow.play.mock.invocationCallOrder[0]).toBeLessThan(
+        androidSlow.setSpeed!.mock.invocationCallOrder[0],
+      );
+      (androidSlow.play.mock.calls[0]?.[0] as ((ok: boolean) => void) | undefined)?.(true);
+      expect((await slowPromise).ok).toBe(true);
+
+      // 3) iOS 느리게(0.85x -> 0.944x): play() 직전에 setSpeed(0.944) 호출 + L-1 setVolume(1.0) 생략
+      instances.length = 0;
+      Object.defineProperty(Platform, 'OS', {value: 'ios', configurable: true});
+      const iosSlowPromise = playResolvedVoice(slowPayload);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(instances).toHaveLength(1);
+      const iosSlow = instances[0];
+      expect(iosSlow.setSpeed).toHaveBeenCalledWith(0.944);
+      expect(iosSlow.setSpeed!.mock.invocationCallOrder[0]).toBeLessThan(
+        iosSlow.play.mock.invocationCallOrder[0],
+      );
+      expect(iosSlow.setVolume).not.toHaveBeenCalled();
+      (iosSlow.play.mock.calls[0]?.[0] as ((ok: boolean) => void) | undefined)?.(true);
+      expect((await iosSlowPromise).ok).toBe(true);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {value: origOs, configurable: true});
+    }
+  });
+
+  test('H-2: iOS는 AllowBluetooth 금지 옵션을 피하는 setCategory(Playback, false) + enableInSilenceMode(true)로 무음 스위치를 우회하고, Android는 mixWithOthers=true 유지', () => {
+    const soundStatic = Sound as typeof Sound & {enableInSilenceMode?: jest.Mock};
+    configureSeniorAudioSession('ios');
+    expect(Sound.setCategory).toHaveBeenCalledWith('Playback', false);
+    expect(soundStatic.enableInSilenceMode).toHaveBeenCalledWith(true);
+    expect(Sound.setMode).toHaveBeenCalledWith('SpokenAudio');
+
+    jest.clearAllMocks();
+    configureSeniorAudioSession('android');
+    expect(Sound.setCategory).toHaveBeenCalledWith('Playback', true);
+    expect(soundStatic.enableInSilenceMode).not.toHaveBeenCalled();
+  });
+
+  test('H-3: 동기 빠른 연타(Speech.stop 대기 중 2중 진입) 시 선행 호출이 즉시 중단되어 단 1개의 Sound만 생성·재생된다', async () => {
+    const instances = (Sound as unknown as {__instances: MockSoundInstance[]}).__instances;
+    const stopResolvers: Array<() => void> = [];
+    const slowStopSpeech = jest.fn(
+      () =>
+        new Promise<void>(resolve => {
+          stopResolvers.push(resolve);
+        }),
+    );
+
+    const payloadA = resolveVoicePlayback({
+      bundledAssetUri: 'v5_word_slang_gatsaeng.m4a',
+      text: '갓생',
+    });
+    const payloadB = resolveVoicePlayback({
+      bundledAssetUri: 'v5_praise_minyo_arirang.m4a',
+      text: '어머나, 딱 맞히셨어요',
+    });
+
+    // await 없이 동기 연타 2회 진입
+    const p1 = playResolvedVoice(payloadA, {stopSpeech: slowStopSpeech});
+    const p2 = playResolvedVoice(payloadB, {stopSpeech: slowStopSpeech});
+
+    expect(stopResolvers).toHaveLength(2);
+    // 두 stopSpeech가 모두 완료되어도 선행 호출(p1)은 stale 세대로 폐기되어야 함
+    stopResolvers.forEach(r => r());
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(instances).toHaveLength(1);
+    expect(instances[0].asset).toBe('v5_praise_minyo_arirang.m4a');
+
+    const onEnd = instances[0].play.mock.calls[0]?.[0] as ((ok: boolean) => void) | undefined;
+    onEnd?.(true);
+
+    const [res1, res2] = await Promise.all([p1, p2]);
+    expect(res1.ok).toBe(false);
+    expect(res1.fallbackUsed).toBe(false);
+    expect(res2.ok).toBe(true);
+    expect(res2.playedKind).toBe('tier1-studio');
+    expect(Speech.speak).not.toHaveBeenCalled();
+  });
+
+  test('M-1 & L-2: VOICEPACK_V1_BY_ENTRY_ID는 retro-yeontan-tongs 충돌 없이 42/42를 보존하고 TearOffCalendar 완료 배너는 시간대 중립 문구를 사용한다', () => {
+    expect(VOICEPACK_V1_BY_ENTRY_ID.size).toBe(42);
+    expect(getVoicePackClipByEntryId('vocab', 'retro-yeontan-tongs')?.clipId).toBe('vocab_22');
+    expect(getVoicePackClipByEntryId('praise', 'retro-yeontan-tongs')?.clipId).toBe('praise_02');
+
+    const calendarSrc = fs.readFileSync(
+      path.join(APP_ROOT, 'src/v5/components/TearOffCalendar.tsx'),
+      'utf8',
+    );
+    expect(calendarSrc).not.toContain('조용한 아침 안부');
+    expect(calendarSrc).toContain('조용한 오늘 안부');
   });
 });

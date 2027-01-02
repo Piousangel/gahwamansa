@@ -102,13 +102,26 @@ export function toBundledAudioPlaybackRate(uri: string, targetRate: number): num
 }
 
 /**
- * iOS AVAudioSession Playback 카테고리(mixWithOthers: true) 및 SpokenAudio 모드를 강제해
+ * iOS AVAudioSession Playback 카테고리 및 SpokenAudio 모드를 강제해
  * 하드웨어 무음 스위치 ON 상태에서도 어르신 음성이 안정적으로 재생되도록 보장한다.
+ * - H-2: iOS RNSound.mm은 mixWithOthers=true 시 Playback에서 금지된 AllowBluetooth 옵션을
+ *   결합해 CoreAudio paramErr(-50)으로 실패하므로, iOS에서는 mixWithOthers=false +
+ *   enableInSilenceMode(true)로 AVAudioSessionCategoryPlayback을 확실히 활성화한다.
+ * - Android에서는 STREAM_MUSIC + mixWithOthers=true를 유지한다.
  */
-export function configureSeniorAudioSession(): 'Playback' {
+type SoundStaticWithIosSilence = typeof Sound & {
+  enableInSilenceMode?: (enabled: boolean) => void;
+};
+
+export function configureSeniorAudioSession(platformOs: string = Platform.OS): 'Playback' {
   try {
-    Sound.setCategory?.('Playback', true);
-    Sound.setMode?.('SpokenAudio');
+    if (platformOs === 'ios') {
+      Sound.setCategory?.('Playback', false);
+      (Sound as SoundStaticWithIosSilence).enableInSilenceMode?.(true);
+      Sound.setMode?.('SpokenAudio');
+    } else {
+      Sound.setCategory?.('Playback', true);
+    }
   } catch {
     // 네이티브 오디오 세션 미지원 환경에서도 흐름을 막지 않는다
   }
@@ -180,8 +193,12 @@ async function defaultDownloadRemote(url: string): Promise<string> {
   return rec.downloadToCache(url);
 }
 
-function defaultPlayAudioUri(uri: string, rate: number): Promise<boolean> {
-  const myGen = playbackGen;
+function defaultPlayAudioUri(
+  uri: string,
+  rate: number,
+  expectedGen: number = playbackGen,
+): Promise<boolean> {
+  const myGen = expectedGen;
   return new Promise<boolean>(resolve => {
     let settled = false;
     const finish = (ok: boolean) => {
@@ -222,13 +239,30 @@ function defaultPlayAudioUri(uri: string, rate: number): Promise<boolean> {
         }
         activeSound = sound;
         activeSoundResolve = finish;
-        try {
-          sound.setSpeed?.(toBundledAudioPlaybackRate(cleanPath, rate));
-          sound.setVolume?.(1.0);
-        } catch {
-          // 속도/볼륨 미지원 단말 안전 무시
-        }
         const playingSound = sound;
+        const playbackRate = toBundledAudioPlaybackRate(cleanPath, rate);
+
+        // L-1: iOS New Arch에서 react-native-sound setVolume(1.0)이 2인자/3인자 불일치 예외를 유발하므로
+        // 기본 볼륨이 이미 1.0인 iOS에서는 생략하고 Android에서만 명시 설정한다.
+        if (Platform.OS === 'android') {
+          try {
+            playingSound.setVolume?.(1.0);
+          } catch {
+            // 볼륨 미지원 단말 안전 무시
+          }
+        }
+
+        // H-1: Android MediaPlayer.setPlaybackParams()는 Prepared 상태에서 즉시 start()를 실행해
+        // Sound.kt play()가 isPlaying 조기 반환(완료 콜백 0회 · 누수)되는 문제가 있으므로,
+        // playbackRate === 1이면 setSpeed를 생략하고, 비-1.0 배속은 iOS는 play() 전, Android는 play() 직후 적용한다.
+        if (Platform.OS === 'ios' && playbackRate !== 1) {
+          try {
+            playingSound.setSpeed?.(playbackRate);
+          } catch {
+            // 속도 미지원 단말 안전 무시
+          }
+        }
+
         playingSound.play(success => {
           if (activeSound === playingSound) {
             activeSound = null;
@@ -240,6 +274,14 @@ function defaultPlayAudioUri(uri: string, rate: number): Promise<boolean> {
           }
           finish(Boolean(success));
         });
+
+        if (Platform.OS !== 'ios' && playbackRate !== 1) {
+          try {
+            playingSound.setSpeed?.(playbackRate);
+          } catch {
+            // 속도 미지원 단말 안전 무시
+          }
+        }
       };
 
       // 생성자 안에서 로드 콜백이 동기 호출될 때도 안전하게 초기화 순서를 보장한다
@@ -269,8 +311,9 @@ async function defaultSpeakKorean(text: string, rate: number): Promise<void> {
   } as Parameters<typeof Speech.speak>[1]);
 }
 
-export async function stopV5VoicePlayback(deps?: Pick<VoicePlaybackDeps, 'stopSpeech'>): Promise<void> {
-  playbackGen += 1;
+async function stopActivePlaybackHandles(
+  deps?: Pick<VoicePlaybackDeps, 'stopSpeech'>,
+): Promise<void> {
   if (activeSound) {
     const s = activeSound;
     activeSound = null;
@@ -297,15 +340,35 @@ export async function stopV5VoicePlayback(deps?: Pick<VoicePlaybackDeps, 'stopSp
   }
 }
 
+export async function stopV5VoicePlayback(
+  deps?: Pick<VoicePlaybackDeps, 'stopSpeech'>,
+): Promise<void> {
+  playbackGen += 1;
+  await stopActivePlaybackHandles(deps);
+}
+
 export async function playResolvedVoice(
   payload: VoicePayload,
   deps: VoicePlaybackDeps = {},
 ): Promise<VoicePlaybackResult> {
-  // H-4: 동시 재생 중첩을 막기 위해 선행 오디오/TTS를 먼저 정지한다
-  await stopV5VoicePlayback(deps);
-  const myGen = playbackGen;
+  // H-3 & H-4: await 이전에 세대 번호를 동기 발급해 빠른 연타 2중 재생 레이스를 원천 차단한다
+  const myGen = ++playbackGen;
+  await stopActivePlaybackHandles(deps);
   const audioSessionCategory = configureSeniorAudioSession();
-  const playUri = deps.playAudioUri ?? defaultPlayAudioUri;
+  const makeAborted = (): VoicePlaybackResult => ({
+    ok: false,
+    playedKind: payload.kind,
+    fallbackUsed: false,
+    aiDisclosure: false,
+    audioSessionCategory,
+  });
+
+  if (myGen !== playbackGen) {
+    return makeAborted();
+  }
+
+  const playUri =
+    deps.playAudioUri ?? ((uri: string, rate: number) => defaultPlayAudioUri(uri, rate, myGen));
   const speakText = deps.speakText ?? defaultSpeakKorean;
   const deleteTempFile = deps.deleteTempFile ?? deleteLocalMediaFile;
 
@@ -318,6 +381,9 @@ export async function playResolvedVoice(
         if (deps.downloadRemote || !deps.playAudioUri) {
           const downloader = deps.downloadRemote ?? defaultDownloadRemote;
           downloadedTempUri = await downloader(payload.uri);
+          if (myGen !== playbackGen) {
+            return makeAborted();
+          }
           playbackUri = downloadedTempUri;
         }
       }
@@ -334,23 +400,11 @@ export async function playResolvedVoice(
       }
       // 후속 재생/정지로 중단된 경우 이전 텍스트의 기기 TTS 폴백 오재생을 차단한다
       if (myGen !== playbackGen) {
-        return {
-          ok: false,
-          playedKind: payload.kind,
-          fallbackUsed: false,
-          aiDisclosure: false,
-          audioSessionCategory,
-        };
+        return makeAborted();
       }
     } catch {
       if (myGen !== playbackGen) {
-        return {
-          ok: false,
-          playedKind: payload.kind,
-          fallbackUsed: false,
-          aiDisclosure: false,
-          audioSessionCategory,
-        };
+        return makeAborted();
       }
       // 오프라인·네트워크 실패 시 system-fallback 진행
     } finally {
@@ -360,15 +414,13 @@ export async function playResolvedVoice(
     }
   }
 
+  if (myGen !== playbackGen) {
+    return makeAborted();
+  }
+
   // C-1: text가 비어 있는 녹음 미리듣기 등에서는 기계 TTS 오재생을 원천 차단한다
   if (payload.text.length === 0) {
-    return {
-      ok: false,
-      playedKind: payload.kind,
-      fallbackUsed: false,
-      aiDisclosure: false,
-      audioSessionCategory,
-    };
+    return makeAborted();
   }
 
   try {

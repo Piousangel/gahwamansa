@@ -244,7 +244,7 @@ export function TearOffCalendar({
             <View testID="tear-off-done-badge" style={styles.doneBanner}>
               <Text style={styles.doneTitle}>오늘 일력을 기분 좋게 넘기셨어요</Text>
               <Text style={styles.doneSub}>
-                가족에게 조용한 아침 안부가 자연스럽게 전해졌어요
+                가족에게 조용한 오늘 안부가 자연스럽게 전해졌어요
               </Text>
             </View>
           ) : (

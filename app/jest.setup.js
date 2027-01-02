@@ -43,6 +43,7 @@ jest.mock('react-native-sound', () => {
       this.play = jest.fn();
       this.stop = jest.fn();
       this.setVolume = jest.fn();
+      this.setSpeed = jest.fn();
       this.setNumberOfLoops = jest.fn();
       this.release = jest.fn();
       instances.push(this);
@@ -51,6 +52,8 @@ jest.mock('react-native-sound', () => {
   }
   Sound.MAIN_BUNDLE = 'main';
   Sound.setCategory = jest.fn();
+  Sound.setMode = jest.fn();
+  Sound.enableInSilenceMode = jest.fn();
   Sound.__instances = instances;
   return {__esModule: true, default: Sound};
 });
