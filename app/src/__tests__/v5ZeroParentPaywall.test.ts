@@ -12,7 +12,7 @@ const path: {
 } = require('path');
 import React from 'react';
 import {StyleSheet} from 'react-native';
-import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {fireEvent, render, waitFor, within} from '@testing-library/react-native';
 import {createMemoryCheckinStorage} from '../v5/checkin/dailyCheckin';
 import {
   FAMILY_MEMORY_BOOK_PLANS,
@@ -220,48 +220,105 @@ describe('v5 Task 6: 자녀 전용 가족 추억록(₩2,900/월 · 90일 소프
 
     const onAddCustomWord = jest.fn();
     const wordStorage = createMemoryCheckinStorage();
-    const {getByTestId, getByText, unmount} = render(
-      React.createElement(FamilyMemoryBookScreen, {
-        onAddCustomWordCard: onAddCustomWord,
-        wordStorage,
-      }),
-    );
+    const normalDimSpy = jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({width: 411, height: 891, scale: 2.625, fontScale: 1.0});
+    try {
+      const {getByTestId, getByText, unmount} = render(
+        React.createElement(FamilyMemoryBookScreen, {
+          onAddCustomWordCard: onAddCustomWord,
+          wordStorage,
+        }),
+      );
 
-    expect(getByTestId('family-memory-book-screen')).toBeTruthy();
-    expect(getByText(/₩2,900\/월/)).toBeTruthy();
-    expect(getByText(/₩24,900/)).toBeTruthy();
-    expect(getByText(/최대 5명/)).toBeTruthy();
-    expect(getByTestId('memory-book-soft-lock-notice')).toBeTruthy();
-    expect(getByText(/90일 소프트 잠금/)).toBeTruthy();
-    expect(getByTestId('child-apple-signin-entry')).toBeTruthy();
+      expect(getByTestId('family-memory-book-screen')).toBeTruthy();
+      expect(getByText(/₩2,900\/월/)).toBeTruthy();
+      expect(getByText(/₩24,900/)).toBeTruthy();
+      expect(getByText(/최대 5명/)).toBeTruthy();
+      expect(getByTestId('memory-book-soft-lock-notice')).toBeTruthy();
+      expect(getByText(/90일 소프트 잠금/)).toBeTruthy();
+      expect(getByTestId('child-apple-signin-entry')).toBeTruthy();
 
-    // C-3: 360dp @ fontScale=2.0에서도 헤더 돌아가기 클리핑 및 요금 칩 분절이 없도록 wrap/shrink/minWidth 보장
-    const topRowStyle = StyleSheet.flatten(getByTestId('memory-book-top-row').props.style);
-    const titleStyle = StyleSheet.flatten(getByTestId('memory-book-title').props.style);
-    const planRowStyle = StyleSheet.flatten(getByTestId('memory-book-plan-row').props.style);
-    const monthlyBtnStyle = StyleSheet.flatten(getByTestId('plan-monthly-btn').props.style);
-    expect(topRowStyle.flexWrap).toBe('wrap');
-    expect(titleStyle.flexShrink).toBe(1);
-    expect(planRowStyle.flexWrap).toBe('wrap');
-    expect(monthlyBtnStyle.minWidth).toBeGreaterThanOrEqual(160);
+      // C-3: 1.0x에서 헤더 wrap/shrink 및 요금 칩 wrap/minWidth 보장
+      const topRowStyle = StyleSheet.flatten(getByTestId('memory-book-top-row').props.style);
+      const titleStyle = StyleSheet.flatten(getByTestId('memory-book-title').props.style);
+      const planRowStyle = StyleSheet.flatten(getByTestId('memory-book-plan-row').props.style);
+      const monthlyBtnStyle = StyleSheet.flatten(getByTestId('plan-monthly-btn').props.style);
+      expect(topRowStyle.flexWrap).toBe('wrap');
+      expect(titleStyle.flexShrink).toBe(1);
+      expect(planRowStyle.flexWrap).toBe('wrap');
+      expect(monthlyBtnStyle.minWidth).toBeGreaterThanOrEqual(140);
 
-    fireEvent.changeText(getByTestId('custom-word-input'), '꿀잼');
-    fireEvent.changeText(getByTestId('custom-meaning-input'), '아주 재미있다는 뜻이에요');
-    fireEvent.press(getByTestId('custom-word-submit-btn'));
-    expect(onAddCustomWord).toHaveBeenCalledWith({
-      word: '꿀잼',
-      easyMeaning: '아주 재미있다는 뜻이에요',
-    });
+      fireEvent.changeText(getByTestId('custom-word-input'), '꿀잼');
+      fireEvent.changeText(getByTestId('custom-meaning-input'), '아주 재미있다는 뜻이에요');
+      fireEvent.press(getByTestId('custom-word-submit-btn'));
+      expect(onAddCustomWord).toHaveBeenCalledWith({
+        word: '꿀잼',
+        easyMeaning: '아주 재미있다는 뜻이에요',
+      });
 
-    // L-1: 맞춤 단어 카드가 저장소에 영속화되어 재진입 시 복원된다
-    unmount();
-    const reopened = render(
-      React.createElement(FamilyMemoryBookScreen, {
-        wordStorage,
-      }),
-    );
-    await waitFor(() => {
-      expect(reopened.getByText('꿀잼')).toBeTruthy();
-    });
+      // L-1: 맞춤 단어 카드가 저장소에 영속화되어 재진입 시 복원된다
+      unmount();
+      const reopened = render(
+        React.createElement(FamilyMemoryBookScreen, {
+          wordStorage,
+        }),
+      );
+      await waitFor(() => {
+        expect(reopened.getByText('꿀잼')).toBeTruthy();
+      });
+    } finally {
+      normalDimSpy.mockRestore();
+    }
+  });
+
+  test('Round 2 P0 회귀 방지: fontScale=2.0에서 FamilyMemoryBookScreen 요금 칩 2종이 flex:1 세로 축소/반폭 고정/고정 height·lineHeight 없이 풀폭 무절단 렌더링된다', () => {
+    const dimSpy = jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({width: 360, height: 780, scale: 2.625, fontScale: 2.0});
+
+    try {
+      const {getByTestId} = render(
+        React.createElement(FamilyMemoryBookScreen, {
+          wordStorage: createMemoryCheckinStorage(),
+        }),
+      );
+
+      const planRowStyle = StyleSheet.flatten(getByTestId('memory-book-plan-row').props.style);
+      expect(planRowStyle.flexDirection).toBe('column');
+      expect(planRowStyle.flexWrap).toBe('nowrap');
+
+      for (const [btnId, labelRe] of [
+        ['plan-monthly-btn', /₩2,900\/월/],
+        ['plan-annual-btn', /연 ₩24,900/],
+      ] as const) {
+        const btn = getByTestId(btnId);
+        const btnStyle = StyleSheet.flatten(btn.props.style);
+        // Yoga column flex:1 (flexBasis:0) 세로 찌그러짐 및 반폭 고정 차단 검증
+        expect(btnStyle.flex).toBeUndefined();
+        expect(btnStyle.flexBasis).not.toBe(0);
+        expect(btnStyle.height).toBeUndefined();
+        expect(btnStyle.width).toBe('100%');
+        expect(btnStyle.alignSelf).toBe('stretch');
+        expect(btnStyle.flexGrow).toBe(0);
+        expect(btnStyle.minHeight).toBeGreaterThanOrEqual(54);
+        expect(btnStyle.paddingVertical).toBeGreaterThanOrEqual(14);
+        expect(btnStyle.overflow).toBe('visible');
+
+        const txt = within(btn).getByText(labelRe);
+        const txtStyle = StyleSheet.flatten(txt.props.style);
+        expect(txtStyle.lineHeight).toBeUndefined();
+        expect(txt.props.numberOfLines).toBeUndefined();
+      }
+
+      // NEW P2-1: TapWordCardModal 2.0x 스크롤 힌트(persistentScrollbar) 확인
+      const modalSrc = fs.readFileSync(
+        path.join(SRC_ROOT, 'v5/components/TapWordCardModal.tsx'),
+        'utf8',
+      );
+      expect(modalSrc).toContain('persistentScrollbar');
+    } finally {
+      dimSpy.mockRestore();
+    }
   });
 });

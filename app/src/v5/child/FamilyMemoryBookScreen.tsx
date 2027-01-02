@@ -273,6 +273,7 @@ export function FamilyMemoryBookScreen({
             onPress={() => setSelectedPlan('monthly')}
             style={[
               styles.planChip,
+              stackPlans ? styles.planChipStacked : styles.planChipInline,
               selectedPlan === 'monthly' ? styles.planChipActive : null,
             ]}>
             <Text
@@ -291,6 +292,7 @@ export function FamilyMemoryBookScreen({
             onPress={() => setSelectedPlan('annual')}
             style={[
               styles.planChip,
+              stackPlans ? styles.planChipStacked : styles.planChipInline,
               selectedPlan === 'annual' ? styles.planChipActive : null,
             ]}>
             <Text
@@ -417,7 +419,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
     paddingTop: GHDS_SPACING.s4,
-    paddingBottom: GHDS_SPACING.s6,
+    paddingBottom: 28,
     gap: GHDS_SPACING.s4,
   },
   topRow: {
@@ -479,17 +481,30 @@ const styles = StyleSheet.create({
   },
   planRowStacked: {
     flexDirection: 'column',
+    flexWrap: 'nowrap',
+    alignItems: 'stretch',
   },
   planChip: {
-    flex: 1,
-    minWidth: 160,
     minHeight: 54,
     borderRadius: GHDS_RADIUS.tile,
     backgroundColor: GHDS_COLORS.hanji.bgSecondary,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: GHDS_SPACING.s3,
-    paddingVertical: GHDS_SPACING.s3,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
+    overflow: 'visible',
+  },
+  planChipInline: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    minWidth: 140,
+  },
+  planChipStacked: {
+    width: '100%',
+    alignSelf: 'stretch',
+    flexGrow: 0,
+    flexShrink: 0,
   },
   planChipActive: {
     backgroundColor: GHDS_COLORS.hanji.accentPrimary,
@@ -498,6 +513,8 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 17,
     fontWeight: '700',
+    textAlign: 'center',
+    includeFontPadding: true,
   },
   planChipTextActive: {
     color: GHDS_COLORS.hanji.textOnAccent,
@@ -509,11 +526,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
   },
   primaryBtnText: {
     color: GHDS_COLORS.hanji.textOnAccent,
     fontSize: 17,
     fontWeight: '700',
+    textAlign: 'center',
   },
   secondaryBtn: {
     minHeight: 52,
@@ -522,11 +541,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
   },
   secondaryBtnText: {
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 16,
     fontWeight: '700',
+    textAlign: 'center',
   },
   appleBtn: {
     minHeight: 52,
@@ -535,6 +556,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
   },
   appleBtnText: {
     color: GHDS_COLORS.hanji.textWarm,

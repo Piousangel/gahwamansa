@@ -322,7 +322,8 @@ export function TapWordCardModal({
           <ScrollView
             style={styles.bodyScroll}
             contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}>
+            showsVerticalScrollIndicator={isExtraLargeFont}
+            persistentScrollbar={isExtraLargeFont}>
             <View style={styles.headerRow}>
               <View style={styles.categoryChip}>
                 <Text style={styles.categoryText}>{wordEntry.categoryLabel}</Text>
