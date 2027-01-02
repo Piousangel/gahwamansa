@@ -23,12 +23,18 @@ type Case = {name: string; screen: string; variant: ScreenVariant; audience: Aud
  */
 const DOCK_CASES: Case[] = [
   {
-    name: 'C0 로그인 고르기(카카오·구글 + 이메일 링크)',
+    name: 'C0 로그인 고르기(카카오·구글·Apple + 이메일 링크)',
     screen: 'ChildLogin',
     variant: 'form',
     audience: 'child',
     dock: {
-      primary: {social: [{provider: 'kakao', label: copy.login.kakao, onPress: noop}, {provider: 'google', label: copy.login.google, onPress: noop}]},
+      primary: {
+        social: [
+          {provider: 'kakao', label: copy.login.kakao, onPress: noop},
+          {provider: 'google', label: copy.login.google, onPress: noop},
+          {provider: 'apple', label: 'Apple로 계속하기', onPress: noop},
+        ],
+      },
       secondary: {kind: 'text', label: copy.login.email_link, onPress: noop},
     },
   },
@@ -135,11 +141,11 @@ describe('Dock 예산(320×640·360×780 × 1.0~2.0)', () => {
     expect(over).toEqual([]);
   });
 
-  test('C0 로그인(SocialGroup)은 0.4 로 재고, 200%에서는 이메일 링크가 본문으로 간다(B1 모양 금지)', () => {
+  test('C0 로그인(SocialGroup 3종: 카카오·구글·Apple)은 0.55 로 재고, 200%에서는 이메일 링크가 본문으로 간다(B1 모양 금지)', () => {
     const c0 = DOCK_CASES[0];
-    expect(dockRatioFor(c0.variant, c0.dock)).toBe(0.4);
+    expect(dockRatioFor(c0.variant, c0.dock)).toBe(0.55);
     const r = planDock(c0.dock, {width: 320, height: 640, fontScale: 2, audience: 'child'}, dockRatioFor(c0.variant, c0.dock));
-    expect(r.cap).toBe(256);
+    expect(r.cap).toBe(352);
     expect(r.spill).toBeGreaterThanOrEqual(1);
     expect(r.fits).toBe(true);
   });

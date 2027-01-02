@@ -17,6 +17,7 @@ export interface ParentMoreSheetProps {
   readonly requireLongPressGuard?: boolean;
   readonly onClose: () => void;
   readonly onOpenSundayInterview?: (week?: number) => void;
+  readonly onOpenDailyJoy?: () => void;
   readonly onOpenConnect?: () => void;
   readonly onSwitchToChild?: () => void;
   readonly onOpenSettings?: () => void;
@@ -35,6 +36,7 @@ export function ParentMoreSheet({
   requireLongPressGuard,
   onClose,
   onOpenSundayInterview,
+  onOpenDailyJoy,
   onOpenConnect,
   onSwitchToChild,
   onOpenSettings,
@@ -137,6 +139,16 @@ export function ParentMoreSheet({
                 onPress={() => runAndClose(() => onOpenSundayInterview?.(thisWeekSelection.week))}
                 style={styles.primaryMenuBtn}
               />
+              {onOpenDailyJoy ? (
+                <HybridCapsule
+                  testID="living-frame-daily-joy-btn"
+                  variant="pressed"
+                  icon="book"
+                  label="오늘의 일력 · 낱말 · 추억 놀이"
+                  onPress={() => runAndClose(onOpenDailyJoy)}
+                  style={styles.primaryMenuBtn}
+                />
+              ) : null}
             </View>
 
             {!isLinked && onOpenConnect ? (

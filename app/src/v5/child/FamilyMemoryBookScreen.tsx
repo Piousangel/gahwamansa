@@ -1,0 +1,601 @@
+/**
+ * 가화만사성 v5.0 자녀 전용 가족 추억록 화면 (FamilyMemoryBookScreen).
+ * - 오직 자녀 경로 내부에만 배선되며 어르신 화면에서는 0% 노출된다.
+ * - 무료 30일 보관 / 해지·경과 시 즉시 삭제 금지 90일 소프트 잠금 보관 안내.
+ * - ₩2,900/월 · 연 ₩24,900 · 형제자매 최대 5명 공유.
+ * - RevenueCat 통합 결제 인터페이스(Google Play Billing + Apple StoreKit 2),
+ *   크로스플랫폼 정적 CDN(AAC-LC .m4a), APNs 푸시 슬롯, 자녀 전용 Sign in with Apple(4.8) 엔트리 포함.
+ */
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {defaultStore} from '../../lib/kvStore';
+import {KoText as Text} from '../components/KoText';
+import {AUDIO_CODEC_SPEC} from '../voice/aiDisclosure';
+import {createAppleSignInAdapter, type ChildAppleSignInAdapter} from './appleSignInContract';
+
+export type BillingStoreKind = 'play_billing' | 'storekit2';
+export type MemoryBookPlanId = 'monthly' | 'annual';
+
+export const FAMILY_MEMORY_BOOK_PLANS = {
+  monthly: {
+    id: 'monthly' as const,
+    productId: 'gahwa_family_memory_monthly_2900',
+    priceKrw: 2900,
+    displayPrice: '₩2,900/월',
+  },
+  annual: {
+    id: 'annual' as const,
+    productId: 'gahwa_family_memory_annual_24900',
+    priceKrw: 24900,
+    displayPrice: '연 ₩24,900',
+  },
+  maxFamilySeats: 5,
+  freeRetentionDays: 30,
+  softLockGraceDays: 90,
+} as const;
+
+export const V5_CROSS_PLATFORM_CONFIG = {
+  staticCdnBaseUrl: 'https://cdn.gahwa.kr/v5/audio',
+  audioCodec: AUDIO_CODEC_SPEC.codec,
+  audioExtension: AUDIO_CODEC_SPEC.extension,
+  audioMimeType: AUDIO_CODEC_SPEC.mimeType,
+  pushProviders: ['fcm', 'apns'] as readonly ['fcm', 'apns'],
+  apnsTopicSlot: 'com.bumojasik.app.apns',
+} as const;
+
+export interface BillingPurchaseResult {
+  readonly ok: boolean;
+  readonly provider: 'revenuecat';
+  readonly store: BillingStoreKind;
+  readonly planId: MemoryBookPlanId;
+  readonly productId: string;
+  readonly entitlementActive: boolean;
+}
+
+export interface V5RevenueCatBillingAdapter {
+  readonly provider: 'revenuecat';
+  readonly supportedStores: readonly BillingStoreKind[];
+  purchasePlan(planId: MemoryBookPlanId, platform?: 'android' | 'ios'): Promise<BillingPurchaseResult>;
+  restorePurchases(platform?: 'android' | 'ios'): Promise<{readonly restored: boolean; readonly store: BillingStoreKind}>;
+}
+
+export function createRevenueCatBillingStub(): V5RevenueCatBillingAdapter {
+  const resolveStore = (platform?: 'android' | 'ios'): BillingStoreKind => {
+    const resolvedPlatform = platform ?? (Platform.OS === 'ios' ? 'ios' : 'android');
+    return resolvedPlatform === 'ios' ? 'storekit2' : 'play_billing';
+  };
+
+  return {
+    provider: 'revenuecat',
+    supportedStores: ['play_billing', 'storekit2'],
+    async purchasePlan(planId, platform) {
+      const store = resolveStore(platform);
+      const plan = FAMILY_MEMORY_BOOK_PLANS[planId];
+      return {
+        ok: true,
+        provider: 'revenuecat',
+        store,
+        planId,
+        productId: plan.productId,
+        entitlementActive: true,
+      };
+    },
+    async restorePurchases(platform) {
+      return {
+        restored: true,
+        store: resolveStore(platform),
+      };
+    },
+  };
+}
+
+export interface MemoryBookZipExportResult {
+  readonly format: 'zip';
+  readonly audioCodec: typeof AUDIO_CODEC_SPEC.codec;
+  readonly audioExtension: typeof AUDIO_CODEC_SPEC.extension;
+  readonly postcardCount: number;
+  readonly status: 'queued_stub';
+}
+
+export async function exportMemoryBookZipStub(input: {
+  readonly postcardCount: number;
+}): Promise<MemoryBookZipExportResult> {
+  return {
+    format: 'zip',
+    audioCodec: AUDIO_CODEC_SPEC.codec,
+    audioExtension: AUDIO_CODEC_SPEC.extension,
+    postcardCount: Math.max(0, Math.floor(input.postcardCount)),
+    status: 'queued_stub',
+  };
+}
+
+export interface CustomWordCardInput {
+  readonly word: string;
+  readonly easyMeaning: string;
+}
+
+export interface CustomWordStorage {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
+const CUSTOM_WORDS_KEY = 'gahwa:v5:child_custom_words';
+
+const defaultCustomWordStorage: CustomWordStorage = {
+  getItem: key => defaultStore().getItem(key),
+  setItem: (key, value) => defaultStore().setItem(key, value),
+};
+
+export interface FamilyMemoryBookScreenProps {
+  readonly postcardCount?: number;
+  readonly billingAdapter?: V5RevenueCatBillingAdapter;
+  readonly appleSignInAdapter?: ChildAppleSignInAdapter;
+  readonly wordStorage?: CustomWordStorage;
+  readonly onAddCustomWordCard?: (card: CustomWordCardInput) => void;
+  readonly onBack?: () => void;
+}
+
+export function FamilyMemoryBookScreen({
+  postcardCount = 12,
+  billingAdapter,
+  appleSignInAdapter,
+  wordStorage = defaultCustomWordStorage,
+  onAddCustomWordCard,
+  onBack,
+}: FamilyMemoryBookScreenProps) {
+  const {fontScale} = useWindowDimensions();
+  const stackPlans = fontScale >= 1.5;
+  const billing = useMemo(() => billingAdapter ?? createRevenueCatBillingStub(), [billingAdapter]);
+  const appleAuth = useMemo(() => appleSignInAdapter ?? createAppleSignInAdapter(), [appleSignInAdapter]);
+
+  const [selectedPlan, setSelectedPlan] = useState<MemoryBookPlanId>('monthly');
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [zipExported, setZipExported] = useState(false);
+  const [customWord, setCustomWord] = useState('');
+  const [customMeaning, setCustomMeaning] = useState('');
+  const [savedWords, setSavedWords] = useState<readonly CustomWordCardInput[]>([]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    wordStorage
+      .getItem(CUSTOM_WORDS_KEY)
+      .then(raw => {
+        if (!mountedRef.current || !raw) {
+          return;
+        }
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setSavedWords(parsed as CustomWordCardInput[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [wordStorage]);
+
+  const handlePurchase = async () => {
+    const res = await billing.purchasePlan(selectedPlan);
+    const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
+    setStatusNote(`${storeLabel} 가족 추억록 연결 준비가 완료되었어요`);
+  };
+
+  const handleExportZip = async () => {
+    const res = await exportMemoryBookZipStub({postcardCount});
+    setZipExported(res.status === 'queued_stub');
+    setStatusNote(`부모님 목소리 ${res.postcardCount}편을 ZIP 파일로 묶을 준비를 마쳤어요`);
+  };
+
+  const handleAppleSignIn = async () => {
+    await appleAuth.signInWithApple();
+    setStatusNote('Apple 계정으로 자녀 로그인을 안전하게 연결할 준비가 되었어요');
+  };
+
+  const handleSubmitWord = () => {
+    const w = customWord.trim();
+    const m = customMeaning.trim();
+    if (!w || !m) {
+      return;
+    }
+    const nextCard: CustomWordCardInput = {word: w, easyMeaning: m};
+    const nextList = [nextCard, ...savedWords];
+    setSavedWords(nextList);
+    wordStorage.setItem(CUSTOM_WORDS_KEY, JSON.stringify(nextList)).catch(() => {});
+    onAddCustomWordCard?.(nextCard);
+    setCustomWord('');
+    setCustomMeaning('');
+    setStatusNote(`"${w}" 맞춤 단어 카드가 부모님 사전에 추가되었어요`);
+  };
+
+  return (
+    <SafeAreaView
+      testID="family-memory-book-safe-area"
+      edges={['top', 'bottom']}
+      style={styles.root}>
+      <ScrollView
+        testID="family-memory-book-screen"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}>
+      <View testID="memory-book-top-row" style={styles.topRow}>
+        <Text testID="memory-book-title" style={styles.screenTitle}>
+          가족 추억록
+        </Text>
+        {onBack ? (
+          <Pressable
+            testID="memory-book-back-btn"
+            accessibilityRole="button"
+            accessibilityLabel="이전 화면으로 돌아가기"
+            onPress={onBack}
+            style={styles.backBtn}>
+            <Text style={styles.backBtnText}>돌아가기</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Text style={styles.subtitle}>
+        부모님이 남기신 소중한 목소리 엽서를 가족 모두가 영구 보관하고 나눠 듣는 공간이에요
+      </Text>
+
+      {/* 보관 정책 및 90일 소프트 잠금 안내 */}
+      <View testID="memory-book-soft-lock-notice" style={styles.infoCard}>
+        <Text style={styles.cardHeading}>안심 보관 안내 (즉시 삭제 없음)</Text>
+        <Text style={styles.cardBody}>
+          무료 기본판은 최근 30일 보관과 매일 일력·단어 낭독을 지원해요. 30일이 지나거나 구독을 쉬더라도 기록을 즉시 삭제하지 않고 90일 소프트 잠금 상태로 안전하게 보관한 뒤 사전 안내해 드려요.
+        </Text>
+      </View>
+
+      {/* 요금제 선택: ₩2,900/월 · 연 ₩24,900 · 최대 5명 공유 */}
+      <View style={styles.infoCard}>
+        <Text style={styles.cardHeading}>가화만사성 가족 추억록 · 형제자매 최대 5명 공유</Text>
+        <Text style={styles.cardMeta}>
+          부모님 1~2분과 자녀 포함 총 5명이 함께 쓰고 1인당 월 약 ₩580 수준이에요
+        </Text>
+
+        <View
+          testID="memory-book-plan-row"
+          style={[styles.planRow, stackPlans ? styles.planRowStacked : null]}>
+          <Pressable
+            testID="plan-monthly-btn"
+            accessibilityRole="button"
+            accessibilityLabel="월간 2900원 플랜 선택"
+            onPress={() => setSelectedPlan('monthly')}
+            style={[
+              styles.planChip,
+              stackPlans ? styles.planChipStacked : styles.planChipInline,
+              selectedPlan === 'monthly' ? styles.planChipActive : null,
+            ]}>
+            <Text
+              style={[
+                styles.planChipText,
+                selectedPlan === 'monthly' ? styles.planChipTextActive : null,
+              ]}>
+              {FAMILY_MEMORY_BOOK_PLANS.monthly.displayPrice}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            testID="plan-annual-btn"
+            accessibilityRole="button"
+            accessibilityLabel="연간 24900원 플랜 선택"
+            onPress={() => setSelectedPlan('annual')}
+            style={[
+              styles.planChip,
+              stackPlans ? styles.planChipStacked : styles.planChipInline,
+              selectedPlan === 'annual' ? styles.planChipActive : null,
+            ]}>
+            <Text
+              style={[
+                styles.planChipText,
+                selectedPlan === 'annual' ? styles.planChipTextActive : null,
+              ]}>
+              {FAMILY_MEMORY_BOOK_PLANS.annual.displayPrice}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Pressable
+          testID="memory-book-subscribe-btn"
+          accessibilityRole="button"
+          accessibilityLabel="가족 추억록 시작하기"
+          onPress={() => {
+            handlePurchase().catch(() => {});
+          }}
+          style={styles.primaryBtn}>
+          <Text style={styles.primaryBtnText}>가족 추억록 시작하기</Text>
+        </Pressable>
+      </View>
+
+      {/* 오디오 포함 ZIP 내보내기 */}
+      <View style={styles.infoCard}>
+        <Text style={styles.cardHeading}>부모님 목소리 영구 소장 내보내기</Text>
+        <Text style={styles.cardBody}>
+          쌓인 목소리 엽서 {postcardCount}편의 오디오 파일을 ZIP 묶음으로 내려받아 언제든 간직할 수 있어요.
+        </Text>
+        <Pressable
+          testID="memory-book-zip-export-btn"
+          accessibilityRole="button"
+          accessibilityLabel="오디오 포함 ZIP 내보내기"
+          onPress={() => {
+            handleExportZip().catch(() => {});
+          }}
+          style={styles.secondaryBtn}>
+          <Text style={styles.secondaryBtnText}>
+            {zipExported ? 'ZIP 내보내기 준비 완료' : '오디오 포함 ZIP 내보내기'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* 자녀 맞춤 단어 카드 등록 */}
+      <View style={styles.infoCard}>
+        <Text style={styles.cardHeading}>부모님께 알려 드릴 맞춤 단어 카드 추가</Text>
+        <Text style={styles.cardMeta}>
+          우리 가족만 쓰는 별명이나 손주 요즘 말을 직접 등록해 드릴 수 있어요
+        </Text>
+        <TextInput
+          testID="custom-word-input"
+          accessibilityLabel="등록할 단어 입력"
+          value={customWord}
+          onChangeText={setCustomWord}
+          style={styles.input}
+          placeholder="예: 꿀잼"
+          placeholderTextColor={GHDS_COLORS.hanji.textMuted}
+        />
+        <TextInput
+          testID="custom-meaning-input"
+          accessibilityLabel="쉬운 한 줄 뜻 입력"
+          value={customMeaning}
+          onChangeText={setCustomMeaning}
+          style={styles.input}
+          placeholder="예: 아주 재미있다는 뜻이에요"
+          placeholderTextColor={GHDS_COLORS.hanji.textMuted}
+        />
+        <Pressable
+          testID="custom-word-submit-btn"
+          accessibilityRole="button"
+          accessibilityLabel="맞춤 단어 카드 등록"
+          onPress={handleSubmitWord}
+          style={styles.secondaryBtn}>
+          <Text style={styles.secondaryBtnText}>부모님 사전에 단어 등록하기</Text>
+        </Pressable>
+
+        {savedWords.map((item, idx) => (
+          <View key={`${item.word}-${idx}`} style={styles.savedWordRow}>
+            <Text style={styles.savedWordTitle}>{item.word}</Text>
+            <Text style={styles.savedWordMeaning}>{item.easyMeaning}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* 자녀 전용 Apple 계정 로그인 연결 (App Store 4.8) */}
+      <View style={styles.infoCard}>
+        <Text style={styles.cardHeading}>자녀 계정 안전 연결</Text>
+        <Text style={styles.cardMeta}>
+          자녀 기기에서 Apple 계정으로 간편 로그인할 수 있어요. 부모님 폰은 비밀번호 없이 1탭 초대 링크로 그대로 연결돼요.
+        </Text>
+        <Pressable
+          testID="child-apple-signin-entry"
+          accessibilityRole="button"
+          accessibilityLabel="Apple로 계속하기"
+          onPress={() => {
+            handleAppleSignIn().catch(() => {});
+          }}
+          style={styles.appleBtn}>
+          <Text style={styles.appleBtnText}>Apple로 계속하기</Text>
+        </Pressable>
+      </View>
+
+      {statusNote ? (
+        <View testID="memory-book-status-note" style={styles.statusBanner}>
+          <Text style={styles.statusBannerText}>{statusNote}</Text>
+        </View>
+      ) : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    overflow: 'hidden',
+  },
+  scroll: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  content: {
+    paddingHorizontal: GHDS_SPACING.screenPadX,
+    paddingTop: GHDS_SPACING.s4,
+    paddingBottom: 28,
+    gap: GHDS_SPACING.s4,
+  },
+  topRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: GHDS_SPACING.s2,
+  },
+  screenTitle: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 26,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  backBtn: {
+    minHeight: 48,
+    paddingHorizontal: GHDS_SPACING.s4,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backBtnText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  subtitle: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  infoCard: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.sheet,
+    padding: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s3,
+  },
+  cardHeading: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 19,
+    fontWeight: '700',
+  },
+  cardBody: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  cardMeta: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  planRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s3,
+  },
+  planRowStacked: {
+    flexDirection: 'column',
+    flexWrap: 'nowrap',
+    alignItems: 'stretch',
+  },
+  planChip: {
+    minHeight: 54,
+    borderRadius: GHDS_RADIUS.tile,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
+    overflow: 'visible',
+  },
+  planChipInline: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    minWidth: 140,
+  },
+  planChipStacked: {
+    width: '100%',
+    alignSelf: 'stretch',
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  planChipActive: {
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  planChipText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+    textAlign: 'center',
+    includeFontPadding: true,
+  },
+  planChipTextActive: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+  },
+  primaryBtn: {
+    minHeight: 54,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
+  },
+  primaryBtnText: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 17,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  secondaryBtn: {
+    minHeight: 52,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
+  },
+  secondaryBtnText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  appleBtn: {
+    minHeight: 52,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.textPrimary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: 14,
+  },
+  appleBtnText: {
+    color: GHDS_COLORS.hanji.textWarm,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  input: {
+    minHeight: 48,
+    borderRadius: GHDS_RADIUS.tile,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s3,
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
+  },
+  savedWordRow: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s3,
+    gap: 4,
+  },
+  savedWordTitle: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  savedWordMeaning: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 15,
+  },
+  statusBanner: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
+  },
+  statusBannerText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+});

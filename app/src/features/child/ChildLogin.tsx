@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import {CommonActions, useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {GHDS_DURATIONS, GHDS_SPACING, GHDS_TYPOGRAPHY} from '../../design-system';
+import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING, GHDS_TYPOGRAPHY} from '../../design-system';
 import {useSession} from '../../state/session';
 import {useGhdsBackAction} from '../../ui/ghds/GhdsBackBar';
 import {AudienceProvider, Banner, Button, Card, DsScreen, Field, Heading, Text} from '../../ui/ds';
@@ -16,6 +16,7 @@ import {legalLinks, useLegalOpen} from '../../shared/legalLinks';
 import {recordChildTerms} from '../../shared/childTerms';
 import {announce} from '../../ui/a11y';
 import {useFoldGap} from '../../ui/ds/useFoldGap';
+import {createAppleSignInAdapter} from '../../v5/child/appleSignInContract';
 
 const t = copy.login;
 // 시안 C0 v4: '이런 앱이에요' 카드는 키가 큰 화면(760 이상)에서만, 브랜드 심볼·카드는 글자 150% 이상이면 숨긴다.
@@ -92,6 +93,24 @@ export function ChildLogin() {
     }
   };
   const toEmail = useCallback(() => navigation.navigate('LoginEmail'), [navigation]);
+  // H-1: 자녀 전용 Sign in with Apple(App Store Guideline 4.8) 진입 어댑터
+  const handleAppleSignIn = useCallback(async () => {
+    if (!beginBusy()) {
+      return;
+    }
+    setNote(null);
+    try {
+      const appleAdapter = createAppleSignInAdapter();
+      const res = await appleAdapter.signInWithApple();
+      if (res.status === 'ready_for_native_binding') {
+        setNote('Apple 계정으로 자녀 로그인을 안전하게 연결할 준비가 되었어요');
+      }
+    } catch {
+      setNote(t.failed.title);
+    } finally {
+      endBusy();
+    }
+  }, [beginBusy, endBusy]);
   const failed = note === t.failed.title;
   const fold = useFoldGap(2, FOLD_GAP);
   // 카드는 묶음 전체가 첫 화면에 들 때만(12-17 에뮬레이터 360×780·100%: 키 760 이상이라 그렸는데 Dock 이 커서 들지 않아,
@@ -109,13 +128,22 @@ export function ChildLogin() {
     <AudienceProvider value="child">
       <DsScreen
         variant="form"
-        back={{to: t.back, onPress: resetRole}}
+        backgroundColor={GHDS_COLORS.hanji.bgPrimary}
         onViewport={fold.onViewport}
         dock={{
           primary: {
             social: [
               {provider: 'kakao', label: busy ? t.signing_in : t.kakao, disabled: busy, onPress: () => social('kakao')},
               {provider: 'google', label: t.google, disabled: busy, onPress: () => social('google')},
+              {
+                provider: 'apple',
+                label: 'Apple로 계속하기',
+                disabled: busy,
+                testID: 'child-login-apple-btn',
+                onPress: () => {
+                  handleAppleSignIn().catch(() => {});
+                },
+              },
             ],
           },
           secondary: {kind: 'text', label: t.email_link, disabled: busy, onPress: toEmail},

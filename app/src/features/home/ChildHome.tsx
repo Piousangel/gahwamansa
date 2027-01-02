@@ -68,6 +68,7 @@ export interface ChildHomeProps {
   readonly onInviteFamily?: () => void;
   readonly onOpenRoomSetup?: () => void;
   readonly onOpenSundayInbox?: (week?: number) => void;
+  readonly onOpenFamilyMemoryBook?: () => void;
   readonly onOpenSettings?: () => void;
   readonly onSwitchToParent?: () => void;
 }
@@ -91,6 +92,7 @@ export function ChildHome({
   onInviteFamily,
   onOpenRoomSetup,
   onOpenSundayInbox,
+  onOpenFamilyMemoryBook,
   onOpenSettings,
   onSwitchToParent,
 }: ChildHomeProps) {
@@ -651,6 +653,18 @@ export function ChildHome({
           <HybridText variant="cardMeta">
             {`사진 ${truthSummary.photoCount}장 · 목소리 ${truthSummary.voiceLetterCount}편 · 일요 구술 ${truthSummary.sundayStoryCount}편 · ${participantNames}`}
           </HybridText>
+          {onOpenFamilyMemoryBook ? (
+            <HybridCapsule
+              testID="child-home-memory-book-btn"
+              variant="ghostWax"
+              icon="book"
+              trailingIcon="next"
+              iconSize={16}
+              label="가족 추억록 열기"
+              onPress={onOpenFamilyMemoryBook}
+              style={styles.alignStart}
+            />
+          ) : null}
         </HybridToneSurface>
 
         {/* ② 미검수 일요 구술 1줄 리본 */}

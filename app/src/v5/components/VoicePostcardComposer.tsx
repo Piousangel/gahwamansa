@@ -1,0 +1,751 @@
+/**
+ * 가화만사성 v5.0 60초 추억 회상 목소리 엽서 작성기 (VoicePostcardComposer).
+ * - 실제 VoiceRecorderAdapter(기본 voiceRecorder()) 배선: 권한 거부 UI 처리, 가짜 URI 하드코딩 0건.
+ * - >= 72dp 테라코타 원형 마이크 버튼, 60초 하드 상한 자동 종료, 인터럽션 시 초안 보존.
+ * - 미리듣기는 text: '' 로 호출해 파일 로드 실패 시 질문 TTS 오재생을 원천 차단하고 안내 표시.
+ * - 마운트·AppState active 복귀 시 오프라인 큐 flushPending 자동 실행 + queued 상태 수동 재전송/새 이야기 버튼 제공.
+ * - applySafeArea(기본 false)로 부모 ScrollView와의 하단 SafeArea 중복 패딩 차단.
+ */
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {AppState, Pressable, StyleSheet, View} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, {Circle, Ellipse, Line, Path, Rect} from 'react-native-svg';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {
+  MAX_POSTCARD_DURATION_MS,
+  VoiceRecorderError,
+  voiceRecorder,
+  type VoiceRecorderAdapter,
+} from '../../native/voiceRecorder';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import {
+  POSTCARD_MAX_DURATION_SEC,
+  clampPostcardDurationSec,
+  createPostcardQueue,
+  defaultQueueStorage,
+  type PostcardQueueStorage,
+  type PostcardUploader,
+  type VoicePostcardDraft,
+} from '../reminiscence/postcardQueue';
+import type {ReminiscencePrompt, SeasonTag} from '../reminiscence/prompts';
+import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
+import {GoldWaveformSvg} from './GoldWaveformSvg';
+import {KoText as Text} from './KoText';
+
+/** P1-4: 60~90년대 계절 한지풍 추억 일러스트 (봄 소풍 김밥·사이다 / 겨울 화로 / 가을 보름달 / 여름 평상) */
+function ReminiscenceSceneSvg({seasonTag}: {readonly seasonTag: SeasonTag}) {
+  const skyFill =
+    seasonTag === 'spring'
+      ? '#F4E5DF'
+      : seasonTag === 'winter'
+        ? '#EDE6DD'
+        : seasonTag === 'autumn'
+          ? '#F3E3CE'
+          : '#E8EFE4';
+  const hillFill =
+    seasonTag === 'spring'
+      ? '#B9C4A5'
+      : seasonTag === 'winter'
+        ? '#D9CFC1'
+        : seasonTag === 'autumn'
+          ? '#C89265'
+          : '#8FA37F';
+
+  return (
+    <Svg
+      testID="postcard-memory-illustration-svg"
+      width="100%"
+      height={128}
+      viewBox="0 0 320 128"
+      accessible
+      accessibilityLabel="따뜻한 한지풍 옛 추억 삽화">
+      <Rect x={0} y={0} width={320} height={128} rx={14} fill={skyFill} />
+      {/* 해 또는 보름달 */}
+      <Circle cx={264} cy={34} r={18} fill="#E89872" opacity={0.82} />
+      {/* 완만한 산등성이 */}
+      <Path d="M0 96 Q82 54 168 86 Q246 62 320 92 L320 128 L0 128 Z" fill={hillFill} />
+      {/* 돗자리 & 김밥 바구니·사이다 병 / 추억 소품 */}
+      <Rect x={82} y={92} width={156} height={24} rx={8} fill="#FAF6F0" stroke="#78634B" strokeWidth={1.5} />
+      {/* 김밥 세 조각 */}
+      <Circle cx={126} cy={104} r={7} fill="#231D19" />
+      <Circle cx={126} cy={104} r={4.5} fill="#FAF6F0" />
+      <Circle cx={126} cy={104} r={2} fill="#C9522B" />
+      <Circle cx={144} cy={104} r={7} fill="#231D19" />
+      <Circle cx={144} cy={104} r={4.5} fill="#FAF6F0" />
+      <Circle cx={144} cy={104} r={2} fill="#56614E" />
+      {/* 옛 초록 유리 사이다 병 */}
+      <Rect x={182} y={84} width={12} height={24} rx={4} fill="#3B4A34" />
+      <Rect x={185} y={76} width={6} height={10} rx={2} fill="#3B4A34" />
+      <Rect x={184} y={91} width={8} height={8} rx={1} fill="#FAF6F0" />
+      {/* 봄 꽃잎/가을 잎 장식 */}
+      <Ellipse cx={54} cy={38} rx={7} ry={4} fill="#D57B66" opacity={0.75} />
+      <Ellipse cx={74} cy={52} rx={6} ry={3.5} fill="#C9522B" opacity={0.65} />
+      <Ellipse cx={224} cy={42} rx={6} ry={3.5} fill="#D57B66" opacity={0.7} />
+    </Svg>
+  );
+}
+
+/** P1-4: 76dp 테라코타 마이크 버튼용 선명한 마이크 심볼 */
+function MicrophoneIconSvg() {
+  return (
+    <Svg
+      testID="postcard-mic-icon"
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      accessibilityElementsHidden
+      importantForAccessibility="no">
+      <Rect x={9} y={3} width={6} height={11} rx={3} fill={GHDS_COLORS.hanji.textOnAccent} />
+      <Path
+        d="M6 11a6 6 0 0 0 12 0"
+        stroke={GHDS_COLORS.hanji.textOnAccent}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        fill="none"
+      />
+      <Line x1={12} y1={17} x2={12} y2={21} stroke={GHDS_COLORS.hanji.textOnAccent} strokeWidth={2.2} strokeLinecap="round" />
+      <Line x1={8.5} y1={21} x2={15.5} y2={21} stroke={GHDS_COLORS.hanji.textOnAccent} strokeWidth={2.2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export interface VoicePostcardComposerProps {
+  readonly prompt: ReminiscencePrompt;
+  readonly queueStorage?: PostcardQueueStorage;
+  readonly recorder?: VoiceRecorderAdapter;
+  readonly uploader?: PostcardUploader;
+  readonly applySafeArea?: boolean;
+  readonly onSent?: (draft: VoicePostcardDraft, status: 'sent' | 'queued_offline') => void;
+}
+
+let draftCounter = 0;
+
+function makeDraftId(promptId: string): string {
+  draftCounter += 1;
+  return `v5-postcard-${promptId}-${Date.now()}-${draftCounter}`;
+}
+
+function isPermissionDenied(err: unknown): boolean {
+  if (err instanceof VoiceRecorderError && err.code === 'permission_denied') {
+    return true;
+  }
+  if (err && typeof err === 'object' && 'code' in err) {
+    return String((err as {code?: unknown}).code) === 'permission_denied';
+  }
+  return false;
+}
+
+export function VoicePostcardComposer({
+  prompt,
+  queueStorage = defaultQueueStorage,
+  recorder,
+  uploader,
+  applySafeArea = false,
+  onSent,
+}: VoicePostcardComposerProps) {
+  const insets = useSafeInsetsOptional();
+  const queue = useMemo(() => createPostcardQueue(queueStorage), [queueStorage]);
+  const activeRecorder = recorder ?? voiceRecorder();
+
+  const [phase, setPhase] = useState<'idle' | 'recording' | 'review' | 'sent' | 'queued'>('idle');
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [draft, setDraft] = useState<VoicePostcardDraft | null>(null);
+  const [recoveredFromInterrupt, setRecoveredFromInterrupt] = useState(false);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+  const [micPermissionDenied, setMicPermissionDenied] = useState(false);
+  const [recordError, setRecordError] = useState<string | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const elapsedRef = useRef(0);
+  const phaseRef = useRef(phase);
+  const startedUriRef = useRef<string | null>(null);
+  const finalizingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const envelopeY = useSharedValue(0);
+  const envelopeScale = useSharedValue(1);
+  const envelopeOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  const stopTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const uploadFn = useMemo<PostcardUploader>(
+    () =>
+      uploader ??
+      (async () => {
+        // 기본 로컬 완료 처리 (Phase 3 서버 업로드 연결 지점)
+      }),
+    [uploader],
+  );
+
+  const flushOfflineQueue = useCallback(async () => {
+    const pendingBefore = await queue.listPending();
+    if (pendingBefore.length === 0) {
+      if (mountedRef.current) {
+        setPendingCount(0);
+      }
+      return;
+    }
+    const res = await queue.flushPending(uploadFn);
+    if (!mountedRef.current) {
+      return;
+    }
+    setPendingCount(res.remainingCount);
+    if (res.sentIds.length > 0 && res.remainingCount === 0 && phaseRef.current === 'queued') {
+      setPhase('sent');
+    }
+  }, [queue, uploadFn]);
+
+  const finalizeRecording = useCallback(
+    async (fallbackSec: number, interrupted: boolean) => {
+      if (finalizingRef.current) {
+        return;
+      }
+      finalizingRef.current = true;
+      stopTimer();
+      try {
+        let resolvedUri = startedUriRef.current;
+        let resolvedSec = Math.max(1, clampPostcardDurationSec(fallbackSec));
+        try {
+          const stopped = await activeRecorder.stopRecording();
+          resolvedUri = stopped.uri;
+          resolvedSec = Math.max(1, clampPostcardDurationSec(Math.round(stopped.durationMs / 1000)));
+        } catch {
+          // 인터럽션 시 이미 정지되어 startedUriRef에 파일이 보존된 경우만 복구 허용
+          if (!resolvedUri) {
+            if (mountedRef.current) {
+              setPhase('idle');
+              setRecordError('녹음 파일을 저장하지 못했어요. 다시 한 번 말씀해 주세요');
+            }
+            return;
+          }
+        }
+        startedUriRef.current = null;
+        const nextDraft: VoicePostcardDraft = {
+          id: makeDraftId(prompt.id),
+          promptId: prompt.id,
+          audioUri: resolvedUri,
+          durationSec: resolvedSec,
+          recordedAtIso: new Date().toISOString(),
+          interruptedRecovery: interrupted,
+        };
+        elapsedRef.current = resolvedSec;
+        if (mountedRef.current) {
+          setElapsedSec(resolvedSec);
+          setDraft(nextDraft);
+          setRecoveredFromInterrupt(interrupted);
+          setPreviewError(false);
+          setRecordError(null);
+          setPhase('review');
+        }
+        await queue.saveDraft(nextDraft);
+      } finally {
+        finalizingRef.current = false;
+      }
+    },
+    [activeRecorder, prompt.id, queue, stopTimer],
+  );
+
+  // 마운트 시 미전송 초안 복구 + 오프라인 대기 큐 자동 재전송
+  useEffect(() => {
+    mountedRef.current = true;
+    queue
+      .loadDraft()
+      .then(saved => {
+        if (!mountedRef.current || !saved || saved.promptId !== prompt.id) {
+          return;
+        }
+        setDraft(saved);
+        setElapsedSec(saved.durationSec);
+        setRecoveredFromInterrupt(Boolean(saved.interruptedRecovery));
+        setPhase('review');
+      })
+      .catch(() => {});
+    flushOfflineQueue().catch(() => {});
+    return () => {
+      mountedRef.current = false;
+      stopTimer();
+    };
+  }, [flushOfflineQueue, prompt.id, queue, stopTimer]);
+
+  // 백그라운드/전화 중단 시 초안 보존, active 복귀 시 오프라인 대기 큐 자동 재전송
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', nextState => {
+      if ((nextState === 'background' || nextState === 'inactive') && phaseRef.current === 'recording') {
+        finalizeRecording(Math.max(1, elapsedRef.current), true).catch(() => {});
+      } else if (nextState === 'active') {
+        flushOfflineQueue().catch(() => {});
+      }
+    });
+    return () => {
+      sub?.remove?.();
+    };
+  }, [finalizeRecording, flushOfflineQueue]);
+
+  const handleToggleRecord = async () => {
+    if (phase === 'recording') {
+      await finalizeRecording(Math.max(1, elapsedRef.current), false);
+      return;
+    }
+    setMicPermissionDenied(false);
+    setRecordError(null);
+    setPreviewError(false);
+    setRecoveredFromInterrupt(false);
+    setDraft(null);
+    elapsedRef.current = 0;
+    setElapsedSec(0);
+
+    try {
+      activeRecorder.setPreserveDraftOnInterruption?.(true);
+      const started = await activeRecorder.startRecording(MAX_POSTCARD_DURATION_MS, {
+        preserveDraftOnInterruption: true,
+      });
+      startedUriRef.current = started.uri;
+      if (!mountedRef.current) {
+        return;
+      }
+      setPhase('recording');
+
+      stopTimer();
+      timerRef.current = setInterval(() => {
+        const next = elapsedRef.current + 1;
+        elapsedRef.current = next;
+        if (next >= POSTCARD_MAX_DURATION_SEC) {
+          finalizeRecording(POSTCARD_MAX_DURATION_SEC, false).catch(() => {});
+        } else {
+          setElapsedSec(next);
+        }
+      }, 1000);
+    } catch (err) {
+      startedUriRef.current = null;
+      if (!mountedRef.current) {
+        return;
+      }
+      if (isPermissionDenied(err)) {
+        setMicPermissionDenied(true);
+      } else {
+        setRecordError('녹음을 시작하지 못했어요. 다시 한 번 눌러 주세요');
+      }
+      setPhase('idle');
+    }
+  };
+
+  const handlePreview = async () => {
+    if (!draft) {
+      return;
+    }
+    setPreviewError(false);
+    setPreviewPlaying(true);
+    // C-1: text를 빈 문자열로 전달해 파일 로드 실패 시 질문 문구 TTS 오재생을 원천 차단한다
+    const payload = resolveVoicePlayback({
+      realVoiceUri: draft.audioUri,
+      text: '',
+    });
+    const result = await playResolvedVoice(payload);
+    if (mountedRef.current) {
+      setPreviewPlaying(false);
+      if (!result.ok) {
+        setPreviewError(true);
+      }
+    }
+  };
+
+  const handleRerecord = () => {
+    stopTimer();
+    startedUriRef.current = null;
+    setDraft(null);
+    setElapsedSec(0);
+    elapsedRef.current = 0;
+    setRecoveredFromInterrupt(false);
+    setPreviewError(false);
+    setRecordError(null);
+    setPhase('idle');
+    envelopeY.value = 0;
+    envelopeScale.value = 1;
+    envelopeOpacity.value = 1;
+    queue.clearDraft().catch(() => {});
+  };
+
+  const handleSend = async () => {
+    if (!draft) {
+      return;
+    }
+
+    envelopeY.value = withTiming(-48, {duration: 280});
+    envelopeScale.value = withSpring(0.94, {damping: 16, stiffness: 180});
+    envelopeOpacity.value = withTiming(0.85, {duration: 280});
+
+    const result = await queue.sendOrEnqueue(draft, uploadFn);
+    if (!mountedRef.current) {
+      return;
+    }
+    envelopeY.value = withSpring(0, {damping: 16, stiffness: 160});
+    envelopeScale.value = withSpring(1, {damping: 16, stiffness: 160});
+    envelopeOpacity.value = withTiming(1, {duration: 220});
+
+    if (result.status === 'queued_offline') {
+      const pending = await queue.listPending();
+      if (mountedRef.current) {
+        setPendingCount(pending.length);
+        setPhase('queued');
+      }
+    } else {
+      setPhase('sent');
+    }
+    onSent?.(draft, result.status);
+  };
+
+  const animatedEnvelopeStyle = useAnimatedStyle(() => ({
+    transform: [{translateY: envelopeY.value}, {scale: envelopeScale.value}],
+    opacity: envelopeOpacity.value,
+  }));
+
+  const handleReadPrompt = () => {
+    const payload = resolveVoicePlayback({
+      bundledAssetUri: prompt.studioAudioUri,
+      text: prompt.question,
+    });
+    playResolvedVoice(payload).catch(() => {});
+  };
+
+  return (
+    <Animated.View
+      testID="voice-postcard-composer"
+      style={[
+        styles.card,
+        animatedEnvelopeStyle,
+        applySafeArea
+          ? {
+              paddingTop: Math.max(GHDS_SPACING.s5, insets.top > 0 ? GHDS_SPACING.s4 : GHDS_SPACING.s5),
+              paddingBottom: Math.max(GHDS_SPACING.s5, insets.bottom + GHDS_SPACING.s3),
+            }
+          : styles.cardDefaultPad,
+      ]}>
+      <View style={styles.metaRow}>
+        <View style={styles.eraChip}>
+          <Text style={styles.eraChipText}>{prompt.eraLabel}</Text>
+        </View>
+        <Pressable
+          testID="postcard-read-prompt-btn"
+          accessibilityRole="button"
+          accessibilityLabel="질문 목소리로 다시 듣기"
+          onPress={handleReadPrompt}
+          style={styles.listenPromptBtn}>
+          <Text style={styles.listenPromptText}>질문 듣기</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.illustrationWrap}>
+        <ReminiscenceSceneSvg seasonTag={prompt.seasonTag} />
+      </View>
+
+      <Text style={styles.promptTitle}>{prompt.title}</Text>
+      <Text style={styles.promptQuestion}>{prompt.question}</Text>
+
+      <GoldWaveformSvg active={phase === 'recording' || previewPlaying} />
+
+      <Text testID="postcard-duration-text" style={styles.durationText}>
+        {`${elapsedSec}초 / 최대 ${POSTCARD_MAX_DURATION_SEC}초`}
+      </Text>
+
+      {micPermissionDenied ? (
+        <View testID="postcard-mic-permission-notice" style={styles.noticeBanner}>
+          <Text style={styles.noticeTitle}>마이크 사용을 허용해 주세요</Text>
+          <Text style={styles.noticeText}>
+            휴대폰 설정에서 마이크 권한을 켜 주시면 목소리 엽서를 녹음할 수 있어요
+          </Text>
+        </View>
+      ) : null}
+
+      {recordError ? (
+        <View testID="postcard-record-error-notice" style={styles.noticeBanner}>
+          <Text style={styles.noticeText}>{recordError}</Text>
+        </View>
+      ) : null}
+
+      {recoveredFromInterrupt ? (
+        <View testID="postcard-draft-recovered-notice" style={styles.noticeBanner}>
+          <Text style={styles.noticeText}>
+            잠시 중단되어도 방금 말씀하신 이야기가 안전하게 보관되었어요
+          </Text>
+        </View>
+      ) : null}
+
+      {previewError ? (
+        <View testID="postcard-preview-error-notice" style={styles.noticeBanner}>
+          <Text style={styles.noticeText}>녹음 파일을 다시 확인해 주세요</Text>
+        </View>
+      ) : null}
+
+      {phase === 'idle' || phase === 'recording' ? (
+        <View style={styles.micContainer}>
+          <Pressable
+            testID="postcard-mic-btn"
+            accessibilityRole="button"
+            accessibilityLabel={phase === 'recording' ? '녹음 마치고 담기' : '목소리 엽서 녹음 시작'}
+            onPress={() => {
+              handleToggleRecord().catch(() => {});
+            }}
+            style={[styles.micButton, phase === 'recording' ? styles.micButtonRecording : null]}>
+            <MicrophoneIconSvg />
+            <Text style={styles.micButtonText}>
+              {phase === 'recording' ? '녹음 멈추기' : '말씀 남기기'}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {phase === 'review' && draft ? (
+        <View style={styles.reviewActions}>
+          <Pressable
+            testID="postcard-preview-btn"
+            accessibilityRole="button"
+            accessibilityLabel="녹음한 목소리 미리 듣기"
+            onPress={() => {
+              handlePreview().catch(() => {});
+            }}
+            style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>
+              {previewPlaying ? '목소리 듣는 중' : '내 목소리 미리 듣기'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            testID="postcard-send-btn"
+            accessibilityRole="button"
+            accessibilityLabel="가족에게 목소리 엽서 보내기"
+            onPress={() => {
+              handleSend().catch(() => {});
+            }}
+            style={styles.primaryBtn}>
+            <Text style={styles.primaryBtnText}>가족에게 엽서 보내기</Text>
+          </Pressable>
+
+          <Pressable
+            testID="postcard-rerecord-btn"
+            accessibilityRole="button"
+            accessibilityLabel="다시 녹음하기"
+            onPress={handleRerecord}
+            style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>다시 녹음하기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {phase === 'sent' ? (
+        <View testID="postcard-sent-banner" style={styles.sentBanner}>
+          <Text style={styles.sentTitle}>오늘의 목소리 엽서가 가족에게 날아갔어요</Text>
+          <Pressable
+            testID="postcard-new-story-btn"
+            accessibilityRole="button"
+            accessibilityLabel="새 이야기 남기기"
+            onPress={handleRerecord}
+            style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>다른 이야기 더 남기기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {phase === 'queued' ? (
+        <View testID="postcard-queued-offline-banner" style={styles.noticeBanner}>
+          <Text style={styles.noticeTitle}>지금은 인터넷이 약해 안전하게 보관해 두었어요</Text>
+          <Text style={styles.noticeText}>
+            {pendingCount > 0
+              ? `대기 중인 엽서 ${pendingCount}편을 연결이 돌아오면 자동으로 보내 드릴게요`
+              : '연결이 돌아오면 소중한 목소리 엽서를 자동으로 보내 드릴게요'}
+          </Text>
+          <Pressable
+            testID="postcard-retry-send-btn"
+            accessibilityRole="button"
+            accessibilityLabel="보관된 목소리 엽서 지금 다시 보내기"
+            onPress={() => {
+              flushOfflineQueue().catch(() => {});
+            }}
+            style={styles.primaryBtn}>
+            <Text style={styles.primaryBtnText}>지금 다시 보내기</Text>
+          </Pressable>
+          <Pressable
+            testID="postcard-queued-new-story-btn"
+            accessibilityRole="button"
+            accessibilityLabel="다른 이야기 더 남기기"
+            onPress={handleRerecord}
+            style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>다른 이야기 더 남기기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.sheet,
+    paddingHorizontal: GHDS_SPACING.s5,
+    gap: GHDS_SPACING.s35,
+  },
+  cardDefaultPad: {
+    paddingVertical: GHDS_SPACING.s5,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+  },
+  eraChip: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s2,
+    borderRadius: GHDS_RADIUS.capsule,
+  },
+  eraChipText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  listenPromptBtn: {
+    minHeight: 56,
+    paddingHorizontal: GHDS_SPACING.s4,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  listenPromptText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  promptTitle: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 19,
+    fontWeight: '700',
+  },
+  promptQuestion: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 23,
+    fontWeight: '700',
+    lineHeight: 33,
+  },
+  durationText: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  micContainer: {
+    alignItems: 'center',
+    paddingVertical: GHDS_SPACING.s2,
+  },
+  illustrationWrap: {
+    width: '100%',
+    borderRadius: GHDS_RADIUS.tile,
+    overflow: 'hidden',
+  },
+  micButton: {
+    minWidth: 184,
+    minHeight: 76,
+    flexDirection: 'row',
+    gap: GHDS_SPACING.s2,
+    paddingHorizontal: GHDS_SPACING.s6,
+    paddingVertical: GHDS_SPACING.s4,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micButtonRecording: {
+    backgroundColor: GHDS_COLORS.hanji.textPrimary,
+  },
+  micButtonText: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 21,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  reviewActions: {
+    gap: GHDS_SPACING.s3,
+  },
+  primaryBtn: {
+    minHeight: 58,
+    width: '100%',
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  secondaryBtn: {
+    minHeight: 56,
+    width: '100%',
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  noticeBanner: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s3,
+  },
+  noticeTitle: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  noticeText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
+  sentBanner: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s3,
+    alignItems: 'center',
+  },
+  sentTitle: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+});

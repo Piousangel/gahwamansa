@@ -23,9 +23,12 @@ export const VARIANT = {
   intro: {dockRatio: INTRO_DOCK_RATIO, collapseOnKeyboard: false, fill: true},
 } as const;
 
-/** Dock 상한 비율: SocialGroup 이면 0.4, 아니면 variant 값 */
+/** Dock 상한 비율: SocialGroup 3종(App Store 4.8 Apple 포함)은 0.55, 1~2종은 0.4, 그 외는 variant 값 */
 export function dockRatioFor(variant: ScreenVariant, dock?: DockProps): number {
-  return dock && isSocialGroup(dock.primary) ? ds.dock.maxHeightRatio : VARIANT[variant].dockRatio;
+  if (dock && isSocialGroup(dock.primary)) {
+    return dock.primary.social.length >= 3 ? 0.55 : ds.dock.maxHeightRatio;
+  }
+  return VARIANT[variant].dockRatio;
 }
 
 export type DsScreenProps = {
@@ -53,6 +56,8 @@ export type DsScreenProps = {
    * 고정 머리 + Dock 이 본문 창을 줄여 고를 것이 첫 화면에 안 보이던 화면만 켠다(C1: 머리 45%·Dock 34% → 본문 15%, 대기열 44 M3). 기본 꺼짐
    */
   bigTextBody?: boolean;
+  /** 배경색 오버라이드 (한지 #F5EFE6 등) */
+  backgroundColor?: string;
 };
 
 
@@ -60,7 +65,7 @@ export type DsScreenProps = {
  * v4 화면 틀. 옛 ui/Screen(KAV·첫 포커스·본문 페이드·토스트 자리)을 감싸고, variant 가 Dock 상한·자판 정책을 정한다.
  * Dock 이 상한을 넘으면 note → 보조 순으로 본문 끝(DockSpill)으로 보낸다. 2단계에서도 넘치면 개발 경고(테스트는 dsDockBudget 이 실패시킨다).
  */
-export function DsScreen({variant, back, backAside, header, stepInfo, dock, children, tail, scrollRef, dockReleaseOnKeyboard = false, onViewport, bigTextBody = false}: DsScreenProps) {
+export function DsScreen({variant, back, backAside, header, stepInfo, dock, children, tail, scrollRef, dockReleaseOnKeyboard = false, onViewport, bigTextBody = false, backgroundColor}: DsScreenProps) {
   const v = VARIANT[variant];
   const {width, height, fontScale} = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -158,6 +163,7 @@ export function DsScreen({variant, back, backAside, header, stepInfo, dock, chil
     <BaseScreen
       top={top}
       fill={v.fill}
+      backgroundColor={backgroundColor}
       // 안전망(#190): fill(intro)이어도 본문이 창보다 길면 스크롤한다. 들어가면 스크롤이 생기지 않는다 — 200%에서 본문 끝 버튼에 닿지 못하던 P2 결함의 재발 방지
       fillScrollable
       // 옛 Screen 은 창 높이 × 비율로 자른다 → 보이는 창 기준 상한과 같아지게 비율을 환산

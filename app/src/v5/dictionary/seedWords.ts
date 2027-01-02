@@ -1,0 +1,336 @@
+/**
+ * 가화만사성 v5.0 30단어 시드 사전 (손주 신조어 10 · 생활 디지털·건강 10 · 60~90년대 추억 옛말 10).
+ * - 모든 오디오 경로는 Android·iOS 범용 AAC-LC (.m4a) 규격을 따른다.
+ */
+export type SeedWordCategory =
+  | 'grandkid_slang'
+  | 'digital_health'
+  | 'retro_nostalgia';
+
+export interface SeedWordEntry {
+  readonly id: string;
+  readonly word: string;
+  readonly pronunciation: string;
+  readonly easyMeaning: string;
+  readonly example: string;
+  readonly category: SeedWordCategory;
+  readonly categoryLabel: string;
+  readonly studioAudioUri: string;
+}
+
+export const SEED_WORDS: readonly SeedWordEntry[] = [
+  // 1. 손주 신조어 (10)
+  {
+    id: 'slang-gatsaeng',
+    word: '갓생',
+    pronunciation: '갓-쌩',
+    easyMeaning: '부지런하고 보람차게 보내는 아주 멋진 하루를 말해요',
+    example: '오늘 아침 산책도 하고 일력도 넘겼으니 갓생 사셨네요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_gatsaeng.m4a',
+  },
+  {
+    id: 'slang-sohwakhaeng',
+    word: '소확행',
+    pronunciation: '소-화-캥',
+    easyMeaning: '일상 속에서 작지만 확실하게 느끼는 기쁨을 뜻해요',
+    example: '아침에 따뜻한 보리차 한 잔 마시는 게 제 소확행이에요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_sohwakhaeng.m4a',
+  },
+  {
+    id: 'slang-eokka',
+    word: '억까',
+    pronunciation: '억-까',
+    easyMeaning: '이유 없이 억지로 트집 잡거나 탓하는 걸 줄인 말이에요',
+    example: '비가 갑자기 와서 나들이가 취소되니 하늘이 억까하네요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_eokka.m4a',
+  },
+  {
+    id: 'slang-aljalttak',
+    word: '알잘딱깔센',
+    pronunciation: '알-잘-딱-깔-쎈',
+    easyMeaning: '알아서 잘 딱 깔끔하고 센스 있게 척척 해낸다는 뜻이에요',
+    example: '우리 손주가 상 차리는 걸 알잘딱깔센하게 도와줬어요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_aljalttak.m4a',
+  },
+  {
+    id: 'slang-tmi',
+    word: 'TMI',
+    pronunciation: '티-엠-아이',
+    easyMeaning: '굳이 묻지 않은 것까지 아주 세세하게 들려주는 이야기를 말해요',
+    example: '오늘 아침 반찬이 다섯 가지였다는 건 살짝 TMI인가요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_tmi.m4a',
+  },
+  {
+    id: 'slang-kkuankku',
+    word: '꾸안꾸',
+    pronunciation: '꾸-안-꾸',
+    easyMeaning: '꾸민 듯 안 꾸민 듯 자연스럽게 단정하고 멋스러운 차림이에요',
+    example: '할머니 오늘 스카프 매신 게 딱 꾸안꾸 스타일이세요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_kkuankku.m4a',
+  },
+  {
+    id: 'slang-ounwan',
+    word: '오운완',
+    pronunciation: '오-운-완',
+    easyMeaning: '오늘 운동 완료를 줄여서 반갑게 알리는 말이에요',
+    example: '동네 공원 두 바퀴 걷고 왔으니 오늘도 오운완이에요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_ounwan.m4a',
+  },
+  {
+    id: 'slang-jeommechu',
+    word: '점메추',
+    pronunciation: '점-메-추',
+    easyMeaning: '오늘 점심 메뉴 추천해 달라는 귀여운 줄임말이에요',
+    example: '우리 손주한테 오늘 점메추 하나 해 달라고 물어볼까요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_jeommechu.m4a',
+  },
+  {
+    id: 'slang-wannaeseu',
+    word: '완내스',
+    pronunciation: '완-내-쓰',
+    easyMeaning: '완전 내 스타일이라는 뜻으로 마음에 쏙 들 때 써요',
+    example: '달콤하고 고소한 호박죽이 완내스예요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_wannaeseu.m4a',
+  },
+  {
+    id: 'slang-byeoldajul',
+    word: '별다줄',
+    pronunciation: '별-다-줄',
+    easyMeaning: '별걸 다 줄여 말한다는 뜻으로 웃으며 쓰는 표현이에요',
+    example: '요즘 아이들 말은 정말 별다줄이라 듣고 나면 재밌어요',
+    category: 'grandkid_slang',
+    categoryLabel: '손주 요즘 말',
+    studioAudioUri: 'v5_word_slang_byeoldajul.m4a',
+  },
+
+  // 2. 생활 디지털·건강 (10)
+  {
+    id: 'digital-kiosk',
+    word: '키오스크',
+    pronunciation: '키-오-스-크',
+    easyMeaning: '식당이나 카페에서 화면을 눌러 직접 주문하는 무인 기계예요',
+    example: '천천히 그림을 보고 누르면 키오스크 주문도 어렵지 않아요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_kiosk.m4a',
+  },
+  {
+    id: 'digital-wifi',
+    word: '와이파이',
+    pronunciation: '와-이-파-이',
+    easyMeaning: '휴대폰 요금 걱정 없이 집 안에서 무료로 쓰는 무선 인터넷이에요',
+    example: '집에 와이파이가 연결되어 있으면 가족 사진을 마음껏 보실 수 있어요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_wifi.m4a',
+  },
+  {
+    id: 'digital-blood-sugar-spike',
+    word: '혈당 스파이크',
+    pronunciation: '혈-땅 스-파-이-크',
+    easyMeaning: '식사 뒤에 혈당이 갑자기 확 올라갔다가 뚝 떨어지는 현상이에요',
+    example: '밥 먹기 전에 나물이나 채소를 먼저 드시면 혈당 스파이크를 줄일 수 있어요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_blood_sugar_spike.m4a',
+  },
+  {
+    id: 'digital-qrcode',
+    word: 'QR코드',
+    pronunciation: '큐-알 코-드',
+    easyMeaning: '카메라로 비추면 바로 연결되는 네모난 흑백 무늬 표식이에요',
+    example: '자녀가 보낸 QR코드를 비추면 복잡한 번호 없이 바로 열려요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_qrcode.m4a',
+  },
+  {
+    id: 'digital-bluetooth',
+    word: '블루투스',
+    pronunciation: '블-루-투-스',
+    easyMeaning: '선 없이 휴대폰과 이어폰이나 스피커를 연결해 주는 기능이에요',
+    example: '블루투스 스피커로 옛날 노래를 틀어 두면 거실이 환해져요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_bluetooth.m4a',
+  },
+  {
+    id: 'digital-app-update',
+    word: '앱 업데이트',
+    pronunciation: '앱 업-데-이-트',
+    easyMeaning: '쓰던 앱을 더 편하고 안전한 새 모습으로 갈아입히는 일이에요',
+    example: '가끔 앱 업데이트를 눌러 두면 글씨도 더 또렷해지고 빨라져요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_app_update.m4a',
+  },
+  {
+    id: 'digital-slow-aging',
+    word: '저속노화',
+    pronunciation: '저-송-노-화',
+    easyMeaning: '규칙적인 식사와 걷기로 몸을 천천히 건강하게 가꾸는 생활이에요',
+    example: '잡곡밥에 된장국을 꼭꼭 씹어 드시는 게 최고의 저속노화 식단이에요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_slow_aging.m4a',
+  },
+  {
+    id: 'digital-sarcopenia',
+    word: '근력 저축',
+    pronunciation: '글-력 저-축',
+    easyMeaning: '허벅지와 종아리 힘을 매일 조금씩 길러 두는 건강한 습관이에요',
+    example: '의자에서 천천히 일어났다 앉기를 열 번만 해도 근력 저축이 돼요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_sarcopenia.m4a',
+  },
+  {
+    id: 'digital-voice-phishing',
+    word: '스미싱 문자',
+    pronunciation: '스-미-싱 문-자',
+    easyMeaning: '택배나 가족인 척 속여 수상한 인터넷 주소를 누르게 하는 문자예요',
+    example: '모르는 번호로 온 파란 주소는 절대 누르지 말고 가족에게 먼저 물어보세요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_voice_phishing.m4a',
+  },
+  {
+    id: 'digital-hydration',
+    word: '수분 보충',
+    pronunciation: '수-분 보-충',
+    easyMeaning: '목이 마르기 전에 미지근한 물을 조금씩 자주 마시는 습관이에요',
+    example: '식탁 위에 컵을 두고 아침저녁으로 수분 보충을 챙겨 보세요',
+    category: 'digital_health',
+    categoryLabel: '생활·건강 말',
+    studioAudioUri: 'v5_word_digital_hydration.m4a',
+  },
+
+  // 3. 60~90년대 추억 옛말 (10)
+  {
+    id: 'retro-horongbul',
+    word: '호롱불',
+    pronunciation: '호-롱-뿔',
+    easyMeaning: '옛날 전기가 귀하던 시절 심지에 기름을 적셔 밝히던 작은 등불이에요',
+    example: '밤이면 호롱불 아래 온 가족이 둘러앉아 밤을 까먹곤 했어요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_horongbul.m4a',
+  },
+  {
+    id: 'retro-yeontan-tongs',
+    word: '연탄집게',
+    pronunciation: '연-탄-집-께',
+    easyMeaning: '아궁이나 난로에 구멍 뚫린 연탄을 갈아 넣을 때 쓰던 쇠집게예요',
+    example: '겨울 새벽이면 연탄집게로 불씨 안 꺼지게 구멍을 딱 맞춰 갈았지요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_yeontan_tongs.m4a',
+  },
+  {
+    id: 'retro-nickel-lunchbox',
+    word: '도시락 양은통',
+    pronunciation: '도-시-락 양-은-통',
+    easyMeaning: '겨울 교실 난로 위에 층층이 올려 따뜻하게 데워 먹던 노란 도시락이에요',
+    example: '점심시간에 양은통 뚜껑 열면 김치볶음 냄새가 교실에 가득 퍼졌어요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_nickel_lunchbox.m4a',
+  },
+  {
+    id: 'retro-ppeongtwigi',
+    word: '뻥튀기',
+    pronunciation: '뻥-튀-기',
+    easyMeaning: '장날 아저씨가 큰 소리를 내며 쌀이나 옥수수를 바삭하게 튀겨 주던 간식이에요',
+    example: '뻥이요 소리가 울리면 두 귀를 막고도 고소한 냄새에 달려갔지요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_ppeongtwigi.m4a',
+  },
+  {
+    id: 'retro-rubber-shoes',
+    word: '흰 고무신',
+    pronunciation: '힌 고-무-신',
+    easyMeaning: '명절이나 소풍날 새하얗게 빨아 신던 정겨운 옛날 신발이에요',
+    example: '소풍 전날 밤이면 흰 고무신에 흙 묻을까 봐 신주단지처럼 모셔 뒀어요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_rubber_shoes.m4a',
+  },
+  {
+    id: 'retro-jangdokdae',
+    word: '장독대',
+    pronunciation: '장-똑-때',
+    easyMeaning: '볕 잘 드는 마당 한쪽에 된장·고추장 항아리를 정갈하게 모아 둔 자리예요',
+    example: '해가 쨍쨍한 날이면 어머니가 장독대 뚜껑을 열어 햇볕을 쬐어 주셨어요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_jangdokdae.m4a',
+  },
+  {
+    id: 'retro-agungi',
+    word: '아궁이',
+    pronunciation: '아-궁-이',
+    easyMeaning: '가마솥에 밥을 짓고 온돌방을 데우기 위해 불을 지피던 부엌 자리예요',
+    example: '겨울밤 아궁이 불씨에 구워 먹던 군고구마 맛이 아직도 생생해요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_agungi.m4a',
+  },
+  {
+    id: 'retro-jeonchuk',
+    word: '전축',
+    pronunciation: '전-축',
+    easyMeaning: '까만 동그란 LP 판에 바늘을 올려 음악을 듣던 옛날 축음기예요',
+    example: '일요일 오후 전축에서 흘러나오던 노래에 온 집안이 흥겨웠어요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_jeonchuk.m4a',
+  },
+  {
+    id: 'retro-daltona',
+    word: '뽑기 달고나',
+    pronunciation: '뽑-끼 달-고-나',
+    easyMeaning: '연탄불 국자에 설탕과 소다를 녹여 별 모양을 찍어 먹던 골목 간식이에요',
+    example: '침 묻힌 바늘로 별 테두리를 조심조심 떼어 내면 하나 더 받곤 했어요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_dalgona.m4a',
+  },
+  {
+    id: 'retro-gonggi',
+    word: '공기놀이',
+    pronunciation: '공-기-노-리',
+    easyMeaning: '다섯 개의 작은 돌이나 플라스틱 알을 던지고 받으며 놀던 옛놀이예요',
+    example: '마루에 둘러앉아 꺾기까지 성공하면 동네에서 제일 신났지요',
+    category: 'retro_nostalgia',
+    categoryLabel: '추억 옛말',
+    studioAudioUri: 'v5_word_retro_gonggi.m4a',
+  },
+] as const;
+
+export function findSeedWord(wordOrId: string): SeedWordEntry | undefined {
+  const key = wordOrId.trim();
+  return SEED_WORDS.find(item => item.word === key || item.id === key);
+}
+
+export function getSeedWordsByCategory(category: SeedWordCategory): readonly SeedWordEntry[] {
+  return SEED_WORDS.filter(item => item.category === category);
+}

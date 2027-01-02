@@ -113,7 +113,9 @@ private final class SafeAudioDownloadDelegate: NSObject, URLSessionDownloadDeleg
 final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
   private static let minDurationMs = 500
   private static let maxDurationMs = 15_000
-  private static let maxFileBytes = 524_288 // 512KB
+  private static let maxPostcardDurationMs = 60_000
+  private static let maxFileBytes = 524_288 // 512KB (15s 기본 상한)
+  private static let maxPostcardFileBytes = 1_048_576 // 1MB (60s 목소리 엽서 상한)
   private static let mimeType = "audio/mp4"
 
   private let queue = DispatchQueue(label: "com.bumojasik.app.voicerecorder")
@@ -122,6 +124,8 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
   private var startedAt: Date?
   private var stoppedDurationMs: Int?
   private var activeMaxMs: Int = VoiceRecorderModule.maxDurationMs
+  private var activeMaxFileBytes: Int = VoiceRecorderModule.maxFileBytes
+  private var preserveDraftOnInterruption: Bool = false
 
   override init() {
     super.init()
@@ -149,10 +153,21 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
     return false
   }
 
+  @objc(setPreserveDraftOnInterruption:)
+  func setPreserveDraftOnInterruption(_ preserve: Bool) {
+    queue.async { [weak self] in
+      self?.preserveDraftOnInterruption = preserve
+    }
+  }
+
   @objc private func handleDidEnterBackground(_ notification: Notification) {
     queue.async { [weak self] in
       guard let self = self, self.recorder != nil else { return }
-      self.cleanupLocked(deleteFile: true)
+      if self.preserveDraftOnInterruption {
+        self.finalizeInterruptionLocked()
+      } else {
+        self.cleanupLocked(deleteFile: true)
+      }
     }
   }
 
@@ -166,7 +181,11 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
     }
     queue.async { [weak self] in
       guard let self = self, self.recorder != nil else { return }
-      self.cleanupLocked(deleteFile: true)
+      if self.preserveDraftOnInterruption {
+        self.finalizeInterruptionLocked()
+      } else {
+        self.cleanupLocked(deleteFile: true)
+      }
     }
   }
 
@@ -177,7 +196,13 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
     let requested = maxDurationMs.intValue
-    let clampedMax = min(VoiceRecorderModule.maxDurationMs, max(VoiceRecorderModule.minDurationMs, requested))
+    let upperBound = requested > VoiceRecorderModule.maxDurationMs
+      ? VoiceRecorderModule.maxPostcardDurationMs
+      : VoiceRecorderModule.maxDurationMs
+    let clampedMax = min(upperBound, max(VoiceRecorderModule.minDurationMs, requested))
+    let maxBytesForSession = clampedMax > VoiceRecorderModule.maxDurationMs
+      ? VoiceRecorderModule.maxPostcardFileBytes
+      : VoiceRecorderModule.maxFileBytes
     let session = AVAudioSession.sharedInstance()
 
     session.requestRecordPermission { [weak self] granted in
@@ -218,6 +243,7 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
           self.startedAt = Date()
           self.stoppedDurationMs = nil
           self.activeMaxMs = clampedMax
+          self.activeMaxFileBytes = maxBytesForSession
           resolve([
             "uri": outUrl.absoluteString,
             "maxDurationMs": clampedMax,
@@ -262,7 +288,7 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
       do {
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
         let sizeBytes = (attrs[.size] as? NSNumber)?.intValue ?? 0
-        if sizeBytes <= 0 || sizeBytes > VoiceRecorderModule.maxFileBytes {
+        if sizeBytes <= 0 || sizeBytes > self.activeMaxFileBytes {
           try? FileManager.default.removeItem(at: url)
           reject("invalid_recording", "Recorded audio is empty or exceeds size limit", nil)
           return
@@ -351,6 +377,18 @@ final class VoiceRecorderModule: NSObject, AVAudioRecorderDelegate {
         self.recorder = nil
       }
     }
+  }
+
+  private func finalizeInterruptionLocked() {
+    if let start = startedAt {
+      let raw = Int(Date().timeIntervalSince(start) * 1000.0)
+      stoppedDurationMs = min(activeMaxMs, max(0, raw))
+    }
+    if let rec = recorder {
+      rec.stop()
+    }
+    recorder = nil
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 
   private func cleanupLocked(deleteFile: Bool) {

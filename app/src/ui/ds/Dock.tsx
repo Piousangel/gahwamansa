@@ -24,12 +24,18 @@ export type DockAction = {
   social?: never;
 };
 
-type Social<P extends SocialButtonProps['provider']> = Omit<SocialButtonProps, 'testID' | 'provider'> & {provider: P};
+type Social<P extends SocialButtonProps['provider']> = Omit<SocialButtonProps, 'provider'> & {provider: P};
 /**
- * 소셜 로그인 묶음(PR #20 리뷰 M5, R-12): 자리마다 provider 가 정해져 순서(카카오 → 구글)·중복을 타입이 막는다(리뷰 L4).
- * 상한은 원본 dock.socialGroup.maxItems(3) — apple 자산이 들어오면 세 번째 자리를 연다(N5).
+ * 소셜 로그인 묶음(PR #20 리뷰 M5, R-12): 자리마다 provider 가 정해져 순서(카카오 → 구글 → Apple)·중복을 타입이 막는다(리뷰 L4).
+ * 상한은 원본 dock.socialGroup.maxItems(3) — App Store 4.8 준수를 위해 세 번째 Apple 자리를 연다(N5).
  */
-export type SocialGroup = {social: readonly [Social<'kakao'>] | readonly [Social<'kakao'>, Social<'google'>] | readonly [Social<'google'>]};
+export type SocialGroup = {
+  social:
+    | readonly [Social<'kakao'>]
+    | readonly [Social<'kakao'>, Social<'google'>]
+    | readonly [Social<'kakao'>, Social<'google'>, Social<'apple'>]
+    | readonly [Social<'google'>];
+};
 export const SOCIAL_GROUP_MAX = ds.dock.socialGroupMax;
 
 /** kind 'secondary': 할 일이 끝난 화면의 유일한 버튼이 보조 행동일 때(예: P3 다 마친 뒤 '오늘 코스 다시 보기', 시안 ds4b 3/3) */

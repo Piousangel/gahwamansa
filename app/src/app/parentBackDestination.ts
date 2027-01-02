@@ -15,6 +15,7 @@ export const PARENT_BACK_TO: Record<ParentRouteName, string> = {
   VoiceReply: to.VoiceReply,
   SundayInterview: to.SundayInterview,
   SundayArchive: to.SundayArchive,
+  DailyJoy: '오늘의 가족 일력으로',
   Settings: to.Settings,
   Family: to.Family,
   DeleteAccount: to.DeleteAccount,

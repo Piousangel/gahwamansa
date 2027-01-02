@@ -11,7 +11,9 @@ import {
 } from '../api/contract/familyLetters';
 import {deleteLocalMediaFile, isSafeMediaCacheUri} from './mediaCache';
 
-export const MAX_VOICE_DURATION_MS = VOICE_DURATION_MAX_MS; // 15_000
+export const MAX_VOICE_DURATION_MS = VOICE_DURATION_MAX_MS; // 15_000 (기본 15초 답장)
+export const MAX_POSTCARD_DURATION_MS = 60_000; // 60초 추억 목소리 엽서
+export const MAX_POSTCARD_FILE_BYTES = 1_048_576; // 1MB (60초 AAC-LC 32kbps ≈ 240KB)
 export const MIN_VOICE_DURATION_MS = VOICE_DURATION_MIN_MS; // 500
 export {FAMILY_VOICE_MIME};
 
@@ -39,12 +41,20 @@ export class VoiceRecorderError extends Error {
   }
 }
 
+export type VoiceStartOptions = {
+  readonly preserveDraftOnInterruption?: boolean;
+};
+
 export type VoiceRecorderAdapter = {
-  startRecording(maxDurationMs?: number): Promise<{uri: string; maxDurationMs: number}>;
+  startRecording(
+    maxDurationMs?: number,
+    options?: VoiceStartOptions,
+  ): Promise<{uri: string; maxDurationMs: number}>;
   stopRecording(): Promise<VoiceRecordingResult>;
   cancelRecording(): Promise<void>;
   deleteLocalFile(uri: string): Promise<boolean>;
   downloadToCache?(url: string): Promise<string>;
+  setPreserveDraftOnInterruption?(preserve: boolean): void;
 };
 
 type NativeVoiceRecorder = {
@@ -53,6 +63,7 @@ type NativeVoiceRecorder = {
   cancelRecording(): Promise<boolean>;
   deleteLocalFile(uri: string): Promise<boolean>;
   downloadToCache?(url: string): Promise<string>;
+  setPreserveDraftOnInterruption?(preserve: boolean): void;
 };
 
 function nativeModule(): NativeVoiceRecorder | null {
@@ -79,11 +90,12 @@ async function ensureMicPermissionAndroid(): Promise<boolean> {
   }
 }
 
-function clampMaxDuration(ms?: number): number {
+function clampMaxDuration(ms?: number, allowExtended = false): number {
+  const upper = allowExtended ? MAX_POSTCARD_DURATION_MS : MAX_VOICE_DURATION_MS;
   if (typeof ms !== 'number' || !Number.isFinite(ms)) {
     return MAX_VOICE_DURATION_MS;
   }
-  return Math.min(MAX_VOICE_DURATION_MS, Math.max(MIN_VOICE_DURATION_MS, Math.trunc(ms)));
+  return Math.min(upper, Math.max(MIN_VOICE_DURATION_MS, Math.trunc(ms)));
 }
 
 function errorCodeOf(err: unknown): string {
@@ -94,8 +106,14 @@ function errorCodeOf(err: unknown): string {
 }
 
 function createNativeAdapter(): VoiceRecorderAdapter {
+  let sessionMaxMs = MAX_VOICE_DURATION_MS;
+  let sessionMaxBytes = FAMILY_MEDIA_MAX_BYTES;
   return {
-    async startRecording(maxDurationMs = MAX_VOICE_DURATION_MS) {
+    setPreserveDraftOnInterruption(preserve: boolean) {
+      nativeModule()?.setPreserveDraftOnInterruption?.(preserve);
+    },
+
+    async startRecording(maxDurationMs = MAX_VOICE_DURATION_MS, options?: VoiceStartOptions) {
       const mod = nativeModule();
       if (!mod) {
         throw new VoiceRecorderError('unavailable', 'VoiceRecorderModule is unavailable');
@@ -104,7 +122,14 @@ function createNativeAdapter(): VoiceRecorderAdapter {
       if (!allowed) {
         throw new VoiceRecorderError('permission_denied', 'Microphone permission denied');
       }
-      const clamped = clampMaxDuration(maxDurationMs);
+      const allowExtended =
+        Boolean(options?.preserveDraftOnInterruption) ||
+        (typeof maxDurationMs === 'number' && maxDurationMs > MAX_VOICE_DURATION_MS);
+      const clamped = clampMaxDuration(maxDurationMs, allowExtended);
+      sessionMaxMs = clamped;
+      sessionMaxBytes =
+        clamped > MAX_VOICE_DURATION_MS ? MAX_POSTCARD_FILE_BYTES : FAMILY_MEDIA_MAX_BYTES;
+      mod.setPreserveDraftOnInterruption?.(Boolean(options?.preserveDraftOnInterruption));
       try {
         return await mod.startRecording(clamped);
       } catch (err) {
@@ -126,13 +151,13 @@ function createNativeAdapter(): VoiceRecorderAdapter {
       } catch (err) {
         throw new VoiceRecorderError('record_failed', err instanceof Error ? err.message : 'record_stop_failed');
       }
-      const durationMs = Math.min(MAX_VOICE_DURATION_MS, Math.max(0, Math.trunc(raw.durationMs)));
+      const durationMs = Math.min(sessionMaxMs, Math.max(0, Math.trunc(raw.durationMs)));
       const sizeBytes = Math.trunc(raw.sizeBytes);
       if (durationMs < MIN_VOICE_DURATION_MS) {
         await deleteLocalMediaFile(raw.uri);
         throw new VoiceRecorderError('too_short', 'Recording shorter than minimum duration');
       }
-      if (!isSafeMediaCacheUri(raw.uri) || sizeBytes <= 0 || sizeBytes > FAMILY_MEDIA_MAX_BYTES) {
+      if (!isSafeMediaCacheUri(raw.uri) || sizeBytes <= 0 || sizeBytes > sessionMaxBytes) {
         await deleteLocalMediaFile(raw.uri);
         throw new VoiceRecorderError('invalid_recording', 'Invalid voice recording output');
       }
