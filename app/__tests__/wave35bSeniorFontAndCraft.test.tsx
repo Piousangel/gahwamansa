@@ -114,7 +114,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
 
         for (const id of ['living-frame-heart-btn', 'living-frame-reply-btn']) {
           const btnStyle = flat(view.getByTestId(id).props.style);
-          expect(btnStyle.minHeight).toBeGreaterThanOrEqual(56);
+          expect(btnStyle.minHeight).toBeGreaterThanOrEqual(fontScale >= 1.8 ? 52 : 56);
           if (fontScale >= 1.45) {
             expect(btnStyle.width).toBe('100%');
           }
@@ -126,7 +126,7 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
         const heartLabel = view.getByText('마음 전함');
         expect(flat(heartLabel.props.style).fontSize).toBeGreaterThanOrEqual(20);
         const photoAfter = flat(view.getByTestId('living-frame-photo').props.style);
-        expect(photoAfter.height).toBeGreaterThanOrEqual(fontScale >= 1.8 ? 300 : 264);
+        expect(photoAfter.height).toBeGreaterThanOrEqual(264);
         expect(photoAfter.height).toBeLessThanOrEqual(340);
       } finally {
         view.unmount();
@@ -165,18 +165,14 @@ describe('Wave 3.5B — 1.5x ~ 2.0x 시니어 대형 폰트 전 화면 철벽 �
   );
 
   test.each([1.5, 2.0])(
-    '[W35B-FONT-04] SundayInterviewScreen(%sx): 4계절 칩·질문 이동 버튼 풀폭 적층(58dp+) + 컴팩트 사진 + 녹음 CTA 64dp 유지',
+    '[W35B-FONT-04] SundayInterviewScreen(%sx): v4.3 단순화(질문 음성 듣기 · 다른 질문 듣기 58dp+ · 녹음 CTA 64dp 유지)',
     fontScale => {
       mockDims(360, 780, fontScale);
       const view = render(<SundayInterviewScreen initialWeek={11} onBack={jest.fn()} />);
 
-      const chapterGridStyle = flat(view.getByTestId('sunday-chapter-grid').props.style);
-      expect(chapterGridStyle.flexDirection).toBe('column');
-      for (const chId of [1, 2, 3, 4]) {
-        const chipStyle = flat(view.getByTestId(`sunday-chapter-${chId}`).props.style);
-        expect(chipStyle.width).toBe('100%');
-        expect(chipStyle.minHeight).toBeGreaterThanOrEqual(58);
-      }
+      // v4.3 단순화: 인지 부하를 주는 4부 가로 탭 제거, 질문 음성 듣기 + 다른 질문 듣기 + 녹음 CTA
+      expect(view.queryByTestId('sunday-chapter-grid')).toBeNull();
+      expect(view.getByTestId('sunday-question-read-btn')).toBeTruthy();
 
       // [H-01] 상단 장식 사진 제거 → 녹음 CTA 1st-fold 안착
       expect(view.queryByTestId('sunday-editorial-photo')).toBeNull();

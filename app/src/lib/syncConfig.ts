@@ -28,6 +28,7 @@ export interface CreateFamilySyncAdapterOptions {
   readonly storageKey?: string;
   readonly enforceStagingGuard?: boolean;
   readonly includeFourSeasonSeed?: boolean;
+  readonly emptyDay0?: boolean;
 }
 
 /**
@@ -66,6 +67,7 @@ export function createFamilySyncAdapter(
     storage: options.storage,
     storageKey: options.storageKey,
     includeFourSeasonSeed: options.includeFourSeasonSeed,
+    emptyDay0: options.emptyDay0,
   });
 }
 
@@ -89,9 +91,25 @@ export function configureSharedFamilySyncAdapter(
 }
 
 /**
- * 실앱 부팅 시점(mock 데이터 모드)에서 공유 어댑터가 아직 초기화되지 않았으면
- * 4계절 11장 사진 · 5편 일요 구술 시드로 1회 초기화한다.
- * - 테스트가 커스텀 어댑터를 이미 주입했거나 단독 syncCore 테스트를 실행할 때는 덮어쓰지 않는다.
+ * v4.3 신규 콜드부트 기본 어댑터(Day 0 빈 가족 격리):
+ * - 저장된 가족 방·세션이 없는 신규 부팅에서 하드코딩 데모 샘플을 자동 주입하지 않고 emptyDay0로 시작한다.
+ * - 사용자가 명시적으로 [둘러보기 체험]을 누를 때만 enterDemoTourMode()로 전환한다.
+ */
+export function ensureAppDay0Adapter(
+  envOverride?: Readonly<Record<string, string | undefined>>,
+): FamilySyncAdapter {
+  if (!sharedAdapter && resolveDataMode(envOverride) === 'mock') {
+    sharedAdapter = createFamilySyncAdapter({
+      env: envOverride,
+      modeOverride: 'mock',
+      emptyDay0: true,
+    });
+  }
+  return getSharedFamilySyncAdapter();
+}
+
+/**
+ * 4계절 체험 시드 어댑터 (명시적 둘러보기 체험 및 데모 픽처용).
  */
 export function ensureAppFourSeasonSeedAdapter(
   envOverride?: Readonly<Record<string, string | undefined>>,

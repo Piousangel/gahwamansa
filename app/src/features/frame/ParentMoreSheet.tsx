@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {Modal, ScrollView, StyleSheet, View} from 'react-native';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {selectSundayStoryWeek} from '../../shared/sundayStoryEngine';
@@ -14,6 +14,7 @@ import {useSafeInsetsOptional} from '../../ui/safeInsets';
 export interface ParentMoreSheetProps {
   readonly visible: boolean;
   readonly isLinked?: boolean;
+  readonly requireLongPressGuard?: boolean;
   readonly onClose: () => void;
   readonly onOpenSundayInterview?: (week?: number) => void;
   readonly onOpenConnect?: () => void;
@@ -31,6 +32,7 @@ export interface ParentMoreSheetProps {
 export function ParentMoreSheet({
   visible,
   isLinked = false,
+  requireLongPressGuard,
   onClose,
   onOpenSundayInterview,
   onOpenConnect,
@@ -40,14 +42,40 @@ export function ParentMoreSheet({
 }: ParentMoreSheetProps) {
   const insets = useSafeInsetsOptional();
   const thisWeekSelection = selectSundayStoryWeek();
+  const guardEnabled = requireLongPressGuard ?? isLinked;
+  const [roleGuardHint, setRoleGuardHint] = useState(false);
+  const [pendingRoleAction, setPendingRoleAction] = useState<'reset' | 'child' | null>(null);
+
+  useEffect(() => {
+    if (!visible) {
+      setRoleGuardHint(false);
+      setPendingRoleAction(null);
+    }
+  }, [visible]);
 
   if (!visible) {
     return null;
   }
 
   const runAndClose = (fn?: () => void) => {
+    setRoleGuardHint(false);
+    setPendingRoleAction(null);
     onClose();
     fn?.();
+  };
+
+  const handleProtectedPress = (action: 'reset' | 'child', callback?: () => void) => {
+    if (!guardEnabled) {
+      runAndClose(callback);
+      return;
+    }
+    setRoleGuardHint(true);
+    setPendingRoleAction(null);
+  };
+
+  const handleProtectedLongPress = (action: 'reset' | 'child') => {
+    setRoleGuardHint(false);
+    setPendingRoleAction(action);
   };
 
   return (
@@ -142,7 +170,9 @@ export function ParentMoreSheet({
                     variant="pressed"
                     icon="family"
                     label="자녀 화면으로 바꾸기"
-                    onPress={() => runAndClose(onSwitchToChild)}
+                    onPress={() => handleProtectedPress('child', onSwitchToChild)}
+                    onLongPress={guardEnabled ? () => handleProtectedLongPress('child') : undefined}
+                    delayLongPress={2000}
                     style={styles.primaryMenuBtn}
                   />
                 </View>
@@ -169,11 +199,51 @@ export function ParentMoreSheet({
                       variant="pressed"
                       icon="back"
                       label="처음 화면으로"
-                      onPress={() => runAndClose(onResetRole)}
+                      onPress={() => handleProtectedPress('reset', onResetRole)}
+                      onLongPress={guardEnabled ? () => handleProtectedLongPress('reset') : undefined}
+                      delayLongPress={2000}
                       style={styles.secondaryBtn}
                     />
                   ) : null}
                 </View>
+                {roleGuardHint ? (
+                  <HybridText
+                    testID="parent-more-role-guard-hint"
+                    variant="b2Body"
+                    colorOverride={GHDS_COLORS.hanji.textAccent}
+                    accessibilityLiveRegion="polite">
+                    실수로 화면이 바뀌지 않게 버튼을 2초간 길게 눌러 주세요
+                  </HybridText>
+                ) : null}
+                {pendingRoleAction ? (
+                  <View testID="parent-more-role-confirm-box" style={styles.confirmBox}>
+                    <HybridText variant="b2Body">
+                      {pendingRoleAction === 'reset'
+                        ? '처음 역할 선택 화면으로 이동할까요?'
+                        : '자녀 화면으로 전환할까요?'}
+                    </HybridText>
+                    <View style={styles.secondaryRow}>
+                      <HybridCapsule
+                        testID="parent-more-confirm-reset-role"
+                        variant="espresso"
+                        label="네, 바꿀게요"
+                        onPress={() =>
+                          runAndClose(
+                            pendingRoleAction === 'reset' ? onResetRole : onSwitchToChild,
+                          )
+                        }
+                        style={styles.secondaryBtn}
+                      />
+                      <HybridCapsule
+                        testID="parent-more-cancel-reset-role"
+                        variant="pressed"
+                        label="그대로 두기"
+                        onPress={() => setPendingRoleAction(null)}
+                        style={styles.secondaryBtn}
+                      />
+                    </View>
+                  </View>
+                ) : null}
               </>
             ) : null}
           </ScrollView>
@@ -226,5 +296,11 @@ const styles = StyleSheet.create({
   secondaryBtn: {
     flexGrow: 1,
     minWidth: 140,
+  },
+  confirmBox: {
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
+    gap: GHDS_SPACING.s2,
   },
 });

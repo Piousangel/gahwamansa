@@ -3,7 +3,7 @@ import {createFakeApi} from './fakeApi';
 import {setFeature} from '../lib/features';
 import {
   configureSharedFamilySyncAdapter,
-  ensureAppFourSeasonSeedAdapter,
+  ensureAppDay0Adapter,
 } from '../lib/syncConfig';
 
 import type {ApiMode} from '../lib/env';
@@ -13,7 +13,7 @@ export type {ApiMode};
 // GAHWA_DATA_MODE 가 mock 인 실앱 부팅(staging 포함)에서도 4계절 체험 시드를 미리 구성한다(운영/Staging DB 무접촉).
 export function createApi(mode: ApiMode = 'fake'): Api {
   if (mode === 'real') {
-    ensureAppFourSeasonSeedAdapter();
+    ensureAppDay0Adapter();
     const {createRealApi} = require('./realApi');
     const {getSupabase} = require('../lib/supabase');
     const {Platform} = require('react-native');
@@ -21,6 +21,6 @@ export function createApi(mode: ApiMode = 'fake'): Api {
     return createRealApi(getSupabase(), undefined, pushPlatformOf(Platform.OS));
   }
   setFeature('voicePhotoLetters', true);
-  configureSharedFamilySyncAdapter({modeOverride: 'mock', includeFourSeasonSeed: true});
+  configureSharedFamilySyncAdapter({modeOverride: 'mock', emptyDay0: true});
   return createFakeApi({demoSeed: true});
 }

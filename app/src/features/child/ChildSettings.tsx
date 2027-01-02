@@ -247,6 +247,18 @@ export function ChildSettings() {
       title: '가족 화면',
       rows: [
         {
+          key: 'create-room',
+          hidden: !switchRole,
+          node: (
+            <Row
+              testID="child-settings-create-room"
+              label="내 가족 방 만들기"
+              sub="어르신 성함·배송지 설정과 6자리 초대 번호 발급"
+              onPress={() => navigation.navigate('FamilyRoomSetup')}
+            />
+          ),
+        },
+        {
           key: 'switch-parent',
           hidden: !switchRole,
           node: (

@@ -6,6 +6,13 @@ import {focusLater} from '../../ui/screenTitle';
 import {CommonActions} from '@react-navigation/native';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {useSession} from '../../state/session';
+import {prefs} from '../../lib/prefs';
+import {getSharedFamilySyncAdapter} from '../../lib/syncConfig';
+import {
+  validateInviteCodeForJoin,
+  type InviteJoinActionType,
+  type InviteJoinValidationResult,
+} from '../../shared/v43EdgeCaseGuards';
 import {MORE_SLACK, Screen, useMoreBandInset, type ScreenScroll} from '../../ui/Screen';
 import {Button, Card, Text} from '../../ui/ds';
 import {BigButton} from '../../ui/BigButton';
@@ -237,20 +244,102 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [pasteFormatted, setPasteFormatted] = useState<string | null>(null);
   const [requestHelpVisible, setRequestHelpVisible] = useState(false);
+  const [pairedFamilyCode, setPairedFamilyCode] = useState<string | null>(null);
+  const [joinGuardResult, setJoinGuardResult] = useState<
+    Extract<InviteJoinValidationResult, {ok: false}> | null
+  >(null);
+  const [reissuedNotice, setReissuedNotice] = useState<string | null>(null);
   const legal = useLegalOpen(); // 약관 줄 링크(앱 안 웹 화면), 오프라인 Banner 는 본문에(L27)
+
+  useEffect(() => {
+    let alive = true;
+    prefs()
+      .parentPairedFamilyId()
+      .then(v => {
+        if (alive) {
+          setPairedFamilyCode(v);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const goPreview = () =>
     fromCourse && navigation.canGoBack()
       ? navigation.goBack()
       : navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'LivingFrame'}]}));
+
+  const runJoinGuard = (raw: string): boolean => {
+    const adapter = getSharedFamilySyncAdapter();
+    const snap = adapter.getSnapshot();
+    const profile = snap.familyProfile;
+    const isPairedLive =
+      Boolean(pairedFamilyCode) &&
+      (snap.familyMode === 'family_live' || profile?.inviteCode === pairedFamilyCode);
+    const alreadyJoinedCodes = isPairedLive && pairedFamilyCode ? [pairedFamilyCode] : [];
+    const checked = validateInviteCodeForJoin({
+      rawInput: raw,
+      expectedCode: profile?.inviteCode,
+      alreadyJoinedCodes,
+      expiresAtMs: profile?.inviteExpiresAtMs,
+    });
+    if (!checked.ok) {
+      setJoinGuardResult(checked);
+      setReissuedNotice(null);
+      return false;
+    }
+    setJoinGuardResult(null);
+    return true;
+  };
+
+  const handleJoinGuardAction = (actionType: InviteJoinActionType) => {
+    if (actionType === 'reissue_code') {
+      const adapter = getSharedFamilySyncAdapter();
+      const nextCode = adapter.reissueInviteCode?.();
+      setReissuedNotice(
+        nextCode
+          ? `새 6자리 초대 번호(${formatSeniorInviteCode(nextCode)})를 바로 발급했어요`
+          : '자녀에게 새 6자리 번호를 보내 달라고 요청해 주세요',
+      );
+      return;
+    }
+    if (actionType === 'open_living_frame') {
+      setJoinGuardResult(null);
+      resetPaste();
+      navigation.dispatch(CommonActions.reset({index: 0, routes: [{name: 'LivingFrame'}]}));
+      return;
+    }
+    if (actionType === 'return_preview') {
+      setJoinGuardResult(null);
+      resetPaste();
+      goPreview();
+      return;
+    }
+    setJoinGuardResult(null);
+    setReissuedNotice(null);
+    resetPaste();
+    edit('');
+  };
+
   const onPasteText = (raw: string) => {
     setPasteRaw(raw);
+    setReissuedNotice(null);
     if (!raw.trim()) {
       setPasteError(null);
       setPasteFormatted(null);
+      setJoinGuardResult(null);
       return;
     }
     const parsed = parseSeniorInviteInput(raw);
     if (parsed.ok) {
+      const guardOk = runJoinGuard(raw);
+      if (!guardOk) {
+        setPasteFormatted(null);
+        setPasteError(null);
+        return;
+      }
       setPasteError(null);
       setPasteFormatted(parsed.formatted);
       edit(parsed.code);
@@ -259,6 +348,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
     const guide = formatInviteErrorGuide(parsed.error);
     setPasteFormatted(null);
     setPasteError(`${guide.title}. ${guide.body}`);
+    runJoinGuard(raw);
   };
   const legalInBody = level >= 2;
   const noDock = level >= 3;
@@ -373,6 +463,7 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
   useEffect(() => (isInvalid ? focusLater(() => groupRef.current) : undefined), [isInvalid]);
   useEffect(() => {
     if (ok) {
+      prefs().setParentPairedFamilyId(state.code || 'paired-parent').catch(() => {});
       toConsent(true);
     }
     // 연결되면 한 번만 넘어간다
@@ -582,6 +673,11 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
               value={state.code}
               onChange={next => {
                 resetPaste();
+                setJoinGuardResult(null);
+                setReissuedNotice(null);
+                if (next.length === 6 && !runJoinGuard(next)) {
+                  return;
+                }
                 edit(next);
               }}
               keyHeight={keyH}
@@ -624,12 +720,78 @@ export function ConnectScreen({navigation, route}: ConnectScreenProps) {
                       {pasteError}
                     </HybridText>
                   ) : null}
+                  {joinGuardResult ? (
+                    <View testID="connect-v43-guard-card" style={styles.recoveryActions}>
+                      <HybridText variant="sectionHeading">{joinGuardResult.title}</HybridText>
+                      <HybridText variant="b2Body">{joinGuardResult.body}</HybridText>
+                      <HybridCapsule
+                        testID={
+                          joinGuardResult.primaryAction.type === 'reissue_code'
+                            ? 'connect-recovery-reissue-code'
+                            : joinGuardResult.primaryAction.type === 'open_living_frame'
+                              ? 'connect-recovery-open-frame'
+                              : 'connect-recovery-retry'
+                        }
+                        variant="espresso"
+                        label={joinGuardResult.primaryAction.label}
+                        onPress={() => handleJoinGuardAction(joinGuardResult.primaryAction.type)}
+                      />
+                      <HybridCapsule
+                        testID="connect-v43-guard-secondary"
+                        variant="pressed"
+                        label={joinGuardResult.secondaryAction.label}
+                        onPress={() => handleJoinGuardAction(joinGuardResult.secondaryAction.type)}
+                      />
+                      {reissuedNotice ? (
+                        <HybridText
+                          testID="connect-reissued-code-notice"
+                          variant="b2Body"
+                          colorOverride={GHDS_COLORS.hanji.textAccent}
+                          accessibilityLiveRegion="polite">
+                          {reissuedNotice}
+                        </HybridText>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </HybridToneSurface>
               ) : null}
             </View>
           </View>
         </View>
       </View>
+      {!pasteOpen && joinGuardResult ? (
+        <HybridToneSurface
+          testID="connect-v43-guard-card"
+          tone="pressed"
+          padding={GHDS_SPACING.s45}
+          gap={GHDS_SPACING.touchGapMin}>
+          <HybridText variant="sectionHeading">{joinGuardResult.title}</HybridText>
+          <HybridText variant="b2Body">{joinGuardResult.body}</HybridText>
+          <View style={styles.recoveryActions}>
+            <HybridCapsule
+              testID={
+                joinGuardResult.primaryAction.type === 'reissue_code'
+                  ? 'connect-recovery-reissue-code'
+                  : joinGuardResult.primaryAction.type === 'open_living_frame'
+                    ? 'connect-recovery-open-frame'
+                    : 'connect-recovery-retry'
+              }
+              variant="espresso"
+              label={joinGuardResult.primaryAction.label}
+              onPress={() => handleJoinGuardAction(joinGuardResult.primaryAction.type)}
+            />
+            {reissuedNotice ? (
+              <HybridText
+                testID="connect-reissued-code-notice"
+                variant="b2Body"
+                colorOverride={GHDS_COLORS.hanji.textAccent}
+                accessibilityLiveRegion="polite">
+                {reissuedNotice}
+              </HybridText>
+            ) : null}
+          </View>
+        </HybridToneSurface>
+      ) : null}
       {/* 스크롤 단계: 읽기·시선 순서 제목 → 안전 안내 줄 → 칸 → 키 → 링크 → 약관(talkback 기준표 P1) */}
       {noDock ? links : null}
       {/* 재리뷰 L2·재확인 4 M6: '번호가 없어요' 안내는 어느 단계에서도 묶음 밖(키패드 아래)에 두고, 열면 보이게 스크롤한다(키 공간을 줄이지 않음) */}

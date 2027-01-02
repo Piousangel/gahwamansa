@@ -280,12 +280,12 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
 
         // [P1-4] 거실 액자에서 0.85x 켜면 야간 OLED에도 즉시 양방향 동기화
         expect(shared.getSnapshot().elderAudioClarityPref).toBe(false);
-        expect(pair.getByText('1.0x 보통 속도 · 꺼짐')).toBeTruthy();
+        expect(pair.getByText('1.0x 보통 · 자동 넘김 1분')).toBeTruthy();
         act(() => {
           fireEvent.press(pair.getByTestId('living-frame-clarity-toggle'));
         });
         expect(shared.getSnapshot().elderAudioClarityPref).toBe(true);
-        expect(pair.getByText('0.85x 또렷 듣기 · 켜짐')).toBeTruthy();
+        expect(pair.getByText('0.85x 또렷 · 자동 넘김 1분')).toBeTruthy();
 
         // 야간 OLED에서 끄면 거실 액자에도 즉시 동기화
         act(() => {
@@ -346,7 +346,7 @@ describe('v3 정본 설계서(GHDS v2.0 · G3-01~G3-08 · G3-S1~S4) 1:1 회귀 �
     const idleView = render(<SundayInterviewScreen initialWeek={1} initialRecordState="idle" />);
     try {
       expect(idleView.queryByTestId('sunday-editorial-photo')).toBeNull();
-      expect(idleView.getByText('1부 · 어린 날')).toBeTruthy();
+      expect(idleView.getByText('이번 주 일요일 이야기')).toBeTruthy();
       expect(idleView.queryByText('1부 · 봄')).toBeNull();
       expect(idleView.getByTestId('sunday-amber-breath-ring')).toBeTruthy();
       expect(idleView.getByTestId('sunday-start-record')).toBeTruthy();

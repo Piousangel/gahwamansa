@@ -35,6 +35,13 @@ const HYBRID_FONT_SCALE_MAX_BODY = 2.0;
 const VARIANT_FONT_SCALE_MAX: Partial<Record<HybridTextVariant, number>> = {
   a3Clock: 1.15,
   a3Meridiem: 1.35,
+  b2FolioCompact: 1.2,
+  b2CaptionCompact: 1.3,
+};
+
+const VARIANT_MAX_LINES: Partial<Record<HybridTextVariant, number>> = {
+  b2FolioCompact: 1,
+  b2CaptionCompact: 2,
 };
 
 const BODY_SCALING_VARIANTS = new Set<HybridTextVariant>([
@@ -52,7 +59,9 @@ export type HybridTextVariant =
   | 'b1Lead'
   | 'b1Trust'
   | 'b2Folio'
+  | 'b2FolioCompact'
   | 'b2Caption'
+  | 'b2CaptionCompact'
   | 'b2Body'
   | 'b2Meta'
   | 'a3BackLabel'
@@ -89,7 +98,9 @@ const TEXT_VARIANTS: Record<HybridTextVariant, TextStyle> = {
   b1Lead: {fontSize: 15, lineHeight: 22.5, letterSpacing: -0.22, color: hybridColors.espressoMeta, ...hybridFontStyle('sansMedium')},
   b1Trust: {fontSize: 12.5, lineHeight: 18, letterSpacing: -0.15, color: hybridColors.espressoMeta, textAlign: 'center', ...hybridFontStyle('sansMedium')},
   b2Folio: {fontSize: 21, lineHeight: 27, letterSpacing: -0.63, color: hybridColors.espresso, ...hybridFontStyle('serifBold')},
+  b2FolioCompact: {fontSize: 19, lineHeight: 24, letterSpacing: -0.5, color: hybridColors.espresso, flexShrink: 1, ...hybridFontStyle('serifBold')},
   b2Caption: {fontSize: 22, lineHeight: 28, letterSpacing: -0.66, color: hybridColors.espresso, textAlign: 'center', ...hybridFontStyle('serifSemiBold')},
+  b2CaptionCompact: {fontSize: 20, lineHeight: 24, letterSpacing: -0.45, color: hybridColors.espresso, textAlign: 'center', ...hybridFontStyle('serifSemiBold')},
   b2Body: {fontSize: 20, lineHeight: 29, letterSpacing: -0.3, color: hybridColors.espressoMetaSoft, ...hybridFontStyle('sansRegular')},
   b2Meta: {fontSize: 14, lineHeight: 19, letterSpacing: -0.18, color: hybridColors.espressoMeta, textAlign: 'center', fontVariant: ['tabular-nums'], ...hybridFontStyle('sansMedium')},
   a3BackLabel: {fontSize: 15.5, lineHeight: 21, letterSpacing: -0.31, color: hybridColors.oledAmber, ...hybridFontStyle('sansSemiBold')},
@@ -122,6 +133,7 @@ export function HybridText({
   variant,
   colorOverride,
   align,
+  numberOfLines,
   style,
   testID,
   accessibilityRole,
@@ -132,6 +144,7 @@ export function HybridText({
   readonly variant: HybridTextVariant;
   readonly colorOverride?: string;
   readonly align?: 'left' | 'center' | 'right';
+  readonly numberOfLines?: number;
   readonly style?: StyleProp<TextStyle>;
   readonly testID?: string;
   readonly accessibilityRole?: 'header' | 'text';
@@ -145,10 +158,12 @@ export function HybridText({
   const resolvedMaxScale =
     VARIANT_FONT_SCALE_MAX[variant] ??
     (BODY_SCALING_VARIANTS.has(variant) ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX);
+  const resolvedMaxLines = numberOfLines ?? VARIANT_MAX_LINES[variant];
   return (
     <Text
       {...koreanTextProps}
       testID={testID}
+      numberOfLines={resolvedMaxLines}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={resolvedA11yLabel}
       accessibilityLiveRegion={accessibilityLiveRegion}
@@ -176,8 +191,11 @@ export type HybridCapsuleVariant =
   | 'elderGhostWax'
   | 'elderLinen'
   | 'elderLinenWarm'
+  | 'elderLinenCompact'
+  | 'elderLinenWarmCompact'
   | 'elderHanji'
   | 'elderTopPill'
+  | 'elderTopPillCompact'
   | 'childTopPill'
   | 'oledGhost'
   | 'waxMini'
@@ -199,6 +217,8 @@ interface CapsuleSpec {
   readonly fontSize: number;
   readonly radius: number;
   readonly padH: number;
+  readonly padV?: number;
+  readonly maxFontScale?: number;
   readonly borderWidth?: number;
   readonly borderColor?: string;
   readonly defaultWeight?: HybridIconWeight;
@@ -330,6 +350,34 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     borderColor: WARM_RIM,
     defaultWeight: 'fill',
   },
+  elderLinenCompact: {
+    bg: hybridColors.pressedPaper,
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: 56,
+    fontSize: 20,
+    radius: 14,
+    padH: 14,
+    padV: 6,
+    maxFontScale: 1.4,
+    borderWidth: 1,
+    borderColor: LIGHT_RIM,
+    defaultWeight: 'duotone',
+  },
+  elderLinenWarmCompact: {
+    bg: hybridColors.recordSoft,
+    fg: hybridColors.waxInk,
+    accent: hybridColors.waxCta,
+    minH: 56,
+    fontSize: 20,
+    radius: 14,
+    padH: 14,
+    padV: 6,
+    maxFontScale: 1.4,
+    borderWidth: 1,
+    borderColor: WARM_RIM,
+    defaultWeight: 'fill',
+  },
   elderHanji: {
     bg: hybridColors.cottonHanji,
     fg: hybridColors.espresso,
@@ -351,6 +399,17 @@ const CAPSULE_SPECS: Record<HybridCapsuleVariant, CapsuleSpec> = {
     fontSize: 15.5,
     radius: 12,
     padH: 13,
+    borderWidth: 0,
+    defaultWeight: 'regular',
+  },
+  elderTopPillCompact: {
+    bg: SOFT_TINT_BG,
+    fg: hybridColors.espresso,
+    accent: hybridColors.waxAccent,
+    minH: 44,
+    fontSize: 14,
+    radius: 12,
+    padH: 10,
     borderWidth: 0,
     defaultWeight: 'regular',
   },
@@ -447,9 +506,12 @@ export function HybridCapsule({
   iconSize,
   labelFontSize,
   stacked = false,
+  singleLine = false,
   maxFontSizeMultiplier,
   hapticKind = 'tap',
   onPress,
+  onLongPress,
+  delayLongPress = 1200,
   selected,
   disabled,
   testID,
@@ -464,9 +526,12 @@ export function HybridCapsule({
   readonly iconSize?: number;
   readonly labelFontSize?: number;
   readonly stacked?: boolean;
+  readonly singleLine?: boolean;
   readonly maxFontSizeMultiplier?: number;
   readonly hapticKind?: TactileHapticKind | 'none';
   readonly onPress?: () => void;
+  readonly onLongPress?: () => void;
+  readonly delayLongPress?: number;
   readonly selected?: boolean;
   readonly disabled?: boolean;
   readonly testID?: string;
@@ -491,7 +556,13 @@ export function HybridCapsule({
   const resolvedIconSize = iconSize ?? (spec.minH >= 56 ? 22 : 18);
   const resolvedWeight = iconWeight ?? (selected ? 'fill' : spec.defaultWeight);
   const resolvedFontScaleMax =
-    maxFontSizeMultiplier ?? (resolvedFontSize >= 20 ? HYBRID_FONT_SCALE_MAX_BODY : HYBRID_FONT_SCALE_MAX);
+    maxFontSizeMultiplier ??
+    spec.maxFontScale ??
+    (variant === 'elderTopPillCompact'
+      ? 1.15
+      : resolvedFontSize >= 20
+        ? HYBRID_FONT_SCALE_MAX_BODY
+        : HYBRID_FONT_SCALE_MAX);
 
   const flatExternal = StyleSheet.flatten(style) as ViewStyle | undefined;
   const wrapperLayoutStyle: ViewStyle = flatExternal
@@ -537,6 +608,8 @@ export function HybridCapsule({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={delayLongPress}
         style={({pressed}) => [
           styles.capsuleBase,
           stacked ? styles.capsuleStacked : null,
@@ -545,6 +618,7 @@ export function HybridCapsule({
             minHeight: spec.minH,
             minWidth: 48,
             paddingHorizontal: stacked ? 2 : spec.padH,
+            ...(spec.padV !== undefined ? {paddingVertical: spec.padV} : {}),
             borderRadius: spec.radius,
             borderCurve: 'continuous' as const,
             borderWidth: spec.borderWidth ?? 0,
@@ -568,6 +642,9 @@ export function HybridCapsule({
           <Text
             {...koreanTextProps}
             maxFontSizeMultiplier={resolvedFontScaleMax}
+            numberOfLines={singleLine ? 1 : undefined}
+            adjustsFontSizeToFit={singleLine || undefined}
+            minimumFontScale={singleLine ? 0.85 : undefined}
             style={[
               styles.capsuleText,
               {
@@ -657,6 +734,8 @@ export function HybridTextInput({
   onChangeText,
   accessibilityLabel,
   hintText,
+  autoCorrect,
+  spellCheck,
   testID,
   style,
 }: {
@@ -664,6 +743,8 @@ export function HybridTextInput({
   readonly onChangeText: (next: string) => void;
   readonly accessibilityLabel: string;
   readonly hintText?: string;
+  readonly autoCorrect?: boolean;
+  readonly spellCheck?: boolean;
   readonly testID?: string;
   readonly style?: StyleProp<TextStyle>;
 }) {
@@ -674,6 +755,8 @@ export function HybridTextInput({
       onChangeText={onChangeText}
       placeholder={hintText}
       placeholderTextColor={hybridColors.espressoMeta}
+      autoCorrect={autoCorrect}
+      spellCheck={spellCheck}
       maxFontSizeMultiplier={HYBRID_FONT_SCALE_MAX_BODY}
       accessibilityLabel={accessibilityLabel}
       style={[styles.seniorInput, style]}

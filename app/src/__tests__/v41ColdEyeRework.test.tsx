@@ -111,11 +111,12 @@ describe('가화만사성 v4.1 (Round 2) Cold-Eye Gate P0-1~P0-6 + P1 + 트리�
     }
   });
 
-  test('[V4.1-P0-4] SundayInterviewScreen: 1.0x 챕터 칩 우측 페이드 마스크 + 벡터 CaretRight + idle 과녁 제거', () => {
+  test('[V4.1-P0-4] SundayInterviewScreen: v4.3 단순화(질문 음성 듣기 + 벡터 CaretRight + idle 과녁 제거)', () => {
     mockDims(390, 844, 1.0);
     const view = render(<SundayInterviewScreen initialWeek={1} initialRecordState="idle" />);
     try {
-      expect(view.getByTestId('sunday-chapter-fade-mask')).toBeTruthy();
+      expect(view.getByTestId('sunday-question-read-btn')).toBeTruthy();
+      expect(view.queryByTestId('sunday-chapter-grid')).toBeNull();
       expect(view.getByTestId('phosphor-react-native-caret-right-bold')).toBeTruthy();
       expect(view.queryByText(/다른 질문 듣기 ›/)).toBeNull();
       // idle 상태에서는 동심원 과녁 링 대신 깔끔한 마이크 아이콘 배지 표시
@@ -154,9 +155,10 @@ describe('가화만사성 v4.1 (Round 2) Cold-Eye Gate P0-1~P0-6 + P1 + 트리�
       expect(winterChipStyle.elevation).toBe(0);
       expect(decChipStyle.elevation).toBe(0);
 
-      // 실제 사진 썸네일 미리보기 카드 렌더링 확인 (사진 0장 텍스트 대시보드 폐기)
+      // 실제 사진 썸네일 미리보기 카드 렌더링 확인 (1쪽 표지 · 3쪽 펼침면, 2쪽 차례는 깔끔한 차례 카드)
       expect(cal.getByTestId('seasonal-calendar-slot-1-photo')).toBeTruthy();
-      expect(cal.getByTestId('seasonal-calendar-slot-2-photo')).toBeTruthy();
+      expect(cal.queryByTestId('seasonal-calendar-slot-2-photo')).toBeNull();
+      expect(cal.getByTestId('seasonal-calendar-slot-3-photo')).toBeTruthy();
     } finally {
       cal.unmount();
     }
@@ -307,7 +309,7 @@ describe('가화만사성 v4.1 (Round 2) Cold-Eye Gate P0-1~P0-6 + P1 + 트리�
     }
   });
 
-  test('[V4.1b-FIX4] FamilySeasonalCalendarSection: 1~4쪽 V4AlbumSlotCard에 서로 다른 4장의 번들 가족 사진 중복 없이 배정', () => {
+  test('[V4.1b-FIX4] FamilySeasonalCalendarSection: 1·3·4·5쪽 V4AlbumSlotCard에 서로 다른 4장의 번들 가족 사진 중복 없이 배정(2쪽 차례 제외)', () => {
     const adapter = createFamilySyncAdapter({modeOverride: 'mock', includeFourSeasonSeed: true});
     const cal = render(
       <FamilySeasonalCalendarSection
@@ -316,7 +318,8 @@ describe('가화만사성 v4.1 (Round 2) Cold-Eye Gate P0-1~P0-6 + P1 + 트리�
       />,
     );
     try {
-      const slotSources = [1, 2, 3, 4].map(page =>
+      expect(cal.queryByTestId('seasonal-calendar-slot-2-photo')).toBeNull();
+      const slotSources = [1, 3, 4, 5].map(page =>
         cal.getByTestId(`seasonal-calendar-slot-${page}-photo`).props.source,
       );
       for (const src of slotSources) {

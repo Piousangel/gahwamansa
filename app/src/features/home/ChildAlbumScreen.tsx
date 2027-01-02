@@ -36,6 +36,7 @@ export interface ChildAlbumScreenProps {
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onSelectTab?: (tab: ChildTabKey) => void;
   readonly onOpenPrintWithSelection?: (selection: FamilyCalendarSelection) => void;
+  readonly onOpenSundayInbox?: (week?: number) => void;
   readonly onOpenSettings?: () => void;
   readonly onOpenTerms?: () => void;
   readonly onOpenPrivacy?: () => void;
@@ -54,6 +55,7 @@ export function ChildAlbumScreen({
   syncAdapter,
   onSelectTab,
   onOpenPrintWithSelection,
+  onOpenSundayInbox,
   onOpenSettings,
   onOpenTerms,
   onOpenPrivacy,
@@ -61,6 +63,7 @@ export function ChildAlbumScreen({
   const adapter = syncAdapter ?? getSharedFamilySyncAdapter();
   const [snapshot, setSnapshot] = useState(() => adapter.getSnapshot());
   const [segment, setSegment] = useState<ChildAlbumSegment>(initialSegment);
+  const [calendarCuratedPages, setCalendarCuratedPages] = useState<number | null>(null);
   const [passOpen, setPassOpen] = useState(initialPassOpen);
   const [bookPreviewOpen, setBookPreviewOpen] = useState(false);
   const [previewWeek, setPreviewWeek] = useState<number | undefined>(undefined);
@@ -81,13 +84,19 @@ export function ChildAlbumScreen({
     [snapshot.sundayArchive],
   );
   const truthSummary = useMemo(() => selectFamilyTruthSummary(snapshot), [snapshot]);
+  const isDay0Empty =
+    snapshot.letters.length === 0 &&
+    snapshot.sundayArchive.length === 0 &&
+    snapshot.familyMode !== 'demo_tour';
+  const activeFamilyName = snapshot.familyProfile?.familyName ?? '우리 집 가족';
   const activeBookPreview = useMemo(
     () =>
       buildSundayChapterBookPreview(snapshot.sundayArchive, {
         selectedWeek: previewWeek,
+        familyName: activeFamilyName,
         ...(snapshot.letters.length > 0 ? {photos: snapshot.letters} : {}),
       }),
-    [snapshot.sundayArchive, previewWeek, snapshot.letters],
+    [snapshot.sundayArchive, previewWeek, snapshot.letters, activeFamilyName],
   );
 
   const openBookletPreview = (week?: number) => {
@@ -104,6 +113,11 @@ export function ChildAlbumScreen({
           </HybridText>
           <HybridText testID="child-album-masthead-meta" variant="cardMeta">
             {truthSummary.albumMastheadLabel}
+          </HybridText>
+          <HybridText testID="child-album-booklet-pages-truth" variant="eyebrow">
+            {segment === 'calendar' && calendarCuratedPages !== null
+              ? `16쪽 중 ${calendarCuratedPages}쪽 구성됨`
+              : truthSummary.bookletPagesLabel}
           </HybridText>
         </View>
         {onOpenSettings ? (
@@ -192,6 +206,7 @@ export function ChildAlbumScreen({
           <FamilySeasonalCalendarSection
             mode="album"
             syncAdapter={adapter}
+            onCurationChange={setCalendarCuratedPages}
             onOpenPrintStore={selection => {
               if (onOpenPrintWithSelection) {
                 onOpenPrintWithSelection(selection);
@@ -202,6 +217,28 @@ export function ChildAlbumScreen({
           />
         ) : (
           <>
+            {isDay0Empty ? (
+              <HybridToneSurface
+                testID="child-album-day0-empty"
+                tone="pressed"
+                padding={GHDS_SPACING.s5}
+                gap={GHDS_SPACING.s3}>
+                <HybridText variant="sectionHeading" accessibilityRole="header">
+                  우리 집 앨범이 비어 있어요
+                </HybridText>
+                <HybridText variant="cardBody">
+                  보내기 탭에서 첫 사진과 목소리를 올리면 계절별 앨범과 16쪽 한지 소식지가 자동으로 채워져요
+                </HybridText>
+                <HybridCapsule
+                  testID="child-album-empty-send-btn"
+                  variant="espresso"
+                  icon="camera"
+                  label="첫 사진 올리러 가기"
+                  onPress={() => onSelectTab?.('send')}
+                />
+              </HybridToneSurface>
+            ) : null}
+
             {featuredLetter ? (
               <View style={styles.photoEntry}>
                 <HybridPhotoMat
@@ -274,6 +311,16 @@ export function ChildAlbumScreen({
             <View style={styles.oralHeaderBlock}>
               <HybridText variant="eyebrow">52주 구술 아카이브</HybridText>
               <HybridText variant="sectionHeading">엄마 일요일 인생 이야기 기록</HybridText>
+              {onOpenSundayInbox ? (
+                <HybridCapsule
+                  testID="child-album-open-sunday-inbox"
+                  variant="hanjiPill"
+                  icon="edit"
+                  label="일요 구술 도착함 & 오타 다듬기"
+                  onPress={() => onOpenSundayInbox(snapshot.sundayArchive[0]?.week)}
+                  style={styles.alignStart}
+                />
+              ) : null}
             </View>
 
             {snapshot.sundayArchive.map((story, idx) => {

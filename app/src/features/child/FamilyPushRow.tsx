@@ -12,6 +12,7 @@ import {pushDeps} from '../../push/runtime';
 import {isOffline, type Api} from '../types';
 import {useNotifyPermission} from './useNotifyPermission';
 import {useBusyLatch} from '../../ui/useBusyLatch';
+import {ElderPermissionGuideCard} from '../../ui/stageA/ElderPermissionGuideCard';
 
 const p = copy.push;
 
@@ -62,28 +63,31 @@ export function FamilyPushRow({api, onShown}: {api: Api; onShown?: (shown: boole
     return null;
   }
   if (notify.state === 'denied' || channelOff) {
-    // 휴대폰 쪽에서 꺼짐: 앱 토글로는 켤 수 없으니 켜는 길을 보인다
+    // 휴대폰 쪽에서 꺼짐: 앱 토글로는 켤 수 없으니 켜는 길 + G-E06 큰 글씨 권한 안내 카드 노출
     const open = notify.state === 'denied' ? notify.open : () => openNotifySettings('family');
     return (
-      <GhdsPressable
-        testID="child-notify-row"
-        accessibilityRole="button"
-        accessibilityLabel={`${p.channel.family}, ${p.system_off.open_child}, ${p.system_off.body}`}
-        pressedFeedback="surface"
-        onPress={open}
-        style={styles.deniedRow}>
-        <View style={styles.deniedText}>
-          <GhdsText role="childTitle" tone="primary">
-            {p.channel.family}
+      <View style={styles.deniedWrap}>
+        <GhdsPressable
+          testID="child-notify-row"
+          accessibilityRole="button"
+          accessibilityLabel={`${p.channel.family}, ${p.system_off.open_child}, ${p.system_off.body}`}
+          pressedFeedback="surface"
+          onPress={open}
+          style={styles.deniedRow}>
+          <View style={styles.deniedText}>
+            <GhdsText role="childTitle" tone="primary">
+              {p.channel.family}
+            </GhdsText>
+            <GhdsText role="childCaption" tone="secondary">
+              {p.system_off.body}
+            </GhdsText>
+          </View>
+          <GhdsText role="childBody" tone="secondary">
+            {p.system_off.open_child}
           </GhdsText>
-          <GhdsText role="childCaption" tone="secondary">
-            {p.system_off.body}
-          </GhdsText>
-        </View>
-        <GhdsText role="childBody" tone="secondary">
-          {p.system_off.open_child}
-        </GhdsText>
-      </GhdsPressable>
+        </GhdsPressable>
+        <ElderPermissionGuideCard permission="notifications" />
+      </View>
     );
   }
 
@@ -148,6 +152,9 @@ const styles = StyleSheet.create({
     gap: GHDS_SPACING.s2,
     minHeight: GHDS_SPACING.touchChildPrimary,
     paddingVertical: 10,
+  },
+  deniedWrap: {
+    gap: GHDS_SPACING.s2,
   },
   deniedRow: {
     flexDirection: 'row',

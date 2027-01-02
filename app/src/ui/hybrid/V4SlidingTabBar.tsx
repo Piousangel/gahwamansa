@@ -103,7 +103,7 @@ export function V4SlidingTabBar({
       style={[styles.wrap, {paddingBottom: Math.max(8, bottomInset)}, style]}>
       <View testID="child-tab-top-hairline" accessible={false} style={styles.topHairline} />
 
-      <View style={styles.indicatorTrack} accessible={false}>
+      <View testID="child-tab-indicator-track" style={styles.indicatorTrack} accessible={false}>
         <Animated.View
           testID="child-tab-sliding-indicator"
           style={[styles.slidingIndicator, indicatorStyle]}
@@ -159,7 +159,8 @@ const styles = StyleSheet.create({
     backgroundColor: TAB_HAIRLINE_COLOR,
   },
   indicatorTrack: {
-    height: 2.5,
+    marginTop: 5,
+    height: 3,
     width: '100%',
     position: 'relative',
   },
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
   },
   tabsRow: {
     flexDirection: 'row',
-    paddingTop: 8,
+    paddingTop: 5,
   },
   tabBtn: {
     flex: 1,

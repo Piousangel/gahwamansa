@@ -20,8 +20,14 @@ import {
   releaseStageAVoice,
   stopStageAVoice,
 } from '../../shared/stageAMedia';
+import {
+  isStandByNightDimHour,
+  STANDBY_SLIDE_INTERVALS_SEC,
+  type StandBySlideIntervalSec,
+} from '../../shared/v43EdgeCaseGuards';
 import {GHDS_COLORS, GHDS_DURATIONS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {roundScale} from '../../ui/bigText';
+import {GhdsPressable} from '../../ui/ghds/GhdsPressable';
 import {
   HybridCapsule,
   HybridPhotoMat,
@@ -50,9 +56,24 @@ export interface StandByDeskFrameProps {
   readonly initialIndex?: number;
   readonly initialControlsOpen?: boolean;
   readonly initialSlowClear?: boolean;
+  readonly initialSlideIntervalSec?: StandBySlideIntervalSec;
+  readonly autoSlideEnabled?: boolean;
+  readonly currentHour24?: number;
   readonly clockLabel?: string;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onExitStandBy?: () => void;
+}
+
+function formatSlideIntervalLabel(sec: StandBySlideIntervalSec): string {
+  if (sec < 60) {
+    return `${sec}초`;
+  }
+  return `${Math.round(sec / 60)}분`;
+}
+
+function resolveCurrentKstHour24(): number {
+  const kstMs = Date.now() + 9 * 60 * 60 * 1000;
+  return new Date(kstMs).getUTCHours();
 }
 
 function splitMeridiem(clockText: string): {meridiem: string; digits: string} {
@@ -74,6 +95,9 @@ export function StandByDeskFrameView({
   initialIndex = 0,
   initialControlsOpen = true,
   initialSlowClear,
+  initialSlideIntervalSec = 60,
+  autoSlideEnabled = true,
+  currentHour24,
   clockLabel,
   syncAdapter,
   onExitStandBy,
@@ -89,6 +113,7 @@ export function StandByDeskFrameView({
   const [sharedLetters, setSharedLetters] = useState<readonly LivingFrameEntry[]>(
     () => adapter.getSnapshot().letters,
   );
+  const [familyMode, setFamilyMode] = useState(() => adapter.getSnapshot().familyMode);
   const [slowClear, setSlowClear] = useState<boolean>(
     () => initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref,
   );
@@ -103,6 +128,7 @@ export function StandByDeskFrameView({
       setSharedLetters(initSnap.letters);
       prevHeadIdRef.current = initSnap.letters[0]?.id;
     }
+    setFamilyMode(initSnap.familyMode);
     if (initialSlowClear === undefined) {
       setSlowClear(initSnap.elderAudioClarityPref);
     }
@@ -118,6 +144,7 @@ export function StandByDeskFrameView({
           setIndex(0);
         }
       }
+      setFamilyMode(snap.familyMode);
       setSlowClear(snap.elderAudioClarityPref);
     });
   }, [adapter, entries, initialSlowClear]);
@@ -130,13 +157,34 @@ export function StandByDeskFrameView({
   }, []);
 
   const resolvedEntries = entries ?? sharedLetters;
+  const isDay0Empty = resolvedEntries.length === 0 && familyMode !== 'demo_tour';
   const safeList = resolvedEntries.length > 0 ? resolvedEntries : STAGE_A_LIVING_FRAME_ENTRIES;
   const clampedInit = Math.max(0, Math.min(safeList.length - 1, initialIndex));
   const [index, setIndex] = useState(clampedInit);
   const [controlsOpen, setControlsOpen] = useState(initialControlsOpen);
   const [playing, setPlaying] = useState(false);
+  const [slideIntervalSec, setSlideIntervalSec] = useState<StandBySlideIntervalSec>(
+    initialSlideIntervalSec,
+  );
   const [liveClock, setLiveClock] = useState(() => clockLabel ?? kstClockLabel());
+  const resolvedHour24 = currentHour24 ?? resolveCurrentKstHour24();
+  const isNightDimActive = isStandByNightDimHour(resolvedHour24);
   const resolvedInitClarity = initialSlowClear ?? adapter.getSnapshot().elderAudioClarityPref;
+
+  const [autoSlideOn, setAutoSlideOn] = useState(autoSlideEnabled);
+  const autoSlideLabel = autoSlideOn
+    ? `자동 넘김 ${formatSlideIntervalLabel(slideIntervalSec)}`
+    : '자동 넘김 꺼짐';
+
+  useEffect(() => {
+    if (!autoSlideOn || safeList.length <= 1 || playing) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setIndex(i => (i + 1 >= safeList.length ? 0 : i + 1));
+    }, slideIntervalSec * 1000);
+    return () => clearInterval(timer);
+  }, [autoSlideOn, safeList.length, slideIntervalSec, playing]);
 
   useEffect(() => {
     playerRef.current = createSafeStageAPlayer();
@@ -234,6 +282,55 @@ export function StandByDeskFrameView({
     }
   };
 
+  if (isDay0Empty) {
+    return (
+      <ScrollView
+        testID="parent-standby-frame"
+        style={styles.root}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}>
+        <StatusBar barStyle="light-content" />
+        <View
+          testID="standby-first-fold"
+          style={[
+            styles.firstFold,
+            {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
+          ]}>
+          <View style={styles.topSection}>
+            <View style={styles.topBar}>
+              <HybridCapsule
+                testID="standby-exit-btn"
+                variant="oledGhost"
+                icon="back"
+                iconSize={22}
+                label="일반 화면"
+                onPress={onExitStandBy}
+              />
+            </View>
+            <View style={styles.clockWrap}>
+              <View style={styles.clockLine} accessible accessibilityLabel={liveClock}>
+                {meridiem ? <HybridText variant="a3Meridiem">{meridiem}</HybridText> : null}
+                <HybridText testID="standby-clock" variant="a3Clock">
+                  {meridiem ? digits : liveClock}
+                </HybridText>
+              </View>
+            </View>
+            <View testID="standby-day0-empty" style={styles.idleWrap}>
+              <HybridText variant="a3Subtitle">
+                가족의 첫 사진과 목소리를 기다리고 있어요
+              </HybridText>
+              <HybridText testID="standby-night-dim-badge" variant="a3Bedside">
+                {isNightDimActive
+                  ? '야간 자동 밝기 낮춤 켜짐 (22:00~07:00)'
+                  : '야간(22:00~07:00) 자동 밝기 낮춤 예약됨'}
+              </HybridText>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView
       testID="parent-standby-frame"
@@ -242,6 +339,7 @@ export function StandByDeskFrameView({
       showsVerticalScrollIndicator={false}>
       <StatusBar barStyle="light-content" />
       <View
+        testID="standby-first-fold"
         style={[
           styles.firstFold,
           {minHeight: viewportH, paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
@@ -279,17 +377,33 @@ export function StandByDeskFrameView({
             testID="standby-photo-arrival"
             transitionKey={entry.id}
             reduceMotionOverride={resolvedReduceMotion ?? undefined}>
-            <HybridPhotoMat
-              testID="standby-photo"
-              source={entry.photo}
-              height={photoHeight}
-              radius={GHDS_RADIUS.oledPhoto}
-              objectPosition="center 54%"
-              nightDim
-              accessibilityLabel={entry.photoAlt}
-              style={styles.photoGap}
-            />
+            <GhdsPressable
+              testID="standby-photo-tap"
+              accessibilityRole="button"
+              accessibilityLabel={`${entry.photoAlt} 눌러서 목소리 바로 듣기`}
+              onPress={() => {
+                handleTogglePlay().catch(() => {});
+              }}>
+              <HybridPhotoMat
+                testID="standby-photo"
+                source={entry.photo}
+                height={photoHeight}
+                radius={GHDS_RADIUS.oledPhoto}
+                objectPosition="center 54%"
+                nightDim
+                accessibilityLabel={entry.photoAlt}
+                style={styles.photoGap}
+              />
+            </GhdsPressable>
           </PhotoCrossfadeView>
+
+          <View testID="standby-night-dim-wrap" style={styles.nightDimWrap}>
+            <HybridText testID="standby-night-dim-badge" variant="a3Bedside">
+              {isNightDimActive
+                ? '야간 자동 밝기 낮춤 켜짐 (22:00~07:00)'
+                : '야간(22:00~07:00) 자동 밝기 낮춤 예약됨'}
+            </HybridText>
+          </View>
 
           {controlsOpen ? (
             <View testID="standby-hearing-panel" style={styles.subtitleWrap}>
@@ -312,14 +426,35 @@ export function StandByDeskFrameView({
           )}
         </View>
 
+        {/* M-2: 첫 화면 하단(above fold)에 큰 듣기 + 다음 사진 버튼 + 0.85x 또렷 토글 직접 배치 */}
         <View style={styles.bottomSection}>
+          <View style={[styles.primaryActionRow, isLargeFont ? styles.belowRowLargeFont : null]}>
+            <HybridCapsule
+              testID="standby-play-btn"
+              variant="oled"
+              icon={playing ? 'pause' : 'wave'}
+              label={playing ? '목소리 잠시 멈추기' : '목소리 다시 듣기'}
+              onPress={() => {
+                handleTogglePlay().catch(() => {});
+              }}
+              style={[isLargeFont ? styles.belowBtnLargeFont : styles.flexOne, styles.borderlessOledPill]}
+            />
+            <HybridCapsule
+              testID="standby-next"
+              variant="oledMuted"
+              label="다음 사진"
+              trailingIcon="next"
+              onPress={handleNext}
+              style={[isLargeFont ? styles.belowBtnLargeFont : styles.nextPrimaryBtn, styles.borderlessOledPill]}
+            />
+          </View>
           {controlsOpen ? (
             <HybridCapsule
               testID="standby-slow-toggle"
               variant={slowClear ? 'oled' : 'oledMuted'}
               icon="ear"
               selected={slowClear}
-              label={slowClear ? '0.85x 또렷 듣기 · 켜짐' : '1.0x 보통 속도 · 꺼짐'}
+              label={slowClear ? `0.85x 또렷 · ${autoSlideLabel}` : `1.0x 보통 · ${autoSlideLabel}`}
               onPress={handleToggleSlow}
               style={styles.borderlessOledPill}
             />
@@ -328,16 +463,30 @@ export function StandByDeskFrameView({
       </View>
 
       <View style={[styles.belowFold, {paddingBottom: safeBottomPad}]}>
-        <HybridCapsule
-          testID="standby-play-btn"
-          variant="oled"
-          icon={playing ? 'pause' : 'wave'}
-          label={playing ? '목소리 잠시 멈추기' : '목소리 다시 듣기'}
-          onPress={() => {
-            handleTogglePlay().catch(() => {});
-          }}
-          style={styles.borderlessOledPill}
-        />
+        <View style={styles.intervalSection} testID="standby-interval-selector">
+          <HybridText variant="a3Bedside">
+            {`사진 넘김 주기 · ${formatSlideIntervalLabel(slideIntervalSec)}마다`}
+          </HybridText>
+          <View style={styles.intervalRow}>
+            {STANDBY_SLIDE_INTERVALS_SEC.map(sec => {
+              const selected = slideIntervalSec === sec;
+              return (
+                <HybridCapsule
+                  key={sec}
+                  testID={`standby-interval-${sec}`}
+                  variant={selected ? 'oled' : 'oledMuted'}
+                  selected={selected}
+                  label={formatSlideIntervalLabel(sec)}
+                  onPress={() => {
+                    setSlideIntervalSec(sec);
+                    setAutoSlideOn(true);
+                  }}
+                  style={[styles.intervalBtn, styles.borderlessOledPill]}
+                />
+              );
+            })}
+          </View>
+        </View>
         <View
           testID="standby-below-row"
           style={[styles.belowRow, isLargeFont ? styles.belowRowLargeFont : null]}>
@@ -354,14 +503,6 @@ export function StandByDeskFrameView({
             variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
             label="대기 숨기기"
             onPress={() => setControlsOpen(false)}
-            style={isLargeFont ? styles.belowBtnLargeFont : styles.flexOne}
-          />
-          <HybridCapsule
-            testID="standby-next"
-            variant={isLargeFont ? 'oledMuted' : 'oledGhost'}
-            label="다음 사진"
-            trailingIcon="next"
-            onPress={handleNext}
             style={isLargeFont ? styles.belowBtnLargeFont : styles.flexOne}
           />
         </View>
@@ -408,6 +549,21 @@ const styles = StyleSheet.create({
   },
   dateGap: {marginTop: 6},
   photoGap: {marginTop: GHDS_SPACING.s35},
+  nightDimWrap: {
+    marginTop: GHDS_SPACING.s2,
+    alignItems: 'center',
+  },
+  intervalSection: {
+    gap: 8,
+  },
+  intervalRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  intervalBtn: {
+    flex: 1,
+    minHeight: 48,
+  },
   subtitleWrap: {
     marginTop: GHDS_SPACING.s45,
     paddingHorizontal: 6,
@@ -419,6 +575,15 @@ const styles = StyleSheet.create({
   bottomSection: {
     gap: 10,
     marginTop: GHDS_SPACING.s35,
+  },
+  primaryActionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+  },
+  nextPrimaryBtn: {
+    minWidth: 128,
   },
   borderlessOledPill: {
     borderWidth: 0,

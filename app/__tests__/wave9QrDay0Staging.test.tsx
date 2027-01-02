@@ -11,6 +11,7 @@ import {
 } from '../src/shared/tactileStaging';
 import {ElderCalmArrivalCue} from '../src/ui/tactile/ElderCalmArrivalCue';
 import {ParentLivingFrameScreen} from '../src/features/frame/ParentLivingFrameScreen';
+import {resetSharedFamilySyncAdapterForTest} from '../src/lib/syncConfig';
 import {createFakeApi} from '../src/features/fakeApi';
 import {SUNDAY_FORBIDDEN_WORDS_38, auditSundayStoryCopy} from '../src/shared/sundayStoryPolicy';
 import {hybridColors} from '../src/theme/hybridTokens';
@@ -174,6 +175,7 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
     }
 
     // 3) ParentLivingFrameScreen: 한지 펼침 + v3 1st-fold 주 CTA 단일화(하단 적층 도착 카드 0건) + 재생 중 중복 링 0건
+    resetSharedFamilySyncAdapterForTest(null);
     const living = render(<ParentLivingFrameScreen />);
     expect(living.getByTestId('living-frame-hanji-spread')).toBeTruthy();
     expect(living.queryByTestId('living-frame-calm-arrival')).toBeNull();
@@ -302,6 +304,7 @@ describe('Wave 9B-2 — 어르신 첫 10초 편안한 연결 연출(computeElder
   });
 
   test('[W9-07][M-01][L-02] ConnectScreen 0단계 단일화면 보존 · ParentLivingFrameScreen 1st-fold 주 CTA 우선 및 하단 적층 도착 카드 0건 · 제목 색상 스펙 정합', async () => {
+    resetSharedFamilySyncAdapterForTest(null);
     // 1) ParentLivingFrameScreen: v3 1st-fold 주 CTA(목소리 듣기)가 최우선으로 노출되고 하단 적층 도착 카드는 0건(제스처바 뒤 잘림 0px)
     const living = render(<ParentLivingFrameScreen />);
     expect(living.getByTestId('living-frame-listen-btn')).toBeTruthy();

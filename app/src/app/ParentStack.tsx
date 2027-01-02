@@ -1,8 +1,7 @@
-import React, {createContext, useContext, useEffect, useState} from 'react';
+import React, {createContext, useContext, useEffect} from 'react';
 import {AppState, Platform} from 'react-native';
 import {createNativeStackNavigator, type NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {LivingFrameEntry} from '../data/stageADemoData';
-import {getSharedFamilySyncAdapter} from '../lib/syncConfig';
 import {consumeWidgetOpenTarget} from '../native/familyWidget';
 import {navRef} from '../navigation/navRef';
 import {useSession} from './session';
@@ -56,13 +55,6 @@ function nextSundayFocusNonce(): number {
 function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'LivingFrame' | 'CourseHome'>) {
   const {content, startToday, switchRole, resetRole} = useSession();
   const {prefill, restoredLinked} = useContext(ParentRouteContext);
-  const adapter = getSharedFamilySyncAdapter();
-  const [letters, setLetters] = useState<readonly LivingFrameEntry[]>(() => adapter.getSnapshot().letters);
-
-  useEffect(() => {
-    setLetters(adapter.getSnapshot().letters);
-    return adapter.subscribe(snap => setLetters(snap.letters));
-  }, [adapter]);
 
   useEffect(() => {
     if (content === undefined) {
@@ -73,7 +65,6 @@ function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'Li
   const isLinked = content !== undefined ? !!content?.linked : restoredLinked;
   return (
     <ParentLivingFrameScreen
-      entries={letters}
       isLinked={isLinked}
       onOpenConnect={() => navigation.push('Connect', {from: 'course', ...(prefill ? {prefill} : {})})}
       onOpenStandBy={(_entry, index) => navigation.navigate('StandByFrame', {initialIndex: index})}
@@ -92,17 +83,8 @@ function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'Li
 }
 
 function StandByFrameRoute({navigation, route}: NativeStackScreenProps<ParentParams, 'StandByFrame'>) {
-  const adapter = getSharedFamilySyncAdapter();
-  const [letters, setLetters] = useState<readonly LivingFrameEntry[]>(() => adapter.getSnapshot().letters);
-
-  useEffect(() => {
-    setLetters(adapter.getSnapshot().letters);
-    return adapter.subscribe(snap => setLetters(snap.letters));
-  }, [adapter]);
-
   return (
     <StandByDeskFrameView
-      entries={letters}
       initialIndex={route.params?.initialIndex ?? 0}
       onExitStandBy={() => navigation.goBack()}
     />

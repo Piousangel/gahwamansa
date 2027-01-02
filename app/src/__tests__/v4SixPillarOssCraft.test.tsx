@@ -169,7 +169,7 @@ describe('가화만사성 v4 6대 UI/모션 OSS 크래프트 전면 재건 회�
       expect(flat(pair.getByTestId('living-frame-clarity-toggle').props.style).backgroundColor).toBe(
         '#762A18',
       );
-      expect(pair.getByText('0.85x 또렷 듣기 · 켜짐')).toBeTruthy();
+      expect(pair.getByText('0.85x 또렷 · 자동 넘김 1분')).toBeTruthy();
 
       // 4) 하단 2보조 액션 스쿼클 린넨(radius 14, #EBE2D5, 1px 림, elevation 0, 56dp+)
       const heartStyle = flat(pair.getByTestId('living-frame-heart-btn').props.style);
