@@ -37,9 +37,18 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
   private var startedAtMs: Long = 0L
   private var stoppedDurationMs: Long? = null
   private var activeMaxMs: Int = MAX_VOICE_DURATION_MS
+  private var activeMaxFileBytes: Long = MAX_FILE_BYTES
+  private var preserveDraftOnInterruption: Boolean = false
 
   init {
     context.addLifecycleEventListener(this)
+  }
+
+  @ReactMethod
+  fun setPreserveDraftOnInterruption(preserve: Boolean) {
+    synchronized(lock) {
+      preserveDraftOnInterruption = preserve
+    }
   }
 
   override fun onHostResume() {
@@ -49,7 +58,11 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
   override fun onHostPause() {
     synchronized(lock) {
       if (recorder != null) {
-        releaseLocked(deleteFile = true)
+        if (preserveDraftOnInterruption) {
+          finalizeInterruptionLocked()
+        } else {
+          releaseLocked(deleteFile = true)
+        }
       }
     }
   }
@@ -68,7 +81,9 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
       promise.reject("permission_denied", "RECORD_AUDIO permission not granted")
       return
     }
-    val clampedMax = maxDurationMs.coerceIn(MIN_VOICE_DURATION_MS, MAX_VOICE_DURATION_MS)
+    val upperBound = if (maxDurationMs > MAX_VOICE_DURATION_MS) MAX_POSTCARD_DURATION_MS else MAX_VOICE_DURATION_MS
+    val clampedMax = maxDurationMs.coerceIn(MIN_VOICE_DURATION_MS, upperBound)
+    val maxBytesForSession = if (clampedMax > MAX_VOICE_DURATION_MS) MAX_POSTCARD_FILE_BYTES else MAX_FILE_BYTES
     synchronized(lock) {
       releaseLocked(deleteFile = true)
       val outFile = File(MediaCacheGuard.cacheDir(context), "voice_${UUID.randomUUID()}.m4a")
@@ -84,7 +99,7 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
         mr.setAudioSamplingRate(SAMPLE_RATE_HZ)
         mr.setAudioEncodingBitRate(BIT_RATE_BPS)
         mr.setMaxDuration(clampedMax)
-        mr.setMaxFileSize(MAX_FILE_BYTES)
+        mr.setMaxFileSize(maxBytesForSession)
         mr.setOutputFile(outFile.absolutePath)
         val capturedMr = mr
         mr.setOnInfoListener { _, what, _ ->
@@ -118,6 +133,7 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
         startedAtMs = SystemClock.elapsedRealtime()
         stoppedDurationMs = null
         activeMaxMs = clampedMax
+        activeMaxFileBytes = maxBytesForSession
         val res =
           Arguments.createMap().apply {
             putString("uri", Uri.fromFile(outFile).toString())
@@ -174,7 +190,7 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
         }
       }
       val sizeBytes = if (file.exists()) file.length() else 0L
-      if (sizeBytes <= 0L || sizeBytes > MAX_FILE_BYTES) {
+      if (sizeBytes <= 0L || sizeBytes > activeMaxFileBytes) {
         file.delete()
         promise.reject("invalid_recording", "Recorded audio is empty or exceeds size limit")
         return
@@ -275,6 +291,25 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
     super.invalidate()
   }
 
+  private fun finalizeInterruptionLocked() {
+    val elapsed = (SystemClock.elapsedRealtime() - startedAtMs).coerceIn(0L, activeMaxMs.toLong())
+    stoppedDurationMs = elapsed
+    val mr = recorder
+    recorder = null
+    if (mr != null) {
+      try {
+        mr.stop()
+      } catch (_: Exception) {
+        // 무시
+      }
+      try {
+        mr.release()
+      } catch (_: Exception) {
+        // 무시
+      }
+    }
+  }
+
   private fun releaseLocked(deleteFile: Boolean) {
     val mr = recorder
     recorder = null
@@ -306,9 +341,11 @@ class VoiceRecorderModule(private val context: ReactApplicationContext) :
     const val NAME = "VoiceRecorderModule"
     const val MIN_VOICE_DURATION_MS = 500
     const val MAX_VOICE_DURATION_MS = 15_000
+    const val MAX_POSTCARD_DURATION_MS = 60_000
     const val SAMPLE_RATE_HZ = 24_000
     const val BIT_RATE_BPS = 32_000
     const val MAX_FILE_BYTES = 524_288L // 512KB
+    const val MAX_POSTCARD_FILE_BYTES = 1_048_576L // 1MB (60s 엽서)
     const val MIME_TYPE = "audio/mp4"
   }
 }

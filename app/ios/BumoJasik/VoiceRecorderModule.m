@@ -2,6 +2,8 @@
 
 @interface RCT_EXTERN_MODULE(VoiceRecorderModule, NSObject)
 
+RCT_EXTERN_METHOD(setPreserveDraftOnInterruption:(BOOL)preserve)
+
 RCT_EXTERN_METHOD(startRecording:(nonnull NSNumber *)maxDurationMs
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
