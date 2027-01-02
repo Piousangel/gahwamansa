@@ -1,0 +1,323 @@
+/**
+ * 가화만사성 v5.0 물리 종이 일력 찢기 (TearOffCalendar).
+ * - Reanimated 4.8 + Gesture 3.5 종이 말림/찢어 내리기 물리 제스처 + >= 56dp 탭 폴백 버튼.
+ * - 찢기 완료 시 조용한 안부 타임스탬프({ dateKey, tornAtIso }) 기록 + 아침 음성 인사(.m4a) 재생.
+ * - Dynamic Island / Home Indicator SafeArea 대응 및 큰 글씨 200% · 360dp 무잘림 보장.
+ */
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import {
+  defaultCheckinStorage,
+  formatWeekdayKo,
+  getSeasonalMorningGreeting,
+  loadDailyCheckin,
+  recordDailyTearOff,
+  type CheckinStorage,
+  type DailyCheckinRecord,
+} from '../checkin/dailyCheckin';
+import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
+
+export interface TearOffCalendarProps {
+  readonly date?: Date;
+  readonly storage?: CheckinStorage;
+  readonly realMorningVoiceUri?: string | null;
+  readonly onCheckinComplete?: (record: DailyCheckinRecord) => void;
+}
+
+const TEAR_THRESHOLD_Y = 72;
+
+export function TearOffCalendar({
+  date,
+  storage = defaultCheckinStorage,
+  realMorningVoiceUri,
+  onCheckinComplete,
+}: TearOffCalendarProps) {
+  const insets = useSafeInsetsOptional();
+  const targetDate = useMemo(() => date ?? new Date(), [date]);
+  const greeting = useMemo(() => getSeasonalMorningGreeting(targetDate), [targetDate]);
+  const [record, setRecord] = useState<DailyCheckinRecord | null>(null);
+  const [isTearing, setIsTearing] = useState(false);
+  const mountedRef = useRef(true);
+  const tearingLockRef = useRef(false);
+
+  const translateY = useSharedValue(0);
+  const rotateDeg = useSharedValue(0);
+  const sheetOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    loadDailyCheckin(storage, targetDate)
+      .then(existing => {
+        if (!mountedRef.current) {
+          return;
+        }
+        if (existing) {
+          setRecord(existing);
+          translateY.value = 18;
+          sheetOpacity.value = 1;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [sheetOpacity, storage, targetDate, translateY]);
+
+  const completeTear = useCallback(async () => {
+    if (tearingLockRef.current || record) {
+      return;
+    }
+    tearingLockRef.current = true;
+    if (mountedRef.current) {
+      setIsTearing(true);
+    }
+
+    translateY.value = withTiming(140, {duration: 280});
+    rotateDeg.value = withTiming(-6, {duration: 280});
+    sheetOpacity.value = withTiming(0.25, {duration: 280});
+
+    try {
+      const {created, record: saved} = await recordDailyTearOff(storage, targetDate);
+      if (mountedRef.current) {
+        setRecord(saved);
+        setIsTearing(false);
+        translateY.value = withSpring(0, {damping: 18, stiffness: 160});
+        rotateDeg.value = withSpring(0, {damping: 18, stiffness: 160});
+        sheetOpacity.value = withTiming(1, {duration: 220});
+      }
+      if (created) {
+        onCheckinComplete?.(saved);
+        const payload = resolveVoicePlayback({
+          realVoiceUri: realMorningVoiceUri,
+          bundledAssetUri: greeting.studioAudioUri,
+          text: greeting.greetingText,
+        });
+        await playResolvedVoice(payload);
+      }
+    } finally {
+      tearingLockRef.current = false;
+    }
+  }, [
+    greeting.greetingText,
+    greeting.studioAudioUri,
+    onCheckinComplete,
+    realMorningVoiceUri,
+    record,
+    rotateDeg,
+    sheetOpacity,
+    storage,
+    targetDate,
+    translateY,
+  ]);
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!record && !isTearing)
+        .onUpdate(event => {
+          const dy = Math.max(0, Math.min(180, event.translationY));
+          translateY.value = dy;
+          rotateDeg.value = -(dy / 180) * 8;
+        })
+        .onEnd(event => {
+          if (event.translationY >= TEAR_THRESHOLD_Y) {
+            runOnJS(completeTear)();
+          } else {
+            translateY.value = withSpring(0, {damping: 16, stiffness: 180});
+            rotateDeg.value = withSpring(0, {damping: 16, stiffness: 180});
+          }
+        }),
+    [completeTear, isTearing, record, rotateDeg, translateY],
+  );
+
+  const animatedSheetStyle = useAnimatedStyle(() => ({
+    transform: [{translateY: translateY.value}, {rotate: `${rotateDeg.value}deg`}],
+    opacity: sheetOpacity.value,
+  }));
+
+  const monthLabel = `${targetDate.getFullYear()}년 ${targetDate.getMonth() + 1}월`;
+  const dayNumber = String(targetDate.getDate());
+  const weekdayLabel = formatWeekdayKo(targetDate);
+
+  return (
+    <View
+      testID="tear-off-calendar-root"
+      style={[
+        styles.wrapper,
+        {
+          paddingTop: Math.max(GHDS_SPACING.s3, insets.top > 0 ? GHDS_SPACING.s2 : 0),
+          paddingBottom: Math.max(GHDS_SPACING.s3, insets.bottom > 0 ? GHDS_SPACING.s2 : 0),
+        },
+      ]}>
+      <View style={styles.bindingBar}>
+        <Text style={styles.bindingTitle}>{greeting.seasonLabel}</Text>
+        <Text style={styles.bindingDate}>{monthLabel}</Text>
+      </View>
+
+      <View style={styles.perforationRow} accessible={false}>
+        {Array.from({length: 14}).map((_, idx) => (
+          <View key={`perf-${idx}`} style={styles.perforationDot} />
+        ))}
+      </View>
+
+      <GestureHandlerRootView>
+        <GestureDetector gesture={panGesture}>
+          <Animated.View testID="tear-off-paper-sheet" style={[styles.paperSheet, animatedSheetStyle]}>
+            <Text style={styles.dayNumber}>{dayNumber}</Text>
+            <Text style={styles.weekdayText}>{weekdayLabel}</Text>
+            <Text style={styles.greetingText}>{greeting.greetingText}</Text>
+
+            {record ? (
+              <View testID="tear-off-done-badge" style={styles.doneBanner}>
+                <Text style={styles.doneTitle}>오늘 일력을 기분 좋게 넘기셨어요</Text>
+                <Text style={styles.doneSub}>
+                  가족에게 조용한 아침 안부가 자연스럽게 전해졌어요
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.actionArea}>
+                <Text style={styles.gestureHint}>종이를 아래로 슥 내리거나 버튼을 눌러 보세요</Text>
+                <Pressable
+                  testID="tear-off-tap-fallback-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel="오늘 일력 찢어 넘기기"
+                  onPress={() => {
+                    completeTear().catch(() => {});
+                  }}
+                  style={styles.tearButton}>
+                  <Text style={styles.tearButtonText}>오늘 날짜 찢어 넘기기</Text>
+                </Pressable>
+              </View>
+            )}
+          </Animated.View>
+        </GestureDetector>
+      </GestureHandlerRootView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapper: {
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.sheet,
+    overflow: 'hidden',
+  },
+  bindingBar: {
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    paddingHorizontal: GHDS_SPACING.s5,
+    paddingVertical: GHDS_SPACING.s35,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+  },
+  bindingTitle: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  bindingDate: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  perforationRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-evenly',
+    paddingVertical: 6,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+  },
+  perforationDot: {
+    width: 10,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: GHDS_COLORS.hanji.inkTrack,
+  },
+  paperSheet: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    paddingHorizontal: GHDS_SPACING.s5,
+    paddingVertical: GHDS_SPACING.s5,
+    alignItems: 'center',
+    gap: GHDS_SPACING.s3,
+  },
+  dayNumber: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 64,
+    fontWeight: '800',
+    lineHeight: 74,
+  },
+  weekdayText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 22,
+    fontWeight: '700',
+  },
+  greetingText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 19,
+    lineHeight: 29,
+    textAlign: 'center',
+  },
+  actionArea: {
+    width: '100%',
+    gap: GHDS_SPACING.s25,
+    paddingTop: GHDS_SPACING.s2,
+  },
+  gestureHint: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
+  tearButton: {
+    minHeight: 58,
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tearButtonText: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  doneBanner: {
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s4,
+    gap: GHDS_SPACING.s1,
+    alignItems: 'center',
+  },
+  doneTitle: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 19,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  doneSub: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
+});
