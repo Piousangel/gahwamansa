@@ -13,7 +13,7 @@ const path: {
 } = require('path');
 
 import React from 'react';
-import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {fireEvent, render, waitFor, within} from '@testing-library/react-native';
 import {ChildSubscriptionScreen} from '../features/subscription/ChildSubscriptionScreen';
 import {
   CHILD_SUBSCRIPTION_MAX_FAMILY_MEMBERS,
@@ -28,7 +28,10 @@ import {
   ACCOUNT_DELETION_DATA_SCOPES,
   executeChildAccountDeletion,
 } from '../features/account/accountDeletionService';
-import {FamilyMemoryBookScreen} from '../v5/child/FamilyMemoryBookScreen';
+import {
+  FamilyMemoryBookScreen,
+  createFailClosedChildBillingAdapter,
+} from '../v5/child/FamilyMemoryBookScreen';
 import {createMemoryCheckinStorage} from '../v5/checkin/dailyCheckin';
 import {createFakeApi} from '../features/fakeApi';
 import {OfflineError} from '../features/types';
@@ -306,6 +309,44 @@ describe('Phase 5 Session 4: Supabase RLS · 자녀 구독(₩2,900/5명·복원
     expect(memBook.getByTestId('memory-book-terms-btn')).toBeTruthy();
     expect(memBook.getByTestId('memory-book-privacy-btn')).toBeTruthy();
     expect(memBook.getByTestId('memory-book-renewal-disclosure')).toBeTruthy();
+
+    // 7) [High-3] 기본 어댑터(미연결/오프라인) 구매·복원 탭 시 Fail-Closed: 절대 성공/복원 완료 문구 미노출
+    const offlineAdapter = createFailClosedChildBillingAdapter({
+      platform: 'android',
+      isOnline: () => false,
+    });
+    const offlinePlanRes = await offlineAdapter.purchasePlan('monthly', 'android');
+    expect(offlinePlanRes.ok).toBe(false);
+    expect(offlinePlanRes.entitlementActive).toBe(false);
+    const offlineRestoreRes = await offlineAdapter.restorePurchases('android');
+    expect(offlineRestoreRes.restored).toBe(false);
+
+    const unlinkedAdapter = createFailClosedChildBillingAdapter({
+      platform: 'ios',
+      nativeBridge: null,
+    });
+    const unlinkedPlanRes = await unlinkedAdapter.purchasePlan('annual', 'ios');
+    expect(unlinkedPlanRes.ok).toBe(false);
+    expect(unlinkedPlanRes.entitlementActive).toBe(false);
+    const unlinkedRestoreRes = await unlinkedAdapter.restorePurchases('ios');
+    expect(unlinkedRestoreRes.restored).toBe(false);
+
+    fireEvent.press(memBook.getByTestId('memory-book-subscribe-btn'));
+    await waitFor(() => {
+      const note = within(memBook.getByTestId('memory-book-status-note'));
+      expect(note.queryByText(/연결 준비가 완료되었어요/)).toBeNull();
+      expect(note.queryByText(/이용이 시작되었어요/)).toBeNull();
+      expect(note.getByText(/결제 연결이 아직 활성화되지 않은|오프라인/)).toBeTruthy();
+    });
+
+    fireEvent.press(memBook.getByTestId('memory-book-restore-btn'));
+    await waitFor(() => {
+      const note = within(memBook.getByTestId('memory-book-status-note'));
+      expect(note.queryByText(/구매 내역을 복원했어요/)).toBeNull();
+      expect(
+        note.getByText(/구매 내역 조회가 아직 연결되지 않은|오프라인|복원할 활성 구독/),
+      ).toBeTruthy();
+    });
   });
 
   test('B-2. Apple 5.1.1(v) 계정 탈퇴 플로우(안내→명시적 확인→Supabase RPC/로컬 세션 정리→완료 + 오프라인 폴백) & ParentStack 도달 0%', async () => {
@@ -429,6 +470,7 @@ describe('Phase 5 Session 4: Supabase RLS · 자녀 구독(₩2,900/5명·복원
     expect(childStackSrc).toContain('AccountDeletionFlow');
     expect(childSettingsSrc).toContain('child-settings-account-deletion');
     expect(childSettingsSrc).toContain('child-settings-subscription');
+    expect(childSettingsSrc).not.toContain("navigate('DeleteAccount')");
 
     const parentVisited = Array.from(
       collectRuntimeGraph(path.join(SRC_ROOT, 'app/ParentStack.tsx')),

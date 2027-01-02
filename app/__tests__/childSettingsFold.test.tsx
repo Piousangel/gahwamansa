@@ -52,7 +52,6 @@ test('단위 = 행 하나씩, 묶음 제목은 그 묶음 첫 행 단위 안(제
     'account-subscription',
     'account-logout',
     'account-delete',
-    'account-withdrawal',
     'app-info',
     'app-policy',
     'role-reset-role',
@@ -79,9 +78,8 @@ test('평소 모습은 예전 한 장 카드: 묶음 안 행 사이 간격 없�
   expect(seg('account-subscription').borderTopLeftRadius ?? 0).toBe(0);
   expect(seg('account-logout').borderTopLeftRadius ?? 0).toBe(0);
   expect(seg('account-logout').borderBottomLeftRadius ?? 0).toBe(0);
-  expect(seg('account-delete').borderBottomLeftRadius ?? 0).toBe(0);
-  expect(seg('account-withdrawal').borderBottomLeftRadius).toBeGreaterThan(0);
-  expect(seg('account-withdrawal').paddingBottom).toBe(4);
+  expect(seg('account-delete').borderBottomLeftRadius).toBeGreaterThan(0);
+  expect(seg('account-delete').paddingBottom).toBe(4);
   expect(seg('app-info').borderTopLeftRadius).toBeGreaterThan(0);
   expect(seg('app-info').borderBottomLeftRadius ?? 0).toBe(0);
   expect(seg('app-policy').borderBottomLeftRadius).toBeGreaterThan(0);
@@ -101,22 +99,21 @@ test('평소 모습은 예전 한 장 카드: 묶음 안 행 사이 간격 없�
 test('100%(360×780 실측): 첫 화면 끝에 \'앱\' 제목만 걸치면 제목 + 행을 통째로 민다(예전엔 100%에서 접힘 계산이 꺼져 제목만 남았다)', async () => {
   await renderLinked();
   await waitFor(() => screen.getByTestId('c7-unit-account-login'));
-  // 위에서부터: 엄마 이름 80 · 새 폰 90 · 계정(제목+로그인) 110 · 구독 40 · 로그아웃 40 · 지우기 20 · 탈퇴 20 = 400, 앱(제목+행) 400~500 · 접힘 = 440 − 24 = 416
+  // 위에서부터: 엄마 이름 80 · 새 폰 90 · 계정(제목+로그인) 110 · 구독 40 · 로그아웃 40 · 탈퇴 40 = 400, 앱(제목+행) 400~500 · 접힘 = 440 − 24 = 416
   await layFold(440, {
     'parent-parent-1-name': 80,
     'parent-parent-1-newphone': 90,
     'account-login': 110,
     'account-subscription': 40,
     'account-logout': 40,
-    'account-delete': 20,
-    'account-withdrawal': 20,
+    'account-delete': 40,
     'app-info': 100,
     'app-policy': 60,
     'role-reset-role': 80,
     foot: 40,
   });
   expect(mt('app-info')).toBe(440 - MORE_BAND_H - 400 + 1);
-  ['parent-parent-1-name', 'parent-parent-1-newphone', 'account-login', 'account-subscription', 'account-logout', 'account-delete', 'account-withdrawal', 'app-policy', 'role-reset-role', 'foot'].forEach(k => expect(mt(k)).toBe(0));
+  ['parent-parent-1-name', 'parent-parent-1-newphone', 'account-login', 'account-subscription', 'account-logout', 'account-delete', 'app-policy', 'role-reset-role', 'foot'].forEach(k => expect(mt(k)).toBe(0));
 });
 
 test('카드 안 행이 걸치면 그 행만 민다(계정 묶음 통째가 아니라) — 잘린 자리 위아래 조각 모서리를 둥글게', async () => {
@@ -178,8 +175,7 @@ test('리뷰 예(영역 600·블록 끝 590, v3): 갈색 MoreBand 띠 0건, 블�
     'account-login': 60,
     'account-subscription': 40,
     'account-logout': 50,
-    'account-delete': 50,
-    'account-withdrawal': 40,
+    'account-delete': 90,
     'app-info': 60,
     'app-policy': 50,
     'role-reset-role': 50,

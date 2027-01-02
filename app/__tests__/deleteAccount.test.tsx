@@ -270,11 +270,14 @@ test('어르신 삭제 화면의 버튼은 64 이상, 글자는 20 이상', asyn
   expect(t.fontSize).toBeGreaterThanOrEqual(20);
 });
 
-// 자녀 C7 설정만 바로 그리고(대기열 71, 진짜 자녀 스택) '내 계정 지우기'로 들어간다. 앨범 → 설정 이동은 childScreensV3 가 본다
+// 자녀 스택의 계정 지우기 화면(DeleteAccount)을 Settings 위 스택으로 바로 그린다(설정 단일 탈퇴 진입점은 Apple 5.1.1 AccountDeletion)
 async function openChildDelete(api: ReturnType<typeof createFakeApi>, expectText = '부모님의 기록도 함께 지워져요') {
-  await renderChildScreen({api, ready: () => screen.getByRole('button', {name: '내 계정 지우기'})}); // C7 v2: 내 계정 지우기는 설정에
-  await press('내 계정 지우기');
-  await waitFor(() => screen.getByText(expectText));
+  await renderChildScreen({
+    route: 'Settings',
+    initialRoutes: ['Settings', 'DeleteAccount'],
+    api,
+    ready: () => screen.getByText(expectText),
+  });
 }
 
 test('자녀: 항상 가장 강한 경고, 확인 입력 후에만 삭제, 결과로 범위를 알린다', async () => {
@@ -332,8 +335,12 @@ test('자녀: 범위 조회가 끝나기 전에는 계정 지우기를 눌러도
   const api = createFakeApi({deleteScope: 'child'});
   jest.spyOn(api, 'deleteScopePreview').mockImplementation(() => new Promise(() => {})); // 끝나지 않는 조회
   const del = jest.spyOn(api, 'deleteMyAccount');
-  await renderChildScreen({api, ready: () => screen.getByRole('button', {name: '내 계정 지우기'})});
-  await press('내 계정 지우기');
+  await renderChildScreen({
+    route: 'Settings',
+    initialRoutes: ['Settings', 'DeleteAccount'],
+    api,
+    ready: () => screen.getByRole('button', {name: '계정 지우기'}),
+  });
   const danger = await waitFor(() => screen.getByRole('button', {name: '계정 지우기'}));
   expect(danger).toBeDisabled();
   await press('계정 지우기');

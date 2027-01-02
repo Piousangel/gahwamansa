@@ -18,6 +18,11 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {
+  purchaseChildSubscription,
+  restoreChildPurchases,
+  type ChildBillingOptions,
+} from '../../features/subscription/childSubscriptionService';
 import {defaultStore} from '../../lib/kvStore';
 import {KoText as Text} from '../components/KoText';
 import {VoiceSourceBadge} from '../components/VoiceSourceBadge';
@@ -78,13 +83,57 @@ export interface BillingPurchaseResult {
   readonly planId: MemoryBookPlanId;
   readonly productId: string;
   readonly entitlementActive: boolean;
+  readonly userMessage?: string;
 }
 
 export interface V5RevenueCatBillingAdapter {
   readonly provider: 'revenuecat';
   readonly supportedStores: readonly BillingStoreKind[];
   purchasePlan(planId: MemoryBookPlanId, platform?: 'android' | 'ios'): Promise<BillingPurchaseResult>;
-  restorePurchases(platform?: 'android' | 'ios'): Promise<{readonly restored: boolean; readonly store: BillingStoreKind}>;
+  restorePurchases(platform?: 'android' | 'ios'): Promise<{
+    readonly restored: boolean;
+    readonly store: BillingStoreKind;
+    readonly userMessage?: string;
+  }>;
+}
+
+export function createFailClosedChildBillingAdapter(
+  options: ChildBillingOptions = {},
+): V5RevenueCatBillingAdapter {
+  return {
+    provider: 'revenuecat',
+    supportedStores: ['play_billing', 'storekit2'],
+    async purchasePlan(planId, platform) {
+      const result = await purchaseChildSubscription(planId, {
+        ...options,
+        platform: platform ?? options.platform,
+      });
+      const entitlementActive = Boolean(result.ok && result.entitlementActive);
+      return {
+        ok: entitlementActive,
+        provider: 'revenuecat',
+        store: result.store,
+        planId: result.planId,
+        productId: result.productId,
+        entitlementActive,
+        userMessage: result.userMessage,
+      };
+    },
+    async restorePurchases(platform) {
+      const result = await restoreChildPurchases({
+        ...options,
+        platform: platform ?? options.platform,
+      });
+      const restored = Boolean(
+        result.ok && result.status === 'restored' && result.entitlementActive,
+      );
+      return {
+        restored,
+        store: result.store,
+        userMessage: result.userMessage,
+      };
+    },
+  };
 }
 
 export function createRevenueCatBillingStub(): V5RevenueCatBillingAdapter {
@@ -183,7 +232,10 @@ export function FamilyMemoryBookScreen({
 }: FamilyMemoryBookScreenProps) {
   const {fontScale} = useWindowDimensions();
   const stackPlans = fontScale >= 1.5;
-  const billing = useMemo(() => billingAdapter ?? createRevenueCatBillingStub(), [billingAdapter]);
+  const billing = useMemo(
+    () => billingAdapter ?? createFailClosedChildBillingAdapter(),
+    [billingAdapter],
+  );
   const appleAuth = useMemo(() => appleSignInAdapter ?? createAppleSignInAdapter(), [appleSignInAdapter]);
   const activeBridge = useMemo(() => syncBridge ?? getSharedV5FamilySyncBridge(), [syncBridge]);
 
@@ -302,22 +354,43 @@ export function FamilyMemoryBookScreen({
   };
 
   const handlePurchase = async () => {
-    const res = await billing.purchasePlan(selectedPlan);
-    const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
-    setStatusNote(`${storeLabel} 가족 추억록 연결 준비가 완료되었어요`);
+    try {
+      const res = await billing.purchasePlan(selectedPlan);
+      const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
+      if (res.ok && res.entitlementActive) {
+        setStatusNote(
+          res.userMessage ?? `${storeLabel} 가족 추억록 이용이 시작되었어요`,
+        );
+      } else {
+        setStatusNote(
+          res.userMessage ??
+            `${storeLabel} 결제 연결이 아직 활성화되지 않았어요. 정식 스토어 앱에서 다시 시도해 주세요`,
+        );
+      }
+    } catch {
+      setStatusNote(
+        '스토어 결제 연결 중 일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요',
+      );
+    }
   };
 
   const handleRestorePurchases = async () => {
     try {
       const res = await billing.restorePurchases();
       const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
-      setStatusNote(
-        res.restored
-          ? `${storeLabel} 가족 추억록 구매 내역을 복원했어요`
-          : '복원할 활성 구독 내역을 찾지 못했어요',
-      );
+      if (res.restored) {
+        setStatusNote(
+          res.userMessage ?? `${storeLabel} 가족 추억록 구매 내역을 복원했어요`,
+        );
+      } else {
+        setStatusNote(
+          res.userMessage ?? '복원할 활성 구독 내역을 찾지 못했어요',
+        );
+      }
     } catch {
-      setStatusNote('구매 복원 확인 중 일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요');
+      setStatusNote(
+        '구매 복원 확인 중 일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요',
+      );
     }
   };
 

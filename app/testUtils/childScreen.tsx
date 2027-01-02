@@ -16,7 +16,15 @@ import {useScreenPush} from './parentScreen';
  *
  * 쓰지 말 것: 앨범 → 설정 같은 '이동 자체', 로그아웃·계정 삭제 뒤 역할 선택 화면으로 가는 것, 알림 탭(PushHost)을 검사하는 테스트 — 그건 AppRoot 로 그린다.
  */
-function Harness({api, route}: {api: Api; route: keyof ChildParams}) {
+function Harness({
+  api,
+  route,
+  initialRoutes,
+}: {
+  api: Api;
+  route: keyof ChildParams;
+  initialRoutes?: readonly (keyof ChildParams)[];
+}) {
   useScreenPush(api);
   const value = React.useMemo<Session>(() => {
     const sync = async () => undefined;
@@ -39,7 +47,15 @@ function Harness({api, route}: {api: Api; route: keyof ChildParams}) {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <SessionContext.Provider value={value}>
-        <NavigationContainer>
+        <NavigationContainer
+          initialState={
+            initialRoutes && initialRoutes.length > 0
+              ? {
+                  index: initialRoutes.length - 1,
+                  routes: initialRoutes.map(name => ({name})),
+                }
+              : undefined
+          }>
           <ChildStack initialRouteName={route} />
         </NavigationContainer>
       </SessionContext.Provider>
@@ -53,10 +69,16 @@ function Harness({api, route}: {api: Api; route: keyof ChildParams}) {
  */
 export async function renderChildScreen({
   route = 'Settings',
+  initialRoutes,
   api = createFakeApi({consented: true, parentTitle: '엄마'}),
   ready = () => screen.getAllByRole('button', {name: /^부르는 이름/}), // 글자 대신 버튼 이름(Android 렌더는 글자 사이에 줄바꿈 막는 문자가 들어간다)
-}: {route?: keyof ChildParams; api?: Api; ready?: string | (() => unknown)} = {}) {
-  const r = render(<Harness api={api} route={route} />);
+}: {
+  route?: keyof ChildParams;
+  initialRoutes?: readonly (keyof ChildParams)[];
+  api?: Api;
+  ready?: string | (() => unknown);
+} = {}) {
+  const r = render(<Harness api={api} route={route} initialRoutes={initialRoutes} />);
   await waitFor(typeof ready === 'string' ? () => screen.getByTestId(ready) : ready);
   return r;
 }

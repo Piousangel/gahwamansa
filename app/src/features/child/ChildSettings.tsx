@@ -232,9 +232,8 @@ export function ChildSettings() {
             />
           ),
         },
-        {key: 'delete', node: <Row label={copy.child.delete_link} danger onPress={() => navigation.navigate('DeleteAccount')} />},
         {
-          key: 'withdrawal',
+          key: 'delete',
           node: (
             <Row
               testID="child-settings-account-deletion"
