@@ -10,6 +10,7 @@ import {ChildHome} from '../features/home/ChildHome';
 import {ChildAlbumScreen, type ChildAlbumSegment} from '../features/home/ChildAlbumScreen';
 import {ChildPrintStoreScreen} from '../features/home/ChildPrintStoreScreen';
 import {DeleteAccountScreen} from '../features/account/DeleteAccountScreen';
+import {AccountDeletionFlow} from '../features/account/AccountDeletionFlow';
 import {DeleteDoneScreen} from '../features/account/DeleteDoneScreen';
 import {ChildGate} from '../features/child/ChildGate';
 import {ChildLogin, ChildLoginCode, ChildLoginEmail} from '../features/child/ChildLogin';
@@ -19,6 +20,7 @@ import {ChildWaitScreen} from '../features/child/ChildWaitScreen';
 import {ChildSettings} from '../features/child/ChildSettings';
 import {ChildAppInfo} from '../features/child/ChildAppInfo';
 import {ChildPgPolicyScreen} from '../features/child/ChildPgPolicyScreen';
+import {ChildSubscriptionScreen} from '../features/subscription/ChildSubscriptionScreen';
 import {ChildDay0RoomSetupScreen} from '../features/child/ChildDay0RoomSetupScreen';
 import {ChildSundayInboxScreen} from '../features/home/ChildSundayInboxScreen';
 import {FamilyMemoryBookScreen} from '../v5/child/FamilyMemoryBookScreen';
@@ -186,7 +188,35 @@ function FamilyMemoryBookRoute({
     <FamilyMemoryBookScreen
       postcardCount={postcardCount}
       syncBridge={syncBridge}
+      onOpenTerms={() => navigation.navigate('Web', {target: 'terms'})}
+      onOpenPrivacy={() => navigation.navigate('Web', {target: 'privacy'})}
       onBack={() => navigation.goBack()}
+    />
+  );
+}
+
+function ChildSubscriptionRoute({
+  navigation,
+}: NativeStackScreenProps<ChildParams, 'Subscription'>) {
+  return (
+    <ChildSubscriptionScreen
+      onBack={() => navigation.goBack()}
+      onOpenTerms={() => navigation.navigate('Web', {target: 'terms'})}
+      onOpenPrivacy={() => navigation.navigate('Web', {target: 'privacy'})}
+    />
+  );
+}
+
+function ChildAccountDeletionRoute({
+  navigation,
+}: NativeStackScreenProps<ChildParams, 'AccountDeletion'>) {
+  const {api, resetRole} = useSession();
+  return (
+    <AccountDeletionFlow
+      visible
+      api={api}
+      onClose={() => navigation.goBack()}
+      onCompleted={() => resetRole()}
     />
   );
 }
@@ -260,6 +290,7 @@ export function ChildStack({initialRouteName = 'Gate'}: {initialRouteName?: keyo
           <Stack.Screen name="FamilyRoomSetup" component={FamilyRoomSetupRoute} />
           <Stack.Screen name="SundayInbox" component={SundayInboxRoute} />
           <Stack.Screen name="FamilyMemoryBook" component={FamilyMemoryBookRoute} />
+          <Stack.Screen name="Subscription" component={ChildSubscriptionRoute} />
           <Stack.Screen name="Code" component={ChildCodeScreen} />
           <Stack.Screen name="Wait" component={ChildWaitScreen} />
           <Stack.Screen name="Tabs" component={Tabs} />
@@ -267,6 +298,7 @@ export function ChildStack({initialRouteName = 'Gate'}: {initialRouteName?: keyo
           <Stack.Screen name="AppInfo" component={ChildAppInfo} />
           <Stack.Screen name="PgPolicy" component={ChildPgPolicyScreen} />
           <Stack.Screen name="DeleteAccount">{() => <DeleteAccountScreen role="child" />}</Stack.Screen>
+          <Stack.Screen name="AccountDeletion" component={ChildAccountDeletionRoute} />
           <Stack.Screen name="DeleteDone" component={DeleteDoneScreen} />
           <Stack.Screen name="Web" component={WebScreen} />
           <Stack.Screen name="Oss" component={OssScreen} />

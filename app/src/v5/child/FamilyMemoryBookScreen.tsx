@@ -151,6 +151,8 @@ export interface FamilyMemoryBookScreenProps {
   readonly wordStorage?: CustomWordStorage;
   readonly syncBridge?: V5FamilySyncBridge;
   readonly onAddCustomWordCard?: (card: CustomWordCardInput) => void;
+  readonly onOpenTerms?: () => void;
+  readonly onOpenPrivacy?: () => void;
   readonly onBack?: () => void;
 }
 
@@ -161,6 +163,8 @@ export function FamilyMemoryBookScreen({
   wordStorage = defaultCustomWordStorage,
   syncBridge,
   onAddCustomWordCard,
+  onOpenTerms,
+  onOpenPrivacy,
   onBack,
 }: FamilyMemoryBookScreenProps) {
   const {fontScale} = useWindowDimensions();
@@ -253,6 +257,20 @@ export function FamilyMemoryBookScreen({
     const res = await billing.purchasePlan(selectedPlan);
     const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
     setStatusNote(`${storeLabel} 가족 추억록 연결 준비가 완료되었어요`);
+  };
+
+  const handleRestorePurchases = async () => {
+    try {
+      const res = await billing.restorePurchases();
+      const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
+      setStatusNote(
+        res.restored
+          ? `${storeLabel} 가족 추억록 구매 내역을 복원했어요`
+          : '복원할 활성 구독 내역을 찾지 못했어요',
+      );
+    } catch {
+      setStatusNote('구매 복원 확인 중 일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요');
+    }
   };
 
   const handleExportZip = async () => {
@@ -435,6 +453,51 @@ export function FamilyMemoryBookScreen({
           style={styles.primaryBtn}>
           <Text style={styles.primaryBtnText}>가족 추억록 시작하기</Text>
         </Pressable>
+
+        <View style={styles.legalRow}>
+          <Pressable
+            testID="memory-book-restore-btn"
+            accessibilityRole="button"
+            accessibilityLabel="구매 복원"
+            onPress={() => {
+              handleRestorePurchases().catch(() => {});
+            }}
+            style={styles.legalChip}>
+            <Text style={styles.legalChipText}>구매 복원</Text>
+          </Pressable>
+          <Pressable
+            testID="memory-book-terms-btn"
+            accessibilityRole="button"
+            accessibilityLabel="이용약관"
+            onPress={() => {
+              if (onOpenTerms) {
+                onOpenTerms();
+              } else {
+                setStatusNote('이용약관은 설정의 앱 정보에서 언제든 확인하실 수 있어요');
+              }
+            }}
+            style={styles.legalChip}>
+            <Text style={styles.legalChipText}>이용약관</Text>
+          </Pressable>
+          <Pressable
+            testID="memory-book-privacy-btn"
+            accessibilityRole="button"
+            accessibilityLabel="개인정보처리방침"
+            onPress={() => {
+              if (onOpenPrivacy) {
+                onOpenPrivacy();
+              } else {
+                setStatusNote('개인정보처리방침은 설정의 앱 정보에서 언제든 확인하실 수 있어요');
+              }
+            }}
+            style={styles.legalChip}>
+            <Text style={styles.legalChipText}>개인정보처리방침</Text>
+          </Pressable>
+        </View>
+
+        <Text testID="memory-book-renewal-disclosure" style={styles.cardMeta}>
+          구독은 기간 종료 24시간 전까지 해지하지 않으면 자동 갱신되며, 기기 스토어 구독 설정에서 언제든 해지할 수 있어요. 부모님 화면은 영구 무료예요.
+        </Text>
       </View>
 
       {/* 오디오 포함 ZIP 내보내기 */}
@@ -735,5 +798,25 @@ const styles = StyleSheet.create({
   timelineMeta: {
     color: GHDS_COLORS.hanji.textSecondary,
     fontSize: 14,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s2,
+  },
+  legalChip: {
+    flexGrow: 1,
+    minHeight: 44,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: 10,
+  },
+  legalChipText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

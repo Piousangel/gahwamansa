@@ -14,6 +14,7 @@ export type ChildParams = {
     | undefined;
   SundayInbox: {initialWeek?: number} | undefined;
   FamilyMemoryBook: undefined;
+  Subscription: undefined;
   Code: {code: string; title: string; renewed?: boolean; expiresAt?: string};
   Wait: undefined;
   Tabs: undefined;
@@ -21,6 +22,7 @@ export type ChildParams = {
   AppInfo: undefined;
   PgPolicy: {initialTab?: PgPolicyTabId} | undefined;
   DeleteAccount: undefined;
+  AccountDeletion: undefined;
   DeleteDone: undefined;
   Web: ChildWebParams;
   Oss: undefined;
