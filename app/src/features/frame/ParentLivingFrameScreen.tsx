@@ -27,6 +27,7 @@ import {
   stopStageAVoice,
 } from '../../shared/stageAMedia';
 import {GHDS_COLORS, GHDS_DURATIONS, GHDS_SPACING} from '../../design-system';
+import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {roundScale} from '../../ui/bigText';
 import {GhdsText} from '../../ui/ghds/GhdsText';
 import {
@@ -42,6 +43,7 @@ import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
 import {cancelPendingTactileHaptics, triggerTactileHaptic} from '../../ui/tactile/tactileHaptics';
 import {WarmHeartEchoBanner} from '../../ui/tactile/WarmHeartEchoBanner';
+import {SeniorFirstVoiceGreetingBanner} from '../../v5/components/SeniorFirstVoiceGreetingBanner';
 import {ParentMoreSheet} from './ParentMoreSheet';
 
 const SCROLL_SAFE_BOTTOM_EXTRA = 28;
@@ -50,6 +52,7 @@ export interface ParentLivingFrameProps {
   readonly entries?: readonly LivingFrameEntry[];
   readonly initialIndex?: number;
   readonly isLinked?: boolean;
+  readonly justConnected?: boolean;
   readonly syncAdapter?: FamilySyncAdapter;
   readonly onOpenConnect?: () => void;
   readonly onOpenStandBy?: (entry: LivingFrameEntry, index: number) => void;
@@ -94,6 +97,7 @@ export function ParentLivingFrameScreen({
   entries,
   initialIndex = 0,
   isLinked = false,
+  justConnected = false,
   syncAdapter,
   onOpenConnect,
   onOpenStandBy,
@@ -374,9 +378,12 @@ export function ParentLivingFrameScreen({
           <View
             testID="living-frame-folio-bar"
             style={[styles.folioBar, isExtraLargeFont ? styles.folioBarCompact : null]}>
-            <HybridText variant="b2Folio" accessibilityRole="header">
-              {emptyHeaderTitle}
-            </HybridText>
+            <View style={styles.folioBrandRow}>
+              <BrandSymbol size={isExtraLargeFont ? 28 : 32} />
+              <HybridText variant="b2Folio" accessibilityRole="header">
+                {emptyHeaderTitle}
+              </HybridText>
+            </View>
             <View style={styles.folioRight}>
               <HybridCapsule
                 testID="living-frame-more-btn"
@@ -396,8 +403,13 @@ export function ParentLivingFrameScreen({
                 {'가족의 첫 사진과 목소리를\n기다리고 있어요'}
               </HybridText>
               <HybridText variant="b2Body" align="center">
-                자녀가 보낸 6자리 초대 번호를 연결하면 우리 집 사진이 이 액자에 바로 올라와요
+                회원가입이나 비밀번호 없이 자녀가 보낸 6자리 번호나 초대 링크 한 번으로 우리 집 사진이 바로 열려요
               </HybridText>
+              <SeniorFirstVoiceGreetingBanner
+                testID="living-frame-empty-first-greeting"
+                familySpeakerName={familyProfile?.elderTitle}
+                autoPlayOnMount={justConnected}
+              />
               <View style={styles.emptyActions}>
                 {onOpenConnect ? (
                   <HybridCapsule
@@ -463,7 +475,7 @@ export function ParentLivingFrameScreen({
                 : {minHeight: scrollViewportH},
             {paddingTop: safeTopPad, paddingBottom: firstFoldBottomPad},
           ]}>
-          {/* 상단 폴리오: 2.0x 컴팩트 1줄 정리(flexWrap: nowrap) + 무테 경량 틴트 탁상 액자 + 더보기 */}
+          {/* 상단 폴리오: 좌상단 동백 브랜드 통일 + 2.0x 컴팩트 1줄 정리(flexWrap: nowrap) */}
           <View
             testID="living-frame-folio-bar"
             style={[
@@ -474,11 +486,14 @@ export function ParentLivingFrameScreen({
                   ? styles.folioBarLargeFont
                   : null,
             ]}>
-            <HybridText
-              variant={isExtraLargeFont ? 'b2FolioCompact' : 'b2Folio'}
-              accessibilityRole="header">
-              가화만사성
-            </HybridText>
+            <View style={styles.folioBrandRow}>
+              <BrandSymbol size={isExtraLargeFont ? 26 : 32} />
+              <HybridText
+                variant={isExtraLargeFont ? 'b2FolioCompact' : 'b2Folio'}
+                accessibilityRole="header">
+                가화만사성
+              </HybridText>
+            </View>
             <View
               style={[
                 styles.folioRight,
@@ -505,6 +520,17 @@ export function ParentLivingFrameScreen({
               />
             </View>
           </View>
+
+          {justConnected ? (
+            <View style={styles.photoMat}>
+              <SeniorFirstVoiceGreetingBanner
+                testID="living-frame-first-voice-greeting"
+                familySpeakerName={entry.senderName}
+                realVoiceUri={entry.voiceUri}
+                autoPlayOnMount
+              />
+            </View>
+          ) : null}
 
           {/* 무테 대형 가족 사진 히어로: 오버레이 화살표 0건 · 0.5px 이너 림 · 60fps 스와이프 */}
           <ElderCalmArrivalFrame
@@ -713,6 +739,12 @@ const styles = StyleSheet.create({
     minHeight: 46,
     paddingHorizontal: GHDS_SPACING.s4,
     gap: 8,
+  },
+  folioBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+    flexShrink: 1,
   },
   folioRight: {
     flexDirection: 'row',

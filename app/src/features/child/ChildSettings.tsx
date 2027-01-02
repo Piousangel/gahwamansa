@@ -207,6 +207,17 @@ export function ChildSettings() {
         {key: 'push', node: <FamilyPushRow api={api} onShown={setPushShown} />, hidden: !pushShown},
         ...(method ? [{key: 'login', node: <Row label={s.login_row} sub={s.login_via.split('{수단}').join(s.via[method])} />}] : []),
         {
+          key: 'subscription',
+          node: (
+            <Row
+              testID="child-settings-subscription"
+              label="가족 추억록 패스"
+              sub="월 ₩2,900 · 최대 5명 공유 · 구매 복원"
+              onPress={() => navigation.navigate('Subscription')}
+            />
+          ),
+        },
+        {
           key: 'logout',
           node: (
             <Row
@@ -221,7 +232,18 @@ export function ChildSettings() {
             />
           ),
         },
-        {key: 'delete', node: <Row label={copy.child.delete_link} danger onPress={() => navigation.navigate('DeleteAccount')} />},
+        {
+          key: 'delete',
+          node: (
+            <Row
+              testID="child-settings-account-deletion"
+              label="계정 탈퇴"
+              sub="계정 정보·가족방 연결·개인 설정 삭제 안내"
+              danger
+              onPress={() => navigation.navigate('AccountDeletion')}
+            />
+          ),
+        },
       ],
     },
     {

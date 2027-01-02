@@ -18,15 +18,30 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
+import {
+  purchaseChildSubscription,
+  restoreChildPurchases,
+  type ChildBillingOptions,
+} from '../../features/subscription/childSubscriptionService';
 import {defaultStore} from '../../lib/kvStore';
 import {KoText as Text} from '../components/KoText';
 import {VoiceSourceBadge} from '../components/VoiceSourceBadge';
 import {VoiceWaveform12Bar} from '../components/VoiceWaveform12Bar';
 import {
+  getRecommendedChildQuestions,
+  type ChildCheckInQuestion,
+} from '../content/childCheckInQuestions50';
+import {WeeklyMemoryPostcardView} from '../family-loop/WeeklyMemoryPostcardView';
+import {
   getSharedV5FamilySyncBridge,
   type V5FamilySyncBridge,
   type V5MemoryBookPostcardItem,
 } from '../sync/familySyncBridge';
+import {
+  ChildEditorialTimelineCard,
+  ChildInviteShareCard,
+  type ChildTimelineItem,
+} from '../ui/child';
 import {AUDIO_CODEC_SPEC, getVoiceBadgeMeta} from '../voice/aiDisclosure';
 import {playResolvedVoice, resolveVoicePlayback} from '../voice/voiceAdapter';
 import {createAppleSignInAdapter, type ChildAppleSignInAdapter} from './appleSignInContract';
@@ -68,13 +83,57 @@ export interface BillingPurchaseResult {
   readonly planId: MemoryBookPlanId;
   readonly productId: string;
   readonly entitlementActive: boolean;
+  readonly userMessage?: string;
 }
 
 export interface V5RevenueCatBillingAdapter {
   readonly provider: 'revenuecat';
   readonly supportedStores: readonly BillingStoreKind[];
   purchasePlan(planId: MemoryBookPlanId, platform?: 'android' | 'ios'): Promise<BillingPurchaseResult>;
-  restorePurchases(platform?: 'android' | 'ios'): Promise<{readonly restored: boolean; readonly store: BillingStoreKind}>;
+  restorePurchases(platform?: 'android' | 'ios'): Promise<{
+    readonly restored: boolean;
+    readonly store: BillingStoreKind;
+    readonly userMessage?: string;
+  }>;
+}
+
+export function createFailClosedChildBillingAdapter(
+  options: ChildBillingOptions = {},
+): V5RevenueCatBillingAdapter {
+  return {
+    provider: 'revenuecat',
+    supportedStores: ['play_billing', 'storekit2'],
+    async purchasePlan(planId, platform) {
+      const result = await purchaseChildSubscription(planId, {
+        ...options,
+        platform: platform ?? options.platform,
+      });
+      const entitlementActive = Boolean(result.ok && result.entitlementActive);
+      return {
+        ok: entitlementActive,
+        provider: 'revenuecat',
+        store: result.store,
+        planId: result.planId,
+        productId: result.productId,
+        entitlementActive,
+        userMessage: result.userMessage,
+      };
+    },
+    async restorePurchases(platform) {
+      const result = await restoreChildPurchases({
+        ...options,
+        platform: platform ?? options.platform,
+      });
+      const restored = Boolean(
+        result.ok && result.status === 'restored' && result.entitlementActive,
+      );
+      return {
+        restored,
+        store: result.store,
+        userMessage: result.userMessage,
+      };
+    },
+  };
 }
 
 export function createRevenueCatBillingStub(): V5RevenueCatBillingAdapter {
@@ -146,26 +205,37 @@ const defaultCustomWordStorage: CustomWordStorage = {
 
 export interface FamilyMemoryBookScreenProps {
   readonly postcardCount?: number;
+  readonly inviteCode?: string;
   readonly billingAdapter?: V5RevenueCatBillingAdapter;
   readonly appleSignInAdapter?: ChildAppleSignInAdapter;
   readonly wordStorage?: CustomWordStorage;
   readonly syncBridge?: V5FamilySyncBridge;
   readonly onAddCustomWordCard?: (card: CustomWordCardInput) => void;
+  readonly onSelectCheckInQuestion?: (question: ChildCheckInQuestion) => void;
+  readonly onOpenTerms?: () => void;
+  readonly onOpenPrivacy?: () => void;
   readonly onBack?: () => void;
 }
 
 export function FamilyMemoryBookScreen({
   postcardCount = 12,
+  inviteCode,
   billingAdapter,
   appleSignInAdapter,
   wordStorage = defaultCustomWordStorage,
   syncBridge,
   onAddCustomWordCard,
+  onSelectCheckInQuestion,
+  onOpenTerms,
+  onOpenPrivacy,
   onBack,
 }: FamilyMemoryBookScreenProps) {
   const {fontScale} = useWindowDimensions();
   const stackPlans = fontScale >= 1.5;
-  const billing = useMemo(() => billingAdapter ?? createRevenueCatBillingStub(), [billingAdapter]);
+  const billing = useMemo(
+    () => billingAdapter ?? createFailClosedChildBillingAdapter(),
+    [billingAdapter],
+  );
   const appleAuth = useMemo(() => appleSignInAdapter ?? createAppleSignInAdapter(), [appleSignInAdapter]);
   const activeBridge = useMemo(() => syncBridge ?? getSharedV5FamilySyncBridge(), [syncBridge]);
 
@@ -176,10 +246,44 @@ export function FamilyMemoryBookScreen({
   const [customMeaning, setCustomMeaning] = useState('');
   const [savedWords, setSavedWords] = useState<readonly CustomWordCardInput[]>([]);
   const [timeline, setTimeline] = useState<readonly V5MemoryBookPostcardItem[]>([]);
+  const [showAllQuestions, setShowAllQuestions] = useState(false);
   const [playingPostcardId, setPlayingPostcardId] = useState<string | null>(null);
   const [playingProgress, setPlayingProgress] = useState(0);
   const mountedRef = useRef(true);
   const playTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const recommendedQuestions = useMemo(
+    () => getRecommendedChildQuestions(new Date(), 6),
+    [],
+  );
+  const visibleQuestions = useMemo(
+    () => (showAllQuestions ? recommendedQuestions : recommendedQuestions.slice(0, 3)),
+    [recommendedQuestions, showAllQuestions],
+  );
+
+  const editorialHighlightItem = useMemo<ChildTimelineItem | null>(() => {
+    const first = timeline[0];
+    if (!first) {
+      return null;
+    }
+    const dt = new Date(first.recordedAtIso);
+    const dateLabel = Number.isNaN(dt.getTime())
+      ? '오늘'
+      : `${dt.getMonth() + 1}월 ${dt.getDate()}일`;
+    const timeLabel = Number.isNaN(dt.getTime())
+      ? '방금'
+      : `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    return {
+      id: `editorial-${first.id}`,
+      kind: 'voice_postcard_60s',
+      dateLabel,
+      timeLabel,
+      parentName: first.speakerLabel,
+      title: first.promptTitle,
+      audioUri: first.audioUri,
+      durationSec: first.durationSec,
+    };
+  }, [timeline]);
 
   const clearPlayTimer = useCallback(() => {
     if (playTimerRef.current) {
@@ -250,9 +354,44 @@ export function FamilyMemoryBookScreen({
   };
 
   const handlePurchase = async () => {
-    const res = await billing.purchasePlan(selectedPlan);
-    const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
-    setStatusNote(`${storeLabel} 가족 추억록 연결 준비가 완료되었어요`);
+    try {
+      const res = await billing.purchasePlan(selectedPlan);
+      const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
+      if (res.ok && res.entitlementActive) {
+        setStatusNote(
+          res.userMessage ?? `${storeLabel} 가족 추억록 이용이 시작되었어요`,
+        );
+      } else {
+        setStatusNote(
+          res.userMessage ??
+            `${storeLabel} 결제 연결이 아직 활성화되지 않았어요. 정식 스토어 앱에서 다시 시도해 주세요`,
+        );
+      }
+    } catch {
+      setStatusNote(
+        '스토어 결제 연결 중 일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요',
+      );
+    }
+  };
+
+  const handleRestorePurchases = async () => {
+    try {
+      const res = await billing.restorePurchases();
+      const storeLabel = res.store === 'storekit2' ? 'App Store' : 'Google Play';
+      if (res.restored) {
+        setStatusNote(
+          res.userMessage ?? `${storeLabel} 가족 추억록 구매 내역을 복원했어요`,
+        );
+      } else {
+        setStatusNote(
+          res.userMessage ?? '복원할 활성 구독 내역을 찾지 못했어요',
+        );
+      }
+    } catch {
+      setStatusNote(
+        '구매 복원 확인 중 일시적인 문제가 생겼어요. 잠시 후 다시 시도해 주세요',
+      );
+    }
   };
 
   const handleExportZip = async () => {
@@ -295,25 +434,27 @@ export function FamilyMemoryBookScreen({
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
-      <View testID="memory-book-top-row" style={styles.topRow}>
-        <Text testID="memory-book-title" style={styles.screenTitle}>
-          가족 추억록
-        </Text>
-        {onBack ? (
-          <Pressable
-            testID="memory-book-back-btn"
-            accessibilityRole="button"
-            accessibilityLabel="이전 화면으로 돌아가기"
-            onPress={onBack}
-            style={styles.backBtn}>
-            <Text style={styles.backBtnText}>돌아가기</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      <View style={styles.headerBlock}>
+        <View testID="memory-book-top-row" style={styles.topRow}>
+          <Text testID="memory-book-title" style={styles.screenTitle}>
+            가족 추억록
+          </Text>
+          {onBack ? (
+            <Pressable
+              testID="memory-book-back-btn"
+              accessibilityRole="button"
+              accessibilityLabel="이전 화면으로 돌아가기"
+              onPress={onBack}
+              style={styles.backBtn}>
+              <Text style={styles.backBtnText}>돌아가기</Text>
+            </Pressable>
+          ) : null}
+        </View>
 
-      <Text style={styles.subtitle}>
-        부모님이 남기신 소중한 목소리 엽서를 가족 모두가 영구 보관하고 나눠 듣는 공간이에요
-      </Text>
+        <Text style={styles.subtitle}>
+          부모님이 남기신 소중한 목소리 엽서를 가족 모두가 영구 보관하고 나눠 듣는 공간이에요
+        </Text>
+      </View>
 
       {/* 부모님이 방금 남기신 60초 목소리 엽서 타임라인 */}
       {timeline.length > 0 ? (
@@ -322,6 +463,20 @@ export function FamilyMemoryBookScreen({
           <Text style={styles.cardMeta}>
             어르신이 남기신 60초 추억 목소리 엽서가 도착하면 이곳에 차곡차곡 모여요
           </Text>
+          {editorialHighlightItem ? (
+            <ChildEditorialTimelineCard
+              testID="memory-book-editorial-highlight-card"
+              item={editorialHighlightItem}
+              isPlaying={playingPostcardId === timeline[0]?.id}
+              playbackProgress={playingPostcardId === timeline[0]?.id ? playingProgress : 0}
+              isLastInTimeline
+              onTogglePlay={() => {
+                if (timeline[0]) {
+                  handlePlayTimelinePostcard(timeline[0]).catch(() => {});
+                }
+              }}
+            />
+          ) : null}
           {timeline.map(item => {
             const isPlayingItem = playingPostcardId === item.id;
             const syncLabel =
@@ -366,6 +521,86 @@ export function FamilyMemoryBookScreen({
             );
           })}
         </View>
+      ) : null}
+
+      {/* G-S4 자녀용 1탭 안부 질문 50종 추천 (상단 핵심 3개 노출 + 더보기 토글) */}
+      <View testID="memory-book-checkin-questions" style={styles.compactInfoCard}>
+        <View style={styles.questionHeaderRow}>
+          <Text style={styles.compactCardHeading}>부모님께 보내는 1탭 안부 질문</Text>
+          {recommendedQuestions.length > 3 ? (
+            <Pressable
+              testID="memory-book-checkin-toggle-btn"
+              accessibilityRole="button"
+              accessibilityLabel={
+                showAllQuestions ? '추천 안부 질문 3개만 보기' : '추천 안부 질문 더보기'
+              }
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+              onPress={() => setShowAllQuestions(prev => !prev)}
+              style={styles.questionToggleBtn}>
+              <Text style={styles.questionToggleText}>
+                {showAllQuestions
+                  ? '접기'
+                  : `더보기 +${recommendedQuestions.length - 3}`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <Text style={styles.compactCardMeta}>
+          지금 시간과 계절에 어울리는 안부 질문을 1탭으로 골라 보세요
+        </Text>
+        <View style={styles.questionList}>
+          {visibleQuestions.map(q => (
+            <Pressable
+              key={q.id}
+              testID={`child-checkin-q-${q.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${q.topicLabel}: ${q.shortButtonLabel}`}
+              onPress={() => {
+                onSelectCheckInQuestion?.(q);
+                setStatusNote(`안부 문구 준비 완료: "${q.textMessage}"`);
+              }}
+              style={styles.questionChip}>
+              <Text style={styles.questionTopicText}>{q.topicLabel}</Text>
+              <Text style={styles.questionLabelText}>{q.shortButtonLabel}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {/* G-S6 이번 주 가족 목소리 추억 엽서 공유 카드 */}
+      <WeeklyMemoryPostcardView
+        testID="memory-book-weekly-postcard"
+        input={{
+          familyName: '우리 가족',
+          parentVoiceCount: Math.max(postcardCount, timeline.length),
+          childVoiceCount: Math.max(1, savedWords.length),
+          totalDurationSec: timeline.reduce(
+            (sum, item) => sum + item.durationSec,
+            Math.max(60, postcardCount * 24),
+          ),
+          warmHighlightQuote:
+            timeline[0]?.promptTitle
+              ? `"${timeline[0].promptTitle}" 이야기를 함께 나눈 따뜻한 한 주였어요.`
+              : '부모님과 주고받은 따뜻한 목소리가 이번 주 추억으로 모였어요.',
+        }}
+        onShared={res => {
+          if (res.status === 'shared') {
+            setStatusNote('이번 주 가족 목소리 추억 엽서를 따뜻하게 나눴어요');
+          }
+        }}
+      />
+
+      {/* G-S5 자녀 10초 가족 초대장 카드 (inviteCode 전달 시 노출) */}
+      {inviteCode ? (
+        <ChildInviteShareCard
+          testID="memory-book-invite-share-card"
+          inviteCode={inviteCode}
+          onShareComplete={res => {
+            if (res.ok) {
+              setStatusNote('가족 초대장 링크가 준비되었어요');
+            }
+          }}
+        />
       ) : null}
 
       {/* 보관 정책 및 90일 소프트 잠금 안내 */}
@@ -435,6 +670,51 @@ export function FamilyMemoryBookScreen({
           style={styles.primaryBtn}>
           <Text style={styles.primaryBtnText}>가족 추억록 시작하기</Text>
         </Pressable>
+
+        <View style={styles.legalRow}>
+          <Pressable
+            testID="memory-book-restore-btn"
+            accessibilityRole="button"
+            accessibilityLabel="구매 복원"
+            onPress={() => {
+              handleRestorePurchases().catch(() => {});
+            }}
+            style={styles.legalChip}>
+            <Text style={styles.legalChipText}>구매 복원</Text>
+          </Pressable>
+          <Pressable
+            testID="memory-book-terms-btn"
+            accessibilityRole="button"
+            accessibilityLabel="이용약관"
+            onPress={() => {
+              if (onOpenTerms) {
+                onOpenTerms();
+              } else {
+                setStatusNote('이용약관은 설정의 앱 정보에서 언제든 확인하실 수 있어요');
+              }
+            }}
+            style={styles.legalChip}>
+            <Text style={styles.legalChipText}>이용약관</Text>
+          </Pressable>
+          <Pressable
+            testID="memory-book-privacy-btn"
+            accessibilityRole="button"
+            accessibilityLabel="개인정보처리방침"
+            onPress={() => {
+              if (onOpenPrivacy) {
+                onOpenPrivacy();
+              } else {
+                setStatusNote('개인정보처리방침은 설정의 앱 정보에서 언제든 확인하실 수 있어요');
+              }
+            }}
+            style={styles.legalChip}>
+            <Text style={styles.legalChipText}>개인정보처리방침</Text>
+          </Pressable>
+        </View>
+
+        <Text testID="memory-book-renewal-disclosure" style={styles.cardMeta}>
+          구독은 기간 종료 24시간 전까지 해지하지 않으면 자동 갱신되며, 기기 스토어 구독 설정에서 언제든 해지할 수 있어요. 부모님 화면은 영구 무료예요.
+        </Text>
       </View>
 
       {/* 오디오 포함 ZIP 내보내기 */}
@@ -538,9 +818,12 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: GHDS_SPACING.screenPadX,
-    paddingTop: GHDS_SPACING.s4,
-    paddingBottom: 28,
-    gap: GHDS_SPACING.s4,
+    paddingTop: GHDS_SPACING.s2,
+    paddingBottom: 80,
+    gap: 10,
+  },
+  headerBlock: {
+    gap: 4,
   },
   topRow: {
     flexDirection: 'row',
@@ -551,7 +834,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     color: GHDS_COLORS.hanji.textPrimary,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     flexShrink: 1,
   },
@@ -570,14 +853,33 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: GHDS_COLORS.hanji.textSecondary,
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: 14,
+    lineHeight: 20,
   },
   infoCard: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
     borderRadius: GHDS_RADIUS.sheet,
-    padding: GHDS_SPACING.s4,
-    gap: GHDS_SPACING.s3,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    gap: 10,
+  },
+  compactInfoCard: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.sheet,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  compactCardHeading: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  compactCardMeta: {
+    color: GHDS_COLORS.hanji.textSecondary,
+    fontSize: 14,
+    lineHeight: 19,
   },
   cardHeading: {
     color: GHDS_COLORS.hanji.textPrimary,
@@ -735,5 +1037,72 @@ const styles = StyleSheet.create({
   timelineMeta: {
     color: GHDS_COLORS.hanji.textSecondary,
     fontSize: 14,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s2,
+  },
+  legalChip: {
+    flexGrow: 1,
+    minHeight: 44,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: 10,
+  },
+  legalChipText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  questionHeaderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  questionToggleBtn: {
+    minHeight: 32,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: 5,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  questionToggleText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  questionList: {
+    gap: 6,
+  },
+  questionChip: {
+    minHeight: 48,
+    borderRadius: GHDS_RADIUS.tile,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: GHDS_SPACING.s2,
+    rowGap: 2,
+  },
+  questionTopicText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  questionLabelText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+    flexShrink: 1,
   },
 });

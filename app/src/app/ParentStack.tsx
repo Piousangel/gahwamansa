@@ -1,4 +1,4 @@
-import React, {createContext, useContext, useEffect} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {AppState, Platform} from 'react-native';
 import {createNativeStackNavigator, type NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {LivingFrameEntry} from '../data/stageADemoData';
@@ -26,8 +26,8 @@ import {ParentDailyJoyScreen} from '../v5/parent/ParentDailyJoyScreen';
 export type ParentParams = {
   Connect: {from?: 'course'; prefill?: Prefill} | undefined;
   Consent: {justConnected?: boolean} | undefined;
-  LivingFrame: undefined;
-  CourseHome: undefined;
+  LivingFrame: {justConnected?: boolean} | undefined;
+  CourseHome: {justConnected?: boolean} | undefined;
   StandByFrame: {initialIndex?: number} | undefined;
   VoiceReply: {entry?: LivingFrameEntry} | undefined;
   SundayInterview: {week?: number; focusNonce?: number} | undefined;
@@ -43,9 +43,16 @@ export type ParentParams = {
 };
 
 const Stack = createNativeStackNavigator<ParentParams>();
-const ParentRouteContext = createContext<{prefill?: Prefill; restoredLinked: boolean}>({
+const ParentRouteContext = createContext<{
+  prefill?: Prefill;
+  restoredLinked: boolean;
+  justConnected: boolean;
+  markJustConnected: () => void;
+}>({
   prefill: undefined,
   restoredLinked: false,
+  justConnected: false,
+  markJustConnected: () => {},
 });
 
 let sundayFocusSeq = 0;
@@ -54,9 +61,20 @@ function nextSundayFocusNonce(): number {
   return sundayFocusSeq;
 }
 
-function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'LivingFrame' | 'CourseHome'>) {
+function ConsentRoute(props: NativeStackScreenProps<ParentParams, 'Consent'>) {
+  const {markJustConnected} = useContext(ParentRouteContext);
+  const justConnectedParam = Boolean(props.route.params?.justConnected);
+  useEffect(() => {
+    if (justConnectedParam) {
+      markJustConnected();
+    }
+  }, [justConnectedParam, markJustConnected]);
+  return <ConsentScreen {...props} />;
+}
+
+function LivingFrameRoute({navigation, route}: NativeStackScreenProps<ParentParams, 'LivingFrame' | 'CourseHome'>) {
   const {content, startToday, switchRole, resetRole} = useSession();
-  const {prefill, restoredLinked} = useContext(ParentRouteContext);
+  const {prefill, restoredLinked, justConnected} = useContext(ParentRouteContext);
 
   useEffect(() => {
     if (content === undefined) {
@@ -68,6 +86,7 @@ function LivingFrameRoute({navigation}: NativeStackScreenProps<ParentParams, 'Li
   return (
     <ParentLivingFrameScreen
       isLinked={isLinked}
+      justConnected={Boolean(route.params?.justConnected) || justConnected}
       onOpenConnect={() => navigation.push('Connect', {from: 'course', ...(prefill ? {prefill} : {})})}
       onOpenStandBy={(_entry, index) => navigation.navigate('StandByFrame', {initialIndex: index})}
       onOpenVoiceReply={entry => navigation.navigate('VoiceReply', {entry})}
@@ -172,11 +191,20 @@ export function ParentStack({
     };
   }, [onWidgetOpenLivingFrame]);
 
+  const [justConnected, setJustConnected] = useState(false);
+  const markJustConnected = useCallback(() => {
+    setJustConnected(true);
+  }, []);
+  const routeCtx = useMemo(
+    () => ({prefill, restoredLinked, justConnected, markJustConnected}),
+    [justConnected, markJustConnected, prefill, restoredLinked],
+  );
+
   return (
-    <ParentRouteContext.Provider value={{prefill, restoredLinked}}>
+    <ParentRouteContext.Provider value={routeCtx}>
       <Stack.Navigator initialRouteName={initialRouteName} screenOptions={stackScreenOptions(Platform.OS)}>
         <Stack.Screen name="Connect" component={ConnectScreen} initialParams={prefill ? {prefill} : undefined} />
-        <Stack.Screen name="Consent" component={ConsentScreen} />
+        <Stack.Screen name="Consent" component={ConsentRoute} />
         <Stack.Screen name="LivingFrame" component={LivingFrameRoute} />
         <Stack.Screen name="CourseHome" component={LivingFrameRoute} />
         <Stack.Screen name="StandByFrame" component={StandByFrameRoute} />

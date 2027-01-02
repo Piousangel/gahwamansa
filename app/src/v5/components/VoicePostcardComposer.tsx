@@ -7,7 +7,7 @@
  * - applySafeArea(기본 false)로 부모 ScrollView와의 하단 SafeArea 중복 패딩 차단.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {AppState, Pressable, StyleSheet, View} from 'react-native';
+import {AppState, Image, Pressable, StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -23,6 +23,11 @@ import {
   type VoiceRecorderAdapter,
 } from '../../native/voiceRecorder';
 import {useSafeInsetsOptional} from '../../ui/safeInsets';
+import {getSeasonalWatercolor} from '../content/hanjiWatercolorRegistry';
+import {
+  createDuplicateTapGuard,
+  getEdgeDefenseGuide,
+} from '../family-loop/edgeDefenseMatrix';
 import {
   POSTCARD_MAX_DURATION_SEC,
   clampPostcardDurationSec,
@@ -158,6 +163,8 @@ export function VoicePostcardComposer({
   onSent,
 }: VoicePostcardComposerProps) {
   const insets = useSafeInsetsOptional();
+  const {fontScale} = useWindowDimensions();
+  const isLargeFont = fontScale >= 1.4;
   const queue = useMemo(() => createPostcardQueue(queueStorage), [queueStorage]);
   const activeRecorder = recorder ?? voiceRecorder();
 
@@ -172,6 +179,20 @@ export function VoicePostcardComposer({
   const [micPermissionDenied, setMicPermissionDenied] = useState(false);
   const [recordError, setRecordError] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [retryingSend, setRetryingSend] = useState(false);
+  const [watercolorFailed, setWatercolorFailed] = useState(false);
+  const [sentModeLabel, setSentModeLabel] = useState<string>(
+    '오늘의 목소리 엽서가 소중히 저장되었어요',
+  );
+
+  const seasonalWatercolor = useMemo(
+    () => getSeasonalWatercolor(prompt.seasonTag),
+    [prompt.seasonTag],
+  );
+  const offlineGuide = useMemo(() => getEdgeDefenseGuide('G-E01'), []);
+  const micGuide = useMemo(() => getEdgeDefenseGuide('G-E02'), []);
+  const interruptGuide = useMemo(() => getEdgeDefenseGuide('G-E05'), []);
+  const sendTapGuardRef = useRef(createDuplicateTapGuard(650));
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const previewTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -209,34 +230,48 @@ export function VoicePostcardComposer({
     [uploader],
   );
 
-  const flushOfflineQueue = useCallback(async () => {
-    if (syncBridge && !uploader) {
-      const res = await syncBridge.flushPending();
-      if (!mountedRef.current) {
-        return;
+  const flushOfflineQueue = useCallback(
+    async (manual = false) => {
+      if (manual && mountedRef.current) {
+        setRetryingSend(true);
       }
-      setPendingCount(res.remainingCount);
-      if (res.sentIds.length > 0 && res.remainingCount === 0 && phaseRef.current === 'queued') {
-        setPhase('sent');
+      try {
+        if (syncBridge && !uploader) {
+          const res = await syncBridge.flushPending();
+          if (!mountedRef.current) {
+            return;
+          }
+          setPendingCount(prev => (prev === res.remainingCount ? prev : res.remainingCount));
+          if (res.sentIds.length > 0 && res.remainingCount === 0 && phaseRef.current === 'queued') {
+            setSentModeLabel('보관해 둔 목소리 엽서를 가족 추억함에 안전하게 전했어요');
+            setPhase('sent');
+          }
+          return;
+        }
+        const pendingBefore = await queue.listPending();
+        if (pendingBefore.length === 0) {
+          if (mountedRef.current) {
+            setPendingCount(prev => (prev === 0 ? prev : 0));
+          }
+          return;
+        }
+        const res = await queue.flushPending(uploadFn);
+        if (!mountedRef.current) {
+          return;
+        }
+        setPendingCount(prev => (prev === res.remainingCount ? prev : res.remainingCount));
+        if (res.sentIds.length > 0 && res.remainingCount === 0 && phaseRef.current === 'queued') {
+          setSentModeLabel('보관해 둔 목소리 엽서를 가족에게 안전하게 전했어요');
+          setPhase('sent');
+        }
+      } finally {
+        if (manual && mountedRef.current) {
+          setRetryingSend(false);
+        }
       }
-      return;
-    }
-    const pendingBefore = await queue.listPending();
-    if (pendingBefore.length === 0) {
-      if (mountedRef.current) {
-        setPendingCount(0);
-      }
-      return;
-    }
-    const res = await queue.flushPending(uploadFn);
-    if (!mountedRef.current) {
-      return;
-    }
-    setPendingCount(res.remainingCount);
-    if (res.sentIds.length > 0 && res.remainingCount === 0 && phaseRef.current === 'queued') {
-      setPhase('sent');
-    }
-  }, [queue, syncBridge, uploadFn, uploader]);
+    },
+    [queue, syncBridge, uploadFn, uploader],
+  );
 
   const finalizeRecording = useCallback(
     async (fallbackSec: number, interrupted: boolean) => {
@@ -435,6 +470,9 @@ export function VoicePostcardComposer({
     if (!draft) {
       return;
     }
+    if (!sendTapGuardRef.current.tryAcquire(`send:${draft.id}`)) {
+      return;
+    }
 
     envelopeY.value = withTiming(-48, {duration: 280});
     envelopeScale.value = withSpring(0.94, {damping: 16, stiffness: 180});
@@ -466,6 +504,12 @@ export function VoicePostcardComposer({
         setPhase('queued');
       }
     } else {
+      const connMode = syncBridge?.getConnectionState().mode;
+      setSentModeLabel(
+        connMode === 'supabase_live'
+          ? '가족 추억함에 실시간으로 바로 전해졌어요'
+          : '오늘의 목소리 엽서가 소중히 저장되었어요',
+      );
       setPhase('sent');
     }
     onSent?.(draft, result.status);
@@ -530,12 +574,23 @@ export function VoicePostcardComposer({
 
       <View style={styles.illustrationWrap}>
         <ReminiscenceSceneSvg seasonTag={prompt.seasonTag} />
+        {!watercolorFailed ? (
+          <Image
+            testID="postcard-seasonal-watercolor-img"
+            source={seasonalWatercolor.source}
+            style={styles.watercolorOverlay}
+            resizeMode="cover"
+            accessibilityLabel={seasonalWatercolor.altKo}
+            onError={() => setWatercolorFailed(true)}
+          />
+        ) : null}
       </View>
 
       <Text style={styles.promptTitle}>{prompt.title}</Text>
       <Text style={styles.promptQuestion}>{prompt.question}</Text>
 
       <VoiceWaveform12Bar
+        mode={phase === 'recording' ? 'recording' : previewPlaying ? 'playing' : 'idle'}
         isPlaying={phase === 'recording' || previewPlaying}
         progress={
           phase === 'recording'
@@ -547,16 +602,72 @@ export function VoicePostcardComposer({
       />
       {activeVoiceBadge ? <VoiceSourceBadge badge={activeVoiceBadge} /> : null}
 
-      <Text testID="postcard-duration-text" style={styles.durationText}>
-        {`${elapsedSec}초 / 최대 ${POSTCARD_MAX_DURATION_SEC}초`}
-      </Text>
+      <View testID="postcard-countdown-row" style={styles.countdownWrap}>
+        <View style={styles.countdownMetaRow}>
+          <Text
+            testID="postcard-duration-text"
+            style={[styles.durationText, isLargeFont ? styles.unclippedLine : null]}>
+            {`${elapsedSec}초 / 최대 ${POSTCARD_MAX_DURATION_SEC}초`}
+          </Text>
+          <Text
+            testID="postcard-remaining-text"
+            style={[styles.remainingText, isLargeFont ? styles.unclippedLine : null]}>
+            {`남은 시간 ${Math.max(0, POSTCARD_MAX_DURATION_SEC - elapsedSec)}초`}
+          </Text>
+        </View>
+        <View
+          testID="postcard-progress-bar"
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityValue={{
+            min: 0,
+            max: POSTCARD_MAX_DURATION_SEC,
+            now: Math.min(POSTCARD_MAX_DURATION_SEC, elapsedSec),
+          }}
+          accessibilityLabel={`녹음 진행률 ${Math.round(Math.min(1, elapsedSec / POSTCARD_MAX_DURATION_SEC) * 100)}퍼센트`}
+          style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${Math.round(
+                  Math.min(1, elapsedSec / POSTCARD_MAX_DURATION_SEC) * 100,
+                )}%`,
+              },
+            ]}
+          />
+        </View>
+        {phase === 'recording' && POSTCARD_MAX_DURATION_SEC - elapsedSec <= 10 ? (
+          <Text testID="postcard-ending-soon-note" style={styles.endingSoonText}>
+            마무리 말씀을 천천히 담아 주세요
+          </Text>
+        ) : null}
+      </View>
+
+      {phase === 'idle' && pendingCount > 0 ? (
+        <View testID="postcard-idle-pending-bar" style={styles.noticeBanner}>
+          <Text style={styles.noticeText}>
+            {`보내기를 기다리는 목소리 엽서 ${pendingCount}편이 안전하게 보관되어 있어요`}
+          </Text>
+          <Pressable
+            testID="postcard-idle-flush-btn"
+            accessibilityRole="button"
+            accessibilityLabel="기다리는 목소리 엽서 지금 보내기"
+            onPress={() => {
+              flushOfflineQueue(true).catch(() => {});
+            }}
+            style={styles.secondaryBtn}>
+            <Text style={styles.secondaryBtnText}>
+              {retryingSend ? '가족에게 보내는 중' : '지금 다시 보내기'}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {micPermissionDenied ? (
         <View testID="postcard-mic-permission-notice" style={styles.noticeBanner}>
-          <Text style={styles.noticeTitle}>마이크 사용을 허용해 주세요</Text>
-          <Text style={styles.noticeText}>
-            휴대폰 설정에서 마이크 권한을 켜 주시면 목소리 엽서를 녹음할 수 있어요
-          </Text>
+          <Text style={styles.noticeTitle}>{micGuide.titleKo}</Text>
+          <Text style={styles.noticeText}>{micGuide.bodyKo}</Text>
         </View>
       ) : null}
 
@@ -568,9 +679,7 @@ export function VoicePostcardComposer({
 
       {recoveredFromInterrupt ? (
         <View testID="postcard-draft-recovered-notice" style={styles.noticeBanner}>
-          <Text style={styles.noticeText}>
-            잠시 중단되어도 방금 말씀하신 이야기가 안전하게 보관되었어요
-          </Text>
+          <Text style={styles.noticeText}>{interruptGuide.bodyKo}</Text>
         </View>
       ) : null}
 
@@ -638,6 +747,9 @@ export function VoicePostcardComposer({
       {phase === 'sent' ? (
         <View testID="postcard-sent-banner" style={styles.sentBanner}>
           <Text style={styles.sentTitle}>오늘의 목소리 엽서가 가족에게 날아갔어요</Text>
+          <View testID="postcard-sync-status-pill" style={styles.syncStatusPill}>
+            <Text style={styles.syncStatusPillText}>{sentModeLabel}</Text>
+          </View>
           <Pressable
             testID="postcard-new-story-btn"
             accessibilityRole="button"
@@ -651,21 +763,30 @@ export function VoicePostcardComposer({
 
       {phase === 'queued' ? (
         <View testID="postcard-queued-offline-banner" style={styles.noticeBanner}>
-          <Text style={styles.noticeTitle}>지금은 인터넷이 약해 안전하게 보관해 두었어요</Text>
+          <Text style={styles.noticeTitle}>{offlineGuide.titleKo}</Text>
+          <View testID="postcard-sync-status-pill" style={styles.syncStatusPill}>
+            <Text style={styles.syncStatusPillText}>
+              {pendingCount > 0
+                ? `오프라인 안전 보관 중 · 대기 ${pendingCount}편`
+                : '오프라인 안전 보관 중 · 연결되면 자동 전송'}
+            </Text>
+          </View>
           <Text style={styles.noticeText}>
             {pendingCount > 0
               ? `대기 중인 엽서 ${pendingCount}편을 연결이 돌아오면 자동으로 보내 드릴게요`
-              : '연결이 돌아오면 소중한 목소리 엽서를 자동으로 보내 드릴게요'}
+              : offlineGuide.bodyKo}
           </Text>
           <Pressable
             testID="postcard-retry-send-btn"
             accessibilityRole="button"
             accessibilityLabel="보관된 목소리 엽서 지금 다시 보내기"
             onPress={() => {
-              flushOfflineQueue().catch(() => {});
+              flushOfflineQueue(true).catch(() => {});
             }}
             style={styles.primaryBtn}>
-            <Text style={styles.primaryBtnText}>지금 다시 보내기</Text>
+            <Text style={styles.primaryBtnText}>
+              {retryingSend ? '가족에게 다시 보내는 중' : '지금 다시 보내기'}
+            </Text>
           </Pressable>
           <Pressable
             testID="postcard-queued-new-story-btn"
@@ -746,8 +867,18 @@ const styles = StyleSheet.create({
   },
   illustrationWrap: {
     width: '100%',
+    position: 'relative',
     borderRadius: GHDS_RADIUS.tile,
     overflow: 'hidden',
+  },
+  watercolorOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   micButton: {
     minWidth: 184,
@@ -835,5 +966,55 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  countdownWrap: {
+    width: '100%',
+    gap: GHDS_SPACING.s2,
+  },
+  countdownMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+  },
+  remainingText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  progressTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: 8,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  endingSoonText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  syncStatusPill: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s2,
+    alignSelf: 'center',
+  },
+  syncStatusPillText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  unclippedLine: {
+    lineHeight: undefined,
   },
 });

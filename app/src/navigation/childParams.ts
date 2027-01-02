@@ -9,9 +9,12 @@ export type ChildParams = {
   LoginEmail: undefined;
   LoginCode: {email: string};
   Relation: undefined;
-  FamilyRoomSetup: undefined;
+  FamilyRoomSetup:
+    | {signedInProvider?: 'apple' | 'kakao' | 'google'; quickSetup?: boolean}
+    | undefined;
   SundayInbox: {initialWeek?: number} | undefined;
   FamilyMemoryBook: undefined;
+  Subscription: undefined;
   Code: {code: string; title: string; renewed?: boolean; expiresAt?: string};
   Wait: undefined;
   Tabs: undefined;
@@ -19,6 +22,7 @@ export type ChildParams = {
   AppInfo: undefined;
   PgPolicy: {initialTab?: PgPolicyTabId} | undefined;
   DeleteAccount: undefined;
+  AccountDeletion: undefined;
   DeleteDone: undefined;
   Web: ChildWebParams;
   Oss: undefined;

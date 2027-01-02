@@ -32,6 +32,7 @@ import {
   HybridText,
   HybridToneSurface,
 } from '../../ui/hybrid/HybridPrimitives';
+import {BrandSymbol} from '../../ui/assets/brandSymbol';
 import {V4MemoComposer} from '../../ui/hybrid/V4MemoComposer';
 import {V4TopicChipRail} from '../../ui/hybrid/V4TopicChipRail';
 import {VoiceWaveformBars} from '../../ui/hybrid/VoiceWaveformBars';
@@ -368,9 +369,12 @@ export function ChildHome({
 
   const header = (
     <View style={styles.tierHeader} testID="child-home-header">
-      <HybridText variant="sectionHeading" accessibilityRole="header">
-        가화만사성
-      </HybridText>
+      <View style={styles.headerBrandRow}>
+        <BrandSymbol size={30} />
+        <HybridText variant="sectionHeading" accessibilityRole="header">
+          가화만사성
+        </HybridText>
+      </View>
       <View style={styles.headerActions}>
         <HybridCapsule
           testID="child-home-invite-btn"
@@ -802,6 +806,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: GHDS_SPACING.s2,
     minHeight: GHDS_SPACING.touchChildMin,
+  },
+  headerBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s2,
+    flexShrink: 1,
   },
   headerActions: {
     flexDirection: 'row',

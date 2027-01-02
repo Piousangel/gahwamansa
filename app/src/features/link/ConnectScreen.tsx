@@ -48,6 +48,7 @@ import {
   type InviteRecoveryActionType,
 } from './inviteCodeFlow';
 import {CheckingAmberDot, ElderCalmArrivalCue, ElderCalmArrivalFrame} from '../../ui/tactile/ElderCalmArrivalCue';
+import {SeniorFirstVoiceGreetingBanner} from '../../v5/components/SeniorFirstVoiceGreetingBanner';
 import type {Prefill} from './useConnectFlow';
 import type {ConnectState, FailKind} from './connectMachine';
 
@@ -891,6 +892,25 @@ function ConfirmView({
       {typed ? c.title_typed : c.title}
     </GhdsText>
   );
+  const oneTapLinkBadge = !typed ? (
+    <HybridToneSurface
+      testID="confirm-one-tap-link-badge"
+      tone="pressed"
+      padding={GHDS_SPACING.s35}
+      gap={GHDS_SPACING.s1}>
+      <HybridText variant="cardMeta" colorOverride={GHDS_COLORS.hanji.textAccent}>
+        초대 링크로 바로 열렸어요 · 가입 없이 한 번만 누르면 연결돼요
+      </HybridText>
+    </HybridToneSurface>
+  ) : null;
+  const firstVoiceGreetingCard = (
+    <SeniorFirstVoiceGreetingBanner
+      testID="confirm-first-voice-greeting"
+      familySpeakerName={state.title}
+      greetingScript={greetingText}
+      autoPlayOnMount={!typed}
+    />
+  );
   const greetingCard = greetingText ? (
     <Card tone="outlined" testID="confirm-greeting-card">
       <View style={compact ? styles.greetingHeadCol : styles.greetingHeadRow}>
@@ -944,6 +964,7 @@ function ConfirmView({
   //   단서 줄은 카드 바로 아래로. 첫 화면 끝에 걸친 요소는 R-15 로 통째로 민다(제목·카드는 밀지 않음)
   const items: {key: string; node: React.ReactNode}[] = [
     {key: 'title', node: title},
+    ...(oneTapLinkBadge ? [{key: 'linkBadge', node: oneTapLinkBadge}] : []),
     {
       key: 'card',
       node: (
@@ -955,6 +976,7 @@ function ConfirmView({
       ),
     },
     ...(greetingCard ? [{key: 'greeting', node: greetingCard}] : []),
+    {key: 'firstVoice', node: firstVoiceGreetingCard},
     ...(from ? [{key: 'from', node: from}] : []),
     {
       key: 'safe',
@@ -1016,6 +1038,7 @@ function ConfirmView({
       ) : (
         <>
           {title}
+          {oneTapLinkBadge}
           {greetingCard}
           <ElderCalmArrivalFrame testID="confirm-hanji-spread" transitionKey={state.code}>
             <View testID="confirm-card" style={[styles.card, oneLine ? styles.cardOneLine : null]}>
@@ -1023,6 +1046,7 @@ function ConfirmView({
               {code}
             </View>
           </ElderCalmArrivalFrame>
+          {firstVoiceGreetingCard}
           {safe}
           <ElderCalmArrivalCue
             testID="connect-confirm-calm-arrival"

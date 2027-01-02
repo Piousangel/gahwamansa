@@ -23,6 +23,7 @@ import {
 import type {SeedWordEntry} from '../dictionary/seedWords';
 import {
   playResolvedVoice,
+  resolveDynamicSeniorVoice,
   resolveVoicePlayback,
   stopV5VoicePlayback,
   type VoicePayload,
@@ -34,6 +35,19 @@ import {VoiceWaveform12Bar} from './VoiceWaveform12Bar';
 
 export type LocalPracticeState = 'idle' | 'recording_local' | 'ready_local_preview';
 
+/**
+ * 단어 톡 3단계(낭독 → 풀이 → 추억질문)의 마지막 단계용 따뜻한 추억 회상 질문 생성기.
+ */
+export function buildWordMemoryQuestion(entry: SeedWordEntry): string {
+  if (entry.category === 'retro_nostalgia') {
+    return `옛날 '${entry.word}'과 함께했던 정겨운 추억이나 떠오르는 분이 계신가요?`;
+  }
+  if (entry.category === 'digital_health') {
+    return `'${entry.word}' 이야기를 나누며 요즘 가장 기분 좋았던 하루 순간이 있으신가요?`;
+  }
+  return `가족이나 손주에게 '${entry.word}' 이야기로 전하고 싶은 오늘의 한마디가 있으신가요?`;
+}
+
 export interface TapWordCardModalProps {
   readonly visible: boolean;
   readonly wordEntry: SeedWordEntry | null;
@@ -43,10 +57,17 @@ export interface TapWordCardModalProps {
   readonly practiceRecorder?: VoiceRecorderAdapter;
   readonly onClose: () => void;
   readonly onLike?: (entry: SeedWordEntry) => void;
+  readonly onOpenMemoryPostcard?: (entry: SeedWordEntry, memoryQuestion: string) => void;
   readonly onLocalPracticeStateChange?: (state: LocalPracticeState) => void;
 }
 
 type ReadoutStep = 'pronunciation' | 'meaning' | 'example';
+
+const STEP_INDICATORS: readonly {readonly key: ReadoutStep; readonly label: string}[] = [
+  {key: 'pronunciation', label: '1. 낭독'},
+  {key: 'meaning', label: '2. 풀이'},
+  {key: 'example', label: '3. 추억질문'},
+] as const;
 
 export function TapWordCardModal({
   visible,
@@ -57,6 +78,7 @@ export function TapWordCardModal({
   practiceRecorder,
   onClose,
   onLike,
+  onOpenMemoryPostcard,
   onLocalPracticeStateChange,
 }: TapWordCardModalProps) {
   const {fontScale} = useWindowDimensions();
@@ -165,6 +187,52 @@ export function TapWordCardModal({
     [clearPacing, dynamicAudioUri, familySpeakerName, realVoiceUri, tokens.length, wordEntry],
   );
 
+  const handleSelectStep = useCallback(
+    async (step: ReadoutStep) => {
+      if (!wordEntry) {
+        return;
+      }
+      clearPacing();
+      setActiveStep(step);
+      setIsSpeaking(true);
+      setPlaybackResult(null);
+
+      const memoryQuestion = buildWordMemoryQuestion(wordEntry);
+      let payload: VoicePayload;
+      if (step === 'pronunciation') {
+        payload = resolveVoicePlayback({
+          realVoiceUri,
+          bundledAssetUri: wordEntry.studioAudioUri,
+          dynamicAudioUri,
+          familySpeakerName,
+          preferDynamicSeniorRate: true,
+          text: `${wordEntry.word}. ${wordEntry.pronunciation}`,
+          slow: isSlow,
+        });
+      } else if (step === 'meaning') {
+        payload = resolveDynamicSeniorVoice({
+          familySpeakerName,
+          text: `${wordEntry.word}은 쉽게 말하면 ${wordEntry.easyMeaning}. 예를 들면 ${wordEntry.example}`,
+          slow: isSlow,
+        });
+      } else {
+        payload = resolveDynamicSeniorVoice({
+          familySpeakerName,
+          text: memoryQuestion,
+          slow: isSlow,
+        });
+      }
+
+      setLastPayload(payload);
+      const result = await playResolvedVoice(payload);
+      if (mountedRef.current) {
+        setPlaybackResult(result);
+        setIsSpeaking(false);
+      }
+    },
+    [clearPacing, dynamicAudioUri, familySpeakerName, isSlow, realVoiceUri, wordEntry],
+  );
+
   useEffect(() => {
     if (visible && wordEntry) {
       setLiked(false);
@@ -257,6 +325,8 @@ export function TapWordCardModal({
 
   const meaningTokens = wordEntry.easyMeaning.split(/\s+/).filter(Boolean);
   const exampleTokens = wordEntry.example.split(/\s+/).filter(Boolean);
+  const memoryQuestion = buildWordMemoryQuestion(wordEntry);
+  const activeStepIdx = STEP_INDICATORS.findIndex(s => s.key === activeStep);
 
   // H-4 & P1-3: Tier 2 시에만 공식 AI 고지 배지, 폴백/로컬 재생 시에는 정갈한 1줄 보조 캡션
   const showAiDisclosure = playbackResult
@@ -304,6 +374,21 @@ export function TapWordCardModal({
           이 연습 목소리는 이 휴대폰에만 잠시 남고 어디에도 전송되지 않아요
         </Text>
       ) : null}
+
+      <Pressable
+        testID="tap-word-open-memory-postcard-btn"
+        accessibilityRole="button"
+        accessibilityLabel="오늘의 추억 한마디 남기기"
+        onPress={() => {
+          if (onOpenMemoryPostcard) {
+            onOpenMemoryPostcard(wordEntry, memoryQuestion);
+          } else {
+            onClose();
+          }
+        }}
+        style={styles.memoryLinkActionBtn}>
+        <Text style={styles.memoryLinkActionText}>오늘의 추억 한마디 남기기</Text>
+      </Pressable>
 
       <Pressable
         testID="tap-word-like-btn"
@@ -372,20 +457,58 @@ export function TapWordCardModal({
               ) : null}
             </View>
 
+            {/* 단어 톡 3단계 진행 인디케이터: 낭독 → 풀이 → 추억질문 (각 단계 0.88x / 42클립 연동) */}
+            <View
+              testID="tap-word-step-indicator"
+              accessibilityRole="tablist"
+              style={styles.stepIndicatorRow}>
+              {STEP_INDICATORS.map((item, idx) => {
+                const isCurrent = activeStep === item.key;
+                const isPassed = idx < activeStepIdx;
+                return (
+                  <Pressable
+                    key={item.key}
+                    testID={`tap-word-indicator-${item.key}`}
+                    accessibilityRole="button"
+                    accessibilityState={{selected: isCurrent}}
+                    accessibilityLabel={`${item.label} 단계 듣기`}
+                    onPress={() => {
+                      handleSelectStep(item.key).catch(() => {});
+                    }}
+                    style={[
+                      styles.stepIndicatorChip,
+                      isCurrent
+                        ? styles.stepIndicatorChipActive
+                        : isPassed
+                          ? styles.stepIndicatorChipPassed
+                          : null,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.stepIndicatorText,
+                        isCurrent ? styles.stepIndicatorTextActive : null,
+                      ]}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <View
               testID="tap-word-step-pronunciation"
               style={[
                 styles.stepBox,
                 activeStep === 'pronunciation' ? styles.stepBoxActive : null,
               ]}>
-              <Text style={styles.stepLabel}>1단계 · 또박또박 발음</Text>
+              <Text style={styles.stepLabel}>1단계 · 낭독 (또박또박 발음)</Text>
               <Text style={styles.pronunciationText}>{wordEntry.pronunciation}</Text>
             </View>
 
             <View
               testID="tap-word-step-meaning"
               style={[styles.stepBox, activeStep === 'meaning' ? styles.stepBoxActive : null]}>
-              <Text style={styles.stepLabel}>2단계 · 쉬운 한 줄 뜻</Text>
+              <Text style={styles.stepLabel}>2단계 · 풀이 (쉬운 한 줄 뜻)</Text>
               <View style={styles.tokenWrap}>
                 {meaningTokens.map((tok, i) => {
                   const globalIdx = 1 + i;
@@ -393,7 +516,11 @@ export function TapWordCardModal({
                   return (
                     <Text
                       key={`m-${i}`}
-                      style={[styles.bodyText, highlighted ? styles.tokenHighlight : null]}>
+                      style={[
+                        styles.bodyText,
+                        isExtraLargeFont ? styles.unclippedLine : null,
+                        highlighted ? styles.tokenHighlight : null,
+                      ]}>
                       {tok}{' '}
                     </Text>
                   );
@@ -404,7 +531,7 @@ export function TapWordCardModal({
             <View
               testID="tap-word-step-example"
               style={[styles.stepBox, activeStep === 'example' ? styles.stepBoxActive : null]}>
-              <Text style={styles.stepLabel}>3단계 · 생활 속 예문</Text>
+              <Text style={styles.stepLabel}>3단계 · 생활 예문과 추억질문</Text>
               <View style={styles.tokenWrap}>
                 {exampleTokens.map((tok, i) => {
                   const globalIdx = 1 + meaningTokens.length + i;
@@ -412,11 +539,26 @@ export function TapWordCardModal({
                   return (
                     <Text
                       key={`e-${i}`}
-                      style={[styles.bodyText, highlighted ? styles.tokenHighlight : null]}>
+                      style={[
+                        styles.bodyText,
+                        isExtraLargeFont ? styles.unclippedLine : null,
+                        highlighted ? styles.tokenHighlight : null,
+                      ]}>
                       {tok}{' '}
                     </Text>
                   );
                 })}
+              </View>
+              <View testID="tap-word-memory-question-box" style={styles.memoryQuestionBox}>
+                <Text style={styles.memoryQuestionLabel}>오늘의 추억질문</Text>
+                <Text
+                  testID="tap-word-memory-question-text"
+                  style={[
+                    styles.memoryQuestionText,
+                    isExtraLargeFont ? styles.unclippedLine : null,
+                  ]}>
+                  {memoryQuestion}
+                </Text>
               </View>
             </View>
 
@@ -522,6 +664,75 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  stepIndicatorRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s2,
+    justifyContent: 'space-between',
+  },
+  stepIndicatorChip: {
+    minHeight: 56,
+    flexGrow: 1,
+    paddingHorizontal: GHDS_SPACING.s3,
+    paddingVertical: GHDS_SPACING.s2,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepIndicatorChipActive: {
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  stepIndicatorChipPassed: {
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+  },
+  stepIndicatorText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  stepIndicatorTextActive: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+  },
+  memoryQuestionBox: {
+    marginTop: GHDS_SPACING.s2,
+    backgroundColor: GHDS_COLORS.hanji.bgPrimary,
+    borderRadius: GHDS_RADIUS.tile,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s3,
+    gap: 4,
+  },
+  memoryQuestionLabel: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  memoryQuestionText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 18,
+    lineHeight: 27,
+    fontWeight: '600',
+  },
+  memoryLinkActionBtn: {
+    minHeight: 56,
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.surfaceRecording,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  memoryLinkActionText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 18,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  unclippedLine: {
+    lineHeight: undefined,
   },
   stepBox: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,

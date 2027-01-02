@@ -49,6 +49,7 @@ test('단위 = 행 하나씩, 묶음 제목은 그 묶음 첫 행 단위 안(제
     'parent-parent-1-name',
     'parent-parent-1-newphone',
     'account-login',
+    'account-subscription',
     'account-logout',
     'account-delete',
     'app-info',
@@ -74,6 +75,7 @@ test('평소 모습은 예전 한 장 카드: 묶음 안 행 사이 간격 없�
   expect(seg('account-login').borderTopLeftRadius).toBeGreaterThan(0);
   expect(seg('account-login').paddingTop).toBe(4);
   expect(seg('account-login').borderBottomLeftRadius ?? 0).toBe(0);
+  expect(seg('account-subscription').borderTopLeftRadius ?? 0).toBe(0);
   expect(seg('account-logout').borderTopLeftRadius ?? 0).toBe(0);
   expect(seg('account-logout').borderBottomLeftRadius ?? 0).toBe(0);
   expect(seg('account-delete').borderBottomLeftRadius).toBeGreaterThan(0);
@@ -97,34 +99,35 @@ test('평소 모습은 예전 한 장 카드: 묶음 안 행 사이 간격 없�
 test('100%(360×780 실측): 첫 화면 끝에 \'앱\' 제목만 걸치면 제목 + 행을 통째로 민다(예전엔 100%에서 접힘 계산이 꺼져 제목만 남았다)', async () => {
   await renderLinked();
   await waitFor(() => screen.getByTestId('c7-unit-account-login'));
-  // 위에서부터: 엄마 이름 80 · 새 폰 90 · 계정(제목+로그인) 110 · 로그아웃 60 · 지우기 60 = 400, 앱(제목+행) 400~500 · 접힘 = 440 − 24 = 416
+  // 위에서부터: 엄마 이름 80 · 새 폰 90 · 계정(제목+로그인) 110 · 구독 40 · 로그아웃 40 · 탈퇴 40 = 400, 앱(제목+행) 400~500 · 접힘 = 440 − 24 = 416
   await layFold(440, {
     'parent-parent-1-name': 80,
     'parent-parent-1-newphone': 90,
     'account-login': 110,
-    'account-logout': 60,
-    'account-delete': 60,
+    'account-subscription': 40,
+    'account-logout': 40,
+    'account-delete': 40,
     'app-info': 100,
     'app-policy': 60,
     'role-reset-role': 80,
     foot: 40,
   });
   expect(mt('app-info')).toBe(440 - MORE_BAND_H - 400 + 1);
-  ['parent-parent-1-name', 'parent-parent-1-newphone', 'account-login', 'account-logout', 'account-delete', 'app-policy', 'role-reset-role', 'foot'].forEach(k => expect(mt(k)).toBe(0));
+  ['parent-parent-1-name', 'parent-parent-1-newphone', 'account-login', 'account-subscription', 'account-logout', 'account-delete', 'app-policy', 'role-reset-role', 'foot'].forEach(k => expect(mt(k)).toBe(0));
 });
 
 test('카드 안 행이 걸치면 그 행만 민다(계정 묶음 통째가 아니라) — 잘린 자리 위아래 조각 모서리를 둥글게', async () => {
   await renderLinked();
   await waitFor(() => screen.getByTestId('c7-unit-account-login'));
-  // 이름 80 · 새 폰 90 · 계정(제목+로그인) 110 = 280, 로그아웃 280~340 이 접힘 316 에 걸침
+  // 이름 80 · 새 폰 90 · 계정(제목+로그인) 110 = 280, 구독 280~340 이 접힘 316 에 걸침
   await layFold(316, {'parent-parent-1-name': 80, 'parent-parent-1-newphone': 90, 'account-login': 110});
-  expect(mt('account-logout')).toBe(316 - MORE_BAND_H - 280 + 1);
+  expect(mt('account-subscription')).toBe(316 - MORE_BAND_H - 280 + 1);
   expect(mt('account-login')).toBe(0);
   expect(flat('c7-seg-account-login').borderBottomLeftRadius).toBeGreaterThan(0); // 첫 화면 쪽 조각 아래
-  expect(flat('c7-seg-account-logout').borderTopLeftRadius).toBeGreaterThan(0); // 민 조각 위
+  expect(flat('c7-seg-account-subscription').borderTopLeftRadius).toBeGreaterThan(0); // 민 조각 위
   // 모서리만 바뀌고 여백은 그대로(높이가 바뀌면 판정이 흔들린다)
   expect(flat('c7-seg-account-login').paddingBottom ?? 0).toBe(0);
-  expect(flat('c7-seg-account-logout').paddingTop ?? 0).toBe(0);
+  expect(flat('c7-seg-account-subscription').paddingTop ?? 0).toBe(0);
 });
 
 test('첫 행(제목 포함 단위)은 밀지 않는다 — 첫 화면이 비지 않게(from 1)', async () => {
@@ -167,14 +170,15 @@ test('리뷰 예(영역 600·블록 끝 590, v3): 갈색 MoreBand 띠 0건, 블�
   const body = screen.getByTestId('screen-body');
   const contentFor = (blockBottom: number) => blockBottom + space.bottom; // jest insets.bottom 0
   await layFold(600, {
-    'parent-parent-1-name': 70,
-    'parent-parent-1-newphone': 70,
-    'account-login': 70,
-    'account-logout': 60,
-    'account-delete': 60,
-    'app-info': 70,
-    'app-policy': 60,
-    'role-reset-role': 60,
+    'parent-parent-1-name': 60,
+    'parent-parent-1-newphone': 60,
+    'account-login': 60,
+    'account-subscription': 40,
+    'account-logout': 50,
+    'account-delete': 90,
+    'app-info': 60,
+    'app-policy': 50,
+    'role-reset-role': 50,
     foot: 40,
   });
   await act(async () => {

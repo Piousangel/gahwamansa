@@ -8,7 +8,14 @@
  * - 일일 3게임 소프트 상한 날짜 키 영속화.
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {
+  AccessibilityInfo,
+  Image,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -27,15 +34,27 @@ import {
   type CheckinStorage,
 } from '../checkin/dailyCheckin';
 import {
+  getWatercolorAssetById,
+  type HanjiWatercolorAssetId,
+} from '../content/hanjiWatercolorRegistry';
+import {
   BRAIN_JOY_GAMES,
   DAILY_GAME_SOFT_CAP,
+  MARKET_BASKET_COUNT_GAMES,
+  buildDailyEmpathyBrainGames,
   type BrainJoyGameItem,
 } from '../games/gameData';
 import {
+  createPetalCelebrationPlan,
+  type CelebrationPetalSpec,
+} from '../motion/petalCelebration';
+import {
   playResolvedVoice,
+  resolveDynamicSeniorVoice,
   resolveVoicePlayback,
   type VoiceBadgeMeta,
 } from '../voice/voiceAdapter';
+import {getVoicePackClipByEntryId} from '../voice/voicePackRegistry';
 import {KoText as Text} from './KoText';
 import {VoiceSourceBadge} from './VoiceSourceBadge';
 import {VoiceWaveform12Bar} from './VoiceWaveform12Bar';
@@ -54,31 +73,7 @@ export interface BrainJoyGamesProps {
 
 const DAILY_CAP_STORAGE_PREFIX = 'gahwa:v5:brain_joy_done:';
 
-interface PetalSpec {
-  readonly id: string;
-  readonly leftPct: number;
-  readonly driftX: number;
-  readonly fallY: number;
-  readonly rotateEnd: number;
-  readonly delayMs: number;
-  readonly color: string;
-  readonly size: number;
-}
-
-const HANJI_CELEBRATION_PETALS: readonly PetalSpec[] = [
-  {id: 'p0', leftPct: 8, driftX: 18, fallY: 168, rotateEnd: 110, delayMs: 0, color: '#C96B6B', size: 16},
-  {id: 'p1', leftPct: 18, driftX: -14, fallY: 186, rotateEnd: -95, delayMs: 70, color: '#E2A43B', size: 14},
-  {id: 'p2', leftPct: 29, driftX: 22, fallY: 174, rotateEnd: 130, delayMs: 130, color: '#E89872', size: 17},
-  {id: 'p3', leftPct: 40, driftX: -18, fallY: 196, rotateEnd: -120, delayMs: 40, color: '#A8462E', size: 15},
-  {id: 'p4', leftPct: 50, driftX: 12, fallY: 182, rotateEnd: 85, delayMs: 110, color: '#F0B06A', size: 18},
-  {id: 'p5', leftPct: 61, driftX: -20, fallY: 190, rotateEnd: -140, delayMs: 60, color: '#C96B6B', size: 15},
-  {id: 'p6', leftPct: 72, driftX: 16, fallY: 178, rotateEnd: 105, delayMs: 160, color: '#E2A43B', size: 16},
-  {id: 'p7', leftPct: 82, driftX: -16, fallY: 188, rotateEnd: -90, delayMs: 90, color: '#E89872', size: 14},
-  {id: 'p8', leftPct: 90, driftX: -22, fallY: 170, rotateEnd: 115, delayMs: 140, color: '#A8462E', size: 15},
-  {id: 'p9', leftPct: 46, driftX: 20, fallY: 164, rotateEnd: -80, delayMs: 190, color: '#FAF6F0', size: 14},
-] as const;
-
-function DriftingHanjiPetal({spec}: {readonly spec: PetalSpec}) {
+function DriftingHanjiPetal({spec}: {readonly spec: CelebrationPetalSpec}) {
   const ty = useSharedValue(-16);
   const tx = useSharedValue(0);
   const rot = useSharedValue(0);
@@ -87,21 +82,42 @@ function DriftingHanjiPetal({spec}: {readonly spec: PetalSpec}) {
   useEffect(() => {
     op.value = withDelay(
       spec.delayMs,
-      withTiming(0.92, {duration: 240, easing: Easing.out(Easing.quad)}),
+      withTiming(spec.maxOpacity, {duration: 240, easing: Easing.out(Easing.quad)}),
     );
     ty.value = withDelay(
       spec.delayMs,
-      withTiming(spec.fallY, {duration: 1500, easing: Easing.out(Easing.cubic)}),
+      withTiming(spec.fallDistancePx, {
+        duration: spec.durationMs,
+        easing: Easing.out(Easing.cubic),
+      }),
     );
     tx.value = withDelay(
       spec.delayMs,
-      withTiming(spec.driftX, {duration: 1500, easing: Easing.inOut(Easing.sin)}),
+      withTiming(spec.swayAmplitudePx * spec.swayDirection, {
+        duration: spec.durationMs,
+        easing: Easing.inOut(Easing.sin),
+      }),
     );
     rot.value = withDelay(
       spec.delayMs,
-      withTiming(spec.rotateEnd, {duration: 1500, easing: Easing.out(Easing.quad)}),
+      withTiming(spec.maxRotationDeg * spec.swayDirection, {
+        duration: spec.durationMs,
+        easing: Easing.out(Easing.quad),
+      }),
     );
-  }, [op, rot, spec.delayMs, spec.driftX, spec.fallY, spec.rotateEnd, tx, ty]);
+  }, [
+    op,
+    rot,
+    spec.delayMs,
+    spec.durationMs,
+    spec.fallDistancePx,
+    spec.maxOpacity,
+    spec.maxRotationDeg,
+    spec.swayAmplitudePx,
+    spec.swayDirection,
+    tx,
+    ty,
+  ]);
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: op.value,
@@ -114,9 +130,17 @@ function DriftingHanjiPetal({spec}: {readonly spec: PetalSpec}) {
 
   return (
     <Animated.View
-      style={[styles.petalAnchor, {left: `${spec.leftPct}%`}, animStyle]}
+      style={[
+        styles.petalAnchor,
+        {left: `${Math.round(spec.startXRatio * 100)}%`},
+        animStyle,
+      ]}
       pointerEvents="none">
-      <Svg width={spec.size} height={spec.size} viewBox="0 0 20 20" accessibilityElementsHidden>
+      <Svg
+        width={spec.sizePx}
+        height={spec.sizePx}
+        viewBox="0 0 20 20"
+        accessibilityElementsHidden>
         <Path
           d="M10 2 C15 5 17 12 10 18 C3 12 5 5 10 2 Z"
           fill={spec.color}
@@ -126,15 +150,38 @@ function DriftingHanjiPetal({spec}: {readonly spec: PetalSpec}) {
   );
 }
 
-/** 정답 시 화면 위로 부드럽게 흩날리는 한지 꽃잎 + 금빛 광채 축하 레이어 */
-function HanjiPetalCelebrationOverlay() {
-  const glowScale = useSharedValue(0.65);
-  const glowOpacity = useSharedValue(0.15);
+/** 정답 시 화면 위로 부드럽게 흩날리는 동백/금빛 꽃잎 축하 레이어 (petalCelebration 실연동 · Reduce Motion 존중) */
+function HanjiPetalCelebrationOverlay({reduceMotion = false}: {readonly reduceMotion?: boolean}) {
+  const plan = useMemo(
+    () =>
+      createPetalCelebrationPlan({
+        count: 8,
+        reduceMotion,
+        feedbackKind: 'correct_celebration',
+        theme: 'camellia',
+      }),
+    [reduceMotion],
+  );
+  const glowScale = useSharedValue(reduceMotion ? 1 : 0.65);
+  const glowOpacity = useSharedValue(reduceMotion ? plan.staticBorderGlow.glowOpacity : 0.15);
 
   useEffect(() => {
-    glowScale.value = withSpring(1.18, {damping: 12, stiffness: 120});
-    glowOpacity.value = withTiming(0.85, {duration: 420, easing: Easing.out(Easing.cubic)});
-  }, [glowOpacity, glowScale]);
+    if (reduceMotion) {
+      glowScale.value = 1;
+      glowOpacity.value = withTiming(plan.staticBorderGlow.glowOpacity, {
+        duration: plan.staticBorderGlow.transitionDurationMs,
+      });
+    } else {
+      glowScale.value = withSpring(1.18, {damping: 12, stiffness: 120});
+      glowOpacity.value = withTiming(0.85, {duration: 420, easing: Easing.out(Easing.cubic)});
+    }
+  }, [
+    glowOpacity,
+    glowScale,
+    plan.staticBorderGlow.glowOpacity,
+    plan.staticBorderGlow.transitionDurationMs,
+    reduceMotion,
+  ]);
 
   const glowStyle = useAnimatedStyle(() => ({
     transform: [{scale: glowScale.value}],
@@ -144,21 +191,89 @@ function HanjiPetalCelebrationOverlay() {
   return (
     <View
       testID="brain-game-petal-celebration"
-      style={styles.celebrationOverlay}
+      style={[
+        styles.celebrationOverlay,
+        plan.mode === 'static_warm_border_glow'
+          ? {
+              borderWidth: plan.staticBorderGlow.borderWidthDp,
+              borderColor: plan.staticBorderGlow.borderColor,
+              borderRadius: GHDS_RADIUS.tile,
+            }
+          : null,
+      ]}
       pointerEvents="none"
       accessible={false}>
       <Animated.View
         testID="brain-game-golden-glow"
         style={[styles.goldenGlowWrap, glowStyle]}>
         <Svg width={132} height={132} viewBox="0 0 132 132" accessibilityElementsHidden>
-          <Circle cx={66} cy={66} r={60} fill="#E2A43B" opacity={0.18} />
+          <Circle cx={66} cy={66} r={60} fill="#E8B86D" opacity={0.18} />
           <Circle cx={66} cy={66} r={42} fill="#F0B06A" opacity={0.28} />
           <Circle cx={66} cy={66} r={26} fill="#FAF6F0" opacity={0.45} />
         </Svg>
       </Animated.View>
-      {HANJI_CELEBRATION_PETALS.map(spec => (
-        <DriftingHanjiPetal key={spec.id} spec={spec} />
-      ))}
+      {plan.mode === 'drifting_petals'
+        ? plan.petals.map(spec => <DriftingHanjiPetal key={spec.id} spec={spec} />)
+        : null}
+    </View>
+  );
+}
+
+/** Wave B APK JS OTA 안전 폴백: 한지 장바구니 수채화(귤 5 · 송편 4 · 밤 3) SVG */
+function MarketBasketFallbackSvg() {
+  return (
+    <Svg
+      testID="brain-game-basket-fallback-svg"
+      width="100%"
+      height={200}
+      viewBox="0 0 320 200"
+      accessible
+      accessibilityLabel="귤 5개, 송편 4개, 밤 3개가 담긴 한지 장바구니 그림">
+      <Rect x={0} y={0} width={320} height={200} rx={16} fill="#F5EFE6" />
+      <Ellipse cx={160} cy={148} rx={118} ry={34} fill="#C89E68" />
+      <Ellipse cx={160} cy={136} rx={108} ry={28} fill="#DFBE8F" />
+      {/* 귤 5개 */}
+      <Circle cx={92} cy={122} r={16} fill="#E2872C" />
+      <Circle cx={124} cy={112} r={16} fill="#E89338" />
+      <Circle cx={154} cy={124} r={16} fill="#DF7F24" />
+      <Circle cx={112} cy={136} r={15} fill="#E89338" />
+      <Circle cx={142} cy={142} r={15} fill="#E2872C" />
+      {/* 송편 4개 */}
+      <Ellipse cx={194} cy={118} rx={15} ry={9} fill="#F7F1E4" stroke="#CBBBA0" strokeWidth={1.5} />
+      <Ellipse cx={224} cy={116} rx={15} ry={9} fill="#A6B78D" stroke="#6E8058" strokeWidth={1.5} />
+      <Ellipse cx={206} cy={134} rx={15} ry={9} fill="#F2D2CC" stroke="#C98A7E" strokeWidth={1.5} />
+      <Ellipse cx={236} cy={134} rx={15} ry={9} fill="#F7F1E4" stroke="#CBBBA0" strokeWidth={1.5} />
+      {/* 밤 3개 */}
+      <Ellipse cx={170} cy={148} rx={11} ry={9} fill="#6F3E23" />
+      <Ellipse cx={192} cy={150} rx={11} ry={9} fill="#5E331B" />
+      <Ellipse cx={214} cy={148} rx={11} ry={9} fill="#6F3E23" />
+    </Svg>
+  );
+}
+
+function HanjiWatercolorGameFrame({
+  assetId,
+}: {
+  readonly assetId: HanjiWatercolorAssetId;
+}) {
+  const asset = useMemo(() => getWatercolorAssetById(assetId), [assetId]);
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <View
+      testID="brain-game-watercolor-frame"
+      style={[styles.sceneBox, {backgroundColor: asset.fallbackBgHex}]}>
+      <MarketBasketFallbackSvg />
+      {!failed ? (
+        <Image
+          testID="brain-game-watercolor-image"
+          source={asset.source}
+          style={styles.watercolorOverlayImg}
+          resizeMode="cover"
+          accessibilityLabel={asset.altKo}
+          onError={() => setFailed(true)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -252,12 +367,27 @@ export function BrainJoyGames({
   onSessionComplete,
 }: BrainJoyGamesProps) {
   const insets = useSafeInsetsOptional();
+  const {fontScale} = useWindowDimensions();
+  const isLargeFont = fontScale >= 1.4;
   const targetDate = useMemo(() => date ?? new Date(), [date]);
   const storageKey = `${DAILY_CAP_STORAGE_PREFIX}${formatDateKey(targetDate)}`;
 
+  const [deckMode, setDeckMode] = useState<'default' | 'basket' | 'empathy'>('default');
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  const activeDeck = useMemo<readonly BrainJoyGameItem[]>(() => {
+    if (deckMode === 'basket') {
+      return MARKET_BASKET_COUNT_GAMES;
+    }
+    if (deckMode === 'empathy') {
+      return buildDailyEmpathyBrainGames(targetDate);
+    }
+    return games;
+  }, [deckMode, games, targetDate]);
+
   const sessionList = useMemo(
-    () => games.slice(0, Math.max(1, dailyCap)),
-    [dailyCap, games],
+    () => activeDeck.slice(0, Math.max(1, dailyCap)),
+    [activeDeck, dailyCap],
   );
   const [index, setIndex] = useState(0);
   const [solved, setSolved] = useState(false);
@@ -281,6 +411,21 @@ export function BrainJoyGames({
 
   useEffect(() => {
     mountedRef.current = true;
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then(enabled => {
+        if (mountedRef.current) {
+          setReduceMotion(Boolean(enabled));
+        }
+      })
+      .catch(() => {});
+    const reduceSub = AccessibilityInfo.addEventListener?.(
+      'reduceMotionChanged',
+      enabled => {
+        if (mountedRef.current) {
+          setReduceMotion(Boolean(enabled));
+        }
+      },
+    );
     storage
       .getItem(storageKey)
       .then(raw => {
@@ -299,6 +444,7 @@ export function BrainJoyGames({
       .catch(() => {});
     return () => {
       mountedRef.current = false;
+      reduceSub?.remove?.();
       clearPraiseTimer();
     };
   }, [clearPraiseTimer, sessionList.length, storage, storageKey]);
@@ -309,24 +455,13 @@ export function BrainJoyGames({
 
   const current = sessionList[index];
 
-  const handleSelectChoice = (choiceId: string) => {
-    if (!current || solved) {
-      return;
-    }
-    if (choiceId === current.correctChoiceId) {
-      setShowWarmHint(false);
-      setSolved(true);
-      const nextCompleted = completedCount + 1;
-      setCompletedCount(nextCompleted);
-      storage.setItem(storageKey, String(nextCompleted)).catch(() => {});
-
-      triggerTactileHaptic('heart');
-      bloomScale.value = 0.6;
-      bloomScale.value = withSpring(1, {damping: 14, stiffness: 160});
-
+  const playPraiseForGame = useCallback(
+    (game: BrainJoyGameItem) => {
+      const packClip = getVoicePackClipByEntryId('praise', game.id);
+      const praiseAudioUri = packClip?.appAudioUri ?? game.praiseAudioUri;
       const payload = resolveVoicePlayback({
-        bundledAssetUri: current.praiseAudioUri,
-        text: current.praiseText,
+        bundledAssetUri: praiseAudioUri,
+        text: game.praiseText,
       });
       setPraiseBadge(payload.voiceBadge);
       setIsPraisePlaying(true);
@@ -360,6 +495,35 @@ export function BrainJoyGames({
             setIsPraisePlaying(false);
           }
         });
+    },
+    [clearPraiseTimer],
+  );
+
+  const handleListenWarmHint = useCallback(() => {
+    if (!current) {
+      return;
+    }
+    const payload = resolveDynamicSeniorVoice({
+      text: `조금만 더 생각해 볼까요? ${current.warmHint}`,
+    });
+    playResolvedVoice(payload).catch(() => {});
+  }, [current]);
+
+  const handleSelectChoice = (choiceId: string) => {
+    if (!current || solved) {
+      return;
+    }
+    if (choiceId === current.correctChoiceId) {
+      setShowWarmHint(false);
+      setSolved(true);
+      const nextCompleted = completedCount + 1;
+      setCompletedCount(nextCompleted);
+      storage.setItem(storageKey, String(nextCompleted)).catch(() => {});
+
+      triggerTactileHaptic('heart');
+      bloomScale.value = 0.6;
+      bloomScale.value = withSpring(1, {damping: 14, stiffness: 160});
+      playPraiseForGame(current);
     } else {
       // 오답 시 빨간 X / 감점 / 부정음 0% — 가벼운 촉각 + 다정한 힌트만 표시
       triggerTactileHaptic('tap');
@@ -391,10 +555,26 @@ export function BrainJoyGames({
       }
     : styles.cardDefaultPad;
 
+  const handleSwitchDeck = (nextMode: 'default' | 'basket' | 'empathy') => {
+    if (nextMode === deckMode) {
+      return;
+    }
+    clearPraiseTimer();
+    setDeckMode(nextMode);
+    setIndex(0);
+    setSolved(false);
+    setShowWarmHint(false);
+    setSessionFinished(false);
+    setIsPraisePlaying(false);
+    setPraiseProgress(0);
+    setPraiseBadge(null);
+    bloomScale.value = 0.6;
+  };
+
   if (sessionFinished || !current) {
     return (
       <View testID="brain-game-daily-cap-banner" style={[styles.card, padStyle]}>
-        <HanjiPetalCelebrationOverlay />
+        <HanjiPetalCelebrationOverlay reduceMotion={reduceMotion} />
         <View style={styles.bloomWrap}>
           <BloomingFlowerSvg />
         </View>
@@ -408,6 +588,35 @@ export function BrainJoyGames({
 
   return (
     <View testID="brain-joy-games-root" style={[styles.card, padStyle]}>
+      <View testID="brain-game-deck-switcher" style={styles.deckRow}>
+        {(
+          [
+            {id: 'default', label: '오늘의 놀이'},
+            {id: 'basket', label: '장바구니 세기'},
+            {id: 'empathy', label: '공감 64종'},
+          ] as const
+        ).map(tab => {
+          const active = deckMode === tab.id;
+          return (
+            <Pressable
+              key={tab.id}
+              testID={`brain-game-deck-${tab.id}`}
+              accessibilityRole="button"
+              accessibilityState={{selected: active}}
+              onPress={() => handleSwitchDeck(tab.id)}
+              style={[styles.deckChip, active ? styles.deckChipActive : null]}>
+              <Text
+                style={[
+                  styles.deckChipText,
+                  active ? styles.deckChipTextActive : null,
+                ]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <View style={styles.headerRow}>
         <View style={styles.kindChip}>
           <Text style={styles.kindChipText}>{current.kindLabel}</Text>
@@ -420,7 +629,9 @@ export function BrainJoyGames({
       <Text style={styles.promptText}>{current.prompt}</Text>
       <Text style={styles.sourceNote}>{current.sourceNote}</Text>
 
-      {current.kind === 'retro_hidden_object' ? (
+      {current.watercolorAssetId ? (
+        <HanjiWatercolorGameFrame assetId={current.watercolorAssetId} />
+      ) : current.kind === 'retro_hidden_object' ? (
         <View style={styles.sceneBox}>
           <RetroKitchenSceneSvg />
           {current.choices.map((choice, idx) => {
@@ -477,18 +688,34 @@ export function BrainJoyGames({
 
       {showWarmHint && !solved ? (
         <View testID="brain-game-warm-hint" style={styles.hintBox}>
-          <Text style={styles.hintTitle}>살짝 힌트를 드릴게요</Text>
-          <Text style={styles.hintText}>{current.warmHint}</Text>
+          <Text
+            testID="brain-game-warm-hint-title"
+            style={[styles.hintTitle, isLargeFont ? styles.unclippedLine : null]}>
+            조금만 더 생각해 볼까요?
+          </Text>
+          <Text style={[styles.hintText, isLargeFont ? styles.unclippedLine : null]}>
+            {current.warmHint}
+          </Text>
+          <Pressable
+            testID="brain-game-hint-voice-btn"
+            accessibilityRole="button"
+            accessibilityLabel="따뜻한 힌트 목소리로 듣기"
+            onPress={handleListenWarmHint}
+            style={styles.hintVoiceBtn}>
+            <Text style={styles.hintVoiceBtnText}>힌트 목소리로 듣기</Text>
+          </Pressable>
         </View>
       ) : null}
 
       {solved ? (
         <View testID="brain-game-success-box" style={styles.successBox}>
-          <HanjiPetalCelebrationOverlay />
+          <HanjiPetalCelebrationOverlay reduceMotion={reduceMotion} />
           <Animated.View style={[styles.bloomWrap, animatedBloomStyle]}>
             <BloomingFlowerSvg />
           </Animated.View>
-          <Text style={styles.praiseText}>{current.praiseText}</Text>
+          <Text style={[styles.praiseText, isLargeFont ? styles.unclippedLine : null]}>
+            {current.praiseText}
+          </Text>
           {praiseBadge ? <VoiceSourceBadge badge={praiseBadge} /> : null}
           {isPraisePlaying ? (
             <VoiceWaveform12Bar
@@ -498,6 +725,16 @@ export function BrainJoyGames({
               width={200}
             />
           ) : null}
+          <Pressable
+            testID="brain-game-replay-praise-btn"
+            accessibilityRole="button"
+            accessibilityLabel="칭찬 목소리 다시 듣기"
+            onPress={() => playPraiseForGame(current)}
+            style={styles.replayPraiseBtn}>
+            <Text style={styles.replayPraiseBtnText}>
+              {isPraisePlaying ? '따뜻하게 칭찬해 드리는 중' : '칭찬 목소리 다시 듣기'}
+            </Text>
+          </Pressable>
           <Pressable
             testID="brain-game-next-btn"
             accessibilityRole="button"
@@ -569,6 +806,40 @@ const styles = StyleSheet.create({
     borderRadius: GHDS_RADIUS.tile,
     overflow: 'hidden',
   },
+  watercolorOverlayImg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+  deckRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: GHDS_SPACING.s2,
+  },
+  deckChip: {
+    minHeight: 48,
+    paddingHorizontal: GHDS_SPACING.s35,
+    paddingVertical: GHDS_SPACING.s2,
+    borderRadius: GHDS_RADIUS.capsule,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deckChipActive: {
+    backgroundColor: GHDS_COLORS.hanji.accentPrimary,
+  },
+  deckChipText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  deckChipTextActive: {
+    color: GHDS_COLORS.hanji.textOnAccent,
+  },
   hotspotDot: {
     position: 'absolute',
     minWidth: BRAIN_GAME_MARKER_DIAMETER,
@@ -630,6 +901,40 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 18,
     lineHeight: 26,
+  },
+  hintVoiceBtn: {
+    minHeight: 56,
+    width: '100%',
+    marginTop: GHDS_SPACING.s2,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  hintVoiceBtnText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  replayPraiseBtn: {
+    minHeight: 56,
+    width: '100%',
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+    borderRadius: GHDS_RADIUS.capsule,
+    paddingHorizontal: GHDS_SPACING.s4,
+    paddingVertical: GHDS_SPACING.s3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  replayPraiseBtnText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  unclippedLine: {
+    lineHeight: undefined,
   },
   successBox: {
     position: 'relative',

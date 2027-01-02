@@ -30,6 +30,18 @@ import {
   type SendPostcardResult,
   type VoicePostcardDraft,
 } from '../reminiscence/postcardQueue';
+import {
+  classifyRawErrorToEdgeCode,
+  getEdgeDefenseGuide,
+  type EdgeDefenseGuide,
+  type GahwaEdgeErrorCode,
+} from '../family-loop/edgeDefenseMatrix';
+import {
+  buildVoiceIdempotencyKey,
+  createZeroLossVoiceQueue,
+  type ZeroLossQueueSummary,
+  type ZeroLossStorage,
+} from '../family-loop/zeroLossVoiceQueue';
 
 export type V5FamilySyncMode = 'supabase_live' | 'offline_queued' | 'local_fallback';
 
@@ -126,6 +138,8 @@ export interface V5FamilySyncBridge {
     meta?: UploadPostcardMeta,
   ): Promise<SendPostcardResult>;
   flushPending(): Promise<FlushPostcardResult>;
+  getZeroLossSummary(): Promise<ZeroLossQueueSummary>;
+  getEdgeDefenseGuide(code: GahwaEdgeErrorCode): EdgeDefenseGuide;
   listMemoryBookTimeline(): Promise<readonly V5MemoryBookPostcardItem[]>;
   startArrivalPolling(options?: {readonly intervalMs?: number}): () => void;
   subscribe(listener: () => void): () => void;
@@ -171,6 +185,22 @@ export function createV5FamilySyncBridge(
   const checkOnline = options.isOnline ?? (() => true);
   const now = options.now ?? (() => Date.now());
   const queue = createPostcardQueue(storage);
+  const zeroLossStorage: ZeroLossStorage = {
+    getItem: key => storage.getItem(key),
+    setItem: (key, value) => storage.setItem(key, value),
+    removeItem: async key => {
+      if (storage.removeItem) {
+        await storage.removeItem(key);
+      } else {
+        await storage.setItem(key, '');
+      }
+    },
+  };
+  const zeroLossQueue = createZeroLossVoiceQueue({
+    storage: zeroLossStorage,
+    now,
+    isOnline: checkOnline,
+  });
 
   let explicitFamilyId: string | null | undefined =
     options.connectedFamilyId !== undefined ? normalizeFamilyId(options.connectedFamilyId) : undefined;
@@ -442,6 +472,44 @@ export function createV5FamilySyncBridge(
     const sendResult = await queue.sendOrEnqueue(draft, item =>
       uploadToSupabase(item, meta.sizeBytes ?? DEFAULT_AUDIO_SIZE_BYTES),
     );
+    // G-S6 0-유실 오프라인 목소리 큐(idempotencyKey + 영구 보존) 동기 기록
+    const idempotencyKey = buildVoiceIdempotencyKey({
+      id: draft.id,
+      recordedAtIso: draft.recordedAtIso,
+    });
+    if (sendResult.status === 'queued_offline') {
+      await zeroLossQueue
+        .enqueue(
+          {
+            id: draft.id,
+            promptId: draft.promptId,
+            audioUri: draft.audioUri,
+            durationSec: draft.durationSec,
+            recordedAtIso: draft.recordedAtIso,
+            idempotencyKey,
+            speakerLabel,
+          },
+          async () => {
+            throw new Error('offline');
+          },
+        )
+        .catch(() => {});
+    } else {
+      await zeroLossQueue
+        .enqueue(
+          {
+            id: draft.id,
+            promptId: draft.promptId,
+            audioUri: draft.audioUri,
+            durationSec: draft.durationSec,
+            recordedAtIso: draft.recordedAtIso,
+            idempotencyKey,
+            speakerLabel,
+          },
+          async () => {},
+        )
+        .catch(() => {});
+    }
     const pending = await queue.listPending();
     pendingUploadCount = pending.length;
 
@@ -482,10 +550,21 @@ export function createV5FamilySyncBridge(
     const result = await queue.flushPending(item => uploadToSupabase(item));
     pendingUploadCount = result.remainingCount;
     if (result.sentIds.length > 0) {
+      await zeroLossQueue
+        .flush(async () => {}, {ignoreBackoff: true, includeManualRetry: true})
+        .catch(() => {});
       await promoteTimelineStatus(result.sentIds, 'synced');
       notify();
     }
     return result;
+  };
+
+  const getZeroLossSummary = async (): Promise<ZeroLossQueueSummary> => {
+    return zeroLossQueue.getSummary();
+  };
+
+  const resolveEdgeDefenseGuide = (code: GahwaEdgeErrorCode): EdgeDefenseGuide => {
+    return getEdgeDefenseGuide(code);
   };
 
   const listMemoryBookTimeline = async (): Promise<readonly V5MemoryBookPostcardItem[]> => {
@@ -607,6 +686,14 @@ export function createV5FamilySyncBridge(
     listCustomWordCards: readCustomWords,
     uploadVoicePostcard,
     flushPending,
+    getZeroLossSummary,
+    getEdgeDefenseGuide: (code: GahwaEdgeErrorCode) =>
+      resolveEdgeDefenseGuide(
+        code ??
+          classifyRawErrorToEdgeCode({
+            kind: checkOnline() ? 'queue_retry_needed' : 'offline',
+          }),
+      ),
     listMemoryBookTimeline,
     startArrivalPolling,
 

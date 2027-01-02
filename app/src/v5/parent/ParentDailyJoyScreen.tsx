@@ -11,6 +11,8 @@ import {Image, Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {GHDS_COLORS, GHDS_RADIUS, GHDS_SPACING} from '../../design-system';
 import {SessionContext} from '../../state/session';
+import {BrandSymbol} from '../../ui/assets/brandSymbol';
+import {useSafeInsetsOptional} from '../../ui/safeInsets';
 import {BrainJoyGames} from '../components/BrainJoyGames';
 import {KoText as Text} from '../components/KoText';
 import {TapWordCardModal} from '../components/TapWordCardModal';
@@ -18,12 +20,14 @@ import {TearOffCalendar} from '../components/TearOffCalendar';
 import {VoicePostcardComposer} from '../components/VoicePostcardComposer';
 import {VoiceSourceBadge} from '../components/VoiceSourceBadge';
 import {VoiceWaveform12Bar} from '../components/VoiceWaveform12Bar';
+import {getMorningTeacupWatercolor} from '../content/hanjiWatercolorRegistry';
+import {getCalendarEntryForDate} from '../content/seasonalCalendar365';
 import {
   getSeedWordsByCategory,
   type SeedWordCategory,
   type SeedWordEntry,
 } from '../dictionary/seedWords';
-import {getPromptForDate} from '../reminiscence/prompts';
+import {getPromptForDate, type ReminiscencePrompt} from '../reminiscence/prompts';
 import {
   createV5FamilySyncBridge,
   getSharedV5FamilySyncBridge,
@@ -62,6 +66,7 @@ function customWordToSeedEntry(card: V5CustomWordCard): SeedWordEntry {
 }
 
 export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScreenProps) {
+  const insets = useSafeInsetsOptional();
   const session = useContext(SessionContext);
   const bridge = useMemo<V5FamilySyncBridge>(() => {
     if (syncBridge) {
@@ -79,19 +84,48 @@ export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScree
   const [selectedWord, setSelectedWord] = useState<SeedWordEntry | null>(null);
   const [selectedWordSpeaker, setSelectedWordSpeaker] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<SeedWordCategory>('grandkid_slang');
+  const [linkedWordPrompt, setLinkedWordPrompt] = useState<ReminiscencePrompt | null>(null);
   const [scrollLocked, setScrollLocked] = useState(false);
   const [arrivals, setArrivals] = useState<V5FamilyArrivalBundle | null>(null);
   const [arrivalPlaying, setArrivalPlaying] = useState(false);
   const [arrivalProgress, setArrivalProgress] = useState(0);
   const [arrivalBadge, setArrivalBadge] = useState<VoiceBadgeMeta | null>(null);
+  const [morningArtFailed, setMorningArtFailed] = useState(false);
 
   const mountedRef = useRef(true);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const postcardYRef = useRef(0);
   const arrivalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const todayCalendar = useMemo(() => getCalendarEntryForDate(), []);
+  const morningTeacupArt = useMemo(() => getMorningTeacupWatercolor(), []);
   const todayPrompt = useMemo(() => getPromptForDate(), []);
+  const activePostcardPrompt = linkedWordPrompt ?? todayPrompt;
   const visibleWords = useMemo(
     () => getSeedWordsByCategory(selectedCategory),
     [selectedCategory],
+  );
+
+  const handleOpenWordMemoryPostcard = useCallback(
+    (entry: SeedWordEntry, memoryQuestion: string) => {
+      setSelectedWord(null);
+      setSelectedWordSpeaker(null);
+      setLinkedWordPrompt({
+        id: `word-memory-${entry.id}`,
+        eraLabel: `${entry.categoryLabel} · 추억 한마디`,
+        seasonTag: todayPrompt.seasonTag,
+        title: `'${entry.word}' 추억 이야기`,
+        question: memoryQuestion,
+        studioAudioUri: entry.studioAudioUri || todayPrompt.studioAudioUri,
+      });
+      if (postcardYRef.current > 0) {
+        scrollViewRef.current?.scrollTo({
+          y: Math.max(0, postcardYRef.current - GHDS_SPACING.s3),
+          animated: true,
+        });
+      }
+    },
+    [todayPrompt.seasonTag, todayPrompt.studioAudioUri],
   );
 
   const clearArrivalTimer = useCallback(() => {
@@ -179,12 +213,19 @@ export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScree
       edges={['top', 'bottom']}
       style={styles.root}>
       <ScrollView
+        ref={scrollViewRef}
         scrollEnabled={!scrollLocked}
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          {paddingBottom: Math.max(GHDS_SPACING.s6, insets.bottom + GHDS_SPACING.s5)},
+        ]}
         showsVerticalScrollIndicator={false}>
         <View style={styles.headerRow}>
-          <Text style={styles.title}>오늘의 가족 일력</Text>
+          <View style={styles.headerBrandRow}>
+            <BrandSymbol size={34} />
+            <Text style={styles.title}>오늘의 가족 일력</Text>
+          </View>
           {onGoHome ? (
             <Pressable
               testID="parent-daily-joy-home-btn"
@@ -195,6 +236,25 @@ export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScree
               <Text style={styles.homeBtnText}>홈으로</Text>
             </Pressable>
           ) : null}
+        </View>
+
+        <View testID="daily-joy-solar-greeting-strip" style={styles.solarStrip}>
+          {!morningArtFailed ? (
+            <Image
+              testID="daily-joy-morning-watercolor"
+              source={morningTeacupArt.source}
+              style={styles.solarThumb}
+              resizeMode="cover"
+              accessibilityLabel={morningTeacupArt.altKo}
+              onError={() => setMorningArtFailed(true)}
+            />
+          ) : null}
+          <View style={styles.solarTextWrap}>
+            <Text style={styles.solarBadgeText}>
+              {`${todayCalendar.currentSolarTerm.name} 절기 · ${todayCalendar.dailyMessage.themeLabel}`}
+            </Text>
+            <Text style={styles.solarMessageText}>{todayCalendar.primaryHanjiCopy}</Text>
+          </View>
         </View>
 
         {/* 0. 자녀가 보낸 사진·목소리·오늘의 가족 낱말 최상단 도착 카드 */}
@@ -325,8 +385,13 @@ export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScree
           </View>
         </View>
 
-        {/* 3. 60~90년대 추억 회상 목소리 엽서 (실사용 브리지 & 오프라인 큐 연동) */}
-        <VoicePostcardComposer prompt={todayPrompt} syncBridge={bridge} />
+        {/* 3. 60~90년대 추억 회상 목소리 엽서 (단어 톡 추억질문 자연 연결 + 실사용 브리지 & 오프라인 큐 연동) */}
+        <View
+          onLayout={evt => {
+            postcardYRef.current = evt.nativeEvent.layout.y;
+          }}>
+          <VoicePostcardComposer prompt={activePostcardPrompt} syncBridge={bridge} />
+        </View>
 
         {/* 4. 스트레스 0% 두뇌 놀이 3종 */}
         <BrainJoyGames />
@@ -336,6 +401,7 @@ export function ParentDailyJoyScreen({syncBridge, onGoHome}: ParentDailyJoyScree
         visible={selectedWord !== null}
         wordEntry={selectedWord}
         familySpeakerName={selectedWordSpeaker}
+        onOpenMemoryPostcard={handleOpenWordMemoryPostcard}
         onClose={() => {
           setSelectedWord(null);
           setSelectedWordSpeaker(null);
@@ -368,6 +434,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: GHDS_SPACING.s2,
   },
+  headerBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s3,
+    flexShrink: 1,
+  },
   title: {
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 26,
@@ -387,6 +459,35 @@ const styles = StyleSheet.create({
     color: GHDS_COLORS.hanji.textPrimary,
     fontSize: 18,
     fontWeight: '700',
+  },
+  solarStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: GHDS_SPACING.s3,
+    backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
+    borderRadius: GHDS_RADIUS.tile,
+    padding: GHDS_SPACING.s35,
+  },
+  solarThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: GHDS_RADIUS.tile,
+    backgroundColor: GHDS_COLORS.hanji.bgSecondary,
+  },
+  solarTextWrap: {
+    flex: 1,
+    gap: 4,
+  },
+  solarBadgeText: {
+    color: GHDS_COLORS.hanji.textAccent,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  solarMessageText: {
+    color: GHDS_COLORS.hanji.textPrimary,
+    fontSize: 17,
+    lineHeight: 25,
+    fontWeight: '600',
   },
   arrivalCard: {
     backgroundColor: GHDS_COLORS.hanji.surfaceElevated,
